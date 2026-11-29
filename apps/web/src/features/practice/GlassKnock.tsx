@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { isSoundOn } from './Celebration';
 
 /** Three taps over about a second, then the card tilts for about 0.8 s (D-137). */
@@ -48,9 +48,9 @@ function knockSound(): void {
 }
 
 /**
- * The knock on the glass at 2 minutes idle (D-137): faint, blurred knuckles behind the card tap
- * three times, each with a small ring on the glass and a "tink"; then the card tilts left and right,
- * smaller each time, and settles. With "reduce motion", a soft glow pulse on the card's edge instead
+ * The knock on the glass at 2 minutes idle (D-137): a glass layer lies over the card, a fist behind
+ * it at the top right (left of the bookmark) taps three times, each with a ring on the glass and a
+ * "tink"; then the card tilts left and right, smaller each time, and settles. With "reduce motion", a soft glow pulse on the card's edge instead
  * (the sound still plays if on). Decorative: nothing for screen readers.
  */
 export function GlassKnock({
@@ -90,22 +90,46 @@ export function GlassKnock({
     };
   }, [card, animate, onDone]);
 
+  // The fist sits just left of the card's bookmark, wherever the layout puts it (phone or desktop);
+  // without a bookmark (the round break), the CSS default at the top right applies.
+  const handSpot = useRef<HTMLDivElement>(null);
+  const ringSpot = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = card.current?.getBoundingClientRect();
+    const mark = card.current?.querySelector('[data-testid="bookmark"]')?.getBoundingClientRect();
+    if (!box || !mark || mark.width === 0) return;
+    const height = 4.1 * 16;
+    for (const el of [handSpot.current, ringSpot.current]) {
+      if (!el) continue;
+      el.style.right = `${Math.round(box.right - mark.left + 4)}px`;
+      el.style.top = `${Math.round(mark.top - box.top + mark.height / 2 - height * 0.42)}px`;
+    }
+  }, [card]);
+
   if (!animate) return null;
   return (
     <div className="glass-knock" aria-hidden="true" data-testid="glass-knock">
-      <svg className="glass-knock__hand" viewBox="0 0 120 90">
-        {/* Four knuckles of a loose fist, seen through frosted glass. */}
-        <g fill="currentColor">
-          <ellipse cx="28" cy="40" rx="14" ry="17" />
-          <ellipse cx="52" cy="34" rx="14" ry="18" />
-          <ellipse cx="76" cy="36" rx="14" ry="17" />
-          <ellipse cx="98" cy="44" rx="12" ry="15" />
-          <rect x="18" y="44" width="92" height="40" rx="18" />
-        </g>
-      </svg>
-      {KNOCK_TAP_TIMES_MS.map((t) => (
-        <span key={t} className="glass-knock__ring" style={{ animationDelay: `${t}ms` }} />
-      ))}
+      {/* The fist sits behind the glass, at the top right of the card, left of the bookmark. */}
+      <div ref={handSpot} className="glass-knock__spot">
+        <svg className="glass-knock__hand" viewBox="0 0 64 78">
+          <g strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round">
+            {/* Wrist, back of the hand, four curled fingers and the thumb across them (a fist). */}
+            <rect x="19" y="54" width="26" height="24" rx="5" />
+            <rect x="8" y="22" width="48" height="38" rx="12" />
+            <rect x="8" y="9" width="12" height="25" rx="6" />
+            <rect x="20" y="7" width="12" height="27" rx="6" />
+            <rect x="32" y="7" width="12" height="27" rx="6" />
+            <rect x="44" y="10" width="12" height="24" rx="6" />
+            <path d="M10 41c0-3 2-5 5-5h20c3 0 5 2.5 5 5.5s-2 5.5-5 5.5H17c-4 0-7-2.5-7-6z" />
+          </g>
+        </svg>
+      </div>
+      <div className="glass-knock__glass" />
+      <div ref={ringSpot} className="glass-knock__spot">
+        {KNOCK_TAP_TIMES_MS.map((t) => (
+          <span key={t} className="glass-knock__ring" style={{ animationDelay: `${t}ms` }} />
+        ))}
+      </div>
     </div>
   );
 }
