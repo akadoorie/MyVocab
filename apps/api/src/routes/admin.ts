@@ -31,6 +31,8 @@ import { parseOrThrow, readJson } from '../lib/validate';
 import { adminKey, burstLimit } from '../middleware/burst-limit';
 import { ValidationError } from '../middleware/errors';
 import { requireAdmin } from '../middleware/require-admin';
+import { docsPage } from '../openapi/docs-page';
+import { openApiDocument } from '../openapi/document';
 import { importTemplateCsv } from '../services/admin/import-template';
 
 const idParam = z.object({ id: z.coerce.number().int().positive() });
@@ -50,6 +52,12 @@ export const adminRoutes = new Hono<AppEnv>()
   .use('*', burstLimit('RL_ADMIN', adminKey))
 
   .get('/stats', async (c) => c.json(await c.get('container').admin.ops.stats()))
+
+  // Swagger (PRD §12.4): the document and the page, behind both admin locks.
+  .get('/openapi.json', (c) => c.json(openApiDocument()))
+  .get('/docs', (c) => {
+    return c.html(docsPage(c.get('config').isProduction));
+  })
 
   // Terms (FR-A10–14)
   .get('/terms', async (c) => {

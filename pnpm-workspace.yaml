@@ -6,6 +6,8 @@ packages:
 allowBuilds:
   esbuild: true
   workerd: true
+  # Install analytics that swagger-ui-dist depends on: never run.
+  '@scarf/scarf': false
 
 # Security pins for transitive deps whose parents haven't caught up (Dependabot alerts #1, #2).
 # Remove once eslint-plugin-jsx-a11y-x and drizzle-kit ship fixed versions.
