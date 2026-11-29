@@ -1269,6 +1269,42 @@ describe('the idle flow and the knock (D-137)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('Exit in the message goes Home, pressed like a real tap (the press itself is not activity)', async () => {
+    const router = setup(undefined, {
+      isGuest: false,
+      withProgress: true,
+      routes: {
+        'POST /api/me/practice-progress': () =>
+          Response.json({ known: 1, unknown: 0, saved: [], savedLimit: 300 }),
+      },
+    });
+    fireEvent.click(btn('I know Never show again'));
+    await advance(1000); // the session (and with it the progress store) arrives
+    await advance(minutes(3));
+    const exit = within(
+      screen.getByRole('dialog', { name: 'No activity in the last 3 minutes' }),
+    ).getByRole('button', { name: 'Exit' });
+    fireEvent.pointerDown(exit);
+    fireEvent.click(exit);
+    await advance(100);
+    expect(router.state.location.pathname).toBe('/');
+    expect(
+      router.fetchSpy.mock.calls.filter(([u]) => String(u) === '/api/me/practice-progress'),
+    ).toHaveLength(1);
+  });
+
+  it('a press outside the message keeps it open; Keep practising closes it', async () => {
+    setup(undefined, { isGuest: true });
+    await advance(minutes(3) + 1000);
+    fireEvent.pointerDown(document.body);
+    await advance(1000);
+    expect(screen.getByRole('dialog', { name: 'No activity in the last 3 minutes' })).toBeVisible();
+    const keep = screen.getByRole('button', { name: 'Keep practising' });
+    fireEvent.pointerDown(keep);
+    fireEvent.click(keep);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('coming back after a long time away goes straight to the right step', async () => {
     const router = setup(undefined, { isGuest: true });
     // Timers froze while the phone was locked: only the clock moved on.

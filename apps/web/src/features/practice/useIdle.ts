@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
  * The idle flow of a practice (D-137). Idle means no tap, click, key or swipe, measured from the last
@@ -52,11 +52,17 @@ export function useIdle({
     setClock(t);
   }, [now]);
 
+  // While the message shows, presses aren't activity: only its buttons decide. Otherwise pressing
+  // Exit would count as activity on the way down, close the message, and the click would be lost.
+  const messageOpen = useRef(false);
   useEffect(() => {
     if (!enabled) return;
-    for (const type of ACTIVITY_EVENTS) document.addEventListener(type, bump, true);
+    const onActivity = () => {
+      if (!messageOpen.current) bump();
+    };
+    for (const type of ACTIVITY_EVENTS) document.addEventListener(type, onActivity, true);
     return () => {
-      for (const type of ACTIVITY_EVENTS) document.removeEventListener(type, bump, true);
+      for (const type of ACTIVITY_EVENTS) document.removeEventListener(type, onActivity, true);
     };
   }, [enabled, bump]);
 
@@ -76,6 +82,9 @@ export function useIdle({
 
   const elapsed = Math.max(0, clock - last);
   const stage: IdleStage = enabled ? idleStage(elapsed) : 'active';
+  useEffect(() => {
+    messageOpen.current = stage === 'warn' || stage === 'countdown';
+  }, [stage]);
 
   useEffect(() => {
     if (stage === 'exit') onExit();
