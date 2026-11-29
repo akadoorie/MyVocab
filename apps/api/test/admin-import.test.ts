@@ -84,6 +84,26 @@ describe('POST /api/admin/import', () => {
     expect(audit!.details).not.toContain('import-new');
   });
 
+  it('skips an empty column of a language this database lacks (a snapshot of another database restores)', async () => {
+    const csv = [
+      `${HEADER},explanation_xx,literal_xx`,
+      'n1,en,import-new,true,home,An explanation,,,',
+      'n1,he,מילה-חדשה,false,,,,,',
+    ].join('\n');
+    const report = await (await upload(csv, '?dryRun=false')).json<Report>();
+    expect(report).toMatchObject({ committed: true, errors: [], totals: { newTerms: 2 } });
+    expect(report.warnings).toEqual(
+      expect.arrayContaining([expect.objectContaining({ column: 'explanation_xx' })]),
+    );
+    // With content in it, the column is refused.
+    const withContent = [
+      `${HEADER},explanation_xx`,
+      'n2,en,import-other,true,home,An explanation,,text',
+    ];
+    const refused = await (await upload(withContent.join('\n'), '?dryRun=true')).json<Report>();
+    expect(refused.errors[0]?.message).toMatch(/Unknown language "xx"/);
+  });
+
   it('refuses to commit a file with row errors', async () => {
     const bad = [HEADER, 'b1,en,bad-row,maybe,,,'].join('\n');
     const report = await (await upload(bad, '?dryRun=false')).json<Report>();

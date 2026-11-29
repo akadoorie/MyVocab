@@ -262,7 +262,7 @@ export class CsvImportService {
       ...(await this.sameAsTranslationErrors(plan, existingTerms)),
     );
     report.errors.sort((a, b) => a.row - b.row);
-    report.warnings = plan.warnings;
+    report.warnings = [...parsed.warnings, ...plan.warnings];
     report.totals = plan.totals;
     if (input.dryRun || report.errors.length > 0) return report;
 

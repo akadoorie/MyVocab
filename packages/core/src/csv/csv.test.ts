@@ -140,7 +140,15 @@ describe('parseImportCsv', () => {
   it('reports file errors: empty, unknown or duplicate columns, missing columns, too many rows', () => {
     expect(parse('').errors[0]?.message).toMatch(/empty/);
     expect(parse('meaning,lang,text,translation_he').errors[0]?.message).toMatch(/Unknown column/);
-    expect(parse('meaning,lang,text,literal_xx').errors[0]?.message).toMatch(/Unknown language/);
+    // A column of a language that isn't set up: refused with content, skipped (a warning) when empty,
+    // so a snapshot of a database with more languages restores into a fresh one.
+    expect(parse('meaning,lang,text,literal_xx\nm,en,a,something').errors[0]?.message).toMatch(
+      /Unknown language/,
+    );
+    const empty = parse('meaning,lang,text,literal_xx,explanation_xx\nm,en,a,,');
+    expect(empty.errors).toEqual([]);
+    expect(empty.warnings.map((w) => w.column)).toEqual(['literal_xx', 'explanation_xx']);
+    expect(empty.rows).toHaveLength(1);
     expect(parse('meaning,lang,text,text').errors[0]?.message).toMatch(/Duplicate column/);
     expect(parse('lang,text').errors[0]?.message).toMatch(/Missing required column "meaning"/);
     expect(

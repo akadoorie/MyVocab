@@ -45,7 +45,13 @@ export type ParsedRow = {
   otherSynonyms: string[];
 };
 
-export type ParseRowsResult = { rows: ParsedRow[]; errors: CsvIssue[]; dataRowCount: number };
+export type ParseRowsResult = {
+  rows: ParsedRow[];
+  errors: CsvIssue[];
+  /** File-level notes that don't stop the import (e.g. an empty column of an unknown language). */
+  warnings: CsvIssue[];
+  dataRowCount: number;
+};
 
 export type ParseRowsOptions = {
   /** Known languages (active or not, D-027). */
@@ -86,7 +92,7 @@ function parseFlag(cell: string): boolean | undefined | 'invalid' {
  * same term or meaning, and existing data) and its warnings happen in the import planner.
  */
 export function parseImportCsv(text: string, opts: ParseRowsOptions): ParseRowsResult {
-  const result: ParseRowsResult = { rows: [], errors: [], dataRowCount: 0 };
+  const result: ParseRowsResult = { rows: [], errors: [], warnings: [], dataRowCount: 0 };
   let table: string[][];
   try {
     table = parseCsv(text);
@@ -117,10 +123,16 @@ export function parseImportCsv(text: string, opts: ParseRowsOptions): ParseRowsR
     const pl = perLanguageColumnOf(col);
     if (pl) {
       if (!opts.languages[pl.lang]) {
-        result.errors.push({
+        // An export writes a column for every language of its database, content or not. An empty
+        // column of a language this database doesn't have is skipped, so a snapshot restores into a
+        // fresh database; one with content is refused.
+        const hasContent = body.some((cells) => (cells[i] ?? '').trim() !== '');
+        (hasContent ? result.errors : result.warnings).push({
           row: 1,
           column: col,
-          message: `Unknown language "${pl.lang}" in column "${col}"`,
+          message: hasContent
+            ? `Unknown language "${pl.lang}" in column "${col}"`
+            : `Column "${col}" skipped: language "${pl.lang}" isn't set up here, and the column is empty`,
         });
       } else {
         perLanguage.set(i, pl);
