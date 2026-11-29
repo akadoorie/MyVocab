@@ -1,4 +1,7 @@
 import { serializeTermsCsv, type ExportTerm } from '@myvocab/core';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 /**
  * Builds the export files (PRD §8.6) from a D1 binding (local or remote, via getPlatformProxy).
@@ -32,6 +35,164 @@ export async function listTables(d1: D1Database): Promise<string[]> {
     )
     .all<{ name: string }>();
   return results.map((r) => r.name);
+}
+
+/**
+ * Tables with personal data, left out by `--no-personal-data` (plan, exports): accounts, sessions,
+ * learners' known terms and saved cards, and the usage counters.
+ */
+export const PERSONAL_TABLES: readonly string[] = [
+  'user',
+  'session',
+  'account',
+  'verification',
+  'user_known_terms',
+  'user_saved_cards',
+  'usage_counters',
+];
+/** Audit entries about users and guests (limit hits, account deletion, role, ban and limit changes). */
+export const USER_AUDIT_ENTITY_TYPES: readonly string[] = ['usage', 'user'];
+const isUserAuditRow = (row: Record<string, unknown>) =>
+  USER_AUDIT_ENTITY_TYPES.includes(String(row.entity_type));
+
+/** Every row of a table as stored (no parsing); for the SQLite file and data.sql. */
+export async function readRawTable(
+  d1: D1Database,
+  table: string,
+): Promise<Record<string, unknown>[]> {
+  const rows: Record<string, unknown>[] = [];
+  for (let offset = 0; ; offset += PAGE) {
+    const { results } = await d1
+      .prepare(`SELECT * FROM ${ident(table)} ORDER BY rowid LIMIT ? OFFSET ?`)
+      .bind(PAGE, offset)
+      .all<Record<string, unknown>>()
+      .catch(async () =>
+        d1
+          .prepare(`SELECT * FROM ${ident(table)} ORDER BY 1, 2 LIMIT ? OFFSET ?`)
+          .bind(PAGE, offset)
+          .all<Record<string, unknown>>(),
+      );
+    rows.push(...results);
+    if (results.length < PAGE) break;
+  }
+  return rows;
+}
+
+/** The rows a no-personal-data export keeps: none of a personal table, no audit entry about users. */
+export function withoutPersonalData<T extends Record<string, unknown>>(
+  table: string,
+  rows: T[],
+): T[] {
+  if (PERSONAL_TABLES.includes(table)) return [];
+  if (table === 'audit_log') return rows.filter((r) => !isUserAuditRow(r));
+  return rows;
+}
+
+const sqlValue = (v: unknown): string =>
+  v === null || v === undefined
+    ? 'NULL'
+    : typeof v === 'number' || typeof v === 'bigint'
+      ? String(v)
+      : typeof v === 'boolean'
+        ? v
+          ? '1'
+          : '0'
+        : `'${String(v).replace(/'/g, "''")}'`;
+
+/** INSERT statements for a table's rows (a no-personal-data data.sql). */
+export function insertStatements(table: string, rows: Record<string, unknown>[]): string {
+  return rows
+    .map((row) => {
+      const cols = Object.keys(row);
+      return `INSERT INTO ${ident(table)} (${cols.map(ident).join(', ')}) VALUES (${cols
+        .map((c) => sqlValue(row[c]))
+        .join(', ')});`;
+    })
+    .join('\n');
+}
+
+/**
+ * A ready SQLite database file (plan, exports): the schema from schema.sql, then the rows, written
+ * with Node's built-in SQLite module (no extra dependency). It opens in any SQLite tool.
+ */
+export function buildSqliteFile(
+  file: string,
+  schemaSql: string,
+  tables: { name: string; rows: Record<string, unknown>[] }[],
+): void {
+  const db = new DatabaseSync(file);
+  try {
+    // eslint-disable-next-line no-restricted-syntax -- a local SQLite file built from our own schema, not D1
+    db.exec('PRAGMA foreign_keys = OFF;');
+    // D1's dump may start with a D1-only pragma.
+    // eslint-disable-next-line no-restricted-syntax -- a local SQLite file built from our own schema, not D1
+    db.exec(schemaSql.replace(/^PRAGMA defer_foreign_keys\s*=\s*\w+;?/gim, ''));
+    // eslint-disable-next-line no-restricted-syntax -- a local SQLite file built from our own schema, not D1
+    db.exec('BEGIN');
+    for (const { name, rows } of tables) {
+      for (const row of rows) {
+        const cols = Object.keys(row);
+        db.prepare(
+          `INSERT INTO ${ident(name)} (${cols.map(ident).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+        ).run(...cols.map((c) => row[c] as string | number | null));
+      }
+    }
+    // eslint-disable-next-line no-restricted-syntax -- a local SQLite file built from our own schema, not D1
+    db.exec('COMMIT');
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Refuses an export that would carry personal data where none may be (safeguard 5): no file and no
+ * row of a personal table, and no audit entry about users, in the JSON, data.sql or the SQLite file.
+ */
+export function assertNoPersonalData(dir: string): void {
+  const problems: string[] = [];
+  const json = path.join(dir, 'json');
+  if (existsSync(json)) {
+    for (const f of readdirSync(json)) {
+      const table = f.replace(/\.json$/, '');
+      if (PERSONAL_TABLES.includes(table)) problems.push(`json/${f}`);
+      if (table === 'audit_log') {
+        const rows = JSON.parse(readFileSync(path.join(json, f), 'utf8')) as Record<
+          string,
+          unknown
+        >[];
+        if (rows.some(isUserAuditRow)) problems.push('json/audit_log.json (entries about users)');
+      }
+    }
+  }
+  const data = path.join(dir, 'sqlite', 'data.sql');
+  if (existsSync(data)) {
+    const sql = readFileSync(data, 'utf8');
+    for (const table of PERSONAL_TABLES) {
+      if (new RegExp(`INSERT INTO\\s+"?${table}"?\\s`, 'i').test(sql)) {
+        problems.push(`sqlite/data.sql (${table})`);
+      }
+    }
+  }
+  const file = path.join(dir, 'sqlite', 'myvocab.sqlite');
+  if (existsSync(file)) {
+    const db = new DatabaseSync(file, { readOnly: true });
+    try {
+      for (const table of PERSONAL_TABLES) {
+        const exists = db
+          .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")
+          .get(table);
+        const row = exists
+          ? (db.prepare(`SELECT COUNT(*) AS n FROM ${ident(table)}`).get() as { n: number })
+          : { n: 0 };
+        if (Number(row.n) > 0) problems.push(`sqlite/myvocab.sqlite (${table})`);
+      }
+    } finally {
+      db.close();
+    }
+  }
+  if (problems.length > 0) {
+    throw new Error(`Refusing the export: personal data found in ${problems.join(', ')}`);
+  }
 }
 
 export async function countRows(d1: D1Database, table: string): Promise<number> {
@@ -166,6 +327,19 @@ export async function vocabularyCsv(d1: D1Database): Promise<{ csv: string; term
   };
 }
 
+/** CREATE statements of every table and index, from the database itself (tables first). */
+export async function schemaSql(d1: D1Database): Promise<string> {
+  const { results } = await d1
+    .prepare(
+      `SELECT sql FROM sqlite_master
+       WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'
+         AND name <> 'd1_migrations' AND tbl_name <> 'd1_migrations'
+       ORDER BY type = 'table' DESC, name`,
+    )
+    .all<{ sql: string }>();
+  return `${results.map((r) => `${r.sql};`).join('\n')}\n`;
+}
+
 export async function schemaVersion(d1: D1Database): Promise<string | null> {
   const row = await d1
     .prepare('SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1')
@@ -208,16 +382,28 @@ const TABLE_NOTES: Record<string, string> = {
 export async function exportReadme(
   d1: D1Database,
   tables: readonly string[],
-  meta: { exportedAt: string; source: string; schemaVersion: string | null },
+  meta: {
+    exportedAt: string;
+    source: string;
+    schemaVersion: string | null;
+    noPersonalData?: boolean;
+  },
 ): Promise<string> {
   const lines: string[] = [
     '# MyVocab database export',
     '',
     `Exported ${meta.exportedAt} from the **${meta.source}** database (schema ${meta.schemaVersion ?? 'unknown'}).`,
     '',
-    '> ⚠️ This export contains **personal data** (user emails, names, sessions). Keep it private. Never commit',
-    '> it to a public repository. Only the content-only CSV (`pnpm db:export --content-only`) belongs in the',
-    '> private content repository.',
+    ...(meta.noPersonalData
+      ? [
+          '> This export has **no personal data**: the tables of accounts, sessions, known terms, saved cards',
+          '> and usage counters are empty, and audit entries about users are left out.',
+        ]
+      : [
+          '> ⚠️ This export contains **personal data** (user emails, names, sessions). Keep it private. Never',
+          '> commit it to a public repository. Only a no-personal-data export (`pnpm db:export',
+          '> --no-personal-data`) or the content-only CSV belongs in the private content repository.',
+        ]),
     '',
     '## Files',
     '',
@@ -225,7 +411,8 @@ export async function exportReadme(
     '|---|---|',
     '| `manifest.json` | Export time, app version, schema version (last migration) and row counts per table |',
     '| `sqlite/schema.sql` | `CREATE TABLE` / `CREATE INDEX` statements (SQLite / D1 dialect) |',
-    '| `sqlite/data.sql` | `INSERT` statements for every row (from `wrangler d1 export`) |',
+    '| `sqlite/data.sql` | `INSERT` statements for every row |',
+    '| `sqlite/myvocab.sqlite` | A ready SQLite database with the schema and every row: open it in any SQLite tool |',
     '| `json/<table>.json` | One file per table: an array of row objects. JSON columns are real JSON; every epoch-ms timestamp `x_at` has an ISO-8601 copy `x_at_iso` |',
     '| `csv/vocabulary.csv` | The live vocabulary (no Trash) in the MyVocab import format (UTF-8 with BOM) |',
     '',

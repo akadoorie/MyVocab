@@ -1,10 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DatabaseSync } from 'node:sqlite';
 import { getPlatformProxy } from 'wrangler';
 import { runExport } from './export';
+import { assertNoPersonalData } from './lib/export-data';
 import { apiDir, DB_NAME, localPersistFor, repoRoot, writeConfigCopy } from './lib/wrangler-config';
 
 /**
@@ -153,7 +155,25 @@ describe('pnpm db:export', () => {
     expect(zipped.readUInt32LE(0)).toBe(0x04034b50);
     const end = zipped.length - 22;
     expect(zipped.readUInt32LE(end)).toBe(0x06054b50);
-    expect(zipped.readUInt16LE(end + 10)).toBe(8 + Object.keys(manifest.tables).length - 3);
+    // README, manifest, schema.sql, data.sql, myvocab.sqlite, the CSV, and one JSON per table.
+    expect(zipped.readUInt16LE(end + 10)).toBe(6 + Object.keys(manifest.tables).length);
+
+    // The ready SQLite file opens with every content table and its rows.
+    const sqlite = new DatabaseSync(path.join(dir, 'sqlite', 'myvocab.sqlite'), { readOnly: true });
+    try {
+      for (const table of [
+        'terms',
+        'meanings',
+        'term_meanings',
+        'meaning_explanations',
+        'term_topics',
+      ]) {
+        const n = (sqlite.prepare(`SELECT COUNT(*) AS n FROM "${table}"`).get() as { n: number }).n;
+        expect(Number(n), table).toBe(manifest.tables[table]);
+      }
+    } finally {
+      sqlite.close();
+    }
 
     // schema.sql recreates every table in a fresh database.
     const fresh = freshDb('fresh');
@@ -196,5 +216,84 @@ describe('pnpm db:export', () => {
         config: source,
       }),
     ).rejects.toThrow(/personal data/);
+  });
+
+  it('--no-personal-data leaves out every personal table and audit entry about users', async () => {
+    await withDb(source, async (d1) => {
+      const now = Date.now();
+      await d1.batch([
+        d1
+          .prepare(
+            `INSERT OR IGNORE INTO "user" (id, name, email, email_verified, created_at, updated_at)
+             VALUES ('u-export', 'Export Learner', 'learner@example.test', 1, ?, ?)`,
+          )
+          .bind(now, now),
+        d1
+          .prepare(
+            `INSERT OR IGNORE INTO user_known_terms (user_id, term_id, lang_target, known_in_round, known_at)
+             SELECT 'u-export', id, 'he', 1, ? FROM terms LIMIT 1`,
+          )
+          .bind(now),
+        d1
+          .prepare(
+            `INSERT INTO audit_log (actor_email, action, entity_type, entity_id, created_at)
+             VALUES (NULL, 'limit.exceeded', 'usage', 'user:u-export', ?),
+                    ('admin@example.test', 'term.update', 'term', 'x', ?)`,
+          )
+          .bind(now, now),
+      ]);
+    });
+    const dir = path.join(temp, 'no-personal');
+    await runExport({
+      local: true,
+      contentOnly: false,
+      noPersonalData: true,
+      out: dir,
+      config: source,
+    });
+    for (const table of [
+      'user',
+      'session',
+      'account',
+      'verification',
+      'user_known_terms',
+      'user_saved_cards',
+      'usage_counters',
+    ]) {
+      expect(existsSync(path.join(dir, 'json', `${table}.json`)), table).toBe(false);
+    }
+    const audit = JSON.parse(readFileSync(path.join(dir, 'json', 'audit_log.json'), 'utf8')) as {
+      entity_type: string;
+    }[];
+    expect(audit.some((a) => a.entity_type === 'usage' || a.entity_type === 'user')).toBe(false);
+    expect(audit.some((a) => a.entity_type === 'term')).toBe(true); // content history stays
+    expect(readFileSync(path.join(dir, 'sqlite', 'data.sql'), 'utf8')).not.toMatch(
+      /INSERT INTO "user"/,
+    );
+    const sqlite = new DatabaseSync(path.join(dir, 'sqlite', 'myvocab.sqlite'), { readOnly: true });
+    try {
+      expect((sqlite.prepare('SELECT COUNT(*) AS n FROM "user"').get() as { n: number }).n).toBe(0);
+      expect(
+        Number((sqlite.prepare('SELECT COUNT(*) AS n FROM terms').get() as { n: number }).n),
+      ).toBe(19);
+    } finally {
+      sqlite.close();
+    }
+    expect(readFileSync(path.join(dir, 'README.md'), 'utf8')).toContain('no personal data');
+    // A no-personal-data export may go into the content repository (the monthly snapshot).
+    expect(() => assertNoPersonalData(dir)).not.toThrow();
+  });
+
+  it('the check refuses any personal data that would slip into a no-personal-data export', () => {
+    const dir = path.join(temp, 'leak');
+    mkdirSync(path.join(dir, 'json'), { recursive: true });
+    writeFileSync(path.join(dir, 'json', 'user.json'), '[]');
+    expect(() => assertNoPersonalData(dir)).toThrow(/json\/user\.json/);
+    rmSync(path.join(dir, 'json', 'user.json'));
+    writeFileSync(
+      path.join(dir, 'json', 'audit_log.json'),
+      JSON.stringify([{ entity_type: 'user', action: 'user.self_delete' }]),
+    );
+    expect(() => assertNoPersonalData(dir)).toThrow(/audit_log/);
   });
 });
