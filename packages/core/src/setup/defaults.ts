@@ -8,11 +8,13 @@ import type { LangCode } from '../lang/languages';
 export type StartChoices = {
   sourceLang: LangCode;
   targetLang: LangCode;
-  /** null = All topics (every item). */
+  /** null = All topics (every term). */
   topicId: number | null;
   size: number;
   /** Admins only: play the sample set guests get (D-038). Guests always get it. */
   sample?: boolean;
+  /** Signed-in learners: practise their saved cards in this direction, known ones too (FR-L85). */
+  saved?: boolean;
 };
 
 export type StartSettings = {

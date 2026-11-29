@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { SessionUser } from '@myvocab/contracts';
+import { homeFor } from '../test/fixtures';
 import { mockFetch, renderRoutes, TEST_USER } from '../test/render';
 import { Landing } from './Landing';
 
@@ -51,7 +53,7 @@ describe('Landing: the Buttons guide under How it works (D-030)', () => {
     // The signed-in state loads first (until then the page shows the guest version).
     await waitFor(() =>
       expect(section).toHaveTextContent(
-        "I know: Don’t show it again. You can bring it back from 'My known words'.",
+        "I know: Don’t show it again. You can bring it back from 'My known terms'.",
       ),
     );
     expect(section).toHaveTextContent(
@@ -68,7 +70,7 @@ describe('Landing: the Buttons guide under How it works (D-030)', () => {
     renderRoutes(routes, ['/']);
     const section = await guide();
     expect(section).toHaveTextContent(
-      "I know: Don’t show it again. You can bring it back from 'My known words'. (Sign-in to enable)",
+      "I know: Don’t show it again. You can bring it back from 'My known terms'. (Sign-in to enable)",
     );
     expect(section).toHaveTextContent(
       'I know: Don’t show again in this practice; it shows up again in future practices.',
@@ -96,12 +98,14 @@ describe('Landing: guest sign-in banner (FR-L9, D-033)', () => {
 });
 
 describe('Landing: registered users (D-036)', () => {
-  const count = (registeredUsers: number) => ({
-    'GET /api/stats/registered-users': () => Response.json({ registeredUsers, showFrom: 100 }),
+  /** The count comes with the home data (one request, PRD §12.1). */
+  const count = (n: number, user: SessionUser | null) => ({
+    'GET /api/home': () =>
+      Response.json(homeFor(user, { registeredUsers: { count: n, showFrom: 100 } })),
   });
 
   it('shows "Registered users: N" under the slogan', async () => {
-    mockFetch(count(1234), null);
+    mockFetch(count(1234, null), null);
     renderRoutes(routes, ['/']);
     const line = await screen.findByTestId('registered-users');
     expect(line).toHaveTextContent('Registered users: 1,234');
@@ -109,14 +113,14 @@ describe('Landing: registered users (D-036)', () => {
   });
 
   it('below the threshold, hides it from guests and learners but shows it to admins (D-082)', async () => {
-    mockFetch(count(99), null);
+    mockFetch(count(99, null), null);
     renderRoutes(routes, ['/']);
     await screen.findByRole('heading', { level: 1 });
     await waitFor(() => expect(screen.queryByTestId('registered-users')).toBeNull());
     cleanup();
     vi.restoreAllMocks();
 
-    mockFetch(count(100), { ...TEST_USER });
+    mockFetch(count(100, { ...TEST_USER }), { ...TEST_USER });
     renderRoutes(routes, ['/']);
     expect(await screen.findByTestId('registered-users')).toHaveTextContent(
       'Registered users: 100',
@@ -124,15 +128,23 @@ describe('Landing: registered users (D-036)', () => {
     cleanup();
     vi.restoreAllMocks();
 
-    mockFetch(count(0), { ...TEST_USER, role: 'admin' });
+    const admin = { ...TEST_USER, role: 'admin' as const };
+    mockFetch(count(0, admin), admin);
     renderRoutes(routes, ['/']);
     expect(await screen.findByTestId('registered-users')).toHaveTextContent('Registered users: 0');
   });
+});
 
-  it('shows nothing when the count fails to load', async () => {
+describe('Landing: the idle note (D-137)', () => {
+  it('says that an idle practice ends and what was marked is kept', async () => {
     mockFetch({}, null);
     renderRoutes(routes, ['/']);
-    await screen.findByRole('heading', { level: 1 });
-    await waitFor(() => expect(screen.queryByTestId('registered-users')).toBeNull());
+    expect(
+      (
+        await screen.findAllByText(
+          'If a practice is left idle for a few minutes, it ends and you’re taken back to Home; what you marked is kept.',
+        )
+      ).length,
+    ).toBeGreaterThan(0);
   });
 });

@@ -96,7 +96,8 @@ describe('header (FR-L70)', () => {
     expect(screen.queryByRole('button', { name: 'Sign-in with Google' })).toBeNull();
     fireEvent.click(button);
     expect(button).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getAllByRole('link', { name: 'My known words' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: 'My known terms' }).length).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: 'My saved cards' })).toHaveAttribute('href', '/saved');
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(button).toHaveAttribute('aria-expanded', 'false');

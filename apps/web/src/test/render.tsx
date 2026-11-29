@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router';
 import { vi } from 'vitest';
 import { ToastProvider } from '../components/Toast';
-import { META } from './fixtures';
+import { homeFor } from './fixtures';
 
 export const TEST_USER: SessionUser = {
   id: 'u1',
@@ -20,7 +20,7 @@ type Handler = (init: RequestInit | undefined, url: string) => Response | Promis
 
 /**
  * Mocks `fetch` for /api: `routes` maps "METHOD /path" (path without the query string) to a
- * handler. /api/me and /api/meta have defaults.
+ * handler. /api/home (the settings and the session) has a default for `user`.
  */
 export function mockFetch(
   routes: Record<string, Handler>,
@@ -31,9 +31,8 @@ export function mockFetch(
     const key = `${init?.method ?? 'GET'} ${url.split('?')[0]}`;
     const handler = routes[key];
     if (handler) return handler(init, url);
-    if (key === 'GET /api/me')
-      return Response.json({ user: typeof user === 'function' ? user() : user });
-    if (key === 'GET /api/meta') return Response.json(META);
+    if (key === 'GET /api/home')
+      return Response.json(homeFor(typeof user === 'function' ? user() : user));
     return Response.json({ error: { code: 'NOT_FOUND', message: key } }, { status: 404 });
   });
 }

@@ -11,7 +11,7 @@ const FORM_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 export function actionForKey(
   key: string,
   { code = '' }: { code?: string } = {},
-): PracticeActionType | 'ENTER' | null {
+): PracticeActionType | 'ENTER' | 'SAVE' | null {
   const latin =
     key.length === 1 && key.charCodeAt(0) > 127 && /^Key[A-Z]$/.test(code) ? code.slice(3) : key;
   switch (latin.toLowerCase()) {
@@ -34,6 +34,9 @@ export function actionForKey(
       return 'ENTER';
     case 'escape':
       return 'STOP';
+    // The bookmark (FR-L80).
+    case 's':
+      return 'SAVE';
     default:
       return null;
   }
@@ -43,7 +46,9 @@ export function actionForKey(
  * Desktop keyboard shortcuts. Letter keys are ignored in form fields; Space and Enter are left to
  * a focused button or link so they keep their native meaning there.
  */
-export function usePracticeShortcuts(handle: (action: PracticeActionType | 'ENTER') => void) {
+export function usePracticeShortcuts(
+  handle: (action: PracticeActionType | 'ENTER' | 'SAVE') => void,
+) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;

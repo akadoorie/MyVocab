@@ -1,43 +1,55 @@
-import type { MetaResponse } from '@myvocab/contracts';
-import type { CardView } from '@myvocab/core';
+import type { HomeResponse, SessionUser } from '@myvocab/contracts';
+import type { CardView } from '../features/practice/card-view';
 
 // Synthetic test data only.
-export function makeCard(id: number, over: Partial<CardView> = {}): CardView {
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+/** A synthetic term id for card number `n`. */
+export const termIdOf = id;
+
+export function makeCard(n: number, over: Partial<CardView> = {}): CardView {
   return {
-    itemId: id,
-    direction: { source: 'en', target: 'he' },
+    termId: id(n),
     multipleMeanings: false,
-    front: { text: `sample-${id}`, lang: 'en', dir: 'ltr' },
-    answer: {
+    front: { text: `sample-${n}` },
+    back: {
       kind: 'translation',
-      main: 'meaning',
-      lines: [`מילה-${id}`],
-      numbered: false,
-      meaning: [],
+      meanings: [{ translations: [`מילה-${n}`], explanation: null }],
       literal: [],
-      literalSameAsParallel: false,
-      lang: 'he',
-      dir: 'rtl',
+      literalSameAsTranslation: false,
     },
-    hints: [`Hint for sample ${id}.`],
-    synonyms: [],
-    extrasLang: { lang: 'en', dir: 'ltr' },
+    extras: [{ hints: [`Hint for sample ${n}.`], synonyms: [] }],
+    direction: { langSource: 'en', langTarget: 'he', sourceDir: 'ltr', targetDir: 'rtl' },
     ...over,
   };
 }
 
-export const META: MetaResponse = {
+export const META: HomeResponse = {
   languages: [
     { code: 'en', name: 'English', nativeName: 'English', dir: 'ltr' },
     { code: 'he', name: 'Hebrew', nativeName: 'עברית', dir: 'rtl' },
   ],
   topics: [{ id: 1, slug: 'home', name: 'Home', nameHe: 'בית' }],
-  defaults: { sourceLang: 'en', targetLang: 'he', topicId: null, size: 10 },
+  defaults: { langSource: 'en', langTarget: 'he', topicId: null, size: 10 },
   sizeOptions: [10, 20, 30, 40, 50],
   guest: { enabled: true, practiceSize: 5 },
-  undoWindowSeconds: 4,
   continueSeconds: 10,
   nextSeconds: 10,
   maintenance: { enabled: false, message: '' },
   turnstileSiteKey: 'test-site-key',
+  saved: { enabled: true },
+  user: null,
+  registeredUsers: { count: 0, showFrom: 100 },
+  direction: { langSource: 'en', langTarget: 'he' },
+  counts: { all: 50, sample: 20, saved: null, topics: { '1': 12 } },
 };
+
+/** The home data as a given user sees it. */
+export function homeFor(user: SessionUser | null, over: Partial<HomeResponse> = {}): HomeResponse {
+  return {
+    ...META,
+    user,
+    counts: { ...META.counts, saved: user ? 0 : null },
+    ...over,
+  };
+}

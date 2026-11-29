@@ -1,23 +1,24 @@
 import type {
-  KnownFilter,
-  KnownItem,
-  KnownKey,
-  KnownSort,
+  KnownTerm,
   RestoreKnownRequest,
+  TermDirection,
+  TermListFilter,
+  TermListSort,
 } from '@myvocab/contracts';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { Button3D } from '../../components/Button3D';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { SignInPrompt } from '../../components/SignInPrompt';
 import { useToast } from '../../components/Toast';
 import { api } from '../../lib/api';
-import { useSession } from '../../lib/session';
+import { HOME_QUERY_KEY, useHome, useSession } from '../../lib/session';
 import { dateLocale, languageName, strings, topicName } from '../../strings';
 import { useDebounced } from '../setup/useDebounced';
-import { useKnownQueue } from './KnownQueueProvider';
+import { backText } from '../practice/card-view';
+import { useProgress } from '../practice/ProgressProvider';
 
-/** "My known words" (PRD §6.5, `/known`). */
+/** "My known terms" (PRD §6.5, `/known`). */
 export function KnownPage() {
   const session = useSession();
   return (
@@ -33,19 +34,22 @@ export function KnownPage() {
   );
 }
 
-/** A row is an item known in one direction (D-028). */
-const rowKey = (item: { itemId: number; knownTarget: string }) =>
-  `${item.itemId}:${item.knownTarget}`;
-const keyOf = (item: KnownItem): KnownKey => ({ itemId: item.itemId, target: item.knownTarget });
+/** A row is a term known in one direction (D-028). */
+const rowKey = (item: { termId: string; langTarget: string }) =>
+  `${item.termId}:${item.langTarget}`;
+const keyOf = (item: KnownTerm): TermDirection => ({
+  termId: item.termId,
+  langTarget: item.langTarget,
+});
 
 const selectClass =
   'min-h-11 w-full rounded-[10px] border border-border bg-surface-2 px-3 text-base focus-visible:ring-2 focus-visible:ring-accent outline-none';
 
 function KnownList() {
   const queryClient = useQueryClient();
-  const queue = useKnownQueue();
+  const progress = useProgress();
   const toast = useToast();
-  const meta = useQuery({ queryKey: ['meta'], queryFn: api.meta, staleTime: 60_000 });
+  const meta = useHome();
   const ids = {
     search: useId(),
     direction: useId(),
@@ -57,25 +61,25 @@ function KnownList() {
   /** "from:to", e.g. "en:he" (D-028); empty = every direction. */
   const [direction, setDirection] = useState('');
   const [topicId, setTopicId] = useState('');
-  const [sort, setSort] = useState<KnownSort>('newest');
+  const [sort, setSort] = useState<TermListSort>('newest');
   const q = useDebounced(search.trim(), 300);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
 
-  const filter: KnownFilter = useMemo(() => {
-    const [lang, target] = direction ? direction.split(':') : [];
+  const filter: TermListFilter = useMemo(() => {
+    const [lang, langTarget] = direction ? direction.split(':') : [];
     return {
       ...(q ? { q } : {}),
-      ...(lang && target ? { lang, target } : {}),
+      ...(lang && langTarget ? { lang, langTarget } : {}),
       ...(topicId ? { topicId: Number(topicId) } : {}),
     };
   }, [q, direction, topicId]);
   const hasFilters = Object.keys(filter).length > 0;
 
-  // Marks still in the queue would be missing from the list: send them first.
+  // Marks of a practice not sent yet would be missing from the list: send them first.
   useEffect(() => {
-    void queue?.flush({ all: true });
-  }, [queue]);
+    void progress?.send();
+  }, [progress]);
 
   const list = useInfiniteQuery({
     queryKey: ['known', filter, sort],
@@ -84,7 +88,7 @@ function KnownList() {
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
   });
-  const items = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const items = list.data?.pages.flatMap((p) => p.terms) ?? [];
   const total = list.data?.pages[0]?.total ?? 0;
   const selectedVisible = items.filter((i) => selected.has(rowKey(i))).map(keyOf);
 
@@ -95,7 +99,8 @@ function KnownList() {
       setSelected(new Set());
       setConfirming(false);
       void queryClient.invalidateQueries({ queryKey: ['known'] });
-      void queryClient.invalidateQueries({ queryKey: ['available'] });
+      void queryClient.invalidateQueries({ queryKey: ['counts'] });
+      void queryClient.invalidateQueries({ queryKey: HOME_QUERY_KEY });
     },
     onError: () => toast.show({ message: strings.known.returnFailed }),
   });
@@ -180,7 +185,7 @@ function KnownList() {
           id={ids.sort}
           label={strings.known.sort}
           value={sort}
-          onChange={(v) => setSort(v as KnownSort)}
+          onChange={(v) => setSort(v as TermListSort)}
         >
           <option value="newest">{strings.known.sortNewest}</option>
           <option value="oldest">{strings.known.sortOldest}</option>
@@ -313,12 +318,6 @@ function FilterSelect({
   );
 }
 
-function answerText(item: KnownItem): string {
-  const { lines, numbered } = item.answer;
-  if (lines.length === 0) return strings.known.noAnswer;
-  return numbered ? lines.map((l, i) => `${i + 1}. ${l}`).join('; ') : lines.join(', ');
-}
-
 function KnownRow({
   item,
   languageName,
@@ -327,7 +326,7 @@ function KnownRow({
   onReturn,
   busy,
 }: {
-  item: KnownItem;
+  item: KnownTerm;
   languageName: (code: string) => string;
   selected: boolean;
   onToggle: () => void;
@@ -345,7 +344,7 @@ function KnownRow({
         onChange={onToggle}
         aria-label={strings.known.selectRow(
           item.text,
-          `${item.lang.toUpperCase()} → ${item.knownTarget.toUpperCase()}`,
+          `${item.lang.toUpperCase()} → ${item.langTarget.toUpperCase()}`,
         )}
         className="mt-1.5 h-5 w-5 shrink-0 accent-[var(--accent)]"
       />
@@ -354,7 +353,7 @@ function KnownRow({
           <bdi dir={item.dir} lang={item.lang} className="text-lg font-semibold break-words">
             {item.text}
           </bdi>
-          {item.multipleMeanings && (
+          {item.card?.multipleMeanings && (
             <span className="text-sm text-accent" title={strings.known.multipleMeanings}>
               <span aria-hidden="true">◆</span>
               <span className="sr-only">{strings.known.multipleMeanings}</span>
@@ -364,10 +363,10 @@ function KnownRow({
         </div>
         <p className="mt-1 text-sm">
           <span className="text-muted">
-            {item.lang.toUpperCase()} → {item.knownTarget.toUpperCase()}:{' '}
+            {item.lang.toUpperCase()} → {item.langTarget.toUpperCase()}:{' '}
           </span>
-          <bdi dir={item.answer.dir} lang={item.answer.lang}>
-            {answerText(item)}
+          <bdi dir={item.targetDir} lang={item.langTarget}>
+            {item.card ? backText(item.card) : strings.known.noAnswer}
           </bdi>
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">

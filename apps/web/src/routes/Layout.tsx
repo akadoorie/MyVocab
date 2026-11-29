@@ -1,12 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { AppVersion } from '../components/AppVersion';
 import { LanguageSwitch } from '../components/LanguageSwitch';
 import { SameWidth } from '../components/SameWidth';
 import { HomeIcon, LogoMark } from '../components/Icons';
 import { UserMenu } from '../components/UserMenu';
-import { api } from '../lib/api';
-import { startGoogleSignIn, useSession } from '../lib/session';
+import { startGoogleSignIn, useHome, useSession } from '../lib/session';
 import { strings } from '../strings';
 import { en } from '../strings.en';
 import { he } from '../strings.he';
@@ -15,7 +13,7 @@ import { he } from '../strings.he';
 export function Layout() {
   const session = useSession();
   const onHome = useLocation().pathname === '/';
-  const meta = useQuery({ queryKey: ['meta'], queryFn: api.meta, staleTime: 60_000 });
+  const meta = useHome();
   const maintenance = meta.data?.maintenance;
 
   return (
@@ -82,7 +80,7 @@ export function Layout() {
                   `hidden min-h-11 items-center rounded-[10px] px-3 hover:text-text sm:flex ${isActive ? 'text-text' : 'text-muted'}`
                 }
               >
-                {strings.nav.knownWords}
+                {strings.nav.knownTerms}
               </NavLink>
               <UserMenu user={session.user} alignRight={onHome} />
             </>

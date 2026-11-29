@@ -1,18 +1,40 @@
-import type { SessionUser } from '@myvocab/contracts';
-import { useQuery } from '@tanstack/react-query';
+import type { HomeResponse, SessionUser } from '@myvocab/contracts';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { api } from './api';
 
 export type { SessionUser };
 
 export type SessionState = { user: SessionUser | null; isGuest: boolean; loading: boolean };
 
-export const ME_QUERY_KEY = ['me'] as const;
+/**
+ * One request for the home page and the session (PRD §12.1): `GET /api/home` carries the signed-in
+ * user with the settings, languages, topics and counts, so every page shares it.
+ */
+export const HOME_QUERY_KEY = ['home'] as const;
+/** Kept for the places that refresh the session (sign-in, sign-out, account deletion). */
+export const ME_QUERY_KEY = HOME_QUERY_KEY;
+export const homeQuery = {
+  queryKey: HOME_QUERY_KEY,
+  queryFn: () => api.home(),
+  staleTime: 60_000,
+} as const;
 
-/** The signed-in user from `GET /api/me` (PRD §12.2). A failed lookup counts as a guest. */
+/** The home data (settings, languages, topics, the default direction's counts, the user). */
+export function useHome(options: { refetchOnMount?: boolean | 'always' } = {}) {
+  return useQuery({ ...homeQuery, ...options });
+}
+
+/** The signed-in user from the home data. A failed lookup counts as a guest. */
 export function useSession(): SessionState {
-  const me = useQuery({ queryKey: ME_QUERY_KEY, queryFn: api.me, staleTime: 5 * 60_000 });
-  const user = me.data?.user ?? null;
-  return { user, isGuest: user === null, loading: me.isPending };
+  const home = useQuery({ ...homeQuery, select: (h: HomeResponse) => h.user });
+  const user = home.data ?? null;
+  return { user, isGuest: user === null, loading: home.isPending };
+}
+
+/** After signing out or deleting the account: show the guest view at once, then refresh. */
+export function markSignedOut(queryClient: QueryClient): void {
+  queryClient.setQueryData<HomeResponse>(HOME_QUERY_KEY, (h) => (h ? { ...h, user: null } : h));
+  void queryClient.invalidateQueries({ queryKey: HOME_QUERY_KEY });
 }
 
 /** Where to come back after signing in: the current page, except the practice screen. */

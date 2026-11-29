@@ -1,42 +1,60 @@
-import type { KnownItem } from '@myvocab/contracts';
+import type { KnownTerm } from '@myvocab/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockFetch, renderRoutes } from '../../test/render';
 import { KnownPage } from './KnownPage';
 
 // Synthetic data only.
-const ITEMS: KnownItem[] = [
+const ONE = '00000000-0000-4000-8000-000000000011';
+const TWO = '00000000-0000-4000-8000-000000000012';
+const ITEMS: KnownTerm[] = [
   {
-    itemId: 11,
+    termId: ONE,
     text: 'sample-one',
     lang: 'en',
     dir: 'ltr',
-    multipleMeanings: true,
-    knownTarget: 'he',
-    answer: {
-      kind: 'translation',
-      lines: ['מילה-1', 'מילה-2'],
-      numbered: false,
-      lang: 'he',
-      dir: 'rtl',
+    langTarget: 'he',
+    targetDir: 'rtl',
+    card: {
+      termId: ONE,
+      multipleMeanings: true,
+      front: { text: 'sample-one' },
+      back: {
+        kind: 'translation',
+        meanings: [{ translations: ['מילה-1', 'מילה-2'], explanation: null }],
+        literal: [],
+        literalSameAsTranslation: false,
+      },
+      extras: [{ hints: [], synonyms: [] }],
     },
     topics: [{ id: 1, name: 'Home', nameHe: 'בית' }],
     knownAt: Date.UTC(2026, 10, 1),
     knownInRound: 1,
   },
   {
-    itemId: 12,
+    termId: TWO,
     text: 'sample-two',
     lang: 'en',
     dir: 'ltr',
-    multipleMeanings: false,
-    knownTarget: 'en',
-    answer: {
-      kind: 'explanation',
-      lines: ['First meaning', 'Second meaning'],
-      numbered: true,
-      lang: 'en',
-      dir: 'ltr',
+    langTarget: 'en',
+    targetDir: 'ltr',
+    card: {
+      termId: TWO,
+      multipleMeanings: true,
+      front: { text: 'sample-two' },
+      back: {
+        kind: 'explanation',
+        meanings: [
+          { translations: [], explanation: 'First meaning' },
+          { translations: [], explanation: 'Second meaning' },
+        ],
+        literal: [],
+        literalSameAsTranslation: false,
+      },
+      extras: [
+        { hints: [], synonyms: [] },
+        { hints: [], synonyms: [] },
+      ],
     },
     topics: [],
     knownAt: Date.UTC(2026, 10, 2),
@@ -45,10 +63,10 @@ const ITEMS: KnownItem[] = [
 ];
 
 const page = (
-  items = ITEMS,
-  total: number | null = items.length,
+  terms = ITEMS,
+  total: number | null = terms.length,
   nextCursor: string | null = null,
-) => Response.json({ items, total, nextCursor });
+) => Response.json({ terms, total, nextCursor });
 
 function setup(routes: Parameters<typeof mockFetch>[0], user?: Parameters<typeof mockFetch>[1]) {
   const fetchSpy = mockFetch(routes, user);
@@ -64,9 +82,9 @@ describe('KnownPage', () => {
     expect(await screen.findByRole('heading', { name: 'Sign-in to continue' })).toBeVisible();
   });
 
-  it('lists known items with direction, answer, topics and the round badge', async () => {
+  it('lists known terms with direction, the card back, topics and the round badge', async () => {
     setup({ 'GET /api/me/known': () => page() });
-    const list = await screen.findByRole('list', { name: 'My known words' });
+    const list = await screen.findByRole('list', { name: 'My known terms' });
     const rows = within(list).getAllByRole('listitem');
     expect(rows).toHaveLength(2);
     expect(within(rows[0]!).getByText('sample-one')).toHaveAttribute('dir', 'ltr');
@@ -77,7 +95,7 @@ describe('KnownPage', () => {
     expect(within(rows[0]!).getByText('Already knew')).toBeVisible();
     expect(within(rows[1]!).getByText('1. First meaning; 2. Second meaning')).toBeVisible();
     expect(within(rows[1]!).getByText('Learned here')).toBeVisible();
-    expect(screen.getByText('2 known words')).toBeVisible();
+    expect(screen.getByText('2 known terms')).toBeVisible();
   });
 
   it('returns one row to the practices', async () => {
@@ -87,9 +105,9 @@ describe('KnownPage', () => {
     fireEvent.click(within(rows[0]!).getByRole('button', { name: 'Return to practice' }));
     await waitFor(() => expect(restore).toHaveBeenCalled());
     expect(JSON.parse(String(restore.mock.calls[0]![0]!.body))).toEqual({
-      marks: [{ itemId: 11, target: 'he' }],
+      marks: [{ termId: ONE, langTarget: 'he' }],
     });
-    expect(await screen.findByText('1 word is back in practice')).toBeVisible();
+    expect(await screen.findByText('1 term is back in practice')).toBeVisible();
   });
 
   it('returns selected rows', async () => {
@@ -101,25 +119,15 @@ describe('KnownPage', () => {
     await waitFor(() => expect(restore).toHaveBeenCalled());
     expect(JSON.parse(String(restore.mock.calls[0]![0]!.body))).toEqual({
       marks: [
-        { itemId: 11, target: 'he' },
-        { itemId: 12, target: 'en' },
+        { termId: ONE, langTarget: 'he' },
+        { termId: TWO, langTarget: 'en' },
       ],
     });
   });
 
-  it('lists an item known in two directions as two rows, returned separately (D-028)', async () => {
+  it('lists a term known in two directions as two rows, returned separately (D-028)', async () => {
     const restore = vi.fn((_init: RequestInit | undefined) => Response.json({ restored: 1 }));
-    const twoWays: KnownItem = {
-      ...ITEMS[0]!,
-      knownTarget: 'en',
-      answer: {
-        kind: 'explanation',
-        lines: ['An explanation'],
-        numbered: false,
-        lang: 'en',
-        dir: 'ltr',
-      },
-    };
+    const twoWays: KnownTerm = { ...ITEMS[0]!, langTarget: 'en', targetDir: 'ltr' };
     setup({
       'GET /api/me/known': () => page([ITEMS[0]!, twoWays]),
       'POST /api/me/known/restore': restore,
@@ -131,14 +139,14 @@ describe('KnownPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Return 1 selected' }));
     await waitFor(() => expect(restore).toHaveBeenCalled());
     expect(JSON.parse(String(restore.mock.calls[0]![0]!.body))).toEqual({
-      marks: [{ itemId: 11, target: 'en' }],
+      marks: [{ termId: ONE, langTarget: 'en' }],
     });
   });
 
   it('filters by direction, including the explanation direction (D-028)', async () => {
     const fetchSpy = setup({ 'GET /api/me/known': () => page() });
     const select = await screen.findByLabelText('Direction');
-    // The directions come from the languages in /api/meta, which loads separately.
+    // The directions come from the languages in the home data.
     await within(select).findByRole('option', { name: 'English → Hebrew' });
     const options = within(select)
       .getAllByRole('option')
@@ -153,7 +161,9 @@ describe('KnownPage', () => {
     fireEvent.change(select, { target: { value: 'en:he' } });
     await waitFor(() =>
       expect(
-        fetchSpy.mock.calls.some(([u]) => /lang=en/.test(String(u)) && /target=he/.test(String(u))),
+        fetchSpy.mock.calls.some(
+          ([u]) => /lang=en/.test(String(u)) && /langTarget=he/.test(String(u)),
+        ),
       ).toBe(true),
     );
   });
@@ -170,7 +180,7 @@ describe('KnownPage', () => {
     expect(fetchSpy.mock.calls.some(([u]) => String(u).includes('topicId=1'))).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Return all 1' }));
-    const dialog = screen.getByRole('dialog', { name: 'Return 1 word to practice?' });
+    const dialog = screen.getByRole('dialog', { name: 'Return 1 term to practice?' });
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -193,8 +203,8 @@ describe('KnownPage', () => {
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });
 
-  it('explains how items get here when the list is empty', async () => {
+  it('explains how terms get here when the list is empty', async () => {
     setup({ 'GET /api/me/known': () => page([], 0) });
-    expect(await screen.findByText('No known words yet')).toBeVisible();
+    expect(await screen.findByText('No known terms yet')).toBeVisible();
   });
 });

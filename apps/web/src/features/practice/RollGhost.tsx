@@ -1,4 +1,5 @@
-import type { CardSide, CardView } from '@myvocab/core';
+import type { CardSide } from '@myvocab/core';
+import type { CardView } from './card-view';
 import { useEffect, type CSSProperties } from 'react';
 import { FlipCard } from './FlipCard';
 

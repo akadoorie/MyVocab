@@ -1,17 +1,19 @@
-import { cardViewSchema } from '@myvocab/contracts';
-import type { CardView, PracticeState, StartChoices } from '@myvocab/core';
+import { cardDirectionSchema, practiceCardSchema } from '@myvocab/contracts';
+import type { PracticeState, StartChoices } from '@myvocab/core';
 import { z } from 'zod';
 import { readJson, removeKey, writeJson } from '../../lib/storage';
+import type { CardView } from './card-view';
 
 /**
- * The current practice lives in sessionStorage so a refresh resumes it (PRD FR-L33). It holds item
- * ids, state and the card content of this practice only; it is removed on Stop and when the practice ends.
+ * The current practice lives in sessionStorage so a refresh resumes it (PRD FR-L33). It holds the
+ * term ids, state, ready cards and practice token of this practice only; it is removed when the
+ * practice ends. (v2: terms and meanings, D-133; a v1 practice from before is dropped.)
  */
-const KEY = 'myvocab.practice.v1';
+const KEY = 'myvocab.practice.v2';
 
-const ids = z.array(z.number().int());
+const ids = z.array(z.string());
 const mark = z.object({
-  id: z.number().int(),
+  id: z.string(),
   round: z.number().int().min(1),
   /** Know · ask again (FR-L27a); without it a refresh would turn it into a plain Know. */
   again: z.literal(true).optional(),
@@ -24,18 +26,22 @@ const practiceStateSchema = z.object({
   index: z.number().int().min(0),
   side: z.enum(['front', 'back']),
   hintsShown: z.boolean(),
-  hintsOpen: z.array(z.number().int()).optional(),
+  hintsOpen: ids.optional(),
   nextRound: ids,
   known: z.array(mark),
-  // `lastKnow` (the old Undo) is gone; Zod drops it from practices saved before, so they resume.
   totalCards: z.number().int().min(1),
   rng: z.number().int(),
 }) satisfies z.ZodType<PracticeState>;
 
 const storedPracticeSchema = z.object({
-  cards: z.array(cardViewSchema).min(1),
+  cards: z.array(practiceCardSchema.extend({ direction: cardDirectionSchema })).min(1),
   state: practiceStateSchema,
-  undoWindowSeconds: z.number().int().min(1).max(15),
+  /** Signed-in learners: the signed list of served cards, sent with the progress (§14.3). */
+  practiceToken: z.string().nullable(),
+  /** Saving cards was switched on when the practice started (FR-L81). */
+  savingEnabled: z.boolean(),
+  /** Bookmarks changed in this practice, by term id (the card's `saved` is the state at start). */
+  saves: z.record(z.string(), z.boolean()),
   /** Countdown on the break between rounds, from the settings at start (D-068). */
   continueSeconds: z.number().int().min(0).max(30).optional(),
   /** Next's countdown after "I don't know", from the settings at start (D-069). */
@@ -46,61 +52,36 @@ const storedPracticeSchema = z.object({
     topicId: z.number().int().nullable(),
     size: z.number().int(),
     sample: z.boolean().optional(),
+    saved: z.boolean().optional(),
   }),
   isGuest: z.boolean(),
   /** The summary's celebration was shown (FR-L32a); after Back it isn't repeated. */
   celebrated: z.boolean().optional(),
   /** Flip was pressed in this practice: it stops pulsing (D-066). */
   flipped: z.boolean().optional(),
+  /** When the last tap, click, key or swipe happened (the idle flow, D-137). */
+  lastActivity: z.number().optional(),
 });
 
 export type StoredPractice = {
   cards: CardView[];
   state: PracticeState;
-  undoWindowSeconds: number;
+  practiceToken: string | null;
+  savingEnabled: boolean;
+  saves: Record<string, boolean>;
   continueSeconds?: number;
   nextSeconds?: number;
   selection: StartChoices;
   isGuest: boolean;
   celebrated?: boolean;
   flipped?: boolean;
+  lastActivity?: number;
 };
 
-/**
- * Cards saved by an older version lack newer answer fields: fill them in place, so a practice
- * running during a deploy resumes instead of being dropped. Before D-024 there was no
- * `main` / `meaning` (the lines were the translation, now the parallel, or the explanation);
- * before D-026 there was no `literalSameAsParallel`.
- */
-function upgradeCards(v: unknown): void {
-  const cards = (v as { cards?: unknown } | null)?.cards;
-  if (!Array.isArray(cards)) return;
-  for (const card of cards) {
-    const answer = (card as { answer?: Record<string, unknown> } | null)?.answer;
-    if (!answer || typeof answer !== 'object') continue;
-    if (!('main' in answer)) {
-      answer.main = answer.kind === 'explanation' ? 'explanation' : 'parallel';
-      answer.meaning = [];
-    }
-    if (!('literalSameAsParallel' in answer)) answer.literalSameAsParallel = false;
-  }
-}
-
-/** A practice saved before D-039 keeps its topic under the old name `categoryId`. */
-function upgradeSelection(v: unknown): void {
-  const selection = (v as { selection?: Record<string, unknown> } | null)?.selection;
-  if (selection && typeof selection === 'object' && !('topicId' in selection)) {
-    selection.topicId = selection.categoryId ?? null;
-    delete selection.categoryId;
-  }
-}
-
 const isStoredPractice = (v: unknown): v is StoredPractice => {
-  upgradeCards(v);
-  upgradeSelection(v);
   const parsed = storedPracticeSchema.safeParse(v);
   if (!parsed.success) return false;
-  const cardIds = new Set(parsed.data.cards.map((c) => c.itemId));
+  const cardIds = new Set(parsed.data.cards.map((c) => c.termId));
   return parsed.data.state.order.every((id) => cardIds.has(id));
 };
 

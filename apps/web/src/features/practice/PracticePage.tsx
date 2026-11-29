@@ -13,15 +13,17 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
-import { api } from '../../lib/api';
-import { startGoogleSignIn, useSession } from '../../lib/session';
+import { homeQuery, startGoogleSignIn, useSession } from '../../lib/session';
 import { strings } from '../../strings';
-import { useKnownQueue } from '../known/KnownQueueProvider';
 import { useStartPractice, type PracticeStartNotice } from '../setup/useStartPractice';
 import { AppVersion } from '../../components/AppVersion';
 import { HomeIcon, LogoMark } from '../../components/Icons';
 import { ButtonBar } from './ButtonBar';
+import type { BookmarkState } from './card-view';
 import { FlipCard } from './FlipCard';
+import { GlassKnock } from './GlassKnock';
+import { useIdle } from './useIdle';
+import { useProgress } from './ProgressProvider';
 import { clearPractice, loadPractice, savePractice, type StoredPractice } from './practice-storage';
 import { RoundBreak, DEFAULT_CONTINUE_SECONDS, ShortcutsMenu, Summary } from './PracticeScreens';
 import { FireworkGhost } from './FireworkGhost';
@@ -56,6 +58,8 @@ const SWIPE_HINT_SETTLE_MS = 900;
 
 /** How long "Sign-in required" covers the locked green button (D-043). */
 const LOCKED_TIP_MS = 1500;
+/** How long the bookmark's message stays (FR-L80). */
+const BOOKMARK_TIP_MS = 2000;
 /** The nudge (D-066): full on the first cards of each round, then only when the user waits. */
 const NUDGE_CARDS = 3;
 const NUDGE_DELAY_MS = 300;
@@ -98,17 +102,18 @@ function useNudge(step: string, full: boolean, enabled: boolean): NudgeKind | nu
 }
 
 export type KnownSink = {
-  /** A Know was made (signed-in learners queue it, PRD §6.4). */
-  onKnow(mark: KnownMark, target: string): void;
+  /** A Know was made (signed-in learners keep it for the practice's request, D-137). */
+  onKnow(mark: KnownMark, langTarget: string): void;
   /** A Know was changed to Don't know on a card reached with Back (FR-L29a); in that direction. */
-  onUnknow(itemId: number, target: string): void;
+  onUnknow(termId: string, langTarget: string): void;
 };
 
 const noopSink: KnownSink = { onKnow: () => undefined, onUnknow: () => undefined };
 
 /**
- * The practice screen. Signed-in learners' Know marks go to the Know queue (PRD §6.4); guests' marks
- * go nowhere (FR-L55). `knownSink` overrides the queue (tests).
+ * The practice screen. Signed-in learners' Know marks and saves stay in the progress store and go in
+ * one request at the end (D-137); guests' marks go nowhere (FR-L55). `knownSink` overrides the store
+ * (tests).
  *
  * Keyed by the history entry: "New practice" on the summary saves the next practice and navigates to
  * /practice again, which mounts a fresh screen that loads it (FR-L32).
@@ -117,8 +122,6 @@ export function PracticePage({ knownSink }: { knownSink?: KnownSink }) {
   const location = useLocation();
   return <PracticeScreen key={location.key} {...(knownSink ? { knownSink } : {})} />;
 }
-
-const META_QUERY = { queryKey: ['meta'], queryFn: api.meta, staleTime: 60_000 } as const;
 
 /** The round break's and the summary's page frame: as the card screen's (D-126). */
 const LOOP_FRAME =
@@ -130,22 +133,10 @@ const LOOP_COLUMN = 'mx-auto flex w-full max-w-[640px] flex-1 flex-col pt-6 pb-6
 function PracticeScreen({ knownSink }: { knownSink?: KnownSink }) {
   const [stored] = useState<StoredPractice | null>(() => loadPractice());
   // Loaded early (usually cached from the start card), so "New practice" is ready at the end.
-  useQuery(META_QUERY);
-  const queue = useKnownQueue();
-  const sink = useMemo<KnownSink>(() => {
-    if (knownSink) return knownSink;
-    if (!queue || !stored || stored.isGuest) return noopSink;
-    // A Know waits this long before it's sent, so a quick change of mind costs no request.
-    const delayMs = stored.undoWindowSeconds * 1000;
-    return {
-      onKnow: (mark, target) => queue.add({ itemId: mark.id, target, round: mark.round }, delayMs),
-      // Drops a pending mark, or deletes it on the server if it was already sent (FR-L53).
-      onUnknow: (itemId, target) => queue.undo(itemId, target),
-    };
-  }, [knownSink, queue, stored]);
-
-  // Leaving the practice screen ends every waiting period: pending marks become final.
-  useEffect(() => () => queue?.finalizeAll(), [queue]);
+  useQuery(homeQuery);
+  // The practice's own state is the record of its marks; the store copies it (below). Tests can
+  // watch each Know through `knownSink`.
+  const sink = knownSink ?? noopSink;
 
   // No page bounce while practising, so a slightly diagonal swipe on a phone moves only the card,
   // not the whole screen (D-134).
@@ -163,8 +154,11 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
-  const [state, dispatch] = useReducer(practiceReducer, stored.state);
-  const cards = useMemo(() => new Map(stored.cards.map((c) => [c.itemId, c])), [stored.cards]);
+  const store = useProgress();
+  const [state, dispatch] = useReducer(practiceReducer<string>, stored.state);
+  const cards = useMemo(() => new Map(stored.cards.map((c) => [c.termId, c])), [stored.cards]);
+  // Bookmarks changed in this practice (a card's `saved` is how it came, FR-L80).
+  const [saves, setSaves] = useState<Record<string, boolean>>(stored.saves);
   const nextRef = useRef<HTMLButtonElement>(null);
   const [announcement, setAnnouncement] = useState('');
   // Stop and Home both ask before ending the practice (PRD FR-L30, FR-L30a).
@@ -198,11 +192,64 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   // Persist on every change; Stop clears it (FR-L33). A finished practice stays saved until the
   // summary is left (Home or New practice), so switching the language on the summary, which
   // re-mounts the screen, shows the summary again rather than going Home (D-123).
+  // The idle flow (D-137): after 6 minutes without a tap, click, key or swipe, the practice ends and
+  // the screen goes Home; what was marked is sent and kept.
+  const leave = useCallback(() => {
+    void store?.send();
+    clearPractice();
+    navigate('/', { replace: true });
+  }, [store, navigate]);
+  const idle = useIdle({
+    enabled: state.phase !== 'finished' && state.phase !== 'stopped',
+    initialLastActivity: stored.lastActivity,
+    onExit: leave,
+  });
+  const idleOpen = idle.stage === 'warn' || idle.stage === 'countdown';
+
   useEffect(() => {
     if (state.phase === 'stopped') clearPractice();
-    else savePractice({ ...stored, state, celebrated, flipped });
+    else
+      savePractice({
+        ...stored,
+        state,
+        celebrated,
+        flipped,
+        saves,
+        lastActivity: idle.lastActivity,
+      });
     if (state.phase === 'stopped') navigate('/', { replace: true });
-  }, [state, stored, navigate, celebrated, flipped]);
+  }, [state, stored, navigate, celebrated, flipped, saves, idle.lastActivity]);
+
+  // The store keeps a copy of this practice's Know marks and saves (D-137): nothing is sent during
+  // the practice; the copy survives a closed tab and goes with the next request.
+  useEffect(() => {
+    const token = stored.practiceToken;
+    if (!store || !token || stored.isGuest) return;
+    const target = (id: string) => cards.get(id)?.direction.langTarget ?? '';
+    store.set(
+      token,
+      state.known
+        .filter((k) => !k.again)
+        .map((k) => ({ termId: k.id, langTarget: target(k.id), round: k.round })),
+      Object.entries(saves)
+        .filter(([id, saved]) => saved !== (cards.get(id)?.saved ?? false))
+        .map(([id, saved]) => ({ termId: id, langTarget: target(id), saved })),
+    );
+  }, [store, stored, state.known, saves, cards]);
+
+  // The end of the practice: its marks and saves go in one request (D-137); saves that couldn't be
+  // kept say why.
+  useEffect(() => {
+    if (state.phase !== 'finished' || !store) return;
+    void store.send().then((res) => {
+      if (!res) return;
+      const results = new Set(res.saved.map((r) => r.result));
+      if (results.has('limit'))
+        toast.show({ message: strings.practice.savedLimit(res.savedLimit) });
+      else if (results.has('paused')) toast.show({ message: strings.practice.savedPaused });
+      else if (results.has('daily_cap')) toast.show({ message: strings.practice.savedDailyCap });
+    });
+  }, [state.phase, store, toast]);
 
   // "Only N new cards in Home…" once, when the practice starts (FR-L8).
   const notice = (location.state as PracticeStartNotice | null)?.insufficient;
@@ -239,11 +286,11 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
       const before = id === null ? null : answerOf(state, id);
       // Know · ask again is never recorded (FR-L27a): leaving a Know for it drops the Know.
       if ((type === 'DONT_KNOW' || type === 'KNOW_AGAIN') && id !== null && before === 'know')
-        knownSink.onUnknow(id, cards.get(id)?.direction.target ?? '');
+        knownSink.onUnknow(id, cards.get(id)?.direction.langTarget ?? '');
       if ((type === 'KNOW' || type === 'KNOW_AGAIN') && id !== null) {
         const mark = { id, round: state.round };
         if (type === 'KNOW' && before !== 'know')
-          knownSink.onKnow(mark, cards.get(id)?.direction.target ?? '');
+          knownSink.onKnow(mark, cards.get(id)?.direction.langTarget ?? '');
         // The green Know bursts like a firework at the "known" counter (D-103); the orange one
         // rolls up like paper and flies into it (PRD §9.4, D-094).
         const known = cards.get(id);
@@ -338,9 +385,39 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   }, []);
   useEffect(() => () => window.clearTimeout(lockedTimer.current), []);
 
+  // The bookmark (FR-L80–83): saves stay in the store until the end; guests and a paused switch get
+  // a 2-second message instead.
+  const [bookmarkTip, setBookmarkTip] = useState<string | null>(null);
+  const bookmarkTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(bookmarkTimer.current), []);
+  const showBookmarkTip = useCallback((message: string) => {
+    setBookmarkTip(message);
+    window.clearTimeout(bookmarkTimer.current);
+    bookmarkTimer.current = window.setTimeout(() => setBookmarkTip(null), BOOKMARK_TIP_MS);
+  }, []);
+  const currentId = currentCardId(state);
+  const currentCard = currentId === null ? undefined : cards.get(currentId);
+  const isSaved = (termId: string) => saves[termId] ?? cards.get(termId)?.saved ?? false;
+  const bookmarkState: BookmarkState = stored.isGuest
+    ? 'guest'
+    : currentCard && isSaved(currentCard.termId)
+      ? 'saved'
+      : stored.savingEnabled
+        ? 'unsaved'
+        : 'paused';
+  const toggleSave = useCallback(() => {
+    if (!currentCard) return;
+    if (stored.isGuest) return showBookmarkTip(strings.card.saveSignIn);
+    const next = !isSaved(currentCard.termId);
+    if (next && !stored.savingEnabled) return showBookmarkTip(strings.card.savePaused);
+    setSaves((v) => ({ ...v, [currentCard.termId]: next }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentCard, stored, showBookmarkTip, saves]);
+
   const onShortcut = useCallback(
-    (action: PracticeActionType | 'ENTER') => {
-      if (confirmLeave) return; // the "are you sure?" question is open
+    (action: PracticeActionType | 'ENTER' | 'SAVE') => {
+      if (confirmLeave || idleOpen) return; // a question is open
+      if (action === 'SAVE') return toggleSave();
       // "Never show again" needs signing in (D-042); K says so, like tapping the button (D-043).
       if (action === 'KNOW' && stored.isGuest) return showLocked();
       if (action === 'ENTER') act(state.phase === 'roundBreak' ? 'CONTINUE' : 'NEXT');
@@ -348,15 +425,29 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
         setConfirmLeave(true); // Esc: the same question as Home
       else act(action);
     },
-    [act, state.phase, confirmLeave, stored.isGuest, showLocked],
+    [act, state.phase, confirmLeave, idleOpen, stored.isGuest, showLocked, toggleSave],
   );
   usePracticeShortcuts(onShortcut);
+
+  // The knock on the glass at 2 minutes idle (D-137): once per idle spell, only while the page is
+  // seen, on a card or the round break (never the summary). Other hints wait while it plays.
+  const [knockedFor, setKnockedFor] = useState<number | null>(null);
+  const roundBreakRef = useRef<HTMLDivElement>(null);
+  const knock =
+    idle.stage === 'knock' &&
+    knockedFor !== idle.lastActivity &&
+    (state.phase === 'deciding' || state.phase === 'revealed' || state.phase === 'roundBreak') &&
+    !confirmLeave &&
+    document.visibilityState === 'visible'
+      ? idle.lastActivity
+      : null;
+  const endKnock = useCallback(() => setKnockedFor(idle.lastActivity), [idle.lastActivity]);
 
   const nudging = useNudge(
     `${state.round}-${state.index}-${state.phase}-${state.side}-${state.hintsShown}`,
     state.index < NUDGE_CARDS,
-    // Waits while the Flip hint plays, so the two don't move at once (D-136).
-    !confirmLeave && motionAllowed() && flipHint === null,
+    // Waits while the Flip hint or the knock plays, so they don't move at once (D-136, D-137).
+    !confirmLeave && !idleOpen && motionAllowed() && flipHint === null && knock === null,
   );
 
   // After "I don't know", Next counts down and moves on by itself; any tap, key or scroll stops
@@ -364,7 +455,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   const nextSeconds = stored.nextSeconds ?? DEFAULT_NEXT_SECONDS;
   const next = useCountdown(nextSeconds, () => act('NEXT'), {
     enabled: state.phase === 'revealed',
-    paused: confirmLeave,
+    paused: confirmLeave || idleOpen,
     resetKey: `${state.round}-${state.index}-${state.phase}`,
   });
 
@@ -412,7 +503,13 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   const onCardNow = state.phase === 'deciding' || state.phase === 'revealed';
   const cardKey = `${state.round}-${state.index}`;
   const busy =
-    confirmLeave || roll !== null || slide !== null || swipeHint !== null || flipHint !== null;
+    confirmLeave ||
+    idleOpen ||
+    knock !== null ||
+    roll !== null ||
+    slide !== null ||
+    swipeHint !== null ||
+    flipHint !== null;
   useEffect(() => {
     if (!touch || !onCardNow || busy) return;
     const shown = hintShownOn.current;
@@ -486,9 +583,31 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
       cancelLabel={strings.practice.no}
       onConfirm={() => {
         setConfirmLeave(false);
+        // Home → Yes ends the practice: what was marked goes now (D-137).
+        void store?.send();
         act('STOP');
       }}
       onCancel={() => setConfirmLeave(false)}
+    />
+  );
+
+  // The idle messages (D-137): Keep practising, or Exit (like Home → Yes, without asking again).
+  const idleDialog = idleOpen && !confirmLeave && (
+    <ConfirmDialog
+      title={
+        idle.stage === 'countdown'
+          ? strings.practice.idleCountdownTitle
+          : strings.practice.idleTitle
+      }
+      body={
+        idle.stage === 'countdown'
+          ? strings.practice.idleCountdown(idle.secondsLeft)
+          : strings.practice.idleBody
+      }
+      confirmLabel={strings.practice.idleExit}
+      cancelLabel={strings.practice.idleKeep}
+      onConfirm={leave}
+      onCancel={idle.keep}
     />
   );
 
@@ -520,7 +639,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
       // its own narrower column.
       <main id="main" className={LOOP_FRAME}>
         {topBar(() => setConfirmLeave(true))}
-        <div className={LOOP_COLUMN}>
+        <div ref={roundBreakRef} className={`relative ${LOOP_COLUMN}`}>
           <RoundBreak
             round={state.round + 1}
             remaining={progress.remaining}
@@ -529,11 +648,20 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
             onContinue={() => act('CONTINUE')}
             onBack={() => act('BACK')}
             onHome={() => setConfirmLeave(true)}
-            paused={confirmLeave}
+            paused={confirmLeave || idleOpen}
             seconds={stored.continueSeconds ?? DEFAULT_CONTINUE_SECONDS}
           />
+          {knock !== null && (
+            <GlassKnock
+              key={knock}
+              card={roundBreakRef}
+              animate={motionAllowed()}
+              onDone={endKnock}
+            />
+          )}
         </div>
         {leaveDialog}
+        {idleDialog}
       </main>
     );
   }
@@ -608,6 +736,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
           </div>
         </div>
         {leaveDialog}
+        {idleDialog}
       </header>
 
       <div
@@ -636,8 +765,12 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
                 ? nudging
                 : null
             }
+            bookmark={{ state: bookmarkState, onPress: toggleSave, message: bookmarkTip }}
           />
         </div>
+        {knock !== null && (
+          <GlassKnock key={knock} card={cardRef} animate={motionAllowed()} onDone={endKnock} />
+        )}
         {swipeHint && (
           <SwipeHint
             key={swipeHint.key}
@@ -706,11 +839,11 @@ type FinishedProps = {
 
 /**
  * The summary (FR-L32). "New practice" starts the next practice with the same choices right away; it
- * waits while the start settings (/api/meta) load, and if they can't load it falls back to the
- * start card, pre-filled. One Summary throughout, so the celebration never restarts.
+ * waits while the home data loads, and if it can't load it falls back to the start card, pre-filled.
+ * One Summary throughout, so the celebration never restarts.
  */
 function FinishedScreen({ stored, ...rest }: FinishedProps) {
-  const meta = useQuery(META_QUERY);
+  const meta = useQuery(homeQuery);
   const navigate = useNavigate();
   const session = useSession();
   // The signed-in state now, not when the practice started (a guest may have signed in since).

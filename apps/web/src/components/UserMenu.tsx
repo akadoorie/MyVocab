@@ -100,7 +100,10 @@ export function UserMenu({
               {strings.nav.home}
             </Link>
             <Link to="/known" className={itemClass} onClick={close}>
-              {strings.nav.knownWords}
+              {strings.nav.knownTerms}
+            </Link>
+            <Link to="/saved" className={itemClass} onClick={close}>
+              {strings.nav.savedCards}
             </Link>
             <Link to="/account" className={itemClass} onClick={close}>
               {strings.nav.account}

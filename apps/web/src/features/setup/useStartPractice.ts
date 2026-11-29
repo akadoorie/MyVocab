@@ -1,13 +1,15 @@
-import type { MetaResponse } from '@myvocab/contracts';
+import type { HomeResponse } from '@myvocab/contracts';
 import { createPractice, randomSeed, type StartChoices } from '@myvocab/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api, ApiError } from '../../lib/api';
 import { RETRY_DELAYS_MS, retryState } from '../../lib/auto-reload';
-import { ME_QUERY_KEY } from '../../lib/session';
+import { HOME_QUERY_KEY } from '../../lib/session';
 import { strings, topicName } from '../../strings';
+import { withDirection } from '../practice/card-view';
 import { savePractice } from '../practice/practice-storage';
+import { useProgress } from '../practice/ProgressProvider';
 import { useTurnstile } from './useTurnstile';
 
 export type PracticeStartNotice = { insufficient?: string };
@@ -24,18 +26,19 @@ function remainingOf(details: unknown): number {
  * Starting a practice (PRD FR-L7–L10), shared by the start card and the summary's "New practice"
  * (which starts the next practice with the same choices, without going through the start card). For
  * guests it runs the invisible Turnstile check; render `containerRef` where an interactive
- * challenge may appear. `meta` may still be loading (`undefined`): `start` then reports a generic
- * error, so callers disable their button until it is there.
+ * challenge may appear. `meta` (the home data) may still be loading (`undefined`): `start` then
+ * reports a generic error, so callers disable their button until it is there.
  */
 export function useStartPractice({
   meta,
   isGuest,
 }: {
-  meta: MetaResponse | undefined;
+  meta: HomeResponse | undefined;
   isGuest: boolean;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const progress = useProgress();
   const { containerRef, getToken } = useTurnstile(
     meta?.turnstileSiteKey,
     isGuest && (meta?.guest.enabled ?? false),
@@ -65,7 +68,7 @@ export function useStartPractice({
    * 1 second quietly, then twice 2 seconds apart with "Refreshing in 2 seconds", then the error.
    */
   async function attempt(
-    meta: MetaResponse,
+    meta: HomeResponse,
     choices: StartChoices,
     options: { replace?: boolean },
     tries: number,
@@ -83,21 +86,29 @@ export function useStartPractice({
     try {
       const turnstileToken = isGuest ? await getToken() : undefined;
       const res = await api.startPractice({
-        source: choices.sourceLang,
-        target: choices.targetLang,
-        topicId: choices.topicId,
+        langSource: choices.sourceLang,
+        langTarget: choices.targetLang,
+        selection:
+          choices.saved && !isGuest
+            ? { kind: 'saved' }
+            : choices.topicId === null || isGuest
+              ? { kind: 'all' }
+              : { kind: 'topic', topicId: choices.topicId },
         ...(isGuest ? {} : { size: choices.size }),
         ...(choices.sample && !isGuest ? { sample: true } : {}),
         ...(turnstileToken ? { turnstileToken } : {}),
       });
       if (res.cards.length === 0) return 'empty';
+      if (res.practiceToken) progress?.begin(res.practiceToken);
       savePractice({
-        cards: res.cards,
+        cards: withDirection(res.cards, res.direction),
         state: createPractice(
-          res.cards.map((c) => c.itemId),
+          res.cards.map((c) => c.termId),
           randomSeed(),
         ),
-        undoWindowSeconds: meta.undoWindowSeconds,
+        practiceToken: res.practiceToken,
+        savingEnabled: meta.saved.enabled,
+        saves: {},
         continueSeconds: meta.continueSeconds,
         nextSeconds: meta.nextSeconds,
         selection: choices,
@@ -106,12 +117,14 @@ export function useStartPractice({
       const topicLabel =
         isGuest || choices.sample
           ? strings.setup.sampleSet
-          : choices.topicId === null
-            ? strings.setup.general
-            : (() => {
-                const topic = meta.topics.find((c) => c.id === choices.topicId);
-                return topic ? topicName(topic) : strings.setup.general;
-              })();
+          : choices.saved
+            ? strings.setup.savedCards
+            : choices.topicId === null
+              ? strings.setup.general
+              : (() => {
+                  const topic = meta.topics.find((c) => c.id === choices.topicId);
+                  return topic ? topicName(topic) : strings.setup.general;
+                })();
       const notice: PracticeStartNotice =
         res.returned < res.requested
           ? { insufficient: strings.practice.insufficient(res.returned, topicLabel) }
@@ -126,7 +139,7 @@ export function useStartPractice({
         setError(strings.setup.dailyCap(remainingOf(e.details)));
       else if (e instanceof ApiError && e.code === 'UNAUTHORIZED' && !isGuest) {
         setError(strings.setup.sessionExpired);
-        void queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });
+        void queryClient.invalidateQueries({ queryKey: HOME_QUERY_KEY });
       } else if (e instanceof ApiError && e.code === 'RATE_LIMITED')
         setError(strings.setup.guestRateLimited);
       else if (e instanceof ApiError && e.code === 'UNAUTHORIZED')

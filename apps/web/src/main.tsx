@@ -11,7 +11,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';
 import { ToastProvider } from './components/Toast';
-import { KnownQueueProvider } from './features/known/KnownQueueProvider';
+import { ProgressProvider } from './features/practice/ProgressProvider';
 import { initLocale, LocaleProvider } from './lib/locale';
 import { installStaleBuildReload } from './lib/stale-build';
 import { createRouter } from './router';
@@ -32,13 +32,13 @@ const queryClient = new QueryClient({
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <KnownQueueProvider>
+      <ProgressProvider>
         <ToastProvider>
           <LocaleProvider router={router}>
             <RouterProvider router={router} />
           </LocaleProvider>
         </ToastProvider>
-      </KnownQueueProvider>
+      </ProgressProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

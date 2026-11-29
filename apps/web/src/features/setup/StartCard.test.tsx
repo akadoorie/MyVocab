@@ -22,7 +22,12 @@ const learner = {
 };
 const admin = { ...learner, user: { ...learner.user, role: 'admin' as 'user' } };
 
-type Counts = { all: number; sample: number; topics: Record<string, number> };
+type Counts = {
+  all: number;
+  sample: number;
+  saved?: number | null;
+  topics: Record<string, number>;
+};
 /** One count for everything unless `counts` says otherwise (D-064). */
 const countsOf = (n: number, counts: Partial<Counts> = {}): Counts => ({
   all: n,
@@ -30,24 +35,41 @@ const countsOf = (n: number, counts: Partial<Counts> = {}): Counts => ({
   topics: { '1': n },
   ...counts,
 });
+/** The default direction's counts come with the home data (set by mockApi). */
+let homeCounts: Counts = countsOf(6);
+
+/** A practice start response, as the server sends it (the direction once). */
+const practiceResponse = (cards: ReturnType<typeof makeCard>[]) => ({
+  requested: 5,
+  returned: cards.length,
+  direction: { langSource: 'en', langTarget: 'he', sourceDir: 'ltr', targetDir: 'rtl' },
+  practiceToken: null,
+  cards: cards.map(({ direction: _direction, ...card }) => card),
+});
 
 function mockApi(cards = [makeCard(1), makeCard(2)], available = 6, counts?: Partial<Counts>) {
+  homeCounts = countsOf(available, counts);
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input);
-    if (url.startsWith('/api/practices/available-by-topic')) {
-      return Response.json(countsOf(available, counts));
+    if (url.startsWith('/api/practices/counts')) {
+      return Response.json({ saved: null, ...countsOf(available, counts) });
     }
     if (url === '/api/practices' && init?.method === 'POST') {
-      return Response.json({ requested: 5, returned: cards.length, cards });
+      return Response.json(practiceResponse(cards));
     }
     return Response.json({ error: { code: 'NOT_FOUND', message: 'x' } }, { status: 404 });
   });
 }
 
 function setup(session: typeof guest | typeof learner = guest) {
+  const meta = {
+    ...META,
+    user: session.user,
+    counts: { saved: session.user ? 0 : null, ...homeCounts },
+  };
   const router = createMemoryRouter(
     [
-      { path: '/', element: <StartCard meta={META} session={session} /> },
+      { path: '/', element: <StartCard meta={meta} session={session} /> },
       { path: '/practice', element: <p>practice page</p> },
     ],
     { initialEntries: ['/'] },
@@ -236,9 +258,9 @@ describe('StartCard', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/practice'));
     const post = fetchSpy.mock.calls.find(([u]) => u === '/api/practices');
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({
-      source: 'en',
-      target: 'he',
-      topicId: null,
+      langSource: 'en',
+      langTarget: 'he',
+      selection: { kind: 'all' },
       turnstileToken: 'test-token',
     });
     expect(loadPractice()?.cards).toHaveLength(2);
@@ -249,7 +271,7 @@ describe('StartCard', () => {
 
   it('shows server errors such as the hourly cap', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
-      String(input).startsWith('/api/practices/available-by-topic')
+      String(input).startsWith('/api/practices/counts')
         ? Response.json(countsOf(6))
         : Response.json(
             { error: { code: 'RATE_LIMITED', message: 'Rate limited.' } },
@@ -270,11 +292,11 @@ describe('StartCard', () => {
     let posts = 0;
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
-      if (url.startsWith('/api/practices/available-by-topic')) return Response.json(countsOf(6));
+      if (url.startsWith('/api/practices/counts')) return Response.json(countsOf(6));
       if (url === '/api/practices' && init?.method === 'POST') {
         posts += 1;
         if (posts < 3) return Response.json({ error: { code: 'INTERNAL' } }, { status: 500 });
-        return Response.json({ requested: 5, returned: 2, cards: [makeCard(1), makeCard(2)] });
+        return Response.json(practiceResponse([makeCard(1), makeCard(2)]));
       }
       return Response.json({ error: { code: 'NOT_FOUND', message: 'x' } }, { status: 404 });
     });
@@ -297,7 +319,7 @@ describe('StartCard', () => {
     let posts = 0;
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
-      if (url.startsWith('/api/practices/available-by-topic')) return Response.json(countsOf(6));
+      if (url.startsWith('/api/practices/counts')) return Response.json(countsOf(6));
       if (url === '/api/practices' && init?.method === 'POST') posts += 1;
       return Response.json({ error: { code: 'INTERNAL' } }, { status: 500 });
     });
@@ -324,8 +346,9 @@ describe('StartCard', () => {
       setup();
       expect(topic().value).toBe('sample');
       expect(option('Sample set').disabled).toBe(false);
-      expect(option('All topics').disabled).toBe(true);
-      expect(option('Home').disabled).toBe(true);
+      expect(option('All topics [6]').disabled).toBe(true);
+      expect(option('Saved cards').disabled).toBe(true);
+      expect(option('Home [6]').disabled).toBe(true);
     });
 
     it('learners see no Sample set option', () => {
@@ -344,7 +367,10 @@ describe('StartCard', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Start' }));
       await waitFor(() => expect(router.state.location.pathname).toBe('/practice'));
       const post = fetchSpy.mock.calls.find(([u]) => u === '/api/practices');
-      expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ topicId: null, sample: true });
+      expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({
+        selection: { kind: 'all' },
+        sample: true,
+      });
       expect(loadPractice()?.selection.sample).toBe(true);
     });
   });
@@ -357,24 +383,38 @@ describe('StartCard', () => {
       expect([...topic.options].map((o) => o.textContent)).toEqual([
         'Sample set [4]',
         'All topics [9]',
+        'Saved cards [0]',
         'Home [0]',
       ]),
     );
-    expect([...topic.options].map((o) => o.disabled)).toEqual([false, false, true]);
+    expect([...topic.options].map((o) => o.disabled)).toEqual([false, false, false, true]);
   });
 
-  it('asks once per direction; changing the topic reads the same counts (D-064)', async () => {
+  it('the default direction’s counts come with the home data; another direction asks once (D-064)', async () => {
     const fetchSpy = mockApi(undefined, 9, { topics: { '1': 3 } });
     setup(learner);
     const calls = () =>
-      fetchSpy.mock.calls.filter(([u]) =>
-        String(u).startsWith('/api/practices/available-by-topic'),
-      );
+      fetchSpy.mock.calls.filter(([u]) => String(u).startsWith('/api/practices/counts'));
     await waitFor(() => expect(availableLine()).toBe('9 cards available'));
     fireEvent.change(screen.getByLabelText('Topic', { exact: true }), { target: { value: '1' } });
     expect(availableLine()).toBe('3 cards available');
-    expect(calls()).toHaveLength(1);
-    expect(String(calls()[0]![0])).toBe('/api/practices/available-by-topic?source=en&target=he');
+    expect(calls()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Switch From and To' }));
+    await waitFor(() => expect(calls()).toHaveLength(1));
+    expect(String(calls()[0]![0])).toBe('/api/practices/counts?langSource=he&langTarget=en');
+  });
+
+  it('learners can practise their saved cards; the count and the request use them (FR-L85)', async () => {
+    const fetchSpy = mockApi(undefined, 9, { saved: 2 });
+    const router = setup(learner);
+    fireEvent.change(screen.getByLabelText('Topic', { exact: true }), {
+      target: { value: 'saved' },
+    });
+    await waitFor(() => expect(availableLine()).toBe('2 cards available'));
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/practice'));
+    const post = fetchSpy.mock.calls.find(([u]) => u === '/api/practices');
+    expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ selection: { kind: 'saved' } });
   });
 
   it('guests see the full counts on their locked topics, none on "Sample set" (D-064, D-065)', async () => {
@@ -385,6 +425,7 @@ describe('StartCard', () => {
       expect([...topic.options].map((o) => o.textContent)).toEqual([
         'Sample set',
         'All topics [9]',
+        'Saved cards',
         'Home [4]',
       ]),
     );
@@ -396,9 +437,10 @@ describe('StartCard', () => {
     setup(learner);
     const topic = screen.getByLabelText('Topic', { exact: true }) as HTMLSelectElement;
     expect([...topic.children].map((c) => (c.tagName === 'HR' ? '---' : c.textContent))).toEqual([
-      'All topics',
+      'All topics [6]',
+      'Saved cards [0]',
       '---',
-      'Home',
+      'Home [6]',
     ]);
     expect(topic.querySelector('optgroup')).toBeNull();
   });

@@ -1,0 +1,111 @@
+import { useEffect, type RefObject } from 'react';
+import { isSoundOn } from './Celebration';
+
+/** Three taps over about a second, then the card tilts for about 0.8 s (D-137). */
+export const KNOCK_TAP_TIMES_MS = [0, 330, 660] as const;
+export const KNOCK_TAPS_MS = 1000;
+export const KNOCK_TILT_MS = 800;
+
+/**
+ * A knuckle on glass, made in the browser (Web Audio, no sound file): a short bright "tink", two
+ * high partials that fade within a fifth of a second. Quiet, and skipped when sound is off.
+ */
+export function playTink(context: AudioContext, at: number): void {
+  const out = context.createGain();
+  out.gain.setValueAtTime(0.0001, at);
+  out.gain.exponentialRampToValueAtTime(0.18, at + 0.004);
+  out.gain.exponentialRampToValueAtTime(0.0001, at + 0.18);
+  out.connect(context.destination);
+  for (const [freq, level] of [
+    [2350, 1],
+    [3720, 0.45],
+  ] as const) {
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, at);
+    gain.gain.value = level;
+    osc.connect(gain).connect(out);
+    osc.start(at);
+    osc.stop(at + 0.2);
+  }
+}
+
+function knockSound(): void {
+  if (!isSoundOn()) return;
+  const Ctx =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return;
+  try {
+    const context = new Ctx();
+    const start = context.currentTime + 0.02;
+    for (const t of KNOCK_TAP_TIMES_MS) playTink(context, start + t / 1000);
+    window.setTimeout(() => void context.close(), KNOCK_TAPS_MS + 400);
+  } catch {
+    // No sound where the browser refuses (no recent tap): the knock is still seen.
+  }
+}
+
+/**
+ * The knock on the glass at 2 minutes idle (D-137): faint, blurred knuckles behind the card tap
+ * three times, each with a small ring on the glass and a "tink"; then the card tilts left and right,
+ * smaller each time, and settles. With "reduce motion", a soft glow pulse on the card's edge instead
+ * (the sound still plays if on). Decorative: nothing for screen readers.
+ */
+export function GlassKnock({
+  card,
+  animate,
+  onDone,
+}: {
+  /** The card's box: the tilt and the glow go on it. */
+  card: RefObject<HTMLElement | null>;
+  animate: boolean;
+  onDone: () => void;
+}) {
+  useEffect(() => {
+    knockSound();
+    const el = card.current;
+    const timers: number[] = [];
+    if (animate) {
+      timers.push(
+        window.setTimeout(() => el?.classList.add('knock-tilt'), KNOCK_TAPS_MS),
+        window.setTimeout(() => {
+          el?.classList.remove('knock-tilt');
+          onDone();
+        }, KNOCK_TAPS_MS + KNOCK_TILT_MS),
+      );
+    } else {
+      el?.classList.add('knock-glow');
+      timers.push(
+        window.setTimeout(() => {
+          el?.classList.remove('knock-glow');
+          onDone();
+        }, KNOCK_TAPS_MS + KNOCK_TILT_MS),
+      );
+    }
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+      el?.classList.remove('knock-tilt', 'knock-glow');
+    };
+  }, [card, animate, onDone]);
+
+  if (!animate) return null;
+  return (
+    <div className="glass-knock" aria-hidden="true" data-testid="glass-knock">
+      <svg className="glass-knock__hand" viewBox="0 0 120 90">
+        {/* Four knuckles of a loose fist, seen through frosted glass. */}
+        <g fill="currentColor">
+          <ellipse cx="28" cy="40" rx="14" ry="17" />
+          <ellipse cx="52" cy="34" rx="14" ry="18" />
+          <ellipse cx="76" cy="36" rx="14" ry="17" />
+          <ellipse cx="98" cy="44" rx="12" ry="15" />
+          <rect x="18" y="44" width="92" height="40" rx="18" />
+        </g>
+      </svg>
+      {KNOCK_TAP_TIMES_MS.map((t) => (
+        <span key={t} className="glass-knock__ring" style={{ animationDelay: `${t}ms` }} />
+      ))}
+    </div>
+  );
+}

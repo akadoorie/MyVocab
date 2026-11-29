@@ -1,85 +1,43 @@
 import { createPractice } from '@myvocab/core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { makeCard } from '../../test/fixtures';
-import { loadPractice } from './practice-storage';
+import { makeCard, termIdOf } from '../../test/fixtures';
+import { clearPractice, loadPractice, savePractice, type StoredPractice } from './practice-storage';
 
 beforeEach(() => window.sessionStorage.clear());
 
+const practice = (over: Partial<StoredPractice> = {}): StoredPractice => ({
+  cards: [makeCard(1), makeCard(2)],
+  state: createPractice([termIdOf(1), termIdOf(2)], 3),
+  practiceToken: 'test-token',
+  savingEnabled: true,
+  saves: { [termIdOf(1)]: true },
+  selection: { sourceLang: 'en', targetLang: 'he', topicId: null, size: 10, saved: true },
+  isGuest: false,
+  ...over,
+});
+
 describe('practice storage', () => {
-  it('resumes a practice saved before D-024 (cards without answer.main / answer.meaning)', () => {
-    const card = makeCard(1);
-    const {
-      main: _main,
-      meaning: _meaning,
-      literalSameAsParallel: _s1,
-      ...oldAnswer
-    } = card.answer;
-    const explanation = makeCard(2, {
-      direction: { source: 'en', target: 'en' },
-      answer: { ...card.answer, kind: 'explanation', main: 'explanation', lang: 'en', dir: 'ltr' },
+  it('saves and resumes a practice, with its token and bookmarks', () => {
+    savePractice(practice());
+    expect(loadPractice()).toMatchObject({
+      practiceToken: 'test-token',
+      saves: { [termIdOf(1)]: true },
+      selection: { saved: true },
     });
-    const {
-      main: _m2,
-      meaning: _mn2,
-      literalSameAsParallel: _s2,
-      ...oldExplanation
-    } = explanation.answer;
-    window.sessionStorage.setItem(
-      'myvocab.practice.v1',
-      JSON.stringify({
-        cards: [
-          { ...card, answer: oldAnswer },
-          { ...explanation, answer: oldExplanation },
-        ],
-        state: createPractice([1, 2], 3),
-        undoWindowSeconds: 4,
-        selection: { sourceLang: 'en', targetLang: 'he', topicId: null, size: 5 },
-        isGuest: true,
-      }),
-    );
-    const practice = loadPractice();
-    expect(practice?.cards.map((c) => [c.answer.main, c.answer.meaning])).toEqual([
-      ['parallel', []],
-      ['explanation', []],
-    ]);
-    expect(practice?.cards.every((c) => c.answer.literalSameAsParallel === false)).toBe(true);
+    clearPractice();
+    expect(loadPractice()).toBeNull();
   });
 
-  it('resumes a practice saved before D-026 (cards without answer.literalSameAsParallel)', () => {
-    const card = makeCard(1);
-    const { literalSameAsParallel: _s, ...oldAnswer } = card.answer;
-    window.sessionStorage.setItem(
-      'myvocab.practice.v1',
-      JSON.stringify({
-        cards: [{ ...card, answer: oldAnswer }],
-        state: createPractice([1], 3),
-        undoWindowSeconds: 4,
-        selection: { sourceLang: 'en', targetLang: 'he', topicId: null, size: 5 },
-        isGuest: true,
-      }),
-    );
-    expect(loadPractice()?.cards[0]?.answer).toMatchObject({
-      main: 'meaning',
-      literalSameAsParallel: false,
-    });
+  it('drops a practice whose cards don’t match its order', () => {
+    savePractice(practice({ state: createPractice([termIdOf(9)], 3) }));
+    expect(loadPractice()).toBeNull();
   });
 
-  it('resumes a practice saved before D-039 (its topic under the old name categoryId)', () => {
+  it('drops a practice saved by the version before terms and meanings (v1)', () => {
     window.sessionStorage.setItem(
       'myvocab.practice.v1',
-      JSON.stringify({
-        cards: [makeCard(1)],
-        state: createPractice([1], 3),
-        undoWindowSeconds: 4,
-        selection: { sourceLang: 'en', targetLang: 'he', categoryId: 3, size: 5 },
-        isGuest: false,
-      }),
+      JSON.stringify({ cards: [{ itemId: 1 }], state: createPractice([1], 3) }),
     );
-    expect(loadPractice()?.selection).toEqual({
-      sourceLang: 'en',
-      targetLang: 'he',
-      topicId: 3,
-      size: 5,
-    });
+    expect(loadPractice()).toBeNull();
   });
 });

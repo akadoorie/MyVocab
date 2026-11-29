@@ -2091,3 +2091,87 @@ body {
   border-width: 3px;
   box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 60%, transparent);
 }
+
+/* The knock on the glass at 2 minutes idle (D-137, GlassKnock.tsx): faint, blurred knuckles behind
+   the card tap three times (~1 s), each with a ring on the glass; then the card tilts and settles.
+   Decorative and click-through. */
+.glass-knock {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.glass-knock__hand {
+  width: min(38%, 11rem);
+  color: #e9e2ff;
+  opacity: 0.22;
+  filter: blur(5px);
+  animation: knock-tap 330ms ease-in-out 3;
+}
+.glass-knock__ring {
+  position: absolute;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 9999px;
+  border: 2px solid rgba(233, 226, 255, 0.55);
+  opacity: 0;
+  animation: knock-ring 420ms ease-out both;
+}
+@keyframes knock-tap {
+  0%,
+  100% {
+    transform: translateZ(0) scale(0.94);
+  }
+  45% {
+    transform: translateZ(0) scale(1.04);
+  }
+}
+@keyframes knock-ring {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+.knock-tilt {
+  animation: knock-tilt 800ms ease-out;
+}
+@keyframes knock-tilt {
+  0% {
+    transform: rotate(0);
+  }
+  18% {
+    transform: rotate(-2.4deg);
+  }
+  40% {
+    transform: rotate(1.8deg);
+  }
+  62% {
+    transform: rotate(-1deg);
+  }
+  82% {
+    transform: rotate(0.4deg);
+  }
+  100% {
+    transform: rotate(0);
+  }
+}
+/* Reduced motion: a soft glow pulse on the card's edge instead. */
+.knock-glow {
+  animation: knock-glow 1800ms ease-in-out;
+  border-radius: var(--radius-practice);
+}
+@keyframes knock-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+}

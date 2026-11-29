@@ -4,10 +4,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/Toast';
-import { makeCard } from '../../test/fixtures';
+import { makeCard, termIdOf } from '../../test/fixtures';
 import { mockFetch } from '../../test/render';
 import { loadPractice, savePractice } from './practice-storage';
 import { PracticePage, type KnownSink } from './PracticePage';
+import { ProgressProvider } from './ProgressProvider';
 
 const CARDS = [makeCard(1), makeCard(2), makeCard(3)];
 
@@ -19,21 +20,28 @@ function setup(
     count = CARDS.length,
     continueSeconds,
     nextSeconds,
+    withProgress = false,
+    savingEnabled = true,
   }: {
     isGuest?: boolean;
     routes?: Parameters<typeof mockFetch>[0];
     count?: number;
     continueSeconds?: number;
     nextSeconds?: number;
+    /** The real progress store (signed-in learners), instead of no store. */
+    withProgress?: boolean;
+    savingEnabled?: boolean;
   } = {},
 ) {
-  // /api/me answers with a signed-in learner, /api/meta with the test settings.
+  // /api/home answers with the test settings and a signed-in learner.
   const fetchSpy = mockFetch(routes);
   const ids = Array.from({ length: count }, (_, i) => i + 1);
   savePractice({
     cards: ids.map((n) => makeCard(n)),
-    state: createPractice(ids, 42),
-    undoWindowSeconds: 4,
+    state: createPractice(ids.map(termIdOf), 42),
+    practiceToken: isGuest ? null : 'test-practice-token',
+    savingEnabled,
+    saves: {},
     selection: { sourceLang: 'en', targetLang: 'he', topicId: null, size: 5 },
     isGuest,
     ...(continueSeconds === undefined ? {} : { continueSeconds }),
@@ -41,7 +49,16 @@ function setup(
   });
   const router = createMemoryRouter(
     [
-      { path: '/practice', element: <PracticePage {...(sink ? { knownSink: sink } : {})} /> },
+      {
+        path: '/practice',
+        element: withProgress ? (
+          <ProgressProvider>
+            <PracticePage />
+          </ProgressProvider>
+        ) : (
+          <PracticePage {...(sink ? { knownSink: sink } : {})} />
+        ),
+      },
       { path: '/', element: <p>home page</p> },
     ],
     { initialEntries: ['/practice'] },
@@ -55,6 +72,17 @@ function setup(
     </QueryClientProvider>,
   );
   return Object.assign(router, { fetchSpy });
+}
+
+/** A practice start response, as the server sends it (the direction once, PRD §12.1). */
+function practiceResponse(cards: ReturnType<typeof makeCard>[], requested: number) {
+  return {
+    requested,
+    returned: cards.length,
+    direction: { langSource: 'en', langTarget: 'he', sourceDir: 'ltr', targetDir: 'rtl' },
+    practiceToken: 'next-practice-token',
+    cards: cards.map(({ direction: _direction, ...card }) => card),
+  };
 }
 
 const btn = (name: string) => {
@@ -980,7 +1008,7 @@ describe('PracticePage', () => {
         routes: {
           'POST /api/practices': (init) => {
             posted.push(JSON.parse(String(init?.body)));
-            return Response.json({ requested: 5, returned: 2, cards: [makeCard(7), makeCard(8)] });
+            return Response.json(practiceResponse([makeCard(7), makeCard(8)], 5));
           },
         },
       });
@@ -989,9 +1017,11 @@ describe('PracticePage', () => {
       await waitFor(() => expect(newPractice).toBeEnabled()); // once the settings have loaded
       fireEvent.click(newPractice);
       await waitFor(() => expect(progress()).toBe('Round 1 · Card 1/2 · 0 known'));
-      expect(posted).toEqual([{ source: 'en', target: 'he', topicId: null, size: 5 }]);
+      expect(posted).toEqual([
+        { langSource: 'en', langTarget: 'he', selection: { kind: 'all' }, size: 5 },
+      ]);
       expect(router.state.location.pathname).toBe('/practice');
-      expect(loadPractice()?.cards.map((c) => c.itemId)).toEqual([7, 8]);
+      expect(loadPractice()?.cards.map((c) => c.termId)).toEqual([termIdOf(7), termIdOf(8)]);
       expect(loadPractice()?.selection).toMatchObject({ sourceLang: 'en', targetLang: 'he' });
       expect(
         await screen.findByText('Only 2 new cards in All topics, starting with 2'),
@@ -1002,7 +1032,7 @@ describe('PracticePage', () => {
       const router = setup(undefined, {
         isGuest: false,
         routes: {
-          'POST /api/practices': () => Response.json({ requested: 5, returned: 0, cards: [] }),
+          'POST /api/practices': () => Response.json(practiceResponse([], 5)),
         },
       });
       finish();
@@ -1102,5 +1132,151 @@ describe('PracticePage', () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByText('home page')).toBeInTheDocument();
+  });
+});
+
+describe('saved cards and the one progress request (FR-L80, D-137)', () => {
+  const progressCalls = (spy: { mock: { calls: unknown[][] } }) =>
+    spy.mock.calls.filter(
+      ([u, init]) =>
+        String(u) === '/api/me/practice-progress' && (init as RequestInit)?.method === 'POST',
+    );
+  const progressAnswer = () => Response.json({ known: 0, saved: [], savedLimit: 300 });
+
+  beforeEach(() => window.localStorage.clear());
+  /** The session (from the home data) has loaded, so the progress store exists. */
+  const sessionLoaded = async (spy: { mock: { calls: unknown[][] } }) => {
+    await waitFor(() => expect(spy.mock.calls.some(([u]) => String(u) === '/api/home')).toBe(true));
+    await act(async () => new Promise((r) => setTimeout(r, 20)));
+  };
+
+  it('the bookmark and S save the card; nothing is sent until the summary, then one request', async () => {
+    const router = setup(undefined, {
+      isGuest: false,
+      withProgress: true,
+      routes: { 'POST /api/me/practice-progress': progressAnswer },
+    });
+    expect(screen.getByTestId('bookmark')).toHaveAttribute('data-state', 'unsaved');
+    fireEvent.click(screen.getByTestId('bookmark'));
+    expect(screen.getByTestId('bookmark')).toHaveAttribute('data-state', 'saved');
+    fireEvent.click(btn('I know Never show again'));
+    fireEvent.keyDown(window, { key: 's' }); // the second card, by keyboard
+    expect(screen.getByTestId('bookmark')).toHaveAttribute('data-state', 'saved');
+    fireEvent.click(btn('I don’t know Show in next round'));
+    fireEvent.click(btn('Next'));
+    expect(progressCalls(router.fetchSpy)).toHaveLength(0); // nothing during the practice
+    fireEvent.click(btn('I know Never show again'));
+    fireEvent.click(screen.getByTestId('continue'));
+    fireEvent.click(btn('I know Never show again'));
+    expect(screen.getByRole('heading', { name: 'Practice completed' })).toBeInTheDocument();
+    await sessionLoaded(router.fetchSpy);
+    await waitFor(() => expect(progressCalls(router.fetchSpy)).toHaveLength(1));
+    const body = JSON.parse(String((progressCalls(router.fetchSpy)[0]![1] as RequestInit).body));
+    expect(body.practiceToken).toBe('test-practice-token');
+    expect(body.known).toHaveLength(3);
+    expect(body.saved).toHaveLength(2);
+    expect(body.saved.every((s: { saved: boolean }) => s.saved)).toBe(true);
+  });
+
+  it('Home → Yes ends the practice and sends what was marked', async () => {
+    const router = setup(undefined, {
+      isGuest: false,
+      withProgress: true,
+      routes: { 'POST /api/me/practice-progress': progressAnswer },
+    });
+    fireEvent.click(btn('I know Never show again'));
+    await sessionLoaded(router.fetchSpy);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Home' })[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
+    await waitFor(() => expect(progressCalls(router.fetchSpy)).toHaveLength(1));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+
+  it('guests see a lock that asks to sign in; a paused switch says so', async () => {
+    setup(undefined, { isGuest: true });
+    fireEvent.click(screen.getByTestId('bookmark'));
+    expect(screen.getByTestId('bookmark')).toHaveAttribute('data-state', 'guest');
+    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('Sign-in required');
+    cleanup();
+    window.sessionStorage.clear();
+    setup(undefined, { isGuest: false, savingEnabled: false });
+    expect(screen.getByTestId('bookmark')).toHaveAttribute('data-state', 'paused');
+    fireEvent.keyDown(window, { key: 's' });
+    expect(
+      screen.getByText('Saving cards is paused for now', { selector: '.bookmark-tip' }),
+    ).toBeVisible();
+  });
+});
+
+describe('the idle flow and the knock (D-137)', () => {
+  const minutes = (n: number) => n * 60_000;
+  const advance = async (ms: number) => {
+    await act(async () => {
+      vi.advanceTimersByTime(ms);
+    });
+  };
+  /** With "reduce motion" (as in these tests) the knock is a glow pulse on the card's edge. */
+  const knocking = () => document.querySelector('.knock-glow') !== null;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    window.localStorage.clear();
+  });
+
+  it('knocks once at 2 minutes, asks at 3, counts down at 5 and goes Home at 6, keeping the marks', async () => {
+    const router = setup(undefined, {
+      isGuest: false,
+      withProgress: true,
+      routes: {
+        'POST /api/me/practice-progress': () =>
+          Response.json({ known: 1, saved: [], savedLimit: 300 }),
+      },
+    });
+    fireEvent.click(btn('I know Never show again'));
+    await advance(minutes(2) + 1000);
+    expect(knocking()).toBe(true);
+    await advance(2000);
+    expect(knocking()).toBe(false); // once per idle spell
+    await advance(minutes(1));
+    const dialog = screen.getByRole('dialog', { name: 'No activity in the last 3 minutes' });
+    expect(within(dialog).getByRole('button', { name: 'Keep practising' })).toBeVisible();
+    await advance(minutes(2));
+    expect(screen.getByRole('dialog', { name: 'You left the practice idle' })).toHaveTextContent(
+      /Back to Home in \d+ seconds/,
+    );
+    await advance(minutes(1) + 1000);
+    expect(router.state.location.pathname).toBe('/');
+    const sent = router.fetchSpy.mock.calls.filter(
+      ([u]) => String(u) === '/api/me/practice-progress',
+    );
+    expect(sent).toHaveLength(1);
+    expect(JSON.parse(String((sent[0]![1] as RequestInit).body)).known).toHaveLength(1);
+  });
+
+  it('a tap resets it; automatic moves (the Next countdown) don’t', async () => {
+    setup(undefined, { isGuest: true, nextSeconds: 3 });
+    fireEvent.click(btn('I don’t know Show in next round'));
+    for (let i = 0; i < 4; i++) await advance(1000); // Next moves on by itself
+    await advance(minutes(2));
+    expect(progress()).toBe('Round 1 · Card 2/3 · 0 known');
+    expect(knocking()).toBe(true);
+    fireEvent.pointerDown(document.body);
+    await advance(minutes(2) + 30_000);
+    expect(screen.queryByRole('dialog')).toBeNull(); // 2.5 min since the tap
+    await advance(minutes(1));
+    expect(screen.getByRole('dialog', { name: 'No activity in the last 3 minutes' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep practising' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('coming back after a long time away goes straight to the right step', async () => {
+    const router = setup(undefined, { isGuest: true });
+    // Timers froze while the phone was locked: only the clock moved on.
+    act(() => vi.setSystemTime(Date.now() + minutes(4)));
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(screen.getByRole('dialog', { name: 'No activity in the last 3 minutes' })).toBeVisible();
+    act(() => vi.setSystemTime(Date.now() + minutes(3)));
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(router.state.location.pathname).toBe('/');
   });
 });

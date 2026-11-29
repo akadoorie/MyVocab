@@ -2,6 +2,7 @@ import { createBrowserRouter, Link } from 'react-router';
 import { AccountPage } from './features/account/AccountPage';
 import { KnownPage } from './features/known/KnownPage';
 import { PracticePage } from './features/practice/PracticePage';
+import { SavedPage } from './features/saved/SavedPage';
 import { Landing } from './routes/Landing';
 import { Layout } from './routes/Layout';
 import { Privacy } from './routes/Privacy';
@@ -28,6 +29,7 @@ export const routes = [
     children: [
       { index: true, Component: Landing },
       { path: 'known', Component: KnownPage },
+      { path: 'saved', Component: SavedPage },
       { path: 'account', Component: AccountPage },
       { path: 'privacy', Component: Privacy },
       { path: '*', Component: NotFound },

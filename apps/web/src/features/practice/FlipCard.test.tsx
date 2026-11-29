@@ -1,14 +1,24 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { activateLocale } from '../../strings';
 import { makeCard } from '../../test/fixtures';
+import type { CardView } from './card-view';
 import { FlipCard } from './FlipCard';
 
 const face = (side: 'front' | 'back') =>
   document.querySelector(`.flip-card__${side}`) as HTMLElement;
 
+// Synthetic content only.
+const back = (over: Partial<CardView['back']>): CardView['back'] => ({
+  kind: 'translation',
+  meanings: [{ translations: ['מילה'], explanation: null }],
+  literal: [],
+  literalSameAsTranslation: false,
+  ...over,
+});
+
 describe('FlipCard', () => {
-  it('shows the item on the front with its direction label, and hides hints until Hints', () => {
+  it('shows the term on the front with its direction label, and hides hints until Hints', () => {
     render(<FlipCard card={makeCard(1)} side="front" hintsShown={false} onFlip={vi.fn()} />);
     // Just the direction (D-046), on both faces in the same row (D-091).
     expect(screen.getAllByText('EN → HE')).toHaveLength(2);
@@ -30,12 +40,13 @@ describe('FlipCard', () => {
       />,
     );
     expect(screen.getByTestId('answer-chip')).toHaveTextContent('נבחר: לא ידעתי');
+    activateLocale('en');
   });
 
   it('shows hints and synonyms on the front after Hints', () => {
     render(
       <FlipCard
-        card={makeCard(1, { synonyms: ['a', 'b'] })}
+        card={makeCard(1, { extras: [{ hints: ['Hint for sample 1.'], synonyms: ['a', 'b'] }] })}
         side="front"
         hintsShown
         onFlip={vi.fn()}
@@ -53,107 +64,104 @@ describe('FlipCard', () => {
     expect(screen.getByTestId('back-hints')).toHaveTextContent('Hint for sample 1.');
     rerender(
       <FlipCard
-        card={makeCard(2, { hints: [] })}
+        card={makeCard(2, { extras: [{ hints: [], synonyms: [] }] })}
         side="back"
         hintsShown={false}
         onFlip={vi.fn()}
       />,
     );
     expect(screen.getByTestId('back-hints')).toHaveTextContent('Hint is not available');
-    expect(face('front')).toHaveAttribute('inert');
   });
 
-  it('renders RTL text with its language on each face', () => {
-    render(<FlipCard card={makeCard(3)} side="back" hintsShown={false} onFlip={vi.fn()} />);
-    const answer = screen.getByText('מילה-3').closest('ol');
-    expect(answer).toHaveAttribute('dir', 'rtl');
+  it('renders each face in its language and direction', () => {
+    render(<FlipCard card={makeCard(1)} side="back" hintsShown={false} onFlip={vi.fn()} />);
+    expect(screen.getByText('sample-1')).toHaveAttribute('lang', 'en');
+    const answer = face('back').querySelector('.flip-card__top') as HTMLElement;
     expect(answer).toHaveAttribute('lang', 'he');
-    expect(screen.getByText('sample-3')).toHaveAttribute('dir', 'ltr');
+    expect(answer).toHaveAttribute('dir', 'rtl');
   });
 
-  it('shows the literal translation under the answer, labelled in the answer language (D-097)', () => {
-    const base = makeCard(6);
-    const card = makeCard(6, { answer: { ...base.answer, literal: ['מילולי-6'] } });
-    render(<FlipCard card={card} side="back" hintsShown={false} onFlip={vi.fn()} />);
-    // A Hebrew answer: "מילולית" (Literally), even in the English UI.
-    expect(screen.getByTestId('literal')).toHaveTextContent('מילוליתמילולי-6');
-    expect(screen.getByText('מילולי-6').closest('ol')).toHaveAttribute('dir', 'rtl');
-  });
-
-  it('with a parallel: the parallel (big), then the meaning, then the literal (muted) (D-024, D-097)', () => {
-    const base = makeCard(8);
-    const card = makeCard(8, {
-      answer: { ...base.answer, main: 'parallel', meaning: ['משמעות-8'], literal: ['מילולי-8'] },
-    });
-    render(<FlipCard card={card} side="back" hintsShown={false} onFlip={vi.fn()} />);
-    expect(screen.getAllByText('תרגום מקביל')[0]).toBeInTheDocument();
-    const meaning = screen.getByTestId('meaning');
-    const literal = screen.getByTestId('literal');
-    expect(meaning).toHaveTextContent('משמעותמשמעות-8');
-    expect(
-      meaning.compareDocumentPosition(literal) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(literal).toHaveClass('text-muted');
-  });
-
-  it('when the literal is the parallel: one label says so, and no literal line (D-026, D-097)', () => {
-    const base = makeCard(11);
-    const card = makeCard(11, {
-      answer: {
-        ...base.answer,
-        main: 'parallel',
-        meaning: ['משמעות-11'],
-        literal: [],
-        literalSameAsParallel: true,
-      },
-    });
-    render(<FlipCard card={card} side="back" hintsShown={false} onFlip={vi.fn()} />);
-    // The label breaks before the brackets, so the label column stays narrow.
-    expect(face('back').querySelector('.flip-card__label')?.textContent).toBe(
-      'תרגום מקביל\n(גם מילולית)',
+  it('a translation card: the translations, the explanation under them, then Literally (muted)', () => {
+    render(
+      <FlipCard
+        card={makeCard(1, {
+          back: back({
+            meanings: [{ translations: ['מילה-א', 'מילה-ב'], explanation: 'הסבר' }],
+            literal: ['מילולי'],
+          }),
+        })}
+        side="back"
+        hintsShown={false}
+        onFlip={vi.fn()}
+      />,
     );
-    expect(screen.queryByTestId('literal')).not.toBeInTheDocument();
-    expect(screen.getByTestId('meaning')).toHaveTextContent('משמעותמשמעות-11');
+    const answer = face('back');
+    expect(within(answer).getByText('מילה-א, מילה-ב')).toBeVisible();
+    // The labels are in the answer's language (D-097): Hebrew here.
+    expect(within(answer).getByText('תרגום')).toBeVisible();
+    expect(screen.getByTestId('explanation-1')).toHaveTextContent('הסבר');
+    expect(screen.getByTestId('literal')).toHaveTextContent('מילולית');
+    expect(screen.getByTestId('literal')).toHaveTextContent('מילולי');
   });
 
-  it('without a parallel (e.g. a plain word): the meaning is the main answer, labelled "Translation" (D-025, D-097)', () => {
-    render(<FlipCard card={makeCard(9)} side="back" hintsShown={false} onFlip={vi.fn()} />);
-    expect(screen.getAllByText('תרגום')[0]).toBeInTheDocument();
-    expect(screen.queryByText('תרגום מקביל')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('meaning')).not.toBeInTheDocument();
-  });
-
-  it('numbers the entries of a section when there are two or more', () => {
-    const base = makeCard(10);
-    const card = makeCard(10, { answer: { ...base.answer, lines: ['first', 'second'] } });
-    render(<FlipCard card={card} side="back" hintsShown={false} onFlip={vi.fn()} />);
-    expect(screen.getByText('first').closest('li')).toHaveTextContent('1.first');
-    expect(screen.getByText('second').closest('li')).toHaveTextContent('2.second');
-  });
-
-  it('shows no literal line when there is none', () => {
-    render(<FlipCard card={makeCard(7)} side="back" hintsShown={false} onFlip={vi.fn()} />);
+  it('"same as the translation": one label says so, and no literal line (D-133)', () => {
+    render(
+      <FlipCard
+        card={makeCard(1, { back: back({ literalSameAsTranslation: true }) })}
+        side="back"
+        hintsShown={false}
+        onFlip={vi.fn()}
+      />,
+    );
+    expect(face('back')).toHaveTextContent(/תרגום\s*\(גם מילולית\)/);
     expect(screen.queryByTestId('literal')).not.toBeInTheDocument();
   });
 
-  it('numbers explanation lines when there are two or more', () => {
-    const card = makeCard(4, {
-      direction: { source: 'en', target: 'en' },
-      answer: {
-        kind: 'explanation',
-        main: 'explanation',
-        lines: ['First', 'Second'],
-        numbered: true,
-        meaning: [],
-        literal: [],
-        literalSameAsParallel: false,
-        lang: 'en',
-        dir: 'ltr',
-      },
-    });
-    render(<FlipCard card={card} side="back" hintsShown={false} onFlip={vi.fn()} />);
-    expect(screen.getByText('First').closest('ol')).toBeInTheDocument();
-    expect(screen.getByText('Explanation')).toBeInTheDocument();
+  it('two meanings: numbered on the back, and their hints numbered the same way', () => {
+    render(
+      <FlipCard
+        card={makeCard(1, {
+          multipleMeanings: true,
+          back: back({
+            meanings: [
+              { translations: ['תאריך'], explanation: null },
+              { translations: [], explanation: 'פרי' },
+            ],
+          }),
+          extras: [
+            { hints: ['First hint.'], synonyms: [] },
+            { hints: ['Second hint.'], synonyms: ['alt'] },
+          ],
+        })}
+        side="back"
+        hintsShown={false}
+        onFlip={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('meaning-1')).toHaveTextContent(/1\.\s*תאריך/);
+    expect(screen.getByTestId('explanation-2')).toHaveTextContent(/2\.\s*פרי/);
+    const hints = screen.getByTestId('back-hints');
+    expect(hints).toHaveTextContent(/1\.\s*•?\s*First hint\./);
+    expect(hints).toHaveTextContent(/2\.\s*Synonyms: alt\s*•?\s*Second hint\./);
+  });
+
+  it('an explanation card (same language) shows the explanations, labelled in that language', () => {
+    render(
+      <FlipCard
+        card={makeCard(1, {
+          direction: { langSource: 'en', langTarget: 'en', sourceDir: 'ltr', targetDir: 'ltr' },
+          back: back({
+            kind: 'explanation',
+            meanings: [{ translations: [], explanation: 'A synthetic explanation' }],
+          }),
+        })}
+        side="back"
+        hintsShown={false}
+        onFlip={vi.fn()}
+      />,
+    );
+    expect(within(face('back')).getByText('Explanation')).toBeVisible();
+    expect(screen.getByTestId('explanation-1')).toHaveTextContent('A synthetic explanation');
   });
 
   it('shows the multiple-meanings badge', () => {
@@ -168,6 +176,45 @@ describe('FlipCard', () => {
     expect(screen.getByText(/Multiple meanings/)).toBeInTheDocument();
   });
 
+  it('the bookmark: outline, filled when saved, a lock for guests; it says why for 2 s', () => {
+    const onPress = vi.fn();
+    const { rerender } = render(
+      <FlipCard
+        card={makeCard(1)}
+        side="front"
+        hintsShown={false}
+        onFlip={vi.fn()}
+        bookmark={{ state: 'unsaved', onPress }}
+      />,
+    );
+    const mark = screen.getByTestId('bookmark');
+    expect(mark).toHaveAccessibleName('Save this card');
+    expect(mark).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(mark);
+    expect(onPress).toHaveBeenCalledTimes(1);
+    rerender(
+      <FlipCard
+        card={makeCard(1)}
+        side="front"
+        hintsShown={false}
+        onFlip={vi.fn()}
+        bookmark={{ state: 'saved', onPress }}
+      />,
+    );
+    expect(screen.getByTestId('bookmark')).toHaveAttribute('aria-pressed', 'true');
+    rerender(
+      <FlipCard
+        card={makeCard(1)}
+        side="front"
+        hintsShown={false}
+        onFlip={vi.fn()}
+        bookmark={{ state: 'guest', onPress, message: 'Sign-in required' }}
+      />,
+    );
+    expect(screen.getByTestId('bookmark')).toHaveAttribute('data-state', 'guest');
+    expect(screen.getByRole('status')).toHaveTextContent('Sign-in required');
+  });
+
   it('has a Flip button on both faces (only the visible one is reachable); a card tap does not flip (D-047)', () => {
     const onFlip = vi.fn();
     const { rerender } = render(
@@ -177,7 +224,7 @@ describe('FlipCard', () => {
     expect(flipButtons()).toHaveLength(1);
     expect(face('front')).toContainElement(flipButtons()[0] as HTMLElement);
     fireEvent.click(flipButtons()[0] as HTMLElement);
-    expect(onFlip).toHaveBeenCalledTimes(1); // the button doesn't also trigger the card tap
+    expect(onFlip).toHaveBeenCalledTimes(1);
 
     rerender(<FlipCard card={makeCard(6)} side="back" hintsShown={false} onFlip={onFlip} />);
     expect(flipButtons()).toHaveLength(1);
@@ -248,49 +295,7 @@ describe('the line at the middle: the upper part shrinks to fit (D-095)', () => 
   it('starts the answer on the side its language reads from', () => {
     render(<FlipCard card={makeCard(1)} side="back" hintsShown={false} onFlip={vi.fn()} />);
     const top = face('back').querySelector('.flip-card__top') as HTMLElement;
-    expect(top).toHaveAttribute('dir', makeCard(1).answer.dir);
+    expect(top).toHaveAttribute('dir', 'rtl');
     expect(top).toHaveClass('text-start');
-  });
-});
-
-describe('answer labels follow the answer language (D-097)', () => {
-  it('no parallel but a literal translation (an expression): the meaning is labelled "Meaning"', () => {
-    const base = makeCard(14);
-    const card = makeCard(14, {
-      answer: { ...base.answer, main: 'meaning', lines: ['משמעות-14'], literal: ['מילולי-14'] },
-    });
-    render(<FlipCard card={card} side="back" hintsShown={false} onFlip={vi.fn()} />);
-    const labels = [...face('back').querySelectorAll('.flip-card__label')].map(
-      (l) => l.textContent,
-    );
-    expect(labels).toEqual(['משמעות', 'מילולית']);
-  });
-
-  it('an English answer gets English labels, also in the Hebrew UI', () => {
-    activateLocale('he');
-    const base = makeCard(12);
-    const card = makeCard(12, {
-      answer: {
-        ...base.answer,
-        lang: 'en',
-        dir: 'ltr',
-        main: 'parallel',
-        lines: ['a parallel'],
-        meaning: ['a meaning'],
-        literal: ['word for word'],
-      },
-    });
-    render(<FlipCard card={card} side="back" hintsShown={false} onFlip={vi.fn()} />);
-    expect(screen.getAllByText('Parallel translation')[0]).toBeInTheDocument();
-    expect(screen.getByTestId('meaning')).toHaveTextContent('Meaninga meaning');
-    expect(screen.getByTestId('literal')).toHaveTextContent('Literallyword for word');
-    activateLocale('en');
-  });
-
-  it('puts each label at the start of its line, then the entries (one grid row)', () => {
-    render(<FlipCard card={makeCard(13)} side="back" hintsShown={false} onFlip={vi.fn()} />);
-    const grid = face('back').querySelector('.flip-card__answer') as HTMLElement;
-    const label = grid.querySelector('.flip-card__label') as HTMLElement;
-    expect(label.nextElementSibling?.tagName).toBe('OL');
   });
 });

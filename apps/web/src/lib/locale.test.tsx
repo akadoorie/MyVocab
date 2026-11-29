@@ -123,8 +123,9 @@ describe('Hebrew strings', () => {
   });
 
   it('counts in Hebrew, with "one" spelled out', () => {
-    expect(he.known.count(1)).toBe('מילה מוכרת אחת');
-    expect(he.known.count(3)).toBe('3 מילים מוכרות');
+    expect(he.known.count(1)).toBe('מונח מוכר אחד');
+    expect(he.known.count(3)).toBe('3 מונחים מוכרים');
+    expect(he.saved.count(1)).toBe('כרטיסיה שמורה אחת');
     expect(he.practice.roundBreak(2, 1)).toBe('סבב 2 · נשארה כרטיסיה אחת');
     expect(he.setup.dailyCap(4)).toContain('עוד 4 כרטיסיות');
   });

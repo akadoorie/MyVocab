@@ -1,4 +1,4 @@
-import type { MetaResponse } from '@myvocab/contracts';
+import type { HomeResponse } from '@myvocab/contracts';
 import {
   allowedSizes,
   defaultFields,
@@ -40,7 +40,8 @@ export function StartCard({
   initialSelection,
   quiet = false,
 }: {
-  meta: MetaResponse;
+  /** The home data (settings, languages, topics, the default direction's counts). */
+  meta: HomeResponse;
   session: SessionState;
   initialSelection?: StartChoices | undefined;
   /** Hold back the automatic guest message (a failed sign-in notice is showing, FR-L56). */
@@ -61,7 +62,12 @@ export function StartCard({
   });
 
   const defaults: StartChoices = useMemo(
-    () => ({ ...meta.defaults, size: isGuest ? meta.guest.practiceSize : meta.defaults.size }),
+    () => ({
+      sourceLang: meta.defaults.langSource,
+      targetLang: meta.defaults.langTarget,
+      topicId: meta.defaults.topicId,
+      size: isGuest ? meta.guest.practiceSize : meta.defaults.size,
+    }),
     [meta, isGuest],
   );
   const [choices, setChoices] = useState<StartChoices>(() =>
@@ -91,20 +97,25 @@ export function StartCard({
     showGuestMessage();
   }, [quiet, isGuest, showGuestMessage]);
 
-  // Every count for the chosen direction in one request (D-064): the count line and each Topic
-  // option read from it, so changing the topic asks nothing. Kept for 5 minutes per direction,
-  // and fetched again each time the start card opens (after a practice, words may be known).
+  // Every count for the chosen direction (D-064): the count line and each Topic option read from
+  // it, so changing the topic asks nothing. The home data carries the default direction's counts;
+  // another direction asks once, kept for 5 minutes.
   const direction = useDebounced({ source: choices.sourceLang, target: choices.targetLang }, 300);
+  const isHomeDirection =
+    direction.source === meta.direction.langSource &&
+    direction.target === meta.direction.langTarget;
   const available = useQuery({
-    queryKey: ['availableByTopic', direction.source, direction.target, session.user?.id ?? null],
-    queryFn: () => api.availableByTopic(direction.source, direction.target),
+    queryKey: ['counts', direction.source, direction.target, session.user?.id ?? null],
+    queryFn: () => api.counts(direction.source, direction.target),
     staleTime: COUNTS_STALE_MS,
-    refetchOnMount: 'always',
+    enabled: !isHomeDirection,
   });
   // Counts for another direction (the debounce hasn't caught up yet) aren't shown.
   const counts =
     direction.source === choices.sourceLang && direction.target === choices.targetLang
-      ? available.data
+      ? isHomeDirection
+        ? meta.counts
+        : available.data
       : undefined;
   const checking = counts === undefined && !available.isError;
   /** "Home [15]" once the counts are in (D-064). */
@@ -117,14 +128,16 @@ export function StartCard({
     setChoices((c) => ({ ...c, [key]: value }));
   };
 
-  // Guests play the sample set (D-038); admins may pick it too.
+  // Guests play the sample set (D-038); admins may pick it too. Saved cards: the learner's own.
   const count = !counts
     ? undefined
     : isGuest || choices.sample
       ? counts.sample
-      : choices.topicId === null
-        ? counts.all
-        : topicCount(choices.topicId);
+      : choices.saved
+        ? (counts.saved ?? 0)
+        : choices.topicId === null
+          ? counts.all
+          : topicCount(choices.topicId);
   // Amounts above the available count are greyed out (D-057). While a new count loads, the
   // last one is kept, so the buttons don't flash enabled.
   const [lastCount, setLastCount] = useState<number | undefined>(undefined);
@@ -150,6 +163,11 @@ export function StartCard({
     <Button3D size="lg" className="w-full" onClick={startGoogleSignIn}>
       {strings.setup.signInToStart}
     </Button3D>
+  ) : nothingLeft && choices.saved && !isGuest ? (
+    <div className="rounded-[10px] border border-border bg-surface-2 p-4 text-center">
+      <p className="font-semibold">{strings.setup.emptySavedTitle}</p>
+      <p className="mt-1 text-sm text-muted">{strings.setup.emptySavedBody}</p>
+    </div>
   ) : nothingLeft ? (
     <div className="rounded-[10px] border border-border bg-surface-2 p-4 text-center">
       <p className="font-semibold">
@@ -294,7 +312,7 @@ export function StartCard({
           <Field
             label={strings.setup.topic}
             inRow
-            isDefault={isGuest || (defaultSet.has('topicId') && !choices.sample)}
+            isDefault={isGuest || (defaultSet.has('topicId') && !choices.sample && !choices.saved)}
           >
             {({ id, className }) =>
               isGuest ? (
@@ -314,6 +332,10 @@ export function StartCard({
                     </option>
                     <option value="" disabled className="topic-special">
                       {withCount(strings.setup.general, counts?.all)}
+                    </option>
+                    {/* Saved cards need signing in (FR-L80): listed, locked. */}
+                    <option value="saved" disabled className="topic-special">
+                      {strings.setup.savedCards}
                     </option>
                     {/* A line between the special choices and the topics, all left-aligned (D-062).
                         No optgroup: desktop Chrome draws disabled options inside a group in its
@@ -338,14 +360,18 @@ export function StartCard({
                 <select
                   id={id}
                   className={`${className} topic-select`}
-                  value={choices.sample ? 'sample' : (choices.topicId ?? '')}
+                  value={
+                    choices.sample ? 'sample' : choices.saved ? 'saved' : (choices.topicId ?? '')
+                  }
                   onChange={(e) => {
                     const v = e.target.value;
                     setError(null);
-                    setChoices(({ sample: _sample, ...c }) =>
+                    setChoices(({ sample: _sample, saved: _saved, ...c }) =>
                       v === 'sample'
                         ? { ...c, topicId: null, sample: true }
-                        : { ...c, topicId: v === '' ? null : Number(v) },
+                        : v === 'saved'
+                          ? { ...c, topicId: null, saved: true }
+                          : { ...c, topicId: v === '' ? null : Number(v) },
                     );
                   }}
                 >
@@ -357,6 +383,10 @@ export function StartCard({
                   )}
                   <option value="" className="topic-special">
                     {withCount(strings.setup.general, counts?.all)}
+                  </option>
+                  {/* The learner's saved cards in this direction, known ones too (FR-L85). */}
+                  <option value="saved" className="topic-special">
+                    {withCount(strings.setup.savedCards, counts?.saved ?? undefined)}
                   </option>
                   {/* A line between the special choices and the real topics, all left-aligned
                       (D-062; replaces the "Topics" heading of D-040). */}

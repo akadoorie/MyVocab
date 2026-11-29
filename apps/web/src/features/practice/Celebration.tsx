@@ -179,6 +179,11 @@ export function Crown({ fly }: { fly: boolean }) {
   );
 }
 
+/** Whether sound is on on this device (on by default): the knock reads it too (D-137). */
+export function isSoundOn(): boolean {
+  return readJson('local', SOUND_KEY, (v): v is boolean => typeof v === 'boolean') ?? true;
+}
+
 /** Sound on/off, remembered on this device (on by default). */
 export function useSoundSetting(): [boolean, (on: boolean) => void] {
   const [on, setOn] = useState(

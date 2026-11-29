@@ -7,11 +7,9 @@ import { SignInPrompt } from '../../components/SignInPrompt';
 import { useToast } from '../../components/Toast';
 import { Avatar } from '../../components/UserMenu';
 import { api, ApiError } from '../../lib/api';
-import { ME_QUERY_KEY, useSession } from '../../lib/session';
-import { removeKey } from '../../lib/storage';
+import { markSignedOut, useSession } from '../../lib/session';
 import { strings } from '../../strings';
-import { queueStorageKey } from '../known/known-queue';
-import { useKnownQueue } from '../known/KnownQueueProvider';
+import { useProgress } from '../practice/ProgressProvider';
 import { useSignOut } from './useSignOut';
 
 /** Account page (PRD FR-L70–71): profile, sign out, delete my account. */
@@ -32,7 +30,7 @@ export function AccountPage() {
 
 function Account({ user }: { user: SessionUser }) {
   const signOut = useSignOut();
-  const queue = useKnownQueue();
+  const progress = useProgress();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
@@ -42,11 +40,12 @@ function Account({ user }: { user: SessionUser }) {
   const remove = useMutation({
     mutationFn: api.deleteMe,
     onSuccess: () => {
-      queue?.stop();
-      removeKey('local', queueStorageKey(user.id));
-      queryClient.setQueryData(ME_QUERY_KEY, { user: null });
+      // The account and everything in it are gone: unsent progress has nowhere to go.
+      progress?.clear();
+      markSignedOut(queryClient);
       queryClient.removeQueries({ queryKey: ['known'] });
-      void queryClient.invalidateQueries({ queryKey: ['available'] });
+      queryClient.removeQueries({ queryKey: ['saved'] });
+      queryClient.removeQueries({ queryKey: ['counts'] });
       toast.show({ message: strings.account.deleted });
       navigate('/', { replace: true });
     },

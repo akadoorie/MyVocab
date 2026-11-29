@@ -1,11 +1,10 @@
+import type { HomeResponse } from '@myvocab/contracts';
 import type { StartChoices } from '@myvocab/core';
-import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { StartCard } from '../features/setup/StartCard';
-import { api } from '../lib/api';
 import { useAutoReload } from '../lib/auto-reload';
-import { startGoogleSignIn, useSession } from '../lib/session';
+import { startGoogleSignIn, useHome, useSession } from '../lib/session';
 import { strings } from '../strings';
 import { ButtonGuide } from './ButtonGuide';
 import { HeroTitle } from './HeroTitle';
@@ -17,7 +16,9 @@ import { HeroTitle } from './HeroTitle';
 export function Landing() {
   const session = useSession();
   const location = useLocation();
-  const meta = useQuery({ queryKey: ['meta'], queryFn: api.meta, staleTime: 60_000 });
+  // One request for the whole page (PRD §12.1); asked again each time the page opens, since the
+  // counts change after a practice.
+  const meta = useHome({ refetchOnMount: 'always' });
   const retry = useAutoReload(meta.isError ? 'failed' : meta.data ? 'ok' : 'loading');
   const initialSelection = (location.state as { selection?: StartChoices } | null)?.selection;
   const [params, setParams] = useSearchParams();
@@ -66,7 +67,9 @@ export function Landing() {
       <div className="flex flex-col gap-6">
         <div>
           <HeroTitle text={strings.landing.heroTitle} />
-          <RegisteredUsers isAdmin={session.user?.role === 'admin'} />
+          {meta.data && (
+            <RegisteredUsers home={meta.data} isAdmin={session.user?.role === 'admin'} />
+          )}
         </div>
         <p className="text-lg text-muted">{strings.landing.heroBody}</p>
         {session.isGuest && !session.loading && (
@@ -96,6 +99,7 @@ export function Landing() {
               </li>
             ))}
           </ol>
+          <p className="mt-3 text-sm text-muted">{strings.landing.idleNote}</p>
           <ButtonGuide isGuest={session.isGuest} headingId="buttons-title" />
         </section>
       </div>
@@ -128,6 +132,7 @@ export function Landing() {
             <li key={step}>{step}</li>
           ))}
         </ol>
+        <p className="mt-3 text-sm text-muted">{strings.landing.idleNote}</p>
         <ButtonGuide isGuest={session.isGuest} headingId="buttons-title-m" />
       </section>
     </main>
@@ -135,26 +140,16 @@ export function Landing() {
 }
 
 /**
- * "Registered users: N" under the slogan, for everyone (D-036). Fetched once when the home page
- * opens (no refetching while it is open); the server keeps the count 30 minutes. Hidden until it
- * loads, and if it fails.
+ * "Registered users: N" under the slogan, for everyone (D-036), from the home data; the server keeps
+ * the count 30 minutes. Shown from the admin's threshold on (default 100); admins always see it (D-082).
  */
-/** Shown from the admin's threshold on (default 100); admins always see it (D-082). */
-function RegisteredUsers({ isAdmin }: { isAdmin: boolean }) {
-  const users = useQuery({
-    queryKey: ['registered-users'],
-    queryFn: api.registeredUsers,
-    staleTime: 0,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    retry: false,
-  });
-  if (users.data === undefined) return null;
-  if (!isAdmin && users.data.registeredUsers < users.data.showFrom) return null;
+function RegisteredUsers({ home, isAdmin }: { home: HomeResponse; isAdmin: boolean }) {
+  const { count, showFrom } = home.registeredUsers;
+  if (!isAdmin && count < showFrom) return null;
   return (
     <p className="mt-2 text-sm text-muted" data-testid="registered-users">
       {strings.landing.registeredUsersLabel}{' '}
-      <span className="text-hint">{users.data.registeredUsers.toLocaleString('en-US')}</span>
+      <span className="text-hint">{count.toLocaleString('en-US')}</span>
     </p>
   );
 }
