@@ -24,8 +24,7 @@
     "db:seed": "pnpm --filter @myvocab/api db:seed",
     "e2e": "playwright test",
     "db:export": "pnpm --filter @myvocab/api db:export",
-    "db:rebuild-derived": "pnpm --filter @myvocab/api db:rebuild-derived",
-    "db:convert-meanings": "pnpm --filter @myvocab/api db:convert-meanings"
+    "db:rebuild-derived": "pnpm --filter @myvocab/api db:rebuild-derived"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
