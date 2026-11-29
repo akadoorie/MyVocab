@@ -285,7 +285,7 @@ function Bookmark({ state, onPress, message, testId }: BookmarkProps & { testId?
             <span
               data-testid="bookmark-lock"
               aria-hidden="true"
-              className="absolute -top-[3px] right-0 h-[11px] w-[11px] text-hint drop-shadow-[0_0_1.5px_rgba(0,0,0,0.9)]"
+              className="absolute -top-[4px] -right-px h-[13px] w-[13px] text-hint drop-shadow-[0_0_1.5px_rgba(0,0,0,0.9)]"
             >
               <LockIcon />
             </span>
@@ -295,7 +295,7 @@ function Bookmark({ state, onPress, message, testId }: BookmarkProps & { testId?
       {message && (
         <span
           role="status"
-          className="bookmark-tip absolute end-0 top-full z-10 mt-1 rounded-[10px] bg-surface-2 px-3 py-1.5 text-sm whitespace-nowrap text-text shadow-lg"
+          className="bookmark-tip absolute top-1/2 right-full z-10 mr-1 -translate-y-1/2 rounded-[10px] bg-surface-2 px-3 py-1.5 text-sm whitespace-nowrap text-text shadow-lg"
         >
           {message}
         </span>
