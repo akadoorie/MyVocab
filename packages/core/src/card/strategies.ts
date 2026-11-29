@@ -1,67 +1,61 @@
 import type { LangCode } from '../lang/languages';
-import type { ItemContent } from '../item/types';
-import type { AnswerKind } from './types';
+import { translationsIn, type TermData, type TermMeaning } from '../term/types';
+import type { CardBackKind, CardBackMeaning } from './types';
 
 /**
- * The back of the card is a strategy (PRD §10.4, Open/Closed): different languages show the
- * translation, the same language shows the explanation. Adding another kind of back later means
- * adding one strategy here.
+ * The card back is a strategy (PRD §10.4, Open/Closed): different languages show the translation,
+ * the same language shows the explanation. Adding another kind of card back means adding one
+ * strategy here.
  */
-export interface AnswerStrategy {
-  readonly kind: AnswerKind;
-  appliesTo(source: LangCode, target: LangCode): boolean;
-  /** Has at least one entry to show for this target (PRD FR-L40). */
-  isPlayable(item: ItemContent, target: LangCode): boolean;
-  answerLines(item: ItemContent, target: LangCode): string[];
-  numbered(lines: readonly string[]): boolean;
+export interface CardBackStrategy {
+  readonly kind: CardBackKind;
+  appliesTo(langSource: LangCode, langTarget: LangCode): boolean;
+  /** What one meaning shows, or null when it has nothing to show in the target language. */
+  meaning(term: TermData, meaning: TermMeaning, langTarget: LangCode): CardBackMeaning | null;
 }
 
-/**
- * The main answer of a translation card (PRD §8.1, D-024): the parallel, or the meaning when the
- * item has no parallel in that language. The literal translation never answers on its own.
- */
-export function mainTranslation(item: ItemContent, target: LangCode): 'parallel' | 'meaning' {
-  return (item.parallel[target]?.length ?? 0) > 0 ? 'parallel' : 'meaning';
-}
-
-export const translationStrategy: AnswerStrategy = {
+export const translationStrategy: CardBackStrategy = {
   kind: 'translation',
-  appliesTo: (source, target) => source !== target,
-  // The meaning is the mandatory translation; parallel and literal are optional extras (D-025).
-  isPlayable: (item, target) => (item.meaning[target]?.length ?? 0) > 0,
-  answerLines: (item, target) => [...(item[mainTranslation(item, target)][target] ?? [])],
-  numbered: () => false,
+  appliesTo: (langSource, langTarget) => langSource !== langTarget,
+  meaning: (_term, meaning, langTarget) => {
+    const translations = translationsIn(meaning, langTarget);
+    const explanation = meaning.explanations[langTarget] ?? null;
+    return translations.length === 0 && explanation === null ? null : { translations, explanation };
+  },
 };
 
-export const explanationStrategy: AnswerStrategy = {
+export const explanationStrategy: CardBackStrategy = {
   kind: 'explanation',
-  appliesTo: (source, target) => source === target,
-  isPlayable: (item) => item.explanation.length > 0,
-  answerLines: (item) => [...item.explanation],
-  numbered: (lines) => lines.length >= 2,
+  appliesTo: (langSource, langTarget) => langSource === langTarget,
+  meaning: (_term, meaning, langTarget) => {
+    const explanation = meaning.explanations[langTarget] ?? null;
+    return explanation === null ? null : { translations: [], explanation };
+  },
 };
 
-export const answerStrategies: readonly AnswerStrategy[] = [
+export const cardBackStrategies: readonly CardBackStrategy[] = [
   translationStrategy,
   explanationStrategy,
 ];
 
-export function strategyFor(source: LangCode, target: LangCode): AnswerStrategy {
-  const strategy = answerStrategies.find((s) => s.appliesTo(source, target));
+export function strategyFor(langSource: LangCode, langTarget: LangCode): CardBackStrategy {
+  const strategy = cardBackStrategies.find((s) => s.appliesTo(langSource, langTarget));
   /* c8 ignore next */
-  if (!strategy) throw new Error(`No answer strategy for ${source} → ${target}`);
+  if (!strategy) throw new Error(`No card back for ${langSource} → ${langTarget}`);
   return strategy;
 }
 
 /**
- * Can this item be used for the direction source → target? (PRD FR-L40, minus status/Trash,
- * which the database query checks.) The item's language must be the source.
+ * Can this term be played into this language (PRD FR-L40, minus `is_card` and Trash, which the
+ * database checks)? Some meaning must have a translation or an explanation in the target language;
+ * for the term's own language, an explanation.
  */
-export function isPlayableFor(item: ItemContent, source: LangCode, target: LangCode): boolean {
-  return item.lang === source && strategyFor(source, target).isPlayable(item, target);
+export function isPlayable(term: TermData, langTarget: LangCode): boolean {
+  const strategy = strategyFor(term.lang, langTarget);
+  return term.meanings.some((m) => strategy.meaning(term, m, langTarget) !== null);
 }
 
-/** Every direction an item can be played in, given the active languages. */
-export function playableTargets(item: ItemContent, activeLangs: readonly LangCode[]): LangCode[] {
-  return activeLangs.filter((target) => isPlayableFor(item, item.lang, target));
+/** Every language this term can be played into, among the given ones. */
+export function playableTargets(term: TermData, langs: readonly LangCode[]): LangCode[] {
+  return langs.filter((target) => isPlayable(term, target));
 }

@@ -1,175 +1,146 @@
 import { describe, expect, it } from 'vitest';
-import { LANGS, makeItem } from '../test-fixtures';
-import { buildCard, CardBuildError } from './build-card';
-import {
-  explanationStrategy,
-  isPlayableFor,
-  playableTargets,
-  strategyFor,
-  translationStrategy,
-} from './strategies';
+import { makeIdiom, makeTerm, meaning } from '../test-fixtures';
+import { CardBuildError, buildCard } from './build-card';
+import { isPlayable, playableTargets, strategyFor } from './strategies';
 
-describe('strategyFor', () => {
-  it('uses the translation for different languages and the explanation for the same one', () => {
-    expect(strategyFor('en', 'he')).toBe(translationStrategy);
-    expect(strategyFor('en', 'en')).toBe(explanationStrategy);
-  });
-});
-
-describe('playability (FR-L40)', () => {
-  it('needs a translation into the target, or an explanation for the same language', () => {
-    const item = makeItem();
-    expect(isPlayableFor(item, 'en', 'he')).toBe(true);
-    expect(isPlayableFor(item, 'en', 'en')).toBe(true);
-    expect(isPlayableFor(makeItem({ meaning: {} }), 'en', 'he')).toBe(false);
-    expect(isPlayableFor(makeItem({ explanation: [] }), 'en', 'en')).toBe(false);
-  });
-
-  it('requires the item language to be the source', () => {
-    expect(isPlayableFor(makeItem(), 'he', 'en')).toBe(false);
-  });
-
-  it('lists every playable target', () => {
-    expect(playableTargets(makeItem(), ['en', 'he'])).toEqual(['en', 'he']);
-    expect(playableTargets(makeItem({ explanation: [] }), ['en', 'he'])).toEqual(['he']);
-  });
-});
-
-describe('buildCard', () => {
-  it('builds a translation card (EN → HE)', () => {
-    const card = buildCard(makeItem(), 'he', LANGS);
+describe('buildCard: translation cards', () => {
+  it('shows a plain word with one translation and no explanation (fork)', () => {
+    const fork = makeTerm({
+      id: 't-fork',
+      text: 'fork',
+      meanings: [meaning({ terms: [{ termId: 'he-1', lang: 'he', text: 'מזלג' }] })],
+    });
+    const card = buildCard(fork, 'he');
     expect(card).toEqual({
-      itemId: 1,
-      direction: { source: 'en', target: 'he' },
-      multipleMeanings: true,
-      front: { text: 'Date', lang: 'en', dir: 'ltr' },
-      answer: {
+      termId: 't-fork',
+      multipleMeanings: false,
+      front: { text: 'fork' },
+      back: {
         kind: 'translation',
-        main: 'meaning',
-        lines: ['תאריך', 'תמר'],
-        numbered: false,
-        meaning: [],
+        meanings: [{ translations: ['מזלג'], explanation: null }],
         literal: [],
-        literalSameAsParallel: false,
-        lang: 'he',
-        dir: 'rtl',
+        literalSameAsTranslation: false,
       },
-      hints: ['What is the date today?', 'Dates grow on palm trees.'],
-      synonyms: [],
-      extrasLang: { lang: 'en', dir: 'ltr' },
+      extras: [{ hints: [], synonyms: [] }],
     });
   });
 
-  it('shows the parallel as the main answer, with the meaning and literal under it (D-024)', () => {
-    const item = makeItem({
-      multipleMeanings: false,
-      parallel: { he: ['מקבילה-1'] },
-      meaning: { he: ['משמעות-1'] },
-      literal: { he: ['מילולי-1'] },
+  it('shows an idiom with its translation, explanation and literal translation', () => {
+    const card = buildCard(makeIdiom(), 'he');
+    expect(card.back.meanings).toEqual([
+      { translations: ['אחת ליובל'], explanation: 'לעיתים רחוקות מאוד' },
+    ]);
+    expect(card.back.literal).toEqual(['פעם בירח כחול']);
+    expect(card.extras).toEqual([
+      { hints: ['We only eat out once in a blue moon.'], synonyms: [] },
+    ]);
+  });
+
+  it('numbers several meanings: Date → Hebrew shows its three meanings in order', () => {
+    const card = buildCard(makeTerm(), 'he');
+    expect(card.multipleMeanings).toBe(true);
+    expect(card.back.meanings.map((m) => m.translations)).toEqual([['תאריך'], ['פגישה'], ['תמר']]);
+    // Hints stay with their meaning.
+    expect(card.extras.map((e) => e.hints)).toEqual([
+      ['What is the date today?'],
+      [],
+      ['Dates grow on palm trees.'],
+    ]);
+  });
+
+  it('uses the explanation as the main line when a meaning has no translation', () => {
+    const term = makeTerm({
+      meanings: [meaning({ explanations: { he: 'בהצלחה' } })],
+      literal: { he: ['תשבור רגל'] },
     });
-    expect(buildCard(item, 'he', LANGS).answer).toMatchObject({
-      main: 'parallel',
-      lines: ['מקבילה-1'],
-      meaning: ['משמעות-1'],
-      literal: ['מילולי-1'],
+    const card = buildCard(term, 'he');
+    expect(card.back.meanings).toEqual([{ translations: [], explanation: 'בהצלחה' }]);
+    expect(card.back.literal).toEqual(['תשבור רגל']);
+  });
+
+  it('skips meanings with nothing to show in the target language', () => {
+    const term = makeTerm({
+      meanings: [
+        meaning({ meaningId: 'a', explanations: { en: 'only English' } }),
+        meaning({ meaningId: 'b', terms: [{ termId: 'x', lang: 'he', text: 'עברית' }] }),
+      ],
     });
+    const card = buildCard(term, 'he');
+    expect(card.back.meanings).toHaveLength(1);
+    expect(card.multipleMeanings).toBe(false);
   });
 
-  it('uses the meaning as the main answer when there is no parallel', () => {
-    const item = makeItem({ parallel: {}, meaning: { he: ['משמעות-1', 'משמעות-2'] } });
-    expect(isPlayableFor(item, 'en', 'he')).toBe(true);
-    expect(buildCard(item, 'he', LANGS).answer).toMatchObject({
-      main: 'meaning',
-      lines: ['משמעות-1', 'משמעות-2'],
-      meaning: [], // not repeated under itself
-    });
-  });
-
-  it('a literal translation alone does not make an item playable', () => {
-    const item = makeItem({ parallel: {}, meaning: {}, literal: { he: ['מילולי-1'] } });
-    expect(isPlayableFor(item, 'en', 'he')).toBe(false);
-  });
-
-  it('a parallel without a meaning does not make an item playable (D-025)', () => {
-    const item = makeItem({ parallel: { he: ['מקבילה-1'] }, meaning: {} });
-    expect(isPlayableFor(item, 'en', 'he')).toBe(false);
-  });
-
-  it('same-language cards show the explanation, with no meaning or literal', () => {
-    const item = makeItem({ meaning: { he: ['משמעות-1'] }, literal: { he: ['מילולי-1'] } });
-    expect(buildCard(item, 'en', LANGS).answer).toMatchObject({
-      main: 'explanation',
-      meaning: [],
+  it('marks "Translation (also literally)" only with exactly one translation', () => {
+    const one = makeIdiom({ literal: {}, literalSameAsTranslation: ['he'] });
+    expect(buildCard(one, 'he').back).toMatchObject({
       literal: [],
+      literalSameAsTranslation: true,
     });
+
+    const two = makeIdiom({
+      literal: {},
+      literalSameAsTranslation: ['he'],
+      meanings: [
+        meaning({
+          terms: [
+            { termId: 'a', lang: 'he', text: 'אחת ליובל' },
+            { termId: 'b', lang: 'he', text: 'פעם ביובל' },
+          ],
+        }),
+      ],
+    });
+    expect(buildCard(two, 'he').back.literalSameAsTranslation).toBe(false);
   });
 
-  it('resolves the "same as the parallel" marker into a flag, never into text (D-026)', () => {
-    const item = makeItem({
-      multipleMeanings: false,
-      parallel: { he: ['מקבילה-1'] },
-      meaning: { he: ['משמעות-1'] },
-      literal: { he: ['=parallel'] },
+  it('lists exact synonyms (same-language terms) before other synonyms, without repeats', () => {
+    const swift = makeTerm({
+      text: 'swift',
+      meanings: [
+        meaning({
+          terms: [
+            { termId: 'f', lang: 'en', text: 'fast' },
+            { termId: 'q', lang: 'en', text: 'quick' },
+            { termId: 'h', lang: 'he', text: 'מהיר' },
+          ],
+          otherSynonyms: ['brisk', 'Fast', 'swift'],
+        }),
+      ],
     });
-    expect(buildCard(item, 'he', LANGS).answer).toMatchObject({
-      main: 'parallel',
-      literal: [],
-      literalSameAsParallel: true,
-    });
-    // Same-language cards and real literals never set the flag.
-    expect(buildCard(item, 'en', LANGS).answer.literalSameAsParallel).toBe(false);
-    const real = makeItem({ ...item, literal: { he: ['מילולי-1'] } });
-    expect(buildCard(real, 'he', LANGS).answer).toMatchObject({
-      literal: ['מילולי-1'],
-      literalSameAsParallel: false,
-    });
+    expect(buildCard(swift, 'he').extras[0]?.synonyms).toEqual(['fast', 'quick', 'brisk']);
+  });
+});
+
+describe('buildCard: explanation cards', () => {
+  it('shows the explanations in the term language, numbered by meaning', () => {
+    const card = buildCard(makeTerm(), 'en');
+    expect(card.back.kind).toBe('explanation');
+    expect(card.back.meanings).toEqual([
+      { translations: [], explanation: 'A particular day of the month or year' },
+      { translations: [], explanation: 'The sweet brown fruit of the date palm' },
+    ]);
+    expect(card.back.literal).toEqual([]);
   });
 
-  it('adds the literal meaning to translation cards only', () => {
-    const item = makeItem({
-      text: 'sample expression',
-      multipleMeanings: false,
-      meaning: { he: ['משמעות-1'] },
-      literal: { he: ['מילולי-1'] },
+  it('refuses a direction with nothing to show', () => {
+    const fork = makeTerm({
+      meanings: [meaning({ terms: [{ termId: 'he-1', lang: 'he', text: 'מזלג' }] })],
     });
-    expect(buildCard(item, 'he', LANGS).answer.literal).toEqual(['מילולי-1']);
-    expect(buildCard(item, 'en', LANGS).answer.literal).toEqual([]);
+    expect(() => buildCard(fork, 'en')).toThrow(CardBuildError);
+    expect(() => buildCard(fork, 'ar')).toThrow(CardBuildError);
+  });
+});
+
+describe('playability', () => {
+  it('follows what the card back can show', () => {
+    expect(isPlayable(makeTerm(), 'he')).toBe(true);
+    expect(isPlayable(makeTerm(), 'en')).toBe(true);
+    expect(isPlayable(makeTerm(), 'ar')).toBe(false);
+    expect(playableTargets(makeTerm(), ['en', 'he', 'ar'])).toEqual(['en', 'he']);
+    expect(isPlayable(makeTerm({ meanings: [] }), 'he')).toBe(false);
   });
 
-  it('builds an explanation card (EN → EN), numbered when there are two or more lines', () => {
-    const card = buildCard(makeItem(), 'en', LANGS);
-    expect(card.answer).toMatchObject({
-      kind: 'explanation',
-      numbered: true,
-      lang: 'en',
-      dir: 'ltr',
-    });
-    expect(card.answer.lines).toHaveLength(2);
-    const single = buildCard(makeItem({ explanation: ['One meaning'] }), 'en', LANGS);
-    expect(single.answer.numbered).toBe(false);
-  });
-
-  it('builds a Hebrew item card with RTL front and LTR answer', () => {
-    const item = makeItem({ lang: 'he', text: 'מהיר', meaning: { en: ['fast', 'quick'] } });
-    const card = buildCard(item, 'en', LANGS);
-    expect(card.front).toEqual({ text: 'מהיר', lang: 'he', dir: 'rtl' });
-    expect(card.extrasLang.dir).toBe('rtl');
-    expect(card.answer.dir).toBe('ltr');
-  });
-
-  it('returns copies of the lists', () => {
-    const item = makeItem();
-    const card = buildCard(item, 'he', LANGS);
-    card.hints.push('x');
-    card.answer.lines.push('y');
-    expect(item.hints).toHaveLength(2);
-    expect(item.meaning.he).toHaveLength(2);
-  });
-
-  it('refuses an unplayable item or an unknown language', () => {
-    expect(() => buildCard(makeItem({ meaning: {} }), 'he', LANGS)).toThrow(CardBuildError);
-    expect(() => buildCard(makeItem({ meaning: { fr: ['x'] } }), 'fr', LANGS)).toThrow(
-      /Unknown language/,
-    );
+  it('chooses the strategy by whether the languages differ', () => {
+    expect(strategyFor('en', 'he').kind).toBe('translation');
+    expect(strategyFor('he', 'he').kind).toBe('explanation');
   });
 });

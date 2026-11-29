@@ -1,28 +1,44 @@
 import { describe, expect, it } from 'vitest';
-import { itemIdentityKey } from '../item/identity';
-import type { ItemContent } from '../item/types';
+import { termIdentityKey } from '../term/identity';
 import { LANGS } from '../test-fixtures';
-import { joinList, splitList, translationColumn, translationColumnOf } from './columns';
-import { planImport, type ExistingItem, type PlanContext } from './merge-planner';
-import { parseImportCsv } from './parse-rows';
+import {
+  guardCell,
+  joinList,
+  perLanguageColumn,
+  perLanguageColumnOf,
+  splitList,
+  unguardCell,
+} from './columns';
+import { planImport, type ExistingTerm, type PlanContext } from './merge-planner';
+import { parseImportCsv, type ParsedRow } from './parse-rows';
 import { CsvSyntaxError, parseCsv, serializeCsv } from './rfc4180';
-import { csvHeader, serializeItemsCsv, type ExportItem } from './serialize-items';
+import { csvHeader, serializeTermsCsv, type ExportTerm } from './serialize-terms';
 
-const HEADER =
-  'lang,text,type,multiple_meanings,topics,translation_he,translation_en,explanation,synonyms,hints,status';
-const SWIFT =
-  'en,Swift,word,true,,מהיר|סנונית,,"Moving or able to move very fast|A small bird that flies very fast",fast|quick|rapid,"He gave a swift reply.|A swift nested under the roof.",published';
-const MAHIR =
-  'he,מהיר,word,false,,,fast|quick,"שנע או פועל במהירות רבה",זריז,"הרכבת המהירה הגיעה בזמן.",published';
 const opts = { languages: LANGS };
+const MEANING_ID = '9b1d07c2-5a3e-4f61-8d2c-6e0f1a7b3c55';
 
-const emptyCtx = (over: Partial<PlanContext> = {}): PlanContext => ({
+const ctxWith = (over: Partial<PlanContext> = {}): PlanContext => ({
   languages: LANGS,
-  existing: new Map(),
-  knownTopics: new Set(['home', 'food']),
+  existingTerms: new Map(),
+  existingMeanings: new Map(),
+  knownTopics: new Set(['home', 'idioms', 'expressions']),
   createMissingTopics: false,
   ...over,
 });
+
+const parse = (text: string) => parseImportCsv(text, opts);
+const rowsOf = (text: string): ParsedRow[] => {
+  const r = parse(text);
+  expect(r.errors).toEqual([]);
+  return r.rows;
+};
+
+const HEADER =
+  'meaning,lang,text,topics,explanation_en,explanation_he,literal_he,literal_en,hints,other_synonyms';
+const BLUE_MOON = [
+  'blue-moon,en,Once in a blue moon,idioms,Very rarely,לעיתים רחוקות מאוד,פעם בירח כחול,,We only eat out once in a blue moon.,',
+  'blue-moon,he,אחת ליובל,idioms,,,,Once in a jubilee,,',
+];
 
 describe('rfc4180', () => {
   it('parses quoted fields with commas, quotes and line breaks, CRLF and BOM', () => {
@@ -32,9 +48,6 @@ describe('rfc4180', () => {
       ['x, y', 'say "hi"'],
       ['multi\nline', 'z'],
     ]);
-  });
-
-  it('keeps empty fields and handles a missing final newline or a trailing comma', () => {
     expect(parseCsv('a,,c\n1,2,')).toEqual([
       ['a', '', 'c'],
       ['1', '2', ''],
@@ -61,556 +74,392 @@ describe('rfc4180', () => {
     );
     expect(out.charCodeAt(0)).toBe(0xfeff);
     expect(out.slice(1)).toBe('a,"b,c","say ""hi"""," pad"\r\n1,,"x\ny",z\r\n');
-    expect(parseCsv(out)).toEqual([
-      ['a', 'b,c', 'say "hi"', ' pad'],
-      ['1', '', 'x\ny', 'z'],
-    ]);
     expect(serializeCsv([])).toBe('');
   });
 });
 
 describe('columns', () => {
-  it('splits and joins list cells', () => {
+  it('splits and joins list cells, and names per-language columns', () => {
     expect(splitList(' a | b ||c ')).toEqual(['a', 'b', 'c']);
-    expect(splitList('')).toEqual([]);
     expect(joinList(['a', 'b'])).toBe('a|b');
-    expect(translationColumn('parallel', 'he')).toBe('translation_parallel_he');
-    expect(translationColumnOf('translation_meaning_he')).toEqual({ kind: 'meaning', lang: 'he' });
-    expect(translationColumnOf('translation_he')).toEqual({ kind: 'meaning', lang: 'he' }); // old name
-    expect(translationColumnOf('literal_he')).toEqual({ kind: 'literal', lang: 'he' }); // old name
-    expect(translationColumnOf('explanation')).toBeUndefined();
+    expect(perLanguageColumn('explanation', 'he')).toBe('explanation_he');
+    expect(perLanguageColumnOf('literal_he')).toEqual({ kind: 'literal', lang: 'he' });
+    expect(perLanguageColumnOf('literal_')).toBeUndefined();
+    expect(perLanguageColumnOf('translation_meaning_he')).toBeUndefined();
+  });
+
+  it('guards formula-like cells and restores them exactly', () => {
+    for (const value of ['=SUM(A1)', '+1', '-ish', '@home', "'tis", "'=x", 'plain', '']) {
+      expect(unguardCell(guardCell(value))).toBe(value);
+    }
+    expect(guardCell('=1+1')).toBe("'=1+1");
+    expect(guardCell('plain')).toBe('plain');
+    expect(unguardCell("'tis")).toBe("'tis"); // a hand-written apostrophe is kept
   });
 });
 
 describe('parseImportCsv', () => {
-  it('parses the PRD example rows', () => {
-    const r = parseImportCsv(`${HEADER}\n${SWIFT}\n${MAHIR}\n`, opts);
-    expect(r.errors).toEqual([]);
-    expect(r.dataRowCount).toBe(2);
-    expect(r.rows[0]).toMatchObject({
+  it('reads one row per term in one meaning', () => {
+    const [en, he] = rowsOf([HEADER, ...BLUE_MOON].join('\n'));
+    expect(en).toMatchObject({
       row: 2,
-      status: 'published',
-      topics: [],
-      content: {
-        lang: 'en',
-        text: 'Swift',
-        multipleMeanings: true,
-        meaning: { he: ['מהיר', 'סנונית'] },
-        synonyms: ['fast', 'quick', 'rapid'],
-      },
+      meaning: { label: 'blue-moon' },
+      lang: 'en',
+      text: 'Once in a blue moon',
+      topics: ['idioms'],
+      explanations: { en: 'Very rarely', he: 'לעיתים רחוקות מאוד' },
+      literal: { he: ['פעם בירח כחול'] },
+      hints: ['We only eat out once in a blue moon.'],
     });
-    expect(r.rows[1]?.content.meaning).toEqual({ en: ['fast', 'quick'] });
+    expect(he).toMatchObject({
+      lang: 'he',
+      literal: { en: ['Once in a jubilee'] },
+      explanations: {},
+    });
   });
 
-  it('accepts minimal columns in any order and skips blank lines', () => {
-    const r = parseImportCsv(
-      'TYPE,Text,lang,explanation\nexpr,Break the ice,en,Make people feel relaxed\n,,,\n',
-      opts,
+  it('reads UUIDs, flags, positions and the (same) marker', () => {
+    const [row] = rowsOf(
+      `meaning,lang,text,card,sample,position_in_meaning,literal_he\n${MEANING_ID.toUpperCase()},en,needle,false,true,3,(Same)`,
     );
-    expect(r.errors).toEqual([]);
-    expect(r.rows).toHaveLength(1);
-    expect(r.rows[0]?.status).toBeUndefined();
-    expect(r.rows[0]?.content.multipleMeanings).toBe(false);
+    expect(row).toMatchObject({
+      meaning: { id: MEANING_ID },
+      card: false,
+      sample: true,
+      positionInMeaning: 3,
+      literal: {},
+      literalSameAsTranslation: ['he'],
+    });
   });
 
-  it('reports file errors: empty file, missing/unknown/duplicate columns, unknown language columns', () => {
-    expect(parseImportCsv('', opts).errors[0]?.message).toMatch(/empty/);
-    const r = parseImportCsv('lang,text,colour,translation_fr,text\n', opts);
-    expect(r.errors.map((e) => e.message)).toEqual([
-      'Unknown column "colour"',
-      'Unknown language "fr" in column "translation_fr"',
-      'Duplicate column "text"',
-    ]);
+  it('allows a term row without a meaning, but not with meaning-level cells', () => {
+    expect(rowsOf('meaning,lang,text\n,en,fork')[0]?.meaning).toBeNull();
+    expect(parse('meaning,lang,text,hints\n,en,fork,a hint').errors[0]?.column).toBe('meaning');
   });
 
-  it('reports an unclosed quote', () => {
-    expect(parseImportCsv('lang,text,type\nen,"oops,word', opts).errors[0]?.message).toMatch(
-      /unclosed/,
+  it('reports file errors: empty, unknown or duplicate columns, missing columns, too many rows', () => {
+    expect(parse('').errors[0]?.message).toMatch(/empty/);
+    expect(parse('meaning,lang,text,translation_he').errors[0]?.message).toMatch(/Unknown column/);
+    expect(parse('meaning,lang,text,literal_xx').errors[0]?.message).toMatch(/Unknown language/);
+    expect(parse('meaning,lang,text,text').errors[0]?.message).toMatch(/Duplicate column/);
+    expect(parse('lang,text').errors[0]?.message).toMatch(/Missing required column "meaning"/);
+    expect(
+      parseImportCsv('meaning,lang,text\nm,en,a\nm,en,b', { ...opts, maxRows: 1 }).errors[0]
+        ?.message,
+    ).toMatch(/Too many rows/);
+    expect(parse('meaning,lang,text\n"oops,en,a').errors[0]?.message).toMatch(/unclosed quote/);
+  });
+
+  it('reports row errors with the column name', () => {
+    const r = parse(
+      [
+        'meaning,lang,text,card,topics,position_in_meaning,literal_en,explanation_he',
+        `${'x'.repeat(101)},en,a,maybe,Bad Slug,two,self,${'y'.repeat(501)}`,
+      ].join('\n'),
     );
-  });
-
-  it('enforces the row limit', () => {
-    const rows = Array.from({ length: 3 }, (_, i) => `en,word${i},word,,,x,,`).join('\n');
-    const r = parseImportCsv(`${HEADER}\n${rows}`, { ...opts, maxRows: 2 });
-    expect(r.errors[0]?.message).toBe('Too many rows: 3 (the limit is 2)');
-  });
-
-  it('rejects a translation in the row own language with a clear message', () => {
-    const r = parseImportCsv(`${HEADER}\nen,Swift,word,,,מהיר,fast,,,,`, opts);
-    expect(r.errors).toEqual([
-      {
-        row: 2,
-        column: 'translation_en',
-        message: `An item in "en" can't have a meaning in "en"; use explanation`,
-      },
+    expect(r.errors.map((e) => e.column)).toEqual([
+      'card',
+      'meaning',
+      'position_in_meaning',
+      'topics',
+      'literal_en',
+      'explanation_he',
+      'meaning', // the explanation needs a meaning (the label was refused)
     ]);
     expect(r.rows).toEqual([]);
   });
 
-  it('reads literal_<code> columns and rejects one in the row own language', () => {
-    const header = 'lang,text,type,translation_he,literal_he,literal_en';
-    const ok = parseImportCsv(
-      `${header}
-en,sample expression,expr,משמעות-1,מילולי-1,`,
-      opts,
-    );
-    expect(ok.errors).toEqual([]);
-    expect(ok.rows[0]?.content.literal).toEqual({ he: ['מילולי-1'] });
-    const bad = parseImportCsv(
-      `${header}
-en,sample expression,expr,משמעות-1,,literal-1`,
-      opts,
-    );
-    expect(bad.errors).toEqual([
-      {
-        row: 2,
-        column: 'literal_en',
-        message: `An item in "en" can't have a literal translation in "en"`,
-      },
-    ]);
-  });
-
-  it('reads the three translation columns by kind (D-024)', () => {
-    const r = parseImportCsv(
-      `lang,text,type,translation_parallel_he,translation_meaning_he,translation_literal_he
-en,sample expression,expr,מקבילה-1,משמעות-1|משמעות-2,מילולי-1`,
-      opts,
-    );
-    expect(r.errors).toEqual([]);
-    expect(r.rows[0]?.content).toMatchObject({
-      parallel: { he: ['מקבילה-1'] },
-      meaning: { he: ['משמעות-1', 'משמעות-2'] },
-      literal: { he: ['מילולי-1'] },
-    });
-  });
-
-  it('treats an old and a new name for the same list as a duplicate column', () => {
-    const r = parseImportCsv(
-      'lang,text,type,translation_he,translation_meaning_he\nen,a,word,x,y',
-      opts,
-    );
-    expect(r.errors).toEqual([
-      {
-        row: 1,
-        column: 'translation_meaning_he',
-        message: 'Duplicate column "translation_meaning_he"',
-      },
-    ]);
-  });
-
-  it('rejects a meaning in the row own language', () => {
-    const r = parseImportCsv('lang,text,type,translation_meaning_en\nen,a,expr,x', opts);
-    expect(r.errors).toEqual([
-      {
-        row: 2,
-        column: 'translation_meaning_en',
-        message: `An item in "en" can't have a meaning in "en"; use explanation`,
-      },
-    ]);
-  });
-
-  it('reports invalid cell values with row and column', () => {
-    const r = parseImportCsv(
-      `${HEADER}\nen,Swift,phrase,maybe,Bad Slug,מהיר,,,,,live\nfr,x,word,,,y,,,,,\n,,word,,,y,,,,,`,
-      opts,
-    );
-    expect(r.errors.map((e) => `${e.row}:${e.column}`)).toEqual([
-      '2:multiple_meanings',
-      '2:status',
-      '2:type',
-      '2:topics',
-      '3:lang',
-      '4:lang',
-      '4:text',
-    ]);
-  });
-
-  it('maps entry-level validation errors to their column', () => {
-    const r = parseImportCsv(`${HEADER}\nen,Swift,word,,,מהיר|מהיר,,,,,`, opts);
-    expect(r.errors).toEqual([
-      { row: 2, column: 'translation_he', message: 'Duplicate entry "מהיר"' },
-    ]);
-  });
-
-  it('reads the old column name "categories" as "topics" (D-039)', () => {
-    const r = parseImportCsv(
-      'lang,text,type,categories,explanation\nen,a,word,home|nature,x',
-      opts,
-    );
-    expect(r.errors).toEqual([]);
-    expect(r.rows[0]?.topics).toEqual(['home', 'nature']);
-    const both = parseImportCsv(
-      'lang,text,type,categories,topics,explanation\nen,a,word,,,x',
-      opts,
-    );
-    expect(both.errors).toEqual([
-      { row: 1, column: 'topics', message: 'Duplicate column "topics"' },
-    ]);
-  });
-
-  it('accepts yes/no and 1/0 for multiple_meanings', () => {
-    const r = parseImportCsv(
-      'lang,text,type,multiple_meanings,explanation\nen,a,word,YES,x\nen,b,word,0,y',
-      opts,
-    );
-    expect(r.rows.map((x) => x.content.multipleMeanings)).toEqual([true, false]);
+  it('skips blank lines and reads guarded cells back', () => {
+    const r = rowsOf("meaning,lang,text\n\n,en,'-ish\n");
+    expect(r).toHaveLength(1);
+    expect(r[0]?.text).toBe('-ish');
   });
 });
 
-function existingSwift(over: Partial<ItemContent> = {}, inSampleSet = false): ExistingItem {
-  return {
-    id: 7,
-    topics: ['home'],
-    inSampleSet,
-    content: {
-      lang: 'en',
-      text: 'Swift',
-      multipleMeanings: false,
-      meaning: { he: ['מהיר'] },
-      parallel: {},
-      literal: {},
-      explanation: ['Moving or able to move very fast'],
-      synonyms: ['fast'],
-      hints: [],
-      ...over,
-    },
-  };
-}
-
 describe('planImport', () => {
-  it('creates new items, with published as the default status', () => {
-    const parsed = parseImportCsv(`lang,text,type,explanation\nen,Cat,word,A small pet`, opts);
-    const plan = planImport(parsed.rows, emptyCtx());
+  it('creates terms, a meaning and the links between them', () => {
+    const plan = planImport(rowsOf([HEADER, ...BLUE_MOON].join('\n')), ctxWith());
     expect(plan.errors).toEqual([]);
-    expect(plan.creates).toEqual([
+    expect(plan.termCreates.map((t) => [t.lang, t.text, t.isCard, t.topics])).toEqual([
+      ['en', 'Once in a blue moon', true, ['idioms']],
+      ['he', 'אחת ליובל', true, ['idioms']],
+    ]);
+    expect(plan.meaningCreates).toEqual([
       {
-        content: expect.objectContaining({ text: 'Cat', explanation: ['A small pet'] }),
-        topics: [],
-        status: 'published',
-        inSampleSet: false,
-        rows: [2],
+        ref: 'label:blue-moon',
+        id: null,
+        explanations: { en: 'Very rarely', he: 'לעיתים רחוקות מאוד' },
+        rows: [2, 3],
       },
     ]);
-    expect(plan.totals).toMatchObject({ newItems: 1, mergedItems: 0, newExplanationEntries: 1 });
+    expect(plan.links.map((l) => [l.term, l.meaning, l.isNew])).toEqual([
+      [
+        { newKey: termIdentityKey('en', 'Once in a blue moon') },
+        { newRef: 'label:blue-moon' },
+        true,
+      ],
+      [{ newKey: termIdentityKey('he', 'אחת ליובל') }, { newRef: 'label:blue-moon' }, true],
+    ]);
+    expect(plan.totals).toMatchObject({
+      newTerms: 2,
+      newMeanings: 1,
+      newLinks: 2,
+      newExplanations: 2,
+      newHints: 1,
+      newLiteralEntries: 2,
+    });
   });
 
-  describe('no item type; topics that exclude each other (D-046)', () => {
-    const ctx = (extra: Partial<PlanContext> = {}) =>
-      emptyCtx({
-        knownTopics: new Set(['home', 'idioms', 'expressions']),
+  it('merges rows of the same term and meaning, and refuses differing explanations', () => {
+    const plan = planImport(
+      rowsOf(
+        [
+          'meaning,lang,text,explanation_en,hints',
+          'm,en,swift,Fast,a',
+          'm,en,Swift,Fast,b|a',
+          'm,en,quick,Quick,',
+        ].join('\n'),
+      ),
+      ctxWith(),
+    );
+    expect(plan.termCreates).toHaveLength(2);
+    expect(plan.links[0]?.hints).toEqual(['a', 'b']);
+    expect(plan.totals.skippedDuplicates).toBe(1);
+    expect(plan.errors).toEqual([
+      {
+        row: 4,
+        column: 'explanation_en',
+        message: 'Differs from the explanation on row 2 for the same meaning',
+      },
+    ]);
+  });
+
+  it('merges into existing terms and meanings without overwriting', () => {
+    const existingTerm: ExistingTerm = {
+      id: 'term-1',
+      lang: 'en',
+      text: 'fork',
+      topics: ['home'],
+      inSampleSet: false,
+      literal: {},
+      literalSameAsTranslation: [],
+      links: [{ meaningId: MEANING_ID, hints: ['old hint'], otherSynonyms: [] }],
+    };
+    const plan = planImport(
+      rowsOf(
+        [
+          'meaning,lang,text,sample,topics,explanation_en,explanation_he,hints',
+          `${MEANING_ID},en,fork,true,idioms,Different,כלי,old hint|new hint`,
+        ].join('\n'),
+      ),
+      ctxWith({
+        existingTerms: new Map([[termIdentityKey('en', 'fork'), existingTerm]]),
+        existingMeanings: new Map([
+          [MEANING_ID, { id: MEANING_ID, explanations: { en: 'A tool' } }],
+        ]),
+      }),
+    );
+    expect(plan.termUpdates).toEqual([
+      expect.objectContaining({
+        id: 'term-1',
+        topicsToAdd: ['idioms'],
+        inSampleSet: true,
+        changed: true,
+      }),
+    ]);
+    expect(plan.meaningUpdates).toEqual([
+      { id: MEANING_ID, explanationsToSet: { he: 'כלי' }, rows: [2] },
+    ]);
+    expect(plan.links).toEqual([
+      expect.objectContaining({
+        term: { existingId: 'term-1' },
+        meaning: { existingId: MEANING_ID },
+        isNew: false,
+        hints: ['old hint', 'new hint'],
+        changed: true,
+      }),
+    ]);
+    expect(plan.warnings.map((w) => w.column)).toEqual(['explanation_en']);
+    expect(plan.totals).toMatchObject({
+      mergedTerms: 1,
+      sampleSetChanges: 1,
+      newHints: 1,
+      newLinks: 0,
+    });
+  });
+
+  it('keeps a given UUID for a meaning that does not exist yet (round trip)', () => {
+    const plan = planImport(rowsOf(`meaning,lang,text\n${MEANING_ID},en,fork`), ctxWith());
+    expect(plan.meaningCreates[0]).toMatchObject({ ref: `id:${MEANING_ID}`, id: MEANING_ID });
+  });
+
+  it('checks topics: unknown, created on request, and topics that cannot be combined', () => {
+    const rows = rowsOf('meaning,lang,text,topics\n,en,a,new-topic|idioms|expressions');
+    expect(planImport(rows, ctxWith()).errors[0]?.message).toMatch(/Unknown topic "new-topic"/);
+    const plan = planImport(
+      rows,
+      ctxWith({
+        createMissingTopics: true,
         exclusions: new Map([
           ['idioms', 'expressions'],
           ['expressions', 'idioms'],
         ]),
-        ...extra,
-      });
-    const plan = (csv: string) => planImport(parseImportCsv(csv, opts).rows, ctx());
-
-    it('needs no type column; the same text is one item whatever an old file said', () => {
-      const p = plan('lang,text,type,explanation\nen,Cat,word,A pet\nen,cat,expr,A small animal');
-      expect(p.errors).toEqual([]);
-      expect(p.creates).toHaveLength(1);
-      expect(
-        planImport(parseImportCsv('lang,text,explanation\nen,Cat,A pet', opts).rows, ctx()).creates,
-      ).toHaveLength(1);
-    });
-
-    it('puts an old "expr" row in Expressions (except Idioms), unless it is an idiom', () => {
-      expect(
-        plan('lang,text,type,explanation\nen,Sample saying,expr,x').creates[0]?.topics,
-      ).toEqual(['expressions']);
-      expect(
-        plan('lang,text,type,topics,explanation\nen,Sample idiom,expr,idioms,x').creates[0]?.topics,
-      ).toEqual(['idioms']);
-      expect(plan('lang,text,type,explanation\nen,Cat,word,x').creates[0]?.topics).toEqual([]);
-    });
-
-    it('refuses an item that would be in two topics that exclude each other', () => {
-      const p = plan('lang,text,topics,explanation\nen,Sample saying,idioms|expressions,x');
-      expect(p.errors).toEqual([
-        {
-          row: 2,
-          column: 'topics',
-          message: `An item can't be in both "expressions" and "idioms"`,
-        },
-      ]);
-    });
-
-    it('rejects a type cell other than word or expr', () => {
-      expect(parseImportCsv('lang,text,type,explanation\nen,Cat,phrase,x', opts).errors).toEqual([
-        {
-          row: 2,
-          column: 'type',
-          message: 'Use word or expr, or leave the column out (items have no type any more)',
-        },
-      ]);
-    });
-  });
-
-  describe('the sample column (D-038)', () => {
-    const SAMPLE_HEADER = 'lang,text,type,explanation,sample';
-    const plan = (rows: string, existing?: ExistingItem) =>
-      planImport(
-        parseImportCsv(`${SAMPLE_HEADER}\n${rows}`, opts).rows,
-        emptyCtx(
-          existing ? { existing: new Map([[itemIdentityKey('en', 'Swift'), existing]]) } : {},
-        ),
-      );
-    const SAME = 'en,Swift,word,Moving or able to move very fast';
-
-    it('puts a new item in the sample set only when the column says so', () => {
-      expect(plan(`en,Cat,word,A small pet,true`).creates[0]?.inSampleSet).toBe(true);
-      expect(plan(`en,Cat,word,A small pet,false`).creates[0]?.inSampleSet).toBe(false);
-      expect(plan(`en,Cat,word,A small pet,`).creates[0]?.inSampleSet).toBe(false);
-    });
-
-    it('turns an existing item on or off, and counts the change', () => {
-      const off = plan(`${SAME},false`, existingSwift({}, true));
-      expect(off.updates[0]).toMatchObject({ changed: true, inSampleSet: false });
-      expect(off.totals.sampleSetChanges).toBe(1);
-      const on = plan(`${SAME},yes`, existingSwift({}, false));
-      expect(on.updates[0]).toMatchObject({ changed: true, inSampleSet: true });
-    });
-
-    it('leaves an existing item alone when the cell is empty or already matches', () => {
-      for (const p of [
-        plan(`${SAME},`, existingSwift({}, true)),
-        plan(`${SAME},true`, existingSwift({}, true)),
-      ]) {
-        expect(p.updates[0]?.changed).toBe(false);
-        expect(p.updates[0]).not.toHaveProperty('inSampleSet');
-        expect(p.totals.sampleSetChanges).toBe(0);
-      }
-    });
-
-    it('rejects anything but true or false', () => {
-      const r = parseImportCsv(`${SAMPLE_HEADER}\nen,Cat,word,A small pet,maybe`, opts);
-      expect(r.errors).toEqual([{ row: 2, column: 'sample', message: 'Use true or false' }]);
-    });
-  });
-
-  it('appends only new entries to an existing item and never removes anything', () => {
-    const parsed = parseImportCsv(`${HEADER}\n${SWIFT}`, opts);
-    const existing = new Map([[itemIdentityKey('en', 'swift'), existingSwift()]]);
-    const plan = planImport(parsed.rows, emptyCtx({ existing }));
-    expect(plan.updates).toHaveLength(1);
-    const update = plan.updates[0];
-    expect(update?.content.meaning.he).toEqual(['מהיר', 'סנונית']);
-    expect(update?.content.explanation).toEqual([
-      'Moving or able to move very fast',
-      'A small bird that flies very fast',
-    ]);
-    expect(update?.content.synonyms).toEqual(['fast', 'quick', 'rapid']);
-    expect(update?.content.multipleMeanings).toBe(true);
-    expect(update?.changed).toBe(true);
-    expect(plan.totals).toMatchObject({
-      newItems: 0,
-      mergedItems: 1,
-      newMeaningEntries: 1,
-      newExplanationEntries: 1,
-      newSynonyms: 2,
-      newHints: 2,
-      skippedDuplicates: 3,
-    });
-  });
-
-  it('never turns multiple meanings off and never changes the status of an existing item', () => {
-    const parsed = parseImportCsv(
-      `lang,text,type,multiple_meanings,explanation,status\nen,Swift,word,false,Moving or able to move very fast,draft`,
-      opts,
+      }),
     );
-    const existing = new Map([
-      [itemIdentityKey('en', 'Swift'), existingSwift({ multipleMeanings: true })],
+    expect(plan.newTopics).toEqual(['new-topic']);
+    expect(plan.errors.map((e) => e.message)).toEqual([
+      `A term can't be in both "expressions" and "idioms"`,
     ]);
-    const plan = planImport(parsed.rows, emptyCtx({ existing }));
-    expect(plan.updates[0]).toMatchObject({ changed: false, content: { multipleMeanings: true } });
   });
 
-  it('appends literal meanings to an existing item and counts them', () => {
-    const csv = `lang,text,type,translation_he,literal_he
-en,Swift,word,,זריז`;
-    const existing = new Map([[itemIdentityKey('en', 'swift'), existingSwift()]]);
-    const rows = parseImportCsv(csv, opts).rows;
-    const plan = planImport(rows, emptyCtx({ existing }));
-    expect(plan.updates[0]?.content.literal).toEqual({ he: ['זריז'] });
-    expect(plan.updates[0]?.changed).toBe(true);
-    expect(plan.totals).toMatchObject({ newLiteralEntries: 1 });
-  });
-
-  it('merges rows of the same item within one file (first status wins)', () => {
-    const csv = `lang,text,type,topics,translation_he,status\nen,Swift,word,home,מהיר,\nen,swift!,word,food,סנונית,draft\nen,SWIFT,word,,מהיר,published`;
-    const plan = planImport(parseImportCsv(csv, opts).rows, emptyCtx());
-    expect(plan.creates).toHaveLength(1);
-    expect(plan.creates[0]).toMatchObject({
-      content: { text: 'Swift', meaning: { he: ['מהיר', 'סנונית'] } },
-      topics: ['home', 'food'],
-      status: 'draft',
-      rows: [2, 3, 4],
-    });
-    expect(plan.totals).toMatchObject({
-      newItems: 1,
-      newMeaningEntries: 2,
-      skippedDuplicates: 1,
-    });
-  });
-
-  it('requires a translation or an explanation on the merged item', () => {
-    const rows = parseImportCsv(`${HEADER}\nen,Swift,word,,,,,,fast,,`, opts).rows;
-    expect(planImport(rows, emptyCtx()).errors).toEqual([
-      { row: 2, column: 'explanation', message: 'Add at least one translation or an explanation' },
-    ]);
-    const merged = parseImportCsv(
-      `${HEADER}\nen,Swift,word,,,,,,fast,,\nen,Swift,word,,,מהיר,,,,,`,
-      opts,
+  it('refuses (same) next to a literal list, and lists over their limits after merging', () => {
+    const hints = (from: number) => Array.from({ length: 11 }, (_, i) => `h${from + i}`).join('|');
+    const plan = planImport(
+      rowsOf(
+        [
+          'meaning,lang,text,literal_he,hints',
+          `m,en,a,(same),${hints(0)}`,
+          `m,en,a,x|y|z,${hints(100)}`,
+          'm2,en,a,u|v|w,',
+        ].join('\n'),
+      ),
+      ctxWith(),
     );
-    expect(planImport(merged.rows, emptyCtx()).errors).toEqual([]);
-    const existing = new Map([[itemIdentityKey('en', 'Swift'), existingSwift()]]);
-    expect(planImport(rows, emptyCtx({ existing })).errors).toEqual([]);
-  });
-
-  it('reports unknown topics, or plans them when "create missing" is ticked', () => {
-    const rows = parseImportCsv(
-      'lang,text,type,topics,explanation\nen,Cat,word,pets|home,x',
-      opts,
-    ).rows;
-    expect(planImport(rows, emptyCtx()).errors).toEqual([
-      {
-        row: 2,
-        column: 'topics',
-        message: 'Unknown topic "pets" (tick "Create missing topics" to add it)',
-      },
-    ]);
-    const plan = planImport(rows, emptyCtx({ createMissingTopics: true }));
-    expect(plan.errors).toEqual([]);
-    expect(plan.newTopics).toEqual(['pets']);
-    expect(plan.totals.newTopics).toBe(1);
-    expect(plan.creates[0]?.topics).toEqual(['pets', 'home']);
-  });
-
-  it('adds new topics to existing items', () => {
-    const rows = parseImportCsv(
-      'lang,text,type,topics,explanation\nen,Swift,word,food|home,x',
-      opts,
-    ).rows;
-    const existing = new Map([[itemIdentityKey('en', 'Swift'), existingSwift()]]);
-    expect(planImport(rows, emptyCtx({ existing })).updates[0]?.topicsToAdd).toEqual(['food']);
-  });
-
-  it('reports lists that become too long after merging', () => {
-    const hints = Array.from({ length: 12 }, (_, i) => `hint ${i}`).join('|');
-    const more = Array.from({ length: 12 }, (_, i) => `more ${i}`).join('|');
-    const rows = parseImportCsv(
-      `lang,text,type,explanation,hints\nen,Cat,word,x,"${hints}"\nen,Cat,word,,"${more}"`,
-      opts,
-    ).rows;
-    expect(planImport(rows, emptyCtx()).errors).toEqual([
-      { row: 3, column: 'hints', message: 'Too many entries after merging (24; the limit is 20)' },
+    expect(plan.errors.map((e) => [e.column, e.message.slice(0, 20)])).toEqual([
+      ['literal_he', 'Either a literal tra'],
+      ['literal_he', 'Too many entries aft'],
+      ['hints', 'Too many entries aft'],
     ]);
   });
 
-  it('reports translation lists that become too long after merging', () => {
-    const a = Array.from({ length: 6 }, (_, i) => `א${i}`).join('|');
-    const b = Array.from({ length: 6 }, (_, i) => `ב${i}`).join('|');
-    const rows = parseImportCsv(
-      `lang,text,type,translation_he\nen,Cat,word,${a}\nen,Cat,word,${b}`,
-      opts,
-    ).rows;
-    expect(planImport(rows, emptyCtx()).errors[0]?.column).toBe('translation_meaning_he');
+  it('limits meanings per term and warns about mixed scripts', () => {
+    const rows = Array.from({ length: 11 }, (_, i) => `m${i},en,a,`).join('\n');
+    expect(
+      planImport(rowsOf(`meaning,lang,text,hints\n${rows}`), ctxWith()).errors[0]?.message,
+    ).toMatch(/at most 10 meanings/);
+    const mixed = planImport(rowsOf('meaning,lang,text,hints\nm,en,A מeedle,x'), ctxWith());
+    expect(mixed.warnings).toEqual([expect.objectContaining({ row: 2, column: 'text' })]);
   });
 
-  it('computes warnings on the merged result', () => {
-    const csv = `lang,text,type,multiple_meanings,translation_he\nen,Date,word,true,תאריך\nen,Date,word,,תמר`;
-    const plan = planImport(parseImportCsv(csv, opts).rows, emptyCtx());
-    expect(plan.warnings).toEqual([]); // two translations after merging: no warning
-    const single = planImport(
-      parseImportCsv(
-        `lang,text,type,multiple_meanings,translation_he\nen,A מeedle,expr,true,מחט`,
-        opts,
-      ).rows,
-      emptyCtx(),
+  it('reports an existing term unchanged when the file adds nothing', () => {
+    const existing: ExistingTerm = {
+      id: 't',
+      lang: 'en',
+      text: 'a',
+      topics: [],
+      inSampleSet: false,
+      literal: {},
+      literalSameAsTranslation: [],
+      links: [],
+    };
+    const plan = planImport(
+      rowsOf('meaning,lang,text\n,en,a'),
+      ctxWith({ existingTerms: new Map([[termIdentityKey('en', 'a'), existing]]) }),
     );
-    expect(single.warnings.map((w) => w.column)).toEqual(['translation_meaning_he', 'text']);
+    expect(plan.termUpdates[0]?.changed).toBe(false);
   });
 });
 
-describe('serializeItemsCsv (round trip)', () => {
-  const items: ExportItem[] = [
+describe('serializeTermsCsv and the round trip', () => {
+  const terms: ExportTerm[] = [
     {
-      content: {
-        lang: 'en',
-        text: 'Swift',
-        multipleMeanings: true,
-        meaning: { he: ['מהיר', 'סנונית'] },
-        parallel: {},
-        literal: {},
-        explanation: ['Moving or able to move very fast', 'A small bird, "swift" in flight'],
-        synonyms: ['fast', 'quick'],
-        hints: ['He gave a swift reply.'],
-      },
-      topics: ['nature', 'home'],
-      status: 'published',
+      lang: 'en',
+      text: 'Once in a blue moon',
+      isCard: true,
       inSampleSet: true,
+      topics: ['idioms'],
+      literal: { he: ['פעם בירח כחול'] },
+      literalSameAsTranslation: [],
+      meanings: [
+        {
+          meaningId: MEANING_ID,
+          positionInMeaning: 1,
+          explanations: { en: 'Very rarely', he: 'לעיתים רחוקות מאוד' },
+          hints: ['We only eat out once in a blue moon.'],
+          otherSynonyms: [],
+        },
+      ],
     },
     {
-      content: {
-        lang: 'he',
-        text: 'מהיר',
-        multipleMeanings: false,
-        parallel: { en: ['fast'] },
-        meaning: { en: ['speedy'] },
-        literal: { en: ['quick one'] },
-        explanation: [],
-        synonyms: [],
-        hints: [],
-      },
-      topics: [],
-      status: 'draft',
+      lang: 'he',
+      text: 'אחת ליובל',
+      isCard: false,
       inSampleSet: false,
+      topics: [],
+      literal: {},
+      literalSameAsTranslation: ['en'],
+      meanings: [
+        {
+          meaningId: MEANING_ID,
+          positionInMeaning: 1,
+          explanations: { en: 'Very rarely', he: 'לעיתים רחוקות מאוד' },
+          hints: [],
+          otherSynonyms: ['=formula-like'],
+        },
+      ],
+    },
+    {
+      lang: 'en',
+      text: 'orphan',
+      isCard: true,
+      inSampleSet: false,
+      topics: [],
+      literal: {},
+      literalSameAsTranslation: [],
+      meanings: [],
     },
   ];
 
-  it('writes a header with parallel, meaning and literal columns per language', () => {
+  it('writes a header with explanation and literal columns per language', () => {
     expect(csvHeader(['en', 'he'])).toEqual([
+      'meaning',
       'lang',
       'text',
-      'multiple_meanings',
-      'topics',
-      'translation_meaning_en',
-      'translation_meaning_he',
-      'translation_parallel_en',
-      'translation_parallel_he',
-      'translation_literal_en',
-      'translation_literal_he',
-      'explanation',
-      'synonyms',
-      'hints',
-      'status',
+      'card',
       'sample',
+      'topics',
+      'position_in_meaning',
+      'explanation_en',
+      'explanation_he',
+      'literal_en',
+      'literal_he',
+      'hints',
+      'other_synonyms',
     ]);
   });
 
-  it('adds languages that are present but not in the given order', () => {
-    const out = serializeItemsCsv(items, ['en']);
-    expect(parseCsv(out)[0]).toContain('translation_parallel_he');
-  });
-
-  it('re-imports into an empty database with identical content', () => {
-    const csv = serializeItemsCsv(items, ['en', 'he']);
+  it('writes explanations once per meaning, guards formulas, and imports back to the same content', () => {
+    const csv = serializeTermsCsv(terms, ['en']);
     expect(csv.charCodeAt(0)).toBe(0xfeff);
-    const parsed = parseImportCsv(csv, opts);
-    expect(parsed.errors).toEqual([]);
-    const plan = planImport(
-      parsed.rows,
-      emptyCtx({ knownTopics: new Set(), createMissingTopics: true }),
-    );
+    expect(csv).toContain("'=formula-like");
+    const plan = planImport(rowsOf(csv), ctxWith());
     expect(plan.errors).toEqual([]);
     expect(
-      plan.creates.map((c) => ({
-        content: c.content,
-        topics: c.topics,
-        status: c.status,
-        inSampleSet: c.inSampleSet,
-      })),
-    ).toEqual(items.map((i) => ({ ...i, topics: [...i.topics] })));
+      plan.termCreates.map((t) => [
+        t.lang,
+        t.text,
+        t.isCard,
+        t.inSampleSet,
+        t.topics,
+        t.literal,
+        t.literalSameAsTranslation,
+      ]),
+    ).toEqual([
+      ['en', 'Once in a blue moon', true, true, ['idioms'], { he: ['פעם בירח כחול'] }, []],
+      ['he', 'אחת ליובל', false, false, [], {}, ['en']],
+      ['en', 'orphan', true, false, [], {}, []],
+    ]);
+    expect(plan.meaningCreates).toEqual([
+      {
+        ref: `id:${MEANING_ID}`,
+        id: MEANING_ID,
+        explanations: { en: 'Very rarely', he: 'לעיתים רחוקות מאוד' },
+        rows: [2, 3],
+      },
+    ]);
+    expect(plan.links.map((l) => [l.hints, l.otherSynonyms, l.positionInMeaning])).toEqual([
+      [['We only eat out once in a blue moon.'], [], 1],
+      [[], ['=formula-like'], 1],
+    ]);
   });
 });

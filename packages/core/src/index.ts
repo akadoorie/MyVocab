@@ -4,14 +4,16 @@ export * from './lang/languages';
 export * from './text/normalize';
 export * from './text/script';
 
-export * from './item/types';
-export * from './item/limits';
-export * from './item/identity';
-export * from './item/validate';
+export * from './term/types';
+export * from './term/limits';
+export * from './term/identity';
+export * from './term/validate';
 
 export * from './card/types';
 export * from './card/strategies';
 export * from './card/build-card';
+
+export * from './derived/derived';
 
 export * from './practice/random';
 export * from './practice/round-order';
@@ -23,4 +25,4 @@ export * from './csv/rfc4180';
 export * from './csv/columns';
 export * from './csv/parse-rows';
 export * from './csv/merge-planner';
-export * from './csv/serialize-items';
+export * from './csv/serialize-terms';

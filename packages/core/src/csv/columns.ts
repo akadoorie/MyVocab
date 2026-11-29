@@ -1,61 +1,55 @@
 import type { LangCode } from '../lang/languages';
-import { TRANSLATION_KINDS, type TranslationKind } from '../item/types';
+import { LIST_SEPARATOR } from '../term/limits';
 
 /**
- * CSV columns (PRD §8.3). The three kinds of translation use one column per kind and language:
- * `translation_parallel_<code>`, `translation_meaning_<code>`, `translation_literal_<code>`.
+ * CSV columns (PRD §8.3): one row per term in one meaning. The per-language columns are
+ * `explanation_<code>` (the meaning's explanation) and `literal_<code>` (the term's literal
+ * translation).
  */
 export const CSV_COLUMNS = {
+  meaning: 'meaning',
   lang: 'lang',
   text: 'text',
-  /**
-   * Old and optional (D-046): items have no type any more. `expr` puts the item in the
-   * "Expressions (except Idioms)" topic, unless it is in a topic that excludes it.
-   */
-  type: 'type',
-  multipleMeanings: 'multiple_meanings',
-  topics: 'topics',
-  explanation: 'explanation',
-  synonyms: 'synonyms',
-  hints: 'hints',
-  status: 'status',
-  /** true/false: in the sample set guests play (D-038). Empty = new items off, existing unchanged. */
+  card: 'card',
   sample: 'sample',
+  topics: 'topics',
+  /** The order of this term among the meaning's terms in its language (written by the export). */
+  positionInMeaning: 'position_in_meaning',
+  hints: 'hints',
+  otherSynonyms: 'other_synonyms',
 } as const;
 
-/** Older column names still read (D-039: `categories` became `topics`). */
-export const OLD_COLUMN_NAMES: Readonly<Record<string, string>> = { categories: 'topics' };
+export const REQUIRED_COLUMNS = [CSV_COLUMNS.meaning, CSV_COLUMNS.lang, CSV_COLUMNS.text] as const;
 
-export const REQUIRED_COLUMNS = [CSV_COLUMNS.lang, CSV_COLUMNS.text] as const;
+export type PerLanguageKind = 'explanation' | 'literal';
+export const PER_LANGUAGE_KINDS: readonly PerLanguageKind[] = ['explanation', 'literal'];
 
-/** The topic an old `type = expr` row joins (D-046). */
-export const EXPRESSIONS_TOPIC_SLUG = 'expressions';
-
-export function translationColumn(kind: TranslationKind, lang: LangCode): string {
-  return `translation_${kind}_${lang}`;
+export function perLanguageColumn(kind: PerLanguageKind, lang: LangCode): string {
+  return `${kind}_${lang}`;
 }
 
-/**
- * Column prefixes for the per-language translation columns, longest first. The old names from
- * before D-024 are still read: `translation_<code>` (the meaning, D-025) and `literal_<code>`.
- */
-export const TRANSLATION_COLUMN_PREFIXES: readonly { prefix: string; kind: TranslationKind }[] = [
-  ...TRANSLATION_KINDS.map((kind) => ({ prefix: `translation_${kind}_`, kind })),
-  { prefix: 'translation_', kind: 'meaning' },
-  { prefix: 'literal_', kind: 'literal' },
-];
-
-/** The kind and language of a per-language translation column, or undefined. */
-export function translationColumnOf(
+/** The kind and language of a per-language column, or undefined. */
+export function perLanguageColumnOf(
   column: string,
-): { kind: TranslationKind; lang: string } | undefined {
-  const match = TRANSLATION_COLUMN_PREFIXES.find(({ prefix }) => column.startsWith(prefix));
-  return match ? { kind: match.kind, lang: column.slice(match.prefix.length) } : undefined;
+): { kind: PerLanguageKind; lang: string } | undefined {
+  for (const kind of PER_LANGUAGE_KINDS) {
+    const prefix = `${kind}_`;
+    if (column.startsWith(prefix) && column.length > prefix.length) {
+      return { kind, lang: column.slice(prefix.length) };
+    }
+  }
+  return undefined;
 }
+
+/** In a `literal_<code>` cell: the literal translation is the same as the translation (D-133). */
+export const LITERAL_SAME_MARKER = '(same)';
+
+/** A meaning label in a file: any text up to this length (or a meaning's UUID). */
+export const MEANING_KEY_MAX = 100;
 
 export const TOPIC_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-export const CSV_LIST_SEPARATOR = '|';
+export const CSV_LIST_SEPARATOR = LIST_SEPARATOR;
 
 /** Splits a list cell on `|`, trimming entries and dropping empty ones. */
 export function splitList(cell: string): string[] {
@@ -67,4 +61,20 @@ export function splitList(cell: string): string[] {
 
 export function joinList(entries: readonly string[]): string {
   return entries.join(CSV_LIST_SEPARATOR);
+}
+
+/**
+ * Spreadsheet safety (PRD §14.4): a cell starting with `=`, `+`, `-` or `@` would be read as a
+ * formula, so the export prefixes it with an apostrophe (spreadsheets then show it as text). A cell
+ * that starts with an apostrophe gets one too, so `unguardCell` restores every value exactly.
+ */
+const FORMULA_START = /^[=+\-@']/;
+
+export function guardCell(value: string): string {
+  return FORMULA_START.test(value) ? `'${value}` : value;
+}
+
+/** Undoes `guardCell`: removes one leading apostrophe that guards a formula-like start. */
+export function unguardCell(value: string): string {
+  return value.startsWith("'") && FORMULA_START.test(value.slice(1)) ? value.slice(1) : value;
 }

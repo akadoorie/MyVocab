@@ -1,46 +1,54 @@
 import type { LangCode, LanguageMap } from '../lang/languages';
+import { isUuid } from '../term/identity';
 import {
-  ITEM_STATUSES,
-  TRANSLATION_KINDS,
-  type ItemContent,
-  type ItemStatus,
-  type TranslationKind,
-} from '../item/types';
-import { validateItem, type ItemIssue } from '../item/validate';
+  validateExplanations,
+  validateTermFields,
+  validateTermMeaningLists,
+  type TermIssue,
+} from '../term/validate';
+import { cleanText } from '../text/normalize';
 import {
-  TOPIC_SLUG,
   CSV_COLUMNS,
-  OLD_COLUMN_NAMES,
+  LITERAL_SAME_MARKER,
+  MEANING_KEY_MAX,
   REQUIRED_COLUMNS,
+  TOPIC_SLUG,
+  perLanguageColumn,
+  perLanguageColumnOf,
   splitList,
-  translationColumn,
-  translationColumnOf,
+  unguardCell,
+  type PerLanguageKind,
 } from './columns';
 import { CsvSyntaxError, parseCsv } from './rfc4180';
 
 /** A problem found in the file. `row` is the spreadsheet line (header = 1); 0 = the whole file. */
 export type CsvIssue = { row: number; column: string; message: string };
 
+/** One row: a term in one meaning (PRD §8.3). */
 export type ParsedRow = {
   row: number;
-  content: ItemContent;
-  topics: string[];
-  /** Only set when the cell had a value; applies to newly created items. */
-  status?: ItemStatus;
-  /** Only set when the cell had a value: puts the item in or out of the sample set (D-038). */
+  /** The meaning: a UUID (lowercase) or a label; null = a term row without a meaning. */
+  meaning: { id: string } | { label: string } | null;
+  lang: LangCode;
+  text: string;
+  /** Only set when the cell had a value; applies to new terms. */
+  card?: boolean;
+  /** Only set when the cell had a value: in or out of the sample set (D-038). */
   sample?: boolean;
-  /** An old file's `type` cell said `expr` (D-046): the merge planner adds the topic. */
-  legacyExpr?: true;
+  topics: string[];
+  /** Only set when the cell had a value (the export writes it). */
+  positionInMeaning?: number;
+  explanations: Record<LangCode, string>;
+  literal: Record<LangCode, string[]>;
+  literalSameAsTranslation: LangCode[];
+  hints: string[];
+  otherSynonyms: string[];
 };
 
-export type ParseRowsResult = {
-  rows: ParsedRow[];
-  errors: CsvIssue[];
-  dataRowCount: number;
-};
+export type ParseRowsResult = { rows: ParsedRow[]; errors: CsvIssue[]; dataRowCount: number };
 
 export type ParseRowsOptions = {
-  /** Active languages: item languages and per-language columns must be among them. */
+  /** Known languages (active or not, D-027). */
   languages: LanguageMap;
   /** Admin uploads are limited to 5,000 rows (PRD §8.3); seeding has no limit. */
   maxRows?: number;
@@ -48,30 +56,34 @@ export type ParseRowsOptions = {
 
 const KNOWN_COLUMNS = new Set<string>(Object.values(CSV_COLUMNS));
 const TRUE_VALUES = new Set(['true', '1', 'yes']);
-const FALSE_VALUES = new Set(['false', '0', 'no', '']);
+const FALSE_VALUES = new Set(['false', '0', 'no']);
 
-/** Maps a validation path (`meaning.he[2]`) to its CSV column (`translation_meaning_he`). */
+/** Maps a validation path to its CSV column. */
 function columnOf(path: string): string {
-  const field = path.replace(/\[\d+\]$/, '');
-  const [kind, lang] = field.split('.');
-  if (lang && (TRANSLATION_KINDS as readonly string[]).includes(kind ?? ''))
-    return translationColumn(kind as TranslationKind, lang);
-  return field === 'multipleMeanings' ? CSV_COLUMNS.multipleMeanings : field;
+  const field = path.replace(/^meanings\[\d+\]\./, '').replace(/\[\d+\]$/, '');
+  const [name, lang] = field.split('.');
+  if (name === 'literal' || name === 'literalSameAsTranslation')
+    return perLanguageColumn('literal', lang ?? '');
+  if (name === 'explanations') return perLanguageColumn('explanation', lang ?? '');
+  if (name === 'otherSynonyms') return CSV_COLUMNS.otherSynonyms;
+  return name ?? field;
 }
 
-const SAME_LANGUAGE_CSV: Record<TranslationKind, (lang: string) => string> = {
-  parallel: (l) => `An item in "${l}" can't have a translation into "${l}"; use explanation`,
-  meaning: (l) => `An item in "${l}" can't have a meaning in "${l}"; use explanation`,
-  literal: (l) => `An item in "${l}" can't have a literal translation in "${l}"`,
-};
-
-export function toCsvIssue(row: number, issue: ItemIssue): CsvIssue {
+export function toCsvIssue(row: number, issue: TermIssue): CsvIssue {
   return { row, column: columnOf(issue.path), message: issue.message };
 }
 
+function parseFlag(cell: string): boolean | undefined | 'invalid' {
+  const v = cell.toLowerCase();
+  if (v === '') return undefined;
+  if (TRUE_VALUES.has(v)) return true;
+  if (FALSE_VALUES.has(v)) return false;
+  return 'invalid';
+}
+
 /**
- * Parses an import CSV into item rows, reporting file-level and row-level errors. Warnings are
- * computed by the merge planner on the merged result (rows of the same item combine first).
+ * Parses an import CSV into rows, reporting file-level and row-level errors. Merging (rows of the
+ * same term or meaning, and existing data) and its warnings happen in the import planner.
  */
 export function parseImportCsv(text: string, opts: ParseRowsOptions): ParseRowsResult {
   const result: ParseRowsResult = { rows: [], errors: [], dataRowCount: 0 };
@@ -95,33 +107,23 @@ export function parseImportCsv(text: string, opts: ParseRowsOptions): ParseRowsR
     return result;
   }
 
-  const inFile = header.map((h) => h.trim().toLowerCase());
-  // An older name (`categories`) reads as its new one (`topics`, D-039).
-  const columns = inFile.map((c) => OLD_COLUMN_NAMES[c] ?? c);
-  const perLanguageColumns = new Map<number, { kind: TranslationKind; lang: LangCode }>();
-  // Errors name the column as it is in the file (an old name stays the old name).
-  const asInFile = new Map<string, string>();
+  const columns = header.map((h) => h.trim().toLowerCase());
+  const perLanguage = new Map<number, { kind: PerLanguageKind; lang: LangCode }>();
   const seen = new Set<string>();
   columns.forEach((col, i) => {
-    const perLanguage = translationColumnOf(col);
-    // An old and a new name for the same list (`translation_he` + `translation_meaning_he`)
-    // count as a duplicate too.
-    const key = perLanguage ? translationColumn(perLanguage.kind, perLanguage.lang) : col;
-    const original = inFile[i] ?? col;
-    if (seen.has(key)) {
-      result.errors.push({ row: 1, column: original, message: `Duplicate column "${original}"` });
-    }
-    seen.add(key);
-    asInFile.set(key, original);
-    if (perLanguage) {
-      if (!opts.languages[perLanguage.lang]) {
+    if (seen.has(col))
+      result.errors.push({ row: 1, column: col, message: `Duplicate column "${col}"` });
+    seen.add(col);
+    const pl = perLanguageColumnOf(col);
+    if (pl) {
+      if (!opts.languages[pl.lang]) {
         result.errors.push({
           row: 1,
           column: col,
-          message: `Unknown language "${perLanguage.lang}" in column "${col}"`,
+          message: `Unknown language "${pl.lang}" in column "${col}"`,
         });
       } else {
-        perLanguageColumns.set(i, perLanguage);
+        perLanguage.set(i, pl);
       }
     } else if (!KNOWN_COLUMNS.has(col)) {
       result.errors.push({ row: 1, column: col, message: `Unknown column "${col}"` });
@@ -139,8 +141,8 @@ export function parseImportCsv(text: string, opts: ParseRowsOptions): ParseRowsR
   if (result.errors.length > 0) return result;
 
   const dataRows = body
-    .map((cells, i) => ({ cells, row: i + 2 }))
-    .filter(({ cells }) => cells.some((c) => c.trim() !== ''));
+    .map((cells, i) => ({ cells: cells.map((c) => unguardCell(c.trim())), row: i + 2 }))
+    .filter(({ cells }) => cells.some((c) => c !== ''));
   result.dataRowCount = dataRows.length;
   if (opts.maxRows !== undefined && dataRows.length > opts.maxRows) {
     result.errors.push({
@@ -151,103 +153,111 @@ export function parseImportCsv(text: string, opts: ParseRowsOptions): ParseRowsR
     return result;
   }
 
-  const index = (name: string) => columns.indexOf(name);
   for (const { cells, row } of dataRows) {
     const cell = (name: string) => {
-      const i = index(name);
-      return i < 0 ? '' : (cells[i] ?? '').trim();
+      const i = columns.indexOf(name);
+      return i < 0 ? '' : (cells[i] ?? '');
     };
-    const rowErrors: CsvIssue[] = [];
+    const errors: CsvIssue[] = [];
+    const flag = (name: string) => {
+      const v = parseFlag(cell(name));
+      if (v === 'invalid') {
+        errors.push({ row, column: name, message: 'Use true or false' });
+        return undefined;
+      }
+      return v;
+    };
+    const card = flag(CSV_COLUMNS.card);
+    const sample = flag(CSV_COLUMNS.sample);
 
-    const mm = cell(CSV_COLUMNS.multipleMeanings).toLowerCase();
-    if (!TRUE_VALUES.has(mm) && !FALSE_VALUES.has(mm)) {
-      rowErrors.push({ row, column: CSV_COLUMNS.multipleMeanings, message: 'Use true or false' });
+    const rawMeaning = cleanText(cell(CSV_COLUMNS.meaning));
+    let meaning: ParsedRow['meaning'] = null;
+    if (rawMeaning !== '') {
+      if (isUuid(rawMeaning.toLowerCase())) meaning = { id: rawMeaning.toLowerCase() };
+      else if (rawMeaning.length > MEANING_KEY_MAX) {
+        errors.push({
+          row,
+          column: CSV_COLUMNS.meaning,
+          message: `A meaning label must be at most ${MEANING_KEY_MAX} characters`,
+        });
+      } else meaning = { label: rawMeaning.toLowerCase() };
     }
 
-    const statusCell = cell(CSV_COLUMNS.status).toLowerCase();
-    let status: ItemStatus | undefined;
-    if (statusCell !== '') {
-      if ((ITEM_STATUSES as readonly string[]).includes(statusCell))
-        status = statusCell as ItemStatus;
-      else rowErrors.push({ row, column: CSV_COLUMNS.status, message: 'Use published or draft' });
+    let positionInMeaning: number | undefined;
+    const pos = cell(CSV_COLUMNS.positionInMeaning);
+    if (pos !== '') {
+      if (/^\d{1,4}$/.test(pos)) positionInMeaning = Number(pos);
+      else
+        errors.push({ row, column: CSV_COLUMNS.positionInMeaning, message: 'Use a whole number' });
     }
 
-    // The old `type` column (D-046): only `word`, `expr` or empty are understood.
-    const typeCell = cell(CSV_COLUMNS.type).toLowerCase();
-    if (typeCell !== '' && typeCell !== 'word' && typeCell !== 'expr') {
-      rowErrors.push({
-        row,
-        column: CSV_COLUMNS.type,
-        message: 'Use word or expr, or leave the column out (items have no type any more)',
-      });
-    }
-
-    const sampleCell = cell(CSV_COLUMNS.sample).toLowerCase();
-    let sample: boolean | undefined;
-    if (sampleCell !== '') {
-      if (TRUE_VALUES.has(sampleCell)) sample = true;
-      else if (FALSE_VALUES.has(sampleCell)) sample = false;
-      else rowErrors.push({ row, column: CSV_COLUMNS.sample, message: 'Use true or false' });
-    }
-
-    const topics = [...new Set(splitList(cell(CSV_COLUMNS.topics)).map((c) => c.toLowerCase()))];
+    const topics = [...new Set(splitList(cell(CSV_COLUMNS.topics)).map((t) => t.toLowerCase()))];
     for (const slug of topics) {
       if (!TOPIC_SLUG.test(slug)) {
-        rowErrors.push({
-          row,
-          column: asInFile.get(CSV_COLUMNS.topics) ?? CSV_COLUMNS.topics,
-          message: `Invalid topic slug "${slug}"`,
-        });
+        errors.push({ row, column: CSV_COLUMNS.topics, message: `Invalid topic slug "${slug}"` });
       }
     }
 
-    const perLanguageCells = (kind: TranslationKind) => {
-      const out: Record<string, string[]> = {};
-      for (const [i, col] of perLanguageColumns) {
-        if (col.kind !== kind) continue;
-        const entries = splitList((cells[i] ?? '').trim());
-        if (entries.length > 0) out[col.lang] = entries;
-      }
-      return out;
-    };
+    const literalCells: Record<string, string[]> = {};
+    const sameAs: string[] = [];
+    const explanationCells: Record<string, string> = {};
+    for (const [i, { kind, lang }] of perLanguage) {
+      const value = cells[i] ?? '';
+      if (value === '') continue;
+      if (kind === 'explanation') explanationCells[lang] = value;
+      else if (value.toLowerCase() === LITERAL_SAME_MARKER) sameAs.push(lang);
+      else literalCells[lang] = splitList(value);
+    }
 
-    const { value, errors } = validateItem(
+    const fields = validateTermFields(
       {
         lang: cell(CSV_COLUMNS.lang),
         text: cell(CSV_COLUMNS.text),
-        multipleMeanings: TRUE_VALUES.has(mm),
-        parallel: perLanguageCells('parallel'),
-        meaning: perLanguageCells('meaning'),
-        literal: perLanguageCells('literal'),
-        explanation: splitList(cell(CSV_COLUMNS.explanation)),
-        synonyms: splitList(cell(CSV_COLUMNS.synonyms)),
-        hints: splitList(cell(CSV_COLUMNS.hints)),
+        literal: literalCells,
+        literalSameAsTranslation: sameAs,
       },
       { languages: opts.languages },
     );
-    rowErrors.push(
-      ...errors.map((issue) => {
-        const column = asInFile.get(columnOf(issue.path)) ?? columnOf(issue.path);
-        return issue.code === 'SAME_LANGUAGE_TRANSLATION'
-          ? {
-              row,
-              column,
-              message: SAME_LANGUAGE_CSV[issue.path.split('.')[0] as TranslationKind](value.lang),
-            }
-          : { ...toCsvIssue(row, issue), column };
-      }),
+    const explanations = validateExplanations(explanationCells, { languages: opts.languages });
+    const lists = validateTermMeaningLists({
+      hints: splitList(cell(CSV_COLUMNS.hints)),
+      otherSynonyms: splitList(cell(CSV_COLUMNS.otherSynonyms)),
+    });
+    errors.push(
+      ...[...fields.errors, ...explanations.errors, ...lists.errors].map((issue) =>
+        toCsvIssue(row, issue),
+      ),
     );
-    if (rowErrors.length > 0) {
-      result.errors.push(...rowErrors);
+    if (
+      meaning === null &&
+      (Object.keys(explanations.set).length > 0 ||
+        lists.value.hints.length > 0 ||
+        lists.value.otherSynonyms.length > 0)
+    ) {
+      errors.push({
+        row,
+        column: CSV_COLUMNS.meaning,
+        message: 'Explanations, hints and other synonyms need a meaning',
+      });
+    }
+    if (errors.length > 0) {
+      result.errors.push(...errors);
       continue;
     }
     result.rows.push({
       row,
-      content: value,
-      topics,
-      ...(status ? { status } : {}),
+      meaning,
+      lang: fields.value.lang,
+      text: fields.value.text,
+      ...(card === undefined ? {} : { card }),
       ...(sample === undefined ? {} : { sample }),
-      ...(typeCell === 'expr' ? { legacyExpr: true as const } : {}),
+      topics,
+      ...(positionInMeaning === undefined ? {} : { positionInMeaning }),
+      explanations: explanations.set,
+      literal: fields.value.literal,
+      literalSameAsTranslation: fields.value.literalSameAsTranslation,
+      hints: lists.value.hints,
+      otherSynonyms: lists.value.otherSynonyms,
     });
   }
   return result;

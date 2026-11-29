@@ -1,32 +1,50 @@
 import type { LangCode, TextDir } from '../lang/languages';
 
-export type AnswerKind = 'translation' | 'explanation';
+/** What the card back shows: a translation (different languages) or an explanation (same language). */
+export type CardBackKind = 'translation' | 'explanation';
 
-/** What the main answer lines are (PRD §9.3, D-024). */
-export type AnswerMain = 'parallel' | 'meaning' | 'explanation';
+/** One meaning on the card back, in the target language. */
+export type CardBackMeaning = {
+  /** The target-language terms on this meaning (translation cards only). */
+  translations: string[];
+  /** The meaning's explanation in the target language, when written. */
+  explanation: string | null;
+};
+
+/** The hints area for one meaning, in the term's language. */
+export type CardExtras = {
+  hints: string[];
+  /** Exact synonyms (same-language terms on the meaning) + other synonyms. */
+  synonyms: string[];
+};
+
+/**
+ * One finished card (PRD §6.3, §12.1): stored as a ready card (`term_cards`) and sent to the browser
+ * as is. Languages and text directions travel once per response, not per card.
+ */
+export type ReadyCard = {
+  termId: string;
+  /** More than one meaning is shown: the "Multiple meanings" badge, and the meanings are numbered. */
+  multipleMeanings: boolean;
+  front: { text: string };
+  back: {
+    kind: CardBackKind;
+    meanings: CardBackMeaning[];
+    /** The term's literal translation into the target language (translation cards only). */
+    literal: string[];
+    /** The literal translation is the same as the translation: "Translation (also literally)". */
+    literalSameAsTranslation: boolean;
+  };
+  /** One per meaning on the card back, in the same order. */
+  extras: CardExtras[];
+};
 
 export type LangDir = { lang: LangCode; dir: TextDir };
 
-/** One card as the browser renders it (PRD §12.1). Composed only by the server (FR-L41). */
-export type CardView = {
-  itemId: number;
-  direction: { source: LangCode; target: LangCode };
-  multipleMeanings: boolean;
-  front: { text: string } & LangDir;
-  answer: {
-    kind: AnswerKind;
-    /** What `lines` are: the parallel, the meaning (no parallel), or the explanation. */
-    main: AnswerMain;
-    lines: string[];
-    numbered: boolean;
-    /** The meaning, shown under a parallel (empty otherwise, or when there is none). */
-    meaning: string[];
-    /** Word-for-word translation in the answer language; only for translations (may be empty). */
-    literal: string[];
-    /** The parallel is also the word-for-word translation (D-026); `literal` is then empty. */
-    literalSameAsParallel: boolean;
-  } & LangDir;
-  hints: string[];
-  synonyms: string[];
-  extrasLang: LangDir;
+/** A practice's direction, sent once with its cards. */
+export type CardDirection = {
+  langSource: LangCode;
+  langTarget: LangCode;
+  sourceDir: TextDir;
+  targetDir: TextDir;
 };
