@@ -29,8 +29,13 @@ export type AppEnv = {
     container: Container;
     /** Better Auth for this request, created on first use (PRD §13.1). */
     auth: () => Auth;
-    /** The signed-in user (null for guests and banned users), resolved once per request. */
+    /**
+     * The signed-in user (null for guests and banned users), resolved once per request. May come
+     * from the 5-minute cookie cache (§11.2).
+     */
     currentUser: () => Promise<SessionUser | null>;
+    /** The same, always checked against the database (admin routes, account deletion; §14.4). */
+    currentUserFresh: () => Promise<SessionUser | null>;
     /** Who is calling: resolved lazily (and once) per request. */
     requester: () => Promise<Requester>;
     /** The admin making the request (set by requireAdmin, used for audit entries). */
@@ -72,18 +77,22 @@ export function createApp() {
 
     // A rolling session refresh (at most daily) comes back as a Set-Cookie: pass it on.
     const refreshedCookies: string[] = [];
-    c.set(
-      'currentUser',
+    const session = (fresh: boolean) =>
       once(async () => {
         // Guests have no session cookie: don't even build Better Auth for them.
         if (!SESSION_COOKIE.test(c.req.header('Cookie') ?? '')) return null;
         const { headers, response } = await c
           .get('auth')()
-          .api.getSession({ headers: c.req.raw.headers, returnHeaders: true });
+          .api.getSession({
+            headers: c.req.raw.headers,
+            returnHeaders: true,
+            ...(fresh ? { query: { disableCookieCache: true } } : {}),
+          });
         refreshedCookies.push(...headers.getSetCookie());
         return response ? toSessionUser(response.user, config.ownerEmails) : null;
-      }),
-    );
+      });
+    c.set('currentUser', session(false));
+    c.set('currentUserFresh', session(true));
     c.set(
       'requester',
       once(async (): Promise<Requester> => {

@@ -103,10 +103,10 @@ export async function runExport(args: ExportArgs, now = new Date()): Promise<str
       const out = args.out
         ? path.resolve(invokedFrom, args.out)
         : path.join(contentDir, 'snapshots', `vocabulary-${dateStamp(now)}.csv`);
-      const { csv, items } = await vocabularyCsv(d1);
+      const { csv, terms } = await vocabularyCsv(d1);
       mkdirSync(path.dirname(out), { recursive: true });
       writeFileSync(out, csv);
-      console.log(`Vocabulary snapshot: ${items} items → ${out}`);
+      console.log(`Vocabulary snapshot: ${terms} terms → ${out}`);
       return out;
     }
 

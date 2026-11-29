@@ -13,7 +13,7 @@ describe('admin RBAC in development/test (lock 1)', () => {
     expect((await api('/admin/stats')).status).toBe(401);
     const learner = await signIn('user');
     expect((await authed(learner.cookie, '/admin/stats')).status).toBe(403);
-    expect((await authed(learner.cookie, '/admin/items')).status).toBe(403);
+    expect((await authed(learner.cookie, '/admin/terms')).status).toBe(403);
     const admin = await signIn('admin');
     expect((await authed(admin.cookie, '/admin/stats')).status).toBe(200);
   });
@@ -27,14 +27,35 @@ describe('admin RBAC in development/test (lock 1)', () => {
   it('every admin route is behind the lock', async () => {
     const learner = await signIn('user');
     const routes: [string, string][] = [
-      ['GET', '/admin/items/1'],
-      ['POST', '/admin/items'],
-      ['PATCH', '/admin/items/1'],
-      ['DELETE', '/admin/items/1'],
-      ['GET', '/admin/items/1/preview'],
+      ['GET', '/admin/terms'],
+      ['GET', '/admin/terms/00000000-0000-4000-8000-000000000001'],
+      ['POST', '/admin/terms'],
+      ['PATCH', '/admin/terms/00000000-0000-4000-8000-000000000001'],
+      ['DELETE', '/admin/terms/00000000-0000-4000-8000-000000000001'],
+      ['GET', '/admin/terms/00000000-0000-4000-8000-000000000001/preview'],
+      ['GET', '/admin/terms/lookup?lang=en&text=x'],
+      ['POST', '/admin/terms/00000000-0000-4000-8000-000000000001/approve'],
+      ['POST', '/admin/terms/topics'],
+      ['POST', '/admin/terms/00000000-0000-4000-8000-000000000001/meanings'],
+      ['PUT', '/admin/terms/00000000-0000-4000-8000-000000000001/meanings/order'],
+      [
+        'PATCH',
+        '/admin/terms/00000000-0000-4000-8000-000000000001/meanings/00000000-0000-4000-8000-000000000001',
+      ],
+      [
+        'DELETE',
+        '/admin/terms/00000000-0000-4000-8000-000000000001/meanings/00000000-0000-4000-8000-000000000001',
+      ],
+      ['PATCH', '/admin/meanings/00000000-0000-4000-8000-000000000001'],
+      ['POST', '/admin/meanings/00000000-0000-4000-8000-000000000001/terms'],
+      ['PUT', '/admin/meanings/00000000-0000-4000-8000-000000000001/terms/order'],
+      [
+        'DELETE',
+        '/admin/meanings/00000000-0000-4000-8000-000000000001/terms/00000000-0000-4000-8000-000000000001',
+      ],
       ['GET', '/admin/trash'],
-      ['POST', '/admin/trash/1/restore'],
-      ['DELETE', '/admin/trash/1'],
+      ['POST', '/admin/trash/00000000-0000-4000-8000-000000000001/restore'],
+      ['DELETE', '/admin/trash/00000000-0000-4000-8000-000000000001'],
       ['GET', '/admin/topics'],
       ['POST', '/admin/topics'],
       ['PUT', '/admin/topics/order'],

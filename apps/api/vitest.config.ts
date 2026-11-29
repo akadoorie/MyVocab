@@ -12,7 +12,7 @@ export default defineConfig(async () => {
         miniflare: {
           // Generous burst limits for the suite; the 429 path is tested with a fake limiter.
           ratelimits: Object.fromEntries(
-            ['RL_PRACTICES', 'RL_AVAILABLE', 'RL_AUTH', 'RL_IMPORT', 'RL_ADMIN', 'RL_ME'].map(
+            ['RL_PRACTICES', 'RL_COUNTS', 'RL_AUTH', 'RL_IMPORT', 'RL_ADMIN', 'RL_ME'].map(
               (name, i) => [
                 name,
                 { namespace_id: String(9001 + i), simple: { limit: 100_000, period: 60 as const } },
@@ -29,6 +29,7 @@ export default defineConfig(async () => {
             // Test-only values (CI has no .dev.vars). Turnstile: Cloudflare's always-pass test secret.
             TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
             USAGE_HASH_SECRET: 'test-usage-hash-secret-0123456789',
+            PRACTICE_TOKEN_SECRET: 'test-practice-token-secret-0123456789abcdef',
             BETTER_AUTH_SECRET: 'test-better-auth-secret-0123456789abcdef',
             GOOGLE_CLIENT_ID: 'test-client-id',
             GOOGLE_CLIENT_SECRET: 'test-client-secret',

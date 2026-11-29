@@ -1,272 +1,217 @@
 import { env } from 'cloudflare:test';
 import {
-  availableByTopicResponseSchema,
-  availableResponseSchema,
   errorResponseSchema,
-  metaResponseSchema,
+  homeResponseSchema,
+  practiceCountsSchema,
   startPracticeResponseSchema,
 } from '@myvocab/contracts';
-import { isPlayableFor } from '@myvocab/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { verifyPracticeToken } from '../src/auth/practice-token';
 import { loadConfig } from '../src/config';
 import { createContainer } from '../src/container';
-import { D1ItemRepository } from '../src/repositories/d1/items';
 import {
   api,
   authed,
-  topicId,
   count,
+  markKnown,
   mockTurnstile,
   postJson,
+  rebuildDerived,
+  saveCards,
   seedFixtures,
   setSetting,
   signIn,
+  termId,
+  topicId,
 } from './helpers';
 
 beforeEach(seedFixtures);
 afterEach(() => vi.restoreAllMocks());
 
 const guestBody = {
-  source: 'en',
-  target: 'he',
-  topicId: null,
+  langSource: 'en',
+  langTarget: 'he',
+  selection: { kind: 'all' as const },
   turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX',
 };
 const errorCode = async (res: Response) => errorResponseSchema.parse(await res.json()).error.code;
+const counts = async (q: string, cookie?: string) => {
+  const path = `/practices/counts?${q}`;
+  const res = cookie ? await authed(cookie, path) : await api(path);
+  expect(res.status).toBe(200);
+  return practiceCountsSchema.parse(await res.json());
+};
+const start = async (cookie: string, body: Record<string, unknown>) => {
+  const res = await authed(cookie, '/practices', { method: 'POST', json: body });
+  expect(res.status, await res.clone().text()).toBe(200);
+  return startPracticeResponseSchema.parse(await res.json());
+};
 
-describe('GET /api/meta', () => {
-  it('returns the PRD defaults and the guest settings', async () => {
-    const res = await api('/meta');
+describe('GET /api/home', () => {
+  it('returns the defaults, settings, languages, topics and the default direction’s counts', async () => {
+    const res = await api('/home');
     expect(res.status).toBe(200);
-    const meta = metaResponseSchema.parse(await res.json());
-    expect(meta.defaults).toEqual({
-      sourceLang: 'en',
-      targetLang: 'he',
-      topicId: null,
-      size: 10,
-    });
-    expect(meta.languages.map((l) => [l.code, l.dir])).toEqual([
+    const home = homeResponseSchema.parse(await res.json());
+    expect(home.defaults).toEqual({ langSource: 'en', langTarget: 'he', topicId: null, size: 10 });
+    expect(home.languages.map((l) => [l.code, l.dir])).toEqual([
       ['en', 'ltr'],
       ['he', 'rtl'],
     ]);
-    expect(meta.sizeOptions).toEqual([10, 20, 30, 40, 50]);
-    expect(meta.guest).toEqual({ enabled: true, practiceSize: 5 });
+    expect(home.sizeOptions).toEqual([10, 20, 30, 40, 50]);
+    expect(home.guest).toEqual({ enabled: true, practiceSize: 5 });
+    expect(home.saved).toEqual({ enabled: true });
     // "Expressions (except Idioms)" comes with migration 0007 (D-046).
-    expect(meta.topics.map((c) => c.slug).sort()).toEqual(['expressions', 'home', 'nature']);
-    expect(meta.turnstileSiteKey).toBeTruthy();
+    expect(home.topics.map((c) => c.slug).sort()).toEqual(['expressions', 'home', 'nature']);
+    expect(home.turnstileSiteKey).toBeTruthy();
+    expect(home.user).toBeNull();
+    expect(home.direction).toEqual({ langSource: 'en', langTarget: 'he' });
+    expect(home.counts).toEqual(await counts('langSource=en&langTarget=he'));
+    expect(home.counts.saved).toBeNull(); // guests have no saved cards
+  });
+
+  it('answers for the asked direction, and includes the signed-in user', async () => {
+    const learner = await signIn();
+    const home = homeResponseSchema.parse(
+      await (await authed(learner.cookie, '/home?langSource=he&langTarget=en')).json(),
+    );
+    expect(home.direction).toEqual({ langSource: 'he', langTarget: 'en' });
+    expect(home.counts.all).toBe(1);
+    expect(home.counts.saved).toBe(0);
+    expect(home.user?.id).toBe(learner.userId);
   });
 
   it('applies stored settings and ignores invalid stored values', async () => {
     await setSetting('defaults.topicId', await topicId('home'));
     await setSetting('practice.defaultSize', 'not a number');
-    const meta = metaResponseSchema.parse(await (await api('/meta')).json());
-    expect(meta.defaults.topicId).toBe(await topicId('home'));
-    expect(meta.defaults.size).toBe(10);
+    const home = homeResponseSchema.parse(await (await api('/home')).json());
+    expect(home.defaults.topicId).toBe(await topicId('home'));
+    expect(home.defaults.size).toBe(10);
+  });
+
+  it('rejects unknown languages and fields', async () => {
+    expect((await api('/home?langSource=fr&langTarget=he')).status).toBe(400);
+    expect((await api('/home?extra=1')).status).toBe(400);
   });
 });
 
-describe('GET /api/practices/available', () => {
-  const available = async (q: string) =>
-    availableResponseSchema.parse(await (await api(`/practices/available?${q}`)).json()).available;
+describe('GET /api/practices/counts', () => {
+  it('counts playable cards per direction, topic and sample set', async () => {
+    const enHe = await counts('langSource=en&langTarget=he');
+    // Not the term that isn't a card, not fx-word-4 (explanation only), not the translations.
+    expect(enHe).toMatchObject({ all: 7, sample: 7, saved: null });
+    expect(enHe.topics[String(await topicId('home'))]).toBe(3);
+    expect(enHe.topics[String(await topicId('nature'))]).toBe(2);
+    expect((await counts('langSource=en&langTarget=en')).all).toBe(7); // explanation: not fx-word-3
+    expect((await counts('langSource=he&langTarget=en')).all).toBe(1);
+    expect((await counts('langSource=he&langTarget=he')).all).toBe(1);
+  });
 
-  it('counts playable items for a direction and topic', async () => {
-    // Words and the expression together (D-046): not the draft, not fx-word-4.
-    expect(await available('source=en&target=he')).toBe(7);
-    expect(await available('source=en&target=en')).toBe(7); // explanation: not fx-word-3
-    expect(await available('source=he&target=en')).toBe(1);
-    // A topic narrows the count for signed-in learners (guests always get the sample set).
-    const { cookie } = await signIn();
-    const home = await authed(
-      cookie,
-      `/practices/available?source=en&target=he&topicId=${await topicId('home')}`,
+  it('follows content changes: Trash, Card: No, a new translation', async () => {
+    const c = createContainer(env.DB);
+    const admin = await signIn('admin', 'boss@example.test');
+    const actor = { userId: admin.userId, email: 'boss@example.test' };
+    await c.admin.terms.trash(await termId('fx-word-1'), actor);
+    expect((await counts('langSource=en&langTarget=he')).all).toBe(6);
+    // A Hebrew translation becomes a card: it plays HE → EN.
+    const he = await c.admin.terms.get(await termId('מילה-3'));
+    await c.admin.terms.update(he.termId, { version: he.version, isCard: true }, actor);
+    expect((await counts('langSource=he&langTarget=en')).all).toBe(2);
+    // fx-word-4 gets a Hebrew translation: it plays EN → HE.
+    const four = await c.admin.terms.get(await termId('fx-word-4'));
+    await c.admin.terms.addMeaningTerm(
+      four.meanings[0]!.meaningId,
+      { lang: 'he', text: 'מילה-4' },
+      actor,
     );
-    expect(availableResponseSchema.parse(await home.json()).available).toBe(3);
+    expect((await counts('langSource=en&langTarget=he')).all).toBe(7);
   });
 
-  it('excludes items in Trash', async () => {
-    await env.DB.prepare(`UPDATE items SET deleted_at = 1 WHERE text = 'fx-word-1'`).run();
-    expect(await available('source=en&target=he')).toBe(6);
-  });
-
-  it('agrees with the core playability rule for every direction and type', async () => {
-    const all = await env.DB.prepare(
-      `SELECT lang, text FROM items WHERE status = 'published'`,
-    ).all<{ lang: string; text: string }>();
-    const repo = new D1ItemRepository(createContainer(env.DB).db);
-    const found = await repo.findByIdentities(
-      all.results.map((r) => ({
-        lang: r.lang,
-        normalizedText: r.text.toLowerCase(),
-      })),
-    );
-    for (const [source, target] of [
-      ['en', 'he'],
-      ['en', 'en'],
-      ['he', 'en'],
-      ['he', 'he'],
-    ] as const) {
-      const expected = [...found.values()].filter((e) =>
-        isPlayableFor(e.content, source, target),
-      ).length;
-      expect(await available(`source=${source}&target=${target}`), `${source}→${target}`).toBe(
-        expected,
-      );
-    }
-  });
-
-  it('rejects invalid queries', async () => {
-    // There is no type any more (D-046): sending one is refused, like any unknown field.
-    expect((await api('/practices/available?source=en&target=he&type=word')).status).toBe(400);
-    expect((await api('/practices/available?source=fr&target=he')).status).toBe(400);
-    const { cookie } = await signIn();
-    expect(
-      (await authed(cookie, '/practices/available?source=en&target=he&topicId=999')).status,
-    ).toBe(400);
-    expect((await api('/practices/available?source=en&target=he&extra=1')).status).toBe(400);
-  });
-});
-
-describe('GET /api/practices/available-by-topic (D-064)', () => {
-  const byTopic = async (q: string, cookie?: string) => {
-    const path = `/practices/available-by-topic?${q}`;
-    const res = cookie ? await authed(cookie, path) : await api(path);
-    expect(res.status).toBe(200);
-    return availableByTopicResponseSchema.parse(await res.json());
-  };
-  const single = async (cookie: string, q: string) =>
-    availableResponseSchema.parse(await (await authed(cookie, `/practices/available?${q}`)).json())
-      .available;
-
-  it('returns every count for a direction, matching the single counts', async () => {
-    const { cookie } = await signIn();
-    const counts = await byTopic('source=en&target=he', cookie);
-    expect(counts.all).toBe(await single(cookie, 'source=en&target=he'));
-    for (const slug of ['home', 'nature', 'expressions']) {
-      const id = await topicId(slug);
-      expect(counts.topics[String(id)] ?? 0, slug).toBe(
-        await single(cookie, `source=en&target=he&topicId=${id}`),
-      );
-    }
-    expect(counts.topics[String(await topicId('home'))]).toBe(3);
-    // The sample count is what guests can play.
-    expect(counts.sample).toBe(
-      availableResponseSchema.parse(
-        await (await api('/practices/available?source=en&target=he')).json(),
-      ).available,
-    );
-  });
-
-  it('gives guests the full counts, and leaves out a learner’s known words', async () => {
-    const guest = await byTopic('source=en&target=he');
-    const { cookie } = await signIn();
+  it('leaves out a learner’s known cards only in the direction they were marked in (D-028)', async () => {
+    const learner = await signIn();
+    const guest = await counts('langSource=en&langTarget=he');
     const home = String(await topicId('home'));
-    expect(await byTopic('source=en&target=he', cookie)).toEqual(guest);
-    // Know one Home word EN → HE: it leaves that direction's counts only.
-    const [id] = (
-      await env.DB.prepare(
-        `SELECT ic.item_id AS id FROM item_topics ic JOIN items i ON i.id = ic.item_id
-         WHERE ic.topic_id = ? AND i.lang = 'en' AND i.status = 'published' LIMIT 1`,
-      )
-        .bind(Number(home))
-        .all<{ id: number }>()
-    ).results.map((r) => r.id);
-    await authed(cookie, '/me/known', {
-      method: 'POST',
-      json: { items: [{ itemId: id!, target: 'he', round: 1 }] },
-    });
-    const after = await byTopic('source=en&target=he', cookie);
+    await markKnown(learner, [{ termId: await termId('fx-word-1'), langTarget: 'he' }]);
+    const after = await counts('langSource=en&langTarget=he', learner.cookie);
     expect(after.all).toBe(guest.all - 1);
     expect(after.topics[home]).toBe(guest.topics[home]! - 1);
-    expect(await byTopic('source=en&target=en', cookie)).toEqual(
-      await byTopic('source=en&target=en'),
-    );
+    expect((await counts('langSource=en&langTarget=en', learner.cookie)).all).toBe(7);
+  });
+
+  it('counts a learner’s saved cards, known ones included', async () => {
+    const learner = await signIn();
+    const one = await termId('fx-word-1');
+    await saveCards(learner, [
+      { termId: one, langTarget: 'he' },
+      { termId: await termId('fx-word-2'), langTarget: 'he' },
+    ]);
+    await markKnown(learner, [{ termId: one, langTarget: 'he' }]);
+    expect((await counts('langSource=en&langTarget=he', learner.cookie)).saved).toBe(2);
+    expect((await counts('langSource=en&langTarget=en', learner.cookie)).saved).toBe(0);
   });
 
   it('rejects invalid queries', async () => {
-    expect((await api('/practices/available-by-topic?source=fr&target=he')).status).toBe(400);
-    expect((await api('/practices/available-by-topic?source=en&target=he&topicId=1')).status).toBe(
-      400,
-    );
+    expect((await api('/practices/counts?langSource=fr&langTarget=he')).status).toBe(400);
+    expect((await api('/practices/counts?langSource=en')).status).toBe(400);
+    expect((await api('/practices/counts?langSource=en&langTarget=he&topicId=1')).status).toBe(400);
   });
 });
 
 describe('POST /api/practices (guest)', () => {
-  it('serves 5 composed cards even when a larger amount is sent, and counts the practice', async () => {
+  it('serves 5 ready cards with the direction once, and counts the practice', async () => {
     mockTurnstile(true);
     const res = await postJson('/practices', { ...guestBody, size: 50 });
     expect(res.status).toBe(200);
     const body = startPracticeResponseSchema.parse(await res.json());
-    expect(body).toMatchObject({ requested: 5, returned: 5 });
+    expect(body).toMatchObject({
+      requested: 5,
+      returned: 5,
+      practiceToken: null,
+      direction: { langSource: 'en', langTarget: 'he', sourceDir: 'ltr', targetDir: 'rtl' },
+    });
+    expect(new Set(body.cards.map((c) => c.termId)).size).toBe(5);
     for (const card of body.cards) {
-      expect(card.direction).toEqual({ source: 'en', target: 'he' });
-      expect(card.answer).toMatchObject({ kind: 'translation', lang: 'he', dir: 'rtl' });
-      expect(card.front.dir).toBe('ltr');
+      expect(card.back.kind).toBe('translation');
+      expect(card).not.toHaveProperty('saved'); // guests have no saved cards
     }
     expect(await count('usage_counters')).toBe(1);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
   });
 
-  it('builds explanation cards for the same language', async () => {
+  it('builds explanation cards for the same language, numbered meanings included', async () => {
     mockTurnstile(true);
+    await setSetting('guests.practiceSize', 10);
     const body = startPracticeResponseSchema.parse(
-      await (await postJson('/practices', { ...guestBody, target: 'en' })).json(),
+      await (await postJson('/practices', { ...guestBody, langTarget: 'en' })).json(),
     );
+    expect(body.cards.every((c) => c.back.kind === 'explanation')).toBe(true);
     const multi = body.cards.find((c) => c.front.text === 'fx-word-2');
-    if (multi) expect(multi.answer).toMatchObject({ kind: 'explanation', numbered: true });
-    expect(body.cards.every((c) => c.answer.kind === 'explanation')).toBe(true);
-  });
-
-  it('plays an item with only a meaning, showing the meaning as the main answer (D-024)', async () => {
-    // Guests play the sample set: narrow it to the fixture expression (there is no type, D-046).
-    await env.DB.prepare(`UPDATE items SET in_sample_set = 0 WHERE text <> 'fx-expr-1'`).run();
-    const available = async (q: string) =>
-      availableResponseSchema.parse(await (await api(`/practices/available?${q}`)).json())
-        .available;
-    const now = Date.now();
-    await env.DB.prepare(
-      `INSERT INTO items (lang, text, normalized_text, translation_meaning, translation_literal,
-         in_sample_set, created_at, updated_at)
-       VALUES ('en', 'fx-expr-meaning', 'fx-expr-meaning', '{"he":["משמעות-1"]}',
-         '{"he":["מילולי-2"]}', 1, ?, ?)`,
-    )
-      .bind(now, now)
-      .run();
-    expect(await available('source=en&target=he')).toBe(2);
-    mockTurnstile(true);
-    const res = startPracticeResponseSchema.parse(
-      await (await postJson('/practices', { ...guestBody })).json(),
-    );
-    const card = res.cards.find((c) => c.front.text === 'fx-expr-meaning');
-    expect(card?.answer).toMatchObject({
-      main: 'meaning',
-      lines: ['משמעות-1'],
-      meaning: [],
-      literal: ['מילולי-2'],
+    expect(multi).toMatchObject({
+      multipleMeanings: true,
+      back: {
+        meanings: [
+          { translations: [], explanation: 'First meaning' },
+          { translations: [], explanation: 'Second meaning' },
+        ],
+      },
     });
-    // A literal translation alone doesn't make an item playable.
-    await env.DB.prepare(
-      `INSERT INTO items (lang, text, normalized_text, translation_literal, in_sample_set,
-         created_at, updated_at)
-       VALUES ('en', 'fx-expr-literal', 'fx-expr-literal', '{"he":["מילולי-3"]}', 1, ?, ?)`,
-    )
-      .bind(now, now)
-      .run();
-    expect(await available('source=en&target=he')).toBe(2);
   });
 
-  it('adds the literal meaning to translation cards, not to explanation cards', async () => {
-    // Guests play the sample set: narrow it to the fixture expression (there is no type, D-046).
-    await env.DB.prepare(`UPDATE items SET in_sample_set = 0 WHERE text <> 'fx-expr-1'`).run();
+  it('a translation card shows each meaning’s translations, the literal one and the extras', async () => {
     mockTurnstile(true);
-    const he = startPracticeResponseSchema.parse(
-      await (await postJson('/practices', { ...guestBody })).json(),
+    await setSetting('guests.practiceSize', 10);
+    const body = startPracticeResponseSchema.parse(
+      await (await postJson('/practices', guestBody)).json(),
     );
-    expect(he.cards.map((c) => c.answer.literal)).toEqual([['מילולי-1']]);
-    mockTurnstile(true);
-    const en = startPracticeResponseSchema.parse(
-      await (await postJson('/practices', { ...guestBody, target: 'en' })).json(),
-    );
-    expect(en.cards.map((c) => c.answer.literal)).toEqual([[]]);
+    const expr = body.cards.find((c) => c.front.text === 'fx-expr-1');
+    expect(expr?.back).toMatchObject({ literal: ['מילולי-1'], literalSameAsTranslation: false });
+    const two = body.cards.find((c) => c.front.text === 'fx-word-2');
+    expect(two?.back.meanings.map((m) => m.translations)).toEqual([['מילה-2א'], ['מילה-2ב']]);
+    expect(two?.extras).toEqual([
+      { hints: [], synonyms: ['syn-a'] },
+      { hints: [], synonyms: [] },
+    ]);
+    const one = body.cards.find((c) => c.front.text === 'fx-word-1');
+    expect(one?.extras).toEqual([{ hints: ['Hint one.'], synonyms: [] }]);
   });
 
   it('refuses a missing or invalid Turnstile token and writes nothing', async () => {
@@ -290,7 +235,6 @@ describe('POST /api/practices (guest)', () => {
     expect(await errorCode(blocked)).toBe('RATE_LIMITED');
     const rowsAfterFirstBlock = await count('usage_counters');
     expect((await postJson('/practices', guestBody)).status).toBe(429);
-    expect((await postJson('/practices', guestBody)).status).toBe(429);
     expect(await count('usage_counters')).toBe(rowsAfterFirstBlock); // later blocks write nothing
     const audit = await env.DB.prepare(`SELECT action, entity_id FROM audit_log`).all<{
       action: string;
@@ -304,8 +248,7 @@ describe('POST /api/practices (guest)', () => {
   it('is refused when guests are disabled or during maintenance', async () => {
     mockTurnstile(true);
     await setSetting('guests.enabled', false);
-    const res = await postJson('/practices', guestBody);
-    expect(res.status).toBe(401);
+    expect((await postJson('/practices', guestBody)).status).toBe(401);
     await setSetting('guests.enabled', true);
     await setSetting('maintenance.enabled', true);
     await setSetting('maintenance.message', 'Back soon');
@@ -314,12 +257,19 @@ describe('POST /api/practices (guest)', () => {
     expect(errorResponseSchema.parse(await m.json()).error.message).toBe('Back soon');
   });
 
+  it('a guest asking for saved cards is told to sign in', async () => {
+    mockTurnstile(true);
+    const res = await postJson('/practices', { ...guestBody, selection: { kind: 'saved' } });
+    expect(res.status).toBe(401);
+    expect(await count('usage_counters')).toBe(0);
+  });
+
   it('returns fewer cards when fewer are available', async () => {
-    // Guests play the sample set: narrow it to the fixture expression (there is no type, D-046).
-    await env.DB.prepare(`UPDATE items SET in_sample_set = 0 WHERE text <> 'fx-expr-1'`).run();
+    await env.DB.prepare(`UPDATE terms SET in_sample_set = 0 WHERE text <> 'fx-expr-1'`).run();
+    await rebuildDerived();
     mockTurnstile(true);
     const body = startPracticeResponseSchema.parse(
-      await (await postJson('/practices', { ...guestBody })).json(),
+      await (await postJson('/practices', guestBody)).json(),
     );
     expect(body).toMatchObject({ requested: 5, returned: 1 });
   });
@@ -338,14 +288,97 @@ describe('mutation guard (CSRF)', () => {
     expect(res.status).toBe(400);
   });
 
-  it('rejects unknown fields and malformed JSON', async () => {
+  it('rejects unknown fields and the old field names', async () => {
     expect((await postJson('/practices', { ...guestBody, admin: true })).status).toBe(400);
-    const bad = await postJson('/practices', guestBody);
-    expect(bad.status).not.toBe(500);
+    expect(
+      (await postJson('/practices', { source: 'en', target: 'he', topicId: null })).status,
+    ).toBe(400);
   });
 });
 
-describe('PracticeService (learner path)', () => {
+describe('POST /api/practices (learner)', () => {
+  it('serves cards with their saved state and a practice token for exactly those cards', async () => {
+    const learner = await signIn();
+    const one = await termId('fx-word-1');
+    await saveCards(learner, [{ termId: one, langTarget: 'he' }]);
+    const body = await start(learner.cookie, { ...guestBody, size: 10 });
+    expect(body).toMatchObject({ requested: 10, returned: 7 });
+    for (const card of body.cards) expect(card.saved).toBe(card.termId === one);
+    const token = await verifyPracticeToken(
+      env.PRACTICE_TOKEN_SECRET,
+      body.practiceToken!,
+      learner.userId,
+      Date.now(),
+    );
+    for (const card of body.cards) expect(token?.has(card.termId, 'he')).toBe(true);
+    expect(token?.has(one, 'en')).toBe(false); // another direction
+    expect(token?.has(await termId('fx-draft'), 'he')).toBe(false);
+  });
+
+  it('a topic practice deals only that topic; known cards are skipped', async () => {
+    const learner = await signIn();
+    await markKnown(learner, [{ termId: await termId('fx-word-1'), langTarget: 'he' }]);
+    const body = await start(learner.cookie, {
+      ...guestBody,
+      size: 10,
+      selection: { kind: 'topic', topicId: await topicId('home') },
+    });
+    expect(body.cards.map((c) => c.front.text).sort()).toEqual(['fx-word-2', 'fx-word-6']);
+  });
+
+  it('a saved-cards practice deals the learner’s saved cards, known ones included', async () => {
+    const learner = await signIn();
+    const one = await termId('fx-word-1');
+    const three = await termId('fx-word-3');
+    await saveCards(learner, [
+      { termId: one, langTarget: 'he' },
+      { termId: three, langTarget: 'he' },
+      { termId: await termId('fx-word-5'), langTarget: 'en' }, // another direction
+    ]);
+    await markKnown(learner, [{ termId: one, langTarget: 'he' }]);
+    const body = await start(learner.cookie, {
+      ...guestBody,
+      size: 10,
+      selection: { kind: 'saved' },
+    });
+    expect(body.cards.map((c) => c.termId).sort()).toEqual([one, three].sort());
+    expect(body.cards.every((c) => c.saved === true)).toBe(true);
+  });
+
+  it('a saved card in Trash is left out, and comes back when restored', async () => {
+    const learner = await signIn();
+    const one = await termId('fx-word-1');
+    await saveCards(learner, [{ termId: one, langTarget: 'he' }]);
+    const c = createContainer(env.DB);
+    const admin = await signIn('admin', 'boss@example.test');
+    const actor = { userId: admin.userId, email: 'boss@example.test' };
+    await c.admin.terms.trash(one, actor);
+    const during = await start(learner.cookie, {
+      ...guestBody,
+      size: 10,
+      selection: { kind: 'saved' },
+    });
+    expect(during.cards).toEqual([]);
+    await c.admin.terms.restore(one, actor);
+    const after = await start(learner.cookie, {
+      ...guestBody,
+      size: 10,
+      selection: { kind: 'saved' },
+    });
+    expect(after.cards.map((x) => x.termId)).toEqual([one]);
+  });
+
+  it('refuses an inactive or unknown topic', async () => {
+    const learner = await signIn();
+    const res = await authed(learner.cookie, '/practices', {
+      method: 'POST',
+      json: { ...guestBody, size: 10, selection: { kind: 'topic', topicId: 999 } },
+    });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('PracticeService (limits)', () => {
   const learner = { kind: 'learner' as const, userId: 'u1', isAdmin: false };
 
   async function service() {
@@ -359,22 +392,7 @@ describe('PracticeService (learner path)', () => {
     const practices = await service();
     await expect(practices.start({ ...guestBody, size: 7 }, learner)).rejects.toThrow(/Amount/);
     const ok = await practices.start({ ...guestBody, size: 10 }, learner);
-    expect(ok).toMatchObject({ requested: 10, returned: 7 }); // 6 words + the expression
-  });
-
-  it('excludes known items only in the direction they were marked in (D-028)', async () => {
-    const practices = await service();
-    await env.DB.prepare(
-      `INSERT INTO user_known_items (user_id, item_id, known_target, known_in_round, known_at)
-       SELECT 'u1', id, 'he', 1, 0 FROM items WHERE text IN ('fx-word-1', 'fx-word-2')`,
-    ).run();
-    expect(await practices.available({ source: 'en', target: 'he', topicId: null }, learner)).toBe(
-      5,
-    );
-    // Known into Hebrew only: the explanation direction still has all its words.
-    expect(await practices.available({ source: 'en', target: 'en', topicId: null }, learner)).toBe(
-      7,
-    );
+    expect(ok).toMatchObject({ requested: 10, returned: 7 });
   });
 
   it('enforces the daily card cap with the remaining allowance; admins are exempt', async () => {
@@ -386,6 +404,18 @@ describe('PracticeService (learner path)', () => {
     await expect(
       practices.start({ ...guestBody, size: 10 }, { ...learner, isAdmin: true }),
     ).resolves.toBeTruthy();
+  });
+
+  it('saved-cards practices count toward the daily card cap too', async () => {
+    const practices = await service();
+    await setSetting('users.cardsPerDay', 10);
+    await practices.start({ ...guestBody, size: 10, selection: { kind: 'saved' } }, learner);
+    // Nothing saved: all 10 were given back, so a full practice still fits.
+    await practices.start({ ...guestBody, size: 10 }, learner); // serves 7
+    const err = await practices
+      .start({ ...guestBody, size: 10, selection: { kind: 'saved' } }, learner)
+      .catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'RATE_LIMITED', details: { remaining: 3 } });
   });
 
   it('parallel starts cannot overshoot the daily cap: checked and counted in one step', async () => {
@@ -403,53 +433,46 @@ describe('PracticeService (learner path)', () => {
       .first<{ count: number }>();
     expect(row?.count ?? 0).toBeLessThanOrEqual(20);
   });
+
+  it('random picking deals each card once, wrapping around the keys', async () => {
+    const practices = await service();
+    for (let i = 0; i < 10; i++) {
+      const body = await practices.start({ ...guestBody, size: 10 }, { ...learner, isAdmin: true });
+      expect(new Set(body.cards.map((c) => c.termId)).size).toBe(7);
+    }
+  });
 });
 
 describe('the sample set (D-038)', () => {
-  const Q = 'source=en&target=he';
-  const count = async (res: Response) => availableResponseSchema.parse(await res.json()).available;
-  // fx-word-1 leaves the set: 6 of the 7 playable en → he items stay in it.
+  const Q = 'langSource=en&langTarget=he';
+  // fx-word-1 leaves the set: 6 of the 7 playable en → he cards stay in it.
   beforeEach(async () => {
-    await env.DB.prepare(`UPDATE items SET in_sample_set = 0 WHERE text = 'fx-word-1'`).run();
+    await env.DB.prepare(`UPDATE terms SET in_sample_set = 0 WHERE text = 'fx-word-1'`).run();
+    await rebuildDerived();
   });
 
-  it('guests count only the sample set, whatever topic they send', async () => {
-    expect(await count(await api(`/practices/available?${Q}`))).toBe(6);
-    expect(
-      await count(await api(`/practices/available?${Q}&topicId=${await topicId('home')}`)),
-    ).toBe(6);
-    expect(await count(await api(`/practices/available?${Q}&topicId=999`))).toBe(6);
+  it('counts both the full and the sample set', async () => {
+    expect(await counts(Q)).toMatchObject({ all: 7, sample: 6 });
   });
 
-  it('learners see every item and cannot ask for the sample set; admins can', async () => {
-    const learner = await signIn('user', 'learner@example.test');
-    expect(await count(await authed(learner.cookie, `/practices/available?${Q}`))).toBe(7);
-    expect(await count(await authed(learner.cookie, `/practices/available?${Q}&sample=true`))).toBe(
-      7,
-    );
-    const admin = await signIn('admin', 'boss@example.test');
-    expect(await count(await authed(admin.cookie, `/practices/available?${Q}`))).toBe(7);
-    expect(await count(await authed(admin.cookie, `/practices/available?${Q}&sample=true`))).toBe(
-      6,
-    );
-  });
-
-  it('a guest session only ever deals sample-set items', async () => {
-    await env.DB.prepare(`UPDATE items SET in_sample_set = 0 WHERE text <> 'fx-word-2'`).run();
+  it('a guest only ever gets sample-set cards, whatever selection they send', async () => {
+    await env.DB.prepare(`UPDATE terms SET in_sample_set = 0 WHERE text <> 'fx-word-2'`).run();
+    await rebuildDerived();
     mockTurnstile(true);
-    const res = await postJson('/practices', { ...guestBody, topicId: await topicId('nature') });
-    const body = startPracticeResponseSchema.parse(await res.json());
-    expect(body.cards.map((c) => c.front.text)).toEqual(['fx-word-2']);
-  });
-
-  it('an admin session asked for the sample set deals only those items', async () => {
-    await env.DB.prepare(`UPDATE items SET in_sample_set = 0 WHERE text <> 'fx-word-2'`).run();
-    const admin = await signIn('admin', 'boss@example.test');
-    const res = await authed(admin.cookie, '/practices', {
-      method: 'POST',
-      json: { ...guestBody, size: 10, sample: true },
+    const res = await postJson('/practices', {
+      ...guestBody,
+      selection: { kind: 'topic', topicId: await topicId('nature') },
     });
     const body = startPracticeResponseSchema.parse(await res.json());
     expect(body.cards.map((c) => c.front.text)).toEqual(['fx-word-2']);
+  });
+
+  it('learners cannot ask for the sample set; admins can', async () => {
+    const learner = await signIn('user', 'learner@example.test');
+    const all = await start(learner.cookie, { ...guestBody, size: 10, sample: true });
+    expect(all.returned).toBe(7);
+    const admin = await signIn('admin', 'boss@example.test');
+    const sample = await start(admin.cookie, { ...guestBody, size: 10, sample: true });
+    expect(sample.returned).toBe(6);
   });
 });

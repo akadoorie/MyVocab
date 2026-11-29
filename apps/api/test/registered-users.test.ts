@@ -9,11 +9,11 @@ import { api, signIn } from './helpers';
 beforeEach(resetRegisteredUsersCache);
 afterEach(() => vi.useRealTimers());
 
-const registered = async () =>
-  (await (await api('/stats/registered-users')).json<{ registeredUsers: number }>())
-    .registeredUsers;
+type Home = { registeredUsers: { count: number; showFrom: number } };
+const registeredUsers = async () => (await (await api('/home')).json<Home>()).registeredUsers;
+const registered = async () => (await registeredUsers()).count;
 
-describe('GET /api/stats/registered-users (D-036)', () => {
+describe('the registered-users number in GET /api/home (D-036)', () => {
   it('counts accounts that are not admins and not banned, for anyone', async () => {
     await signIn('user', 'one@example.test');
     await signIn('user', 'two@example.test');
@@ -21,9 +21,7 @@ describe('GET /api/stats/registered-users (D-036)', () => {
     await signIn('admin', 'admin@example.test');
     await env.DB.prepare('UPDATE user SET banned = 1 WHERE id = ?').bind(banned.userId).run();
 
-    const res = await api('/stats/registered-users');
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ registeredUsers: 2, showFrom: 100 });
+    expect(await registeredUsers()).toEqual({ count: 2, showFrom: 100 });
   });
 
   it('tells the page the admin threshold for showing it (D-082)', async () => {
@@ -32,7 +30,7 @@ describe('GET /api/stats/registered-users (D-036)', () => {
     )
       .bind(Date.now())
       .run();
-    expect(await (await api('/stats/registered-users')).json()).toMatchObject({ showFrom: 0 });
+    expect(await registeredUsers()).toMatchObject({ showFrom: 0 });
   });
 
   it('keeps the count for 30 minutes, then counts again', async () => {

@@ -14,7 +14,7 @@ const TURNSTILE_TEST_SECRETS = new Set([
 /** The Workers Rate Limiting bindings (PRD §14.3); production refuses to run without any of them. */
 export const LIMITER_NAMES = [
   'RL_PRACTICES',
-  'RL_AVAILABLE',
+  'RL_COUNTS',
   'RL_AUTH',
   'RL_IMPORT',
   'RL_ADMIN',
@@ -28,6 +28,8 @@ const envSchema = z
     TURNSTILE_SITE_KEY: z.string().min(1),
     TURNSTILE_SECRET_KEY: z.string().min(1),
     USAGE_HASH_SECRET: z.string().min(16),
+    /** Signs practice tokens (PRD §14.3): Know marks and saves only for served cards. */
+    PRACTICE_TOKEN_SECRET: z.string().min(32),
     BETTER_AUTH_SECRET: z.string().min(32),
     GOOGLE_CLIENT_ID: z.string().default(''),
     GOOGLE_CLIENT_SECRET: z.string().default(''),

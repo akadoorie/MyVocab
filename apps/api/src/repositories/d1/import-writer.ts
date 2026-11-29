@@ -1,12 +1,11 @@
-import { normalize, type ImportPlan } from '@myvocab/core';
-import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
-import { SQLiteAsyncDialect } from 'drizzle-orm/sqlite-core';
-import type { Db } from '../../db/client';
-import { auditLog, topics, items } from '../../db/schema';
-import type { Actor, ImportAuditInfo, ImportWriteResult, ImportWriter } from '../interfaces';
+import type { ImportPlan, ImportTotals, MeaningRef, TermRef } from '@myvocab/core';
+import { sql, type SQL } from 'drizzle-orm';
+import { auditInsert, runBatch } from '../../db/batch';
+import type { Actor } from '../interfaces';
+import { insertLink, insertMeaning, insertTerm, setExplanations } from './terms';
 
 /** Statements per D1 batch. A batch is one transaction and one query (D1 limits). */
-export const STATEMENTS_PER_BATCH = 1000;
+export const STATEMENTS_PER_BATCH = 500;
 
 /** "electronics-devices" → "Electronics Devices" (PRD §8.3, "Create missing topics"). */
 export function slugToName(slug: string): string {
@@ -16,146 +15,170 @@ export function slugToName(slug: string): string {
     .join(' ');
 }
 
-type Query = { sql: string; params: unknown[] };
-type Stmt = { query: Query; updateOf?: number };
+export type ImportAuditInfo = { fileName: string; sha256: string; totals: ImportTotals };
 
-const dialect = new SQLiteAsyncDialect();
-const raw = (q: SQL): Query => dialect.sqlToQuery(q);
+export type ImportWriteResult = {
+  /** Terms whose update was skipped because they changed while the import ran. */
+  skippedConcurrent: number;
+  batches: number;
+  /** Every term the import touched (their derived rows are rebuilt next). */
+  affectedTermIds: string[];
+};
 
-export class D1ImportWriter implements ImportWriter {
+/**
+ * Writes an import plan (PRD §8.3): new topics, terms, meanings, explanations, links and lists, and
+ * one `csv.import` audit entry. Batches run in order (terms and meanings before their links).
+ */
+export class D1ImportWriter {
   constructor(
-    private readonly db: Db,
     private readonly d1: D1Database,
     private readonly now: () => number = Date.now,
+    private readonly newId: () => string = () => crypto.randomUUID(),
   ) {}
 
   async write(
     plan: ImportPlan,
-    versions: ReadonlyMap<number, number>,
+    versions: ReadonlyMap<string, number>,
     actor: Actor,
     audit: ImportAuditInfo,
   ): Promise<ImportWriteResult> {
     const now = this.now();
-    const stmts: Stmt[] = [];
+    const statements: SQL[] = [];
+    const updateIndexes: number[] = [];
+    const termIds = new Map<string, string>(); // new term key → id
+    const meaningIds = new Map<string, string>(); // new meaning ref → id
+    const affected = new Set<string>();
 
     for (const slug of plan.newTopics) {
-      stmts.push({
-        query: this.db
-          .insert(topics)
-          .values({ slug, name: slugToName(slug), createdAt: now, updatedAt: now })
-          .onConflictDoNothing()
-          .toSQL(),
-      });
+      statements.push(sql`INSERT INTO topics (slug, name, created_at, updated_at)
+        VALUES (${slug}, ${slugToName(slug)}, ${now}, ${now}) ON CONFLICT (slug) DO NOTHING`);
     }
+    const topicIdsOf = (slugs: readonly string[]) =>
+      sql`(SELECT json_group_array(id) FROM topics WHERE slug IN (SELECT value FROM json_each(${JSON.stringify(slugs)})))`;
 
-    for (const create of plan.creates) {
-      const c = create.content;
-      stmts.push({
-        query: this.db
-          .insert(items)
-          .values({
-            lang: c.lang,
-            text: c.text,
-            normalizedText: normalize(c.text),
-            multipleMeanings: c.multipleMeanings,
-            parallel: c.parallel,
-            meaning: c.meaning,
-            literal: c.literal,
-            explanation: c.explanation,
-            synonyms: c.synonyms,
-            hints: c.hints,
-            status: create.status,
-            inSampleSet: create.inSampleSet,
+    for (const t of plan.termCreates) {
+      const id = this.newId();
+      termIds.set(t.key, id);
+      affected.add(id);
+      statements.push(
+        insertTerm(
+          {
+            id,
+            lang: t.lang,
+            text: t.text,
+            isCard: t.isCard,
+            awaitingApproval: false,
+            inSampleSet: t.inSampleSet,
+            literal: t.literal,
+            literalSameAsTranslation: t.literalSameAsTranslation,
             createdBy: actor?.userId ?? null,
-            createdAt: now,
-            updatedAt: now,
-          })
-          .toSQL(),
-      });
-      if (create.topics.length > 0) {
-        stmts.push({
-          query: raw(sql`
-            INSERT OR IGNORE INTO item_topics (item_id, topic_id)
-            SELECT i.id, c.id FROM items AS i, topics AS c
-            WHERE i.lang = ${c.lang}
-              AND i.normalized_text = ${normalize(c.text)} AND i.deleted_at IS NULL
-              AND c.slug IN (SELECT value FROM json_each(${JSON.stringify(create.topics)}))
-          `),
-        });
+          },
+          now,
+        ),
+      );
+      if (t.topics.length > 0) {
+        statements.push(sql`INSERT OR IGNORE INTO term_topics (term_id, topic_id)
+          SELECT ${id}, value FROM json_each(${topicIdsOf(t.topics)})`);
       }
     }
 
-    for (const update of plan.updates) {
-      if (!update.changed) continue;
-      const c = update.content;
-      const version = versions.get(update.id);
-      if (version === undefined) throw new Error(`Missing version for item ${update.id}`);
-      const where: SQL = and(
-        eq(items.id, update.id),
-        eq(items.version, version),
-        isNull(items.deletedAt),
-      ) as SQL;
-      stmts.push({
-        updateOf: update.id,
-        query: this.db
-          .update(items)
-          .set({
-            parallel: c.parallel,
-            meaning: c.meaning,
-            literal: c.literal,
-            explanation: c.explanation,
-            synonyms: c.synonyms,
-            hints: c.hints,
-            multipleMeanings: c.multipleMeanings,
-            ...(update.inSampleSet === undefined ? {} : { inSampleSet: update.inSampleSet }),
-            version: version + 1,
-            updatedAt: now,
-          })
-          .where(where)
-          .toSQL(),
-      });
-      if (update.topicsToAdd.length > 0) {
-        // Only links the item if the update above applied (same version check).
-        stmts.push({
-          query: raw(sql`
-            INSERT OR IGNORE INTO item_topics (item_id, topic_id)
-            SELECT ${update.id}, c.id FROM topics AS c
-            WHERE c.slug IN (SELECT value FROM json_each(${JSON.stringify(update.topicsToAdd)}))
-              AND EXISTS (SELECT 1 FROM items WHERE id = ${update.id} AND version = ${version + 1})
-          `),
-        });
+    for (const u of plan.termUpdates) {
+      if (!u.changed) continue;
+      const version = versions.get(u.id);
+      if (version === undefined) continue;
+      affected.add(u.id);
+      const current = sql`EXISTS (SELECT 1 FROM terms WHERE id = ${u.id} AND version = ${version} AND deleted_at IS NULL)`;
+      if (u.topicsToAdd.length > 0) {
+        statements.push(sql`INSERT OR IGNORE INTO term_topics (term_id, topic_id)
+          SELECT ${u.id}, value FROM json_each(${topicIdsOf(u.topicsToAdd)}) WHERE ${current}`);
       }
+      updateIndexes.push(statements.length);
+      statements.push(sql`UPDATE terms SET literal = ${JSON.stringify(u.literal)},
+          literal_same_as_translation = ${JSON.stringify(u.literalSameAsTranslation)},
+          ${u.inSampleSet === undefined ? sql`` : sql`in_sample_set = ${u.inSampleSet ? 1 : 0},`}
+          version = version + 1, updated_at = ${now}
+        WHERE id = ${u.id} AND version = ${version} AND deleted_at IS NULL`);
     }
 
-    stmts.push({
-      query: this.db
-        .insert(auditLog)
-        .values({
-          actorUserId: actor?.userId ?? null,
-          actorEmail: actor?.email ?? null,
+    for (const m of plan.meaningCreates) {
+      const id = m.id ?? this.newId();
+      meaningIds.set(m.ref, id);
+      statements.push(insertMeaning(id, now), ...setExplanations(id, m.explanations, []));
+    }
+    for (const m of plan.meaningUpdates) {
+      // Only explanations the meaning didn't have (the planner never overwrites).
+      statements.push(sql`INSERT OR IGNORE INTO meaning_explanations (meaning_id, lang, text)
+        SELECT ${m.id}, json_extract(value, '$[0]'), json_extract(value, '$[1]')
+        FROM json_each(${JSON.stringify(Object.entries(m.explanationsToSet))})`);
+      statements.push(
+        sql`UPDATE meanings SET version = version + 1, updated_at = ${now} WHERE id = ${m.id}`,
+      );
+      statements.push(sql`INSERT INTO term_derived_pending (term_id, marked_at)
+        SELECT term_id, ${now} FROM term_meanings WHERE meaning_id = ${m.id}
+        ON CONFLICT (term_id) DO UPDATE SET marked_at = excluded.marked_at`);
+    }
+
+    const termIdOf = (ref: TermRef) =>
+      'existingId' in ref ? ref.existingId : (termIds.get(ref.newKey) as string);
+    const meaningIdOf = (ref: MeaningRef) =>
+      'existingId' in ref ? ref.existingId : (meaningIds.get(ref.newRef) as string);
+    for (const l of plan.links) {
+      if (!l.changed) continue;
+      const termId = termIdOf(l.term);
+      const meaningId = meaningIdOf(l.meaning);
+      affected.add(termId);
+      if (l.isNew) {
+        statements.push(
+          insertLink(
+            termId,
+            meaningId,
+            { hints: l.hints, otherSynonyms: l.otherSynonyms },
+            l.positionInMeaning === undefined ? {} : { inMeaning: l.positionInMeaning },
+          ),
+        );
+        // The other terms on the meaning get a new translation or synonym.
+        statements.push(sql`INSERT INTO term_derived_pending (term_id, marked_at)
+          SELECT term_id, ${now} FROM term_meanings WHERE meaning_id = ${meaningId}
+          ON CONFLICT (term_id) DO UPDATE SET marked_at = excluded.marked_at`);
+      } else {
+        statements.push(sql`UPDATE term_meanings SET hints = ${JSON.stringify(l.hints)},
+            other_synonyms = ${JSON.stringify(l.otherSynonyms)}
+          WHERE term_id = ${termId} AND meaning_id = ${meaningId}`);
+      }
+    }
+    const touched = [...affected];
+    statements.push(sql`INSERT INTO term_derived_pending (term_id, marked_at)
+      SELECT value, ${now} FROM json_each(${JSON.stringify(touched)}) WHERE value IN (SELECT id FROM terms)
+      ON CONFLICT (term_id) DO UPDATE SET marked_at = excluded.marked_at`);
+    statements.push(
+      auditInsert(
+        {
+          actor,
           action: 'csv.import',
           entityType: 'import',
-          entityId: audit.sha256.slice(0, 16),
+          entityId: null,
           details: { fileName: audit.fileName, sha256: audit.sha256, totals: audit.totals },
-          createdAt: now,
-        })
-        .toSQL(),
-    });
+        },
+        now,
+      ),
+    );
 
     let skippedConcurrent = 0;
     let batches = 0;
-    for (let i = 0; i < stmts.length; i += STATEMENTS_PER_BATCH) {
-      const chunk = stmts.slice(i, i + STATEMENTS_PER_BATCH);
-      const results = await this.d1.batch(
-        chunk.map((s) => this.d1.prepare(s.query.sql).bind(...s.query.params)),
-      );
+    for (let i = 0; i < statements.length; i += STATEMENTS_PER_BATCH) {
+      const chunk = statements.slice(i, i + STATEMENTS_PER_BATCH);
+      const results = await runBatch(this.d1, chunk);
       batches++;
-      chunk.forEach((s, j) => {
-        if (s.updateOf === undefined) return;
-        const changes = results[j]?.meta.changes;
-        if (changes === 0) skippedConcurrent++;
-      });
+      for (const index of updateIndexes) {
+        if (
+          index >= i &&
+          index < i + chunk.length &&
+          (results[index - i]?.meta.changes ?? 0) === 0
+        ) {
+          skippedConcurrent++;
+        }
+      }
     }
-    return { skippedConcurrent, batches };
+    return { skippedConcurrent, batches, affectedTermIds: touched };
   }
 }

@@ -102,10 +102,11 @@ export class OpsAdminService {
       this.now() - DAY,
     );
     return {
-      items: {
+      terms: {
         total: s.total,
         byLang: s.byLang,
-        drafts: s.drafts,
+        notCards: s.notCards,
+        awaitingApproval: s.awaitingApproval,
         missingTranslation: s.missingTranslation,
         noExplanation: s.noExplanation,
         noHints: s.noHints,

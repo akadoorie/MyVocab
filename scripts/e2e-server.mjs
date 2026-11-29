@@ -66,6 +66,7 @@ const vars = {
   TURNSTILE_SITE_KEY: '1x00000000000000000000BB',
   TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
   USAGE_HASH_SECRET: 'e2e-usage-hash-secret-0123456789',
+  PRACTICE_TOKEN_SECRET: 'e2e-practice-token-secret-0123456789abcdef',
   BETTER_AUTH_SECRET: 'e2e-better-auth-secret-0123456789abcdef',
   GOOGLE_CLIENT_ID: 'e2e-client-id',
   GOOGLE_CLIENT_SECRET: 'e2e-client-secret',

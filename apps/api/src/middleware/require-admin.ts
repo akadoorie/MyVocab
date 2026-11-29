@@ -11,7 +11,8 @@ import { ForbiddenError, UnauthorizedError } from './errors';
  * refuses to run without the Access configuration (config.ts).
  */
 export const requireAdmin = createMiddleware<AppEnv>(async (c, next) => {
-  const user = await c.get('currentUser')();
+  // Always the database, never the cookie cache: a demotion or a ban applies at once (§14.4).
+  const user = await c.get('currentUserFresh')();
   if (!user) throw new UnauthorizedError();
   if (user.role !== 'admin') throw new ForbiddenError('Admins only');
 

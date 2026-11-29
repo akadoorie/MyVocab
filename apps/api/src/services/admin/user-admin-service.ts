@@ -25,7 +25,7 @@ function decodeCursor(value: string): { createdAt: number; id: string } {
   }
 }
 
-/** Users (FR-A40–42): roles and bans with the owner / self / last-admin rules. */
+/** Users (FR-A40–43): roles and bans with the owner / self / last-admin rules; saved-cards limits. */
 export class UserAdminService {
   constructor(
     private readonly deps: {
@@ -47,6 +47,7 @@ export class UserAdminService {
       banReason: row.banReason,
       createdAt: row.createdAt,
       lastSeenAt: row.lastSeenAt,
+      savedCardsLimit: row.savedCardsLimit,
     };
   }
 
@@ -65,7 +66,12 @@ export class UserAdminService {
     if (!target) throw new NotFoundError('User not found');
     const isOwner = isOwnerEmail(target, this.deps.owners);
     const isSelf = actor?.userId === id;
-    const changes: { role?: string; banned?: boolean; banReason?: string | null } = {};
+    const changes: {
+      role?: string;
+      banned?: boolean;
+      banReason?: string | null;
+      savedCardsLimit?: number | null;
+    } = {};
     const audits: AuditDetails[] = [];
 
     if (patch.role !== undefined && patch.role !== target.role) {
@@ -95,6 +101,15 @@ export class UserAdminService {
           ? { action: 'user.ban', details: { reason: patch.banReason ?? null } }
           : { action: 'user.unban', details: null },
       );
+    }
+
+    // The user's own saved-cards limit (FR-A43); null = the default setting.
+    if (patch.savedCardsLimit !== undefined && patch.savedCardsLimit !== target.savedCardsLimit) {
+      changes.savedCardsLimit = patch.savedCardsLimit;
+      audits.push({
+        action: 'user.saved_limit',
+        details: { before: target.savedCardsLimit, after: patch.savedCardsLimit },
+      });
     }
 
     if (audits.length > 0) {

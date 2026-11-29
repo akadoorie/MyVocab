@@ -106,7 +106,7 @@ export class CatalogAdminService {
   }
 
   /**
-   * "Can't be combined with" (D-046): pairs two topics, both ways. Refused while some items are
+   * "Can't be combined with" (D-046): pairs two topics, both ways. Refused while some terms are
    * in both (remove one of the two from them first).
    */
   private async setExclusion(
@@ -125,8 +125,8 @@ export class CatalogAdminService {
       const inBoth = await this.deps.topics.countInBoth(current.id, partnerId);
       if (inBoth > 0) {
         throw new ConflictError(
-          `${inBoth} ${inBoth === 1 ? 'item is' : 'items are'} in both “${current.name}” and “${partner.name}”. Remove one of the two topics from ${inBoth === 1 ? 'it' : 'them'} first.`,
-          { reason: 'in_both', itemCount: inBoth },
+          `${inBoth} ${inBoth === 1 ? 'term is' : 'terms are'} in both “${current.name}” and “${partner.name}”. Remove one of the two topics from ${inBoth === 1 ? 'it' : 'them'} first.`,
+          { reason: 'in_both', termCount: inBoth },
         );
       }
     }
@@ -144,16 +144,16 @@ export class CatalogAdminService {
     );
   }
 
-  /** Blocked while items still use the topic (deactivate it instead). */
+  /** Blocked while terms still use the topic (deactivate it instead). */
   async deleteTopic(id: number, actor: Actor): Promise<void> {
     const current = await this.deps.topics.get(id);
     if (!current) throw new NotFoundError('Topic not found');
     const blocked = () =>
       new ConflictError(
-        `“${current.name}” is used by ${current.itemCount} ${current.itemCount === 1 ? 'item' : 'items'}. Deactivate it instead, or remove it from those items first.`,
-        { reason: 'in_use', itemCount: current.itemCount },
+        `“${current.name}” is used by ${current.termCount} ${current.termCount === 1 ? 'term' : 'terms'}. Deactivate it instead, or remove it from those terms first.`,
+        { reason: 'in_use', termCount: current.termCount },
       );
-    if (current.itemCount > 0) throw blocked();
+    if (current.termCount > 0) throw blocked();
     const ok = await this.deps.topics.delete(
       id,
       actor,

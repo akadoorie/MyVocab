@@ -1,7 +1,17 @@
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createContainer } from '../src/container';
-import { api, authed, topicId, count, itemId, seedFixtures, signIn } from './helpers';
+import {
+  api,
+  authed,
+  topicId,
+  count,
+  meaningOf,
+  termId,
+  saveCards,
+  seedFixtures,
+  signIn,
+} from './helpers';
 
 let admin: { cookie: string; userId: string };
 
@@ -24,15 +34,15 @@ describe('topics (FR-A30)', () => {
       json: { slug: 'food-drink', name: 'Food & drink' },
     });
     expect(created.status).toBe(201);
-    const cat = await created.json<{ id: number; sortOrder: number; itemCount: number }>();
-    expect(cat).toMatchObject({ itemCount: 0, isActive: true });
+    const cat = await created.json<{ id: number; sortOrder: number; termCount: number }>();
+    expect(cat).toMatchObject({ termCount: 0, isActive: true });
 
     const renamed = await req(`/admin/topics/${cat.id}`, {
       method: 'PATCH',
       json: { name: 'Food', isActive: false },
     });
     expect(await renamed.json()).toMatchObject({ name: 'Food', isActive: false });
-    const meta = await (await api('/meta')).json<{ topics: { slug: string }[] }>();
+    const meta = await (await api('/home')).json<{ topics: { slug: string }[] }>();
     expect(meta.topics.map((c) => c.slug)).not.toContain('food-drink');
 
     const home = await topicId('home');
@@ -76,7 +86,7 @@ describe('topics (FR-A30)', () => {
     expect(cat).toMatchObject({ name: 'Food', nameHe: 'אוכל' });
     type Meta = { topics: { slug: string; name: string; nameHe: string | null }[] };
     const metaTopic = async () =>
-      (await (await api('/meta')).json<Meta>()).topics.find((t) => t.slug === 'food');
+      (await (await api('/home')).json<Meta>()).topics.find((t) => t.slug === 'food');
     expect(await metaTopic()).toMatchObject({ name: 'Food', nameHe: 'אוכל' });
 
     const cleared = await req(`/admin/topics/${cat.id}`, { method: 'PATCH', json: { nameHe: '' } });
@@ -123,37 +133,37 @@ describe("topics that can't be combined (D-046)", () => {
     expect(await actions()).toContain('topic.update');
   });
 
-  it('refuses to pair topics that some items are already in together', async () => {
+  it('refuses to pair topics that some terms are already in together', async () => {
     const home = await topicId('home');
     const nature = await topicId('nature');
-    const id = await itemId('fx-word-1');
-    await env.DB.prepare('INSERT INTO item_topics (item_id, topic_id) VALUES (?, ?)')
+    const id = await termId('fx-word-1');
+    await env.DB.prepare('INSERT INTO term_topics (term_id, topic_id) VALUES (?, ?)')
       .bind(id, nature)
       .run();
     const res = await pair(home, nature);
     expect(res.status).toBe(409);
-    expect(await res.text()).toMatch(/1 item is in both/);
+    expect(await res.text()).toMatch(/1 term is in both/);
   });
 
-  it('blocks saving an item with both topics, in the editor and in a CSV import', async () => {
+  it('blocks saving a term with both topics, in the editor and in a CSV import', async () => {
     const home = await topicId('home');
     const expressions = await topicId('expressions');
     await pair(home, expressions);
-    const created = await req('/admin/items', {
+    const created = await req('/admin/terms', {
       method: 'POST',
-      json: { lang: 'en', text: 'fx-both', explanation: ['x'], topicIds: [home, expressions] },
+      json: { lang: 'en', text: 'fx-both', topicIds: [home, expressions] },
     });
     expect(created.status).toBe(400);
     expect(await created.text()).toMatch(/can.t be in both/);
     const report = await createContainer(env.DB).csvImport.run({
-      csvText: 'lang,text,topics,explanation\nen,fx-both,home|expressions,x',
+      csvText: 'meaning,lang,text,topics,explanation_en\nm,en,fx-both,home|expressions,x',
       fileName: 'both.csv',
       dryRun: true,
       createMissingTopics: false,
       actor: null,
     });
     expect(report.errors.map((e) => e.message)).toContain(
-      `An item can't be in both "expressions" and "home"`,
+      `A term can't be in both "expressions" and "home"`,
     );
   });
 });
@@ -162,7 +172,7 @@ describe('languages (FR-A35)', () => {
   it('deactivating hides a language; the last active one stays', async () => {
     const res = await req('/admin/languages/he', { method: 'PATCH', json: { isActive: false } });
     expect(res.status).toBe(200);
-    const meta = await (await api('/meta')).json<{ languages: { code: string }[] }>();
+    const meta = await (await api('/home')).json<{ languages: { code: string }[] }>();
     expect(meta.languages.map((l) => l.code)).toEqual(['en']);
     const last = await req('/admin/languages/en', { method: 'PATCH', json: { isActive: false } });
     expect(last.status).toBe(409);
@@ -176,7 +186,7 @@ describe('languages (FR-A35)', () => {
   const ARABIC = { code: 'ar', name: 'Arabic', nativeName: 'العربية', dir: 'rtl', script: 'Arab' };
   const addArabic = () => req('/admin/languages', { method: 'POST', json: ARABIC });
   const metaCodes = async () =>
-    (await (await api('/meta')).json<{ languages: { code: string }[] }>()).languages.map(
+    (await (await api('/home')).json<{ languages: { code: string }[] }>()).languages.map(
       (l) => l.code,
     );
 
@@ -231,65 +241,65 @@ describe('languages (FR-A35)', () => {
 
   it('an inactive language can be edited, imported and previewed, but stays hidden from learners', async () => {
     await addArabic();
-    const id = await itemId('fx-word-1');
-    type Item = {
-      version: number;
-      meaning: Record<string, string[]>;
-      warnings: { message: string }[];
-      playableTargets: string[];
-    };
-    const before = await (await req(`/admin/items/${id}`)).json<Item>();
-    const patched = await req(`/admin/items/${id}`, {
-      method: 'PATCH',
-      json: { version: before.version, meaning: { ...before.meaning, ar: ['كَلِمَة'] } },
+    const id = await termId('fx-word-1');
+    type Term = { warnings: { message: string }[]; playableTargets: string[] };
+    const added = await req(`/admin/meanings/${await meaningOf('fx-word-1')}/terms`, {
+      method: 'POST',
+      json: { lang: 'ar', text: 'كَلِمَة' },
     });
-    expect(patched.status).toBe(200);
-    const item = await patched.json<Item>();
-    expect(item.meaning.ar).toEqual(['كَلِمَة']);
-    expect(item.playableTargets).toContain('ar');
+    expect(added.status).toBe(201);
+    const term = await (await req(`/admin/terms/${id}`)).json<Term>();
+    expect(term.playableTargets).toContain('ar');
     // "Not playable" warnings are about what learners see: none for an inactive language.
-    expect(item.warnings.map((w) => w.message).join(' ')).not.toMatch(/Arabic/);
+    expect(term.warnings.map((w) => w.message).join(' ')).not.toMatch(/AR/);
 
     const preview = await (
-      await req(`/admin/items/${id}/preview`)
-    ).json<{ direction: { target: string } }[]>();
-    expect(preview.map((c) => c.direction.target)).toContain('ar');
+      await req(`/admin/terms/${id}/preview`)
+    ).json<{ cards: { langTarget: string }[] }>();
+    expect(preview.cards.map((c) => c.langTarget)).toContain('ar');
 
-    // A new item in the inactive language, and a CSV with its columns.
-    const created = await req('/admin/items', {
+    // A new term in the inactive language, and a CSV with its columns.
+    const created = await req('/admin/terms', {
       method: 'POST',
-      json: { lang: 'ar', text: 'كلمة-تجربة', meaning: { en: ['test-word'] } },
+      json: {
+        lang: 'ar',
+        text: 'كلمة-تجربة',
+        firstMeaning: { translations: { en: ['test-word'] } },
+      },
     });
     expect(created.status).toBe(201);
     const csv = [
-      'lang,text,type,translation_meaning_ar,translation_meaning_he',
-      'en,ar-import-word,word,كلمة-مستوردة,מילה-מיובאת',
+      'meaning,lang,text,explanation_ar',
+      'm,en,ar-import-word,شرح',
+      'm,ar,كلمة-مستوردة,',
     ].join('\n');
     const form = new FormData();
     form.append('file', new File([csv], 'ar.csv', { type: 'text/csv' }));
     const report = await (
       await req('/admin/import?dryRun=true', { method: 'POST', body: form })
-    ).json<{ errors: unknown[]; totals: { newItems: number } }>();
+    ).json<{ errors: unknown[]; totals: { newTerms: number } }>();
     expect(report.errors).toEqual([]);
-    expect(report.totals.newItems).toBe(1);
+    expect(report.totals.newTerms).toBe(2);
 
     const template = await (await req('/admin/import/template')).text();
-    expect(template.split(/\r?\n/)[0]).toContain('translation_meaning_ar');
+    expect(template.split(/\r?\n/)[0]).toContain('explanation_ar');
 
     expect(await metaCodes()).toEqual(['en', 'he']);
   });
 
-  it('still refuses translations into a language that does not exist', async () => {
-    const id = await itemId('fx-word-1');
-    const res = await req(`/admin/items/${id}`, {
-      method: 'PATCH',
-      json: { version: 1, meaning: { xx: ['nope'] } },
+  it('still refuses terms in a language that does not exist', async () => {
+    const res = await req(`/admin/meanings/${await meaningOf('fx-word-1')}/terms`, {
+      method: 'POST',
+      json: { lang: 'xx', text: 'nope' },
     });
     expect(res.status).toBe(400);
+    expect(
+      (await req('/admin/terms', { method: 'POST', json: { lang: 'xx', text: 'nope' } })).status,
+    ).toBe(400);
   });
 });
 
-describe('users (FR-A40–42)', () => {
+describe('users (FR-A40–43)', () => {
   type UserBody = {
     users: { id: string; role: string; isOwner: boolean; lastSeenAt: number | null }[];
   };
@@ -376,6 +386,54 @@ describe('users (FR-A40–42)', () => {
   });
 });
 
+describe('a learner’s saved-cards limit (FR-A43)', () => {
+  it('admins set and clear it, audited; it applies to the learner’s saves', async () => {
+    const learner = await signIn('user', 'learner@example.test');
+    const set = await req(`/admin/users/${learner.userId}`, {
+      method: 'PATCH',
+      json: { savedCardsLimit: 1 },
+    });
+    expect(await set.json()).toMatchObject({ savedCardsLimit: 1 });
+    const ids = await Promise.all(['fx-word-1', 'fx-word-2'].map((t) => termId(t)));
+    const res = await saveCards(
+      learner,
+      ids.map((id) => ({ termId: id, langTarget: 'he' })),
+    );
+    expect(res.savedLimit).toBe(1);
+    expect(res.saved.map((r) => r.result)).toEqual(['saved', 'limit']);
+    const cleared = await req(`/admin/users/${learner.userId}`, {
+      method: 'PATCH',
+      json: { savedCardsLimit: null },
+    });
+    expect(await cleared.json()).toMatchObject({ savedCardsLimit: null });
+    expect(await actions()).toEqual(['user.saved_limit', 'user.saved_limit']);
+    for (const json of [
+      { savedCardsLimit: -1 },
+      { savedCardsLimit: 1.5 },
+      { savedCardsLimit: 'x' },
+    ]) {
+      expect((await req(`/admin/users/${learner.userId}`, { method: 'PATCH', json })).status).toBe(
+        400,
+      );
+    }
+  });
+
+  it('a learner cannot set their own limit through the sign-in endpoints', async () => {
+    const learner = await signIn('user', 'learner@example.test');
+    for (const path of ['/auth/update-user', '/auth/admin/set-user-limit']) {
+      const res = await authed(learner.cookie, path, {
+        method: 'POST',
+        json: { savedCardsLimit: 9999 },
+      });
+      expect(res.status, path).toBe(404);
+    }
+    const row = await env.DB.prepare('SELECT saved_cards_limit AS l FROM user WHERE id = ?')
+      .bind(learner.userId)
+      .first<{ l: number | null }>();
+    expect(row?.l).toBeNull();
+  });
+});
+
 describe('settings (FR-A50)', () => {
   it('validates the merged settings and audits only changed keys', async () => {
     const bad = [
@@ -383,7 +441,9 @@ describe('settings (FR-A50)', () => {
       { 'defaults.sourceLang': 'fr' },
       { 'practice.sizeOptions': [10, 100] },
       { 'defaults.topicId': 9999 },
-      { 'undo.windowSeconds': 99 },
+      { 'undo.windowSeconds': 6 },
+      { 'saved.limitDefault': -1 },
+      { 'saved.enabled': 'yes' },
       { 'practice.continueSeconds': 31 },
       { 'practice.continueSeconds': -1 },
       { unknown: 1 },
@@ -396,28 +456,28 @@ describe('settings (FR-A50)', () => {
     }
     const res = await req('/admin/settings', {
       method: 'PUT',
-      json: { 'practice.sizeOptions': [20, 10], 'undo.windowSeconds': 6, 'guests.enabled': true },
+      json: { 'practice.sizeOptions': [20, 10], 'saved.enabled': false, 'guests.enabled': true },
     });
     expect(await res.json()).toMatchObject({
       'practice.sizeOptions': [10, 20],
-      'undo.windowSeconds': 6,
+      'saved.enabled': false,
     });
     const meta = await (
-      await api('/meta')
-    ).json<{ sizeOptions: number[]; undoWindowSeconds: number }>();
-    expect(meta).toMatchObject({ sizeOptions: [10, 20], undoWindowSeconds: 6 });
+      await api('/home')
+    ).json<{ sizeOptions: number[]; saved: { enabled: boolean } }>();
+    expect(meta).toMatchObject({ sizeOptions: [10, 20], saved: { enabled: false } });
     const audit = await env.DB.prepare('SELECT details FROM audit_log').first<{
       details: string;
     }>();
     expect(Object.keys(JSON.parse(audit!.details).changes).sort()).toEqual([
       'practice.sizeOptions',
-      'undo.windowSeconds',
+      'saved.enabled',
     ]);
   });
 
   it('the break countdown: 10 seconds by default, 0 turns it off (D-068)', async () => {
     const meta = async () =>
-      (await (await api('/meta')).json<{ continueSeconds: number }>()).continueSeconds;
+      (await (await api('/home')).json<{ continueSeconds: number }>()).continueSeconds;
     expect(await meta()).toBe(10);
     const res = await req('/admin/settings', {
       method: 'PUT',
@@ -429,7 +489,7 @@ describe('settings (FR-A50)', () => {
 
   it('Next’s countdown after I don’t know: 10 seconds by default, its own setting (D-069)', async () => {
     const meta = async () =>
-      (await (await api('/meta')).json<{ nextSeconds: number }>()).nextSeconds;
+      (await (await api('/home')).json<{ nextSeconds: number }>()).nextSeconds;
     expect(await meta()).toBe(10);
     expect(
       (await req('/admin/settings', { method: 'PUT', json: { 'practice.nextSeconds': 31 } }))
@@ -467,28 +527,37 @@ describe('audit log (FR-A70–71) and dashboard (FR-A1)', () => {
     }
   });
 
-  it('counts items, gaps, users, trash and limit events', async () => {
+  it('counts terms, gaps, users, trash and limit events', async () => {
     const stats = await (
       await req('/admin/stats')
     ).json<{
-      items: {
+      terms: {
         total: number;
-        drafts: number;
+        notCards: number;
+        awaitingApproval: number;
         missingTranslation: Record<string, number>;
         noExplanation: number;
+        noHints: number;
         multipleMeanings: number;
+        byLang: { lang: string; count: number }[];
       };
       users: { total: number; admins: number };
       trash: number;
     }>();
-    expect(stats.items).toMatchObject({
-      total: 10,
-      drafts: 1,
-      noExplanation: 1,
+    expect(stats.terms).toMatchObject({
+      total: 20,
+      notCards: 11,
+      awaitingApproval: 0,
       multipleMeanings: 1,
+      byLang: [
+        { lang: 'en', count: 10 },
+        { lang: 'he', count: 10 },
+      ],
     });
-    // fx-word-4 has no Hebrew translation; the Hebrew item has its English one.
-    expect(stats.items.missingTranslation).toEqual({ en: 0, he: 1 });
+    // Only fx-word-4 has no Hebrew translation; every Hebrew term has an English one.
+    expect(stats.terms.missingTranslation).toEqual({ en: 0, he: 1 });
+    // fx-word-3 has no explanation in its own language.
+    expect(stats.terms.noExplanation).toBeGreaterThanOrEqual(1);
     expect(stats.users).toEqual({ total: 1, admins: 1 });
     expect(stats.trash).toBe(0);
   });

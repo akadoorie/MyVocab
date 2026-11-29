@@ -79,6 +79,20 @@ export class UsageLimitService {
     await this.usage.increment(`user:${userId}`, dayPeriod(now), -unused, now);
   }
 
+  /**
+   * Learners: `count` save/unsave actions of the `limit` per UTC day (§14.3), in one step, so a
+   * script toggling saves can't burn the daily write allowance.
+   */
+  async consumeSavedChanges(userId: string, count: number, limit: number): Promise<LimitDecision> {
+    if (count <= 0) return { allowed: true };
+    const subject = `user:${userId}`;
+    const now = this.now();
+    const period = `saved:${new Date(now).toISOString().slice(0, 10)}`;
+    if (await this.usage.tryIncrement(subject, period, count, limit, now)) return { allowed: true };
+    await this.recordBlock(subject, period, { kind: 'saved.dailyChangesMax', limit });
+    return { allowed: false, remaining: 0 };
+  }
+
   private async recordBlock(subject: string, period: string, details: Record<string, unknown>) {
     const now = this.now();
     if (await this.usage.markOnce(`blocked:${subject}`, period, now)) {

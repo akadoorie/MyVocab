@@ -156,7 +156,8 @@ export class DerivedDataService {
       for (const target of langs) {
         if (!isPlayable(term, target)) continue;
         cards.push({ t: term.id, l: target, c: buildCard(term, target) });
-        if (!node.isCard) continue;
+        // Practised only as a card of its own, and only once approved (FR-A10b).
+        if (!node.isCard || node.awaitingApproval) continue;
         for (const topicId of [0, ...node.topicIds]) {
           pool.push([term.lang, target, topicId, 0, key(), term.id]);
           if (node.inSampleSet) pool.push([term.lang, target, topicId, 1, key(), term.id]);

@@ -1,6 +1,16 @@
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { authed, count, itemId, mockTurnstile, seedFixtures, setSetting, signIn } from './helpers';
+import {
+  authed,
+  count,
+  markKnown,
+  mockTurnstile,
+  saveCards,
+  seedFixtures,
+  setSetting,
+  signIn,
+  termId,
+} from './helpers';
 
 beforeEach(seedFixtures);
 
@@ -16,22 +26,21 @@ describe('DELETE /api/me (FR-L71)', () => {
     expect((await deleteMe('better-auth.session_token=x.y')).status).toBe(401);
   });
 
-  it('deletes the user, sessions, known items and usage counters, and clears the cookie', async () => {
-    const { cookie, userId } = await signIn('user', 'gone@example.test');
+  it('deletes the user, sessions, known terms, saved cards and usage counters, and clears the cookie', async () => {
+    const gone = await signIn('user', 'gone@example.test');
+    const { cookie, userId } = gone;
     const other = await signIn('user', 'stays@example.test');
-    await authed(cookie, '/me/known', {
-      method: 'POST',
-      json: { items: [{ itemId: await itemId('fx-word-1'), target: 'he', round: 1 }] },
-    });
-    await authed(other.cookie, '/me/known', {
-      method: 'POST',
-      json: { items: [{ itemId: await itemId('fx-word-1'), target: 'he', round: 1 }] },
-    });
+    const card = { termId: await termId('fx-word-1'), langTarget: 'he' };
+    await markKnown(gone, [card]);
+    await markKnown(other, [card]);
+    await saveCards(gone, [card]);
+    await saveCards(other, [card]);
+    const usageBefore = await count('usage_counters'); // the saves' daily counters
     await authed(cookie, '/practices', {
       method: 'POST',
-      json: { source: 'en', target: 'he', topicId: null, size: 10 },
+      json: { langSource: 'en', langTarget: 'he', selection: { kind: 'all' }, size: 10 },
     });
-    expect(await count('usage_counters')).toBe(1);
+    expect(await count('usage_counters')).toBe(usageBefore + 1);
 
     const res = await deleteMe(cookie);
     expect(res.status).toBe(200);
@@ -40,10 +49,12 @@ describe('DELETE /api/me (FR-L71)', () => {
     const left = async (sql: string) => (await env.DB.prepare(sql).bind(userId).first())?.n;
     expect(await left('SELECT COUNT(*) AS n FROM "user" WHERE id = ?')).toBe(0);
     expect(await left('SELECT COUNT(*) AS n FROM session WHERE user_id = ?')).toBe(0);
-    expect(await left('SELECT COUNT(*) AS n FROM user_known_items WHERE user_id = ?')).toBe(0);
-    expect(await count('usage_counters')).toBe(0);
-    // The other user is untouched; the audit entry keeps only the id.
-    expect(await count('user_known_items')).toBe(1);
+    expect(await left('SELECT COUNT(*) AS n FROM user_known_terms WHERE user_id = ?')).toBe(0);
+    expect(await left('SELECT COUNT(*) AS n FROM user_saved_cards WHERE user_id = ?')).toBe(0);
+    // The other user is untouched (their counter included); the audit entry keeps only the id.
+    expect(await count('usage_counters')).toBe(1);
+    expect(await count('user_known_terms')).toBe(1);
+    expect(await count('user_saved_cards')).toBe(1);
     const audit = await env.DB.prepare(
       'SELECT action, entity_id, actor_email FROM audit_log',
     ).all();
@@ -63,21 +74,19 @@ describe('DELETE /api/me (FR-L71)', () => {
 });
 
 describe('POST /api/practices (signed-in learner)', () => {
-  const body = { source: 'en', target: 'he', topicId: null };
+  const body = { langSource: 'en', langTarget: 'he', selection: { kind: 'all' } };
 
-  it('accepts the amounts from the settings without Turnstile and excludes known items', async () => {
+  it('accepts the amounts from the settings without Turnstile and excludes known terms', async () => {
     const fetchSpy = mockTurnstile(false);
-    const { cookie } = await signIn();
-    const known = await itemId('fx-word-1');
-    await authed(cookie, '/me/known', {
-      method: 'POST',
-      json: { items: [{ itemId: known, target: 'he', round: 1 }] },
-    });
+    const learner = await signIn();
+    const { cookie } = learner;
+    const known = await termId('fx-word-1');
+    await markKnown(learner, [{ termId: known, langTarget: 'he' }]);
     const res = await authed(cookie, '/practices', { method: 'POST', json: { ...body, size: 20 } });
     expect(res.status).toBe(200);
-    const practice = await res.json<{ requested: number; cards: { itemId: number }[] }>();
+    const practice = await res.json<{ requested: number; cards: { termId: string }[] }>();
     expect(practice.requested).toBe(20);
-    expect(practice.cards.map((c) => c.itemId)).not.toContain(known);
+    expect(practice.cards.map((c) => c.termId)).not.toContain(known);
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
 

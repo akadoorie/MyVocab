@@ -1,11 +1,9 @@
 import {
-  availableByTopicQuerySchema,
-  availableQuerySchema,
+  countsQuerySchema,
+  directionQuerySchema,
   startPracticeRequestSchema,
-  type AvailableByTopicResponse,
-  type AvailableResponse,
-  type MetaResponse,
-  type RegisteredUsersResponse,
+  type HomeResponse,
+  type PracticeCounts,
   type StartPracticeResponse,
 } from '@myvocab/contracts';
 import { resolveStartDefaults } from '@myvocab/core';
@@ -16,12 +14,16 @@ import { burstLimit, ipKey } from '../middleware/burst-limit';
 
 /** Public endpoints (PRD §12.1). */
 export const publicRoutes = new Hono<AppEnv>()
-  .get('/meta', async (c) => {
-    const { settings, languages, topics } = c.get('container');
-    const [s, langs, cats] = await Promise.all([
+  /** Everything the home page needs, in one response. */
+  .get('/home', burstLimit('RL_COUNTS', ipKey), async (c) => {
+    const q = parseOrThrow(directionQuerySchema, c.req.query());
+    const { settings, languages, topics, accounts, practices } = c.get('container');
+    const [s, langs, cats, registeredUsers, user] = await Promise.all([
       settings.get(),
       languages.listAll(),
       topics.listAll(),
+      accounts.registeredUsers(),
+      c.get('currentUser')(),
     ]);
     const activeLangs = langs.filter((l) => l.isActive);
     const activeCats = cats.filter((x) => x.isActive);
@@ -40,7 +42,16 @@ export const publicRoutes = new Hono<AppEnv>()
       activeTopicIds: activeCats.map((x) => x.id),
       isGuest: false,
     });
-    return c.json<MetaResponse>({
+    const direction = {
+      langSource: q.langSource ?? defaults.sourceLang,
+      langTarget: q.langTarget ?? defaults.targetLang,
+    };
+    const counts = await practices.counts(
+      direction.langSource,
+      direction.langTarget,
+      await c.get('requester')(),
+    );
+    return c.json<HomeResponse>({
       languages: activeLangs.map(({ code, name, nativeName, dir }) => ({
         code,
         name,
@@ -48,43 +59,32 @@ export const publicRoutes = new Hono<AppEnv>()
         dir,
       })),
       topics: activeCats.map(({ id, slug, name, nameHe }) => ({ id, slug, name, nameHe })),
-      defaults,
+      defaults: {
+        langSource: defaults.sourceLang,
+        langTarget: defaults.targetLang,
+        topicId: defaults.topicId,
+        size: defaults.size,
+      },
       sizeOptions: s['practice.sizeOptions'],
       guest: { enabled: s['guests.enabled'], practiceSize: s['guests.practiceSize'] },
-      undoWindowSeconds: s['undo.windowSeconds'],
       continueSeconds: s['practice.continueSeconds'],
       nextSeconds: s['practice.nextSeconds'],
       maintenance: { enabled: s['maintenance.enabled'], message: s['maintenance.message'] },
       turnstileSiteKey: c.get('config').TURNSTILE_SITE_KEY,
+      saved: { enabled: s['saved.enabled'] },
+      user,
+      registeredUsers: { count: registeredUsers, showFrom: s['stats.registeredUsersMin'] },
+      direction,
+      counts,
     });
   })
-  .get('/stats/registered-users', async (c) => {
-    const { accounts, settings } = c.get('container');
-    const [registeredUsers, s] = await Promise.all([accounts.registeredUsers(), settings.get()]);
-    return c.json<RegisteredUsersResponse>({
-      registeredUsers,
-      showFrom: s['stats.registeredUsersMin'],
-    });
-  })
-  .get('/practices/available', burstLimit('RL_AVAILABLE', ipKey), async (c) => {
-    const q = parseOrThrow(availableQuerySchema, c.req.query());
-    const available = await c.get('container').practices.available(
-      {
-        source: q.source,
-        target: q.target,
-        topicId: q.topicId ?? null,
-        sample: q.sample === 'true',
-      },
-      await c.get('requester')(),
-    );
-    return c.json<AvailableResponse>({ available });
-  })
-  .get('/practices/available-by-topic', burstLimit('RL_AVAILABLE', ipKey), async (c) => {
-    const q = parseOrThrow(availableByTopicQuerySchema, c.req.query());
+  /** The counts for another direction (when the languages change). */
+  .get('/practices/counts', burstLimit('RL_COUNTS', ipKey), async (c) => {
+    const q = parseOrThrow(countsQuerySchema, c.req.query());
     const counts = await c
       .get('container')
-      .practices.availableByTopic(q, await c.get('requester')());
-    return c.json<AvailableByTopicResponse>(counts);
+      .practices.counts(q.langSource, q.langTarget, await c.get('requester')());
+    return c.json<PracticeCounts>(counts);
   })
   .post('/practices', burstLimit('RL_PRACTICES', ipKey), async (c) => {
     const body = parseOrThrow(startPracticeRequestSchema, await readJson(c.req));

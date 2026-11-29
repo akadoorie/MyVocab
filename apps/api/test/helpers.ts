@@ -1,24 +1,37 @@
 import { env } from 'cloudflare:test';
 import { exports } from 'cloudflare:workers';
 import { vi } from 'vitest';
+import { signPracticeToken } from '../src/auth/practice-token';
 import { createContainer } from '../src/container';
 
 export const BASE = 'https://myvocab.test';
 export const ORIGIN = 'http://localhost:5173'; // APP_URL in wrangler.jsonc vars
 
-// Synthetic content only (PRD §14.2). Every fixture is in the sample set guests play (D-038).
+// Synthetic content only (PRD §14.2). Every card is in the sample set guests play (D-038).
+// One row per term in one meaning; the translations are terms too (not cards unless marked).
 export const FIXTURE_CSV = [
-  'lang,text,type,sample,multiple_meanings,topics,translation_he,translation_en,explanation,synonyms,hints,status,literal_he',
-  'en,fx-word-1,word,true,false,home,מילה-1,,Explanation one,,Hint one.,published',
-  'en,fx-word-2,word,true,true,home,מילה-2א|מילה-2ב,,First meaning|Second meaning,syn-a,,published',
-  'en,fx-word-3,word,true,false,nature,מילה-3,,,,,published',
-  'en,fx-word-4,word,true,false,,,,Explanation four only,,,published',
-  'en,fx-word-5,word,true,false,nature,מילה-5,,Explanation five,,,published',
-  'en,fx-word-6,word,true,false,home,מילה-6,,Explanation six,,,published',
-  'en,fx-word-7,word,true,false,,מילה-7,,Explanation seven,,,published',
-  'en,fx-draft,word,true,false,home,מילה-טיוטה,,Draft explanation,,,draft',
-  'en,fx-expr-1,expr,true,false,,ביטוי-1,,Expression explanation,,,published,מילולי-1',
-  'he,מילה-א,word,true,false,home,,fx-he-a,הסבר א,,,published',
+  'meaning,lang,text,card,sample,topics,explanation_en,explanation_he,literal_he,hints,other_synonyms',
+  'm1,en,fx-word-1,true,true,home,Explanation one,,,Hint one.,',
+  'm1,he,מילה-1,false,,,,,,,',
+  'm2a,en,fx-word-2,true,true,home,First meaning,,,,syn-a',
+  'm2a,he,מילה-2א,false,,,,,,,',
+  'm2b,en,fx-word-2,,,,Second meaning,,,,',
+  'm2b,he,מילה-2ב,false,,,,,,,',
+  'm3,en,fx-word-3,true,true,nature,,,,,',
+  'm3,he,מילה-3,false,,,,,,,',
+  'm4,en,fx-word-4,true,true,,Explanation four only,,,,',
+  'm5,en,fx-word-5,true,true,nature,Explanation five,,,,',
+  'm5,he,מילה-5,false,,,,,,,',
+  'm6,en,fx-word-6,true,true,home,Explanation six,,,,',
+  'm6,he,מילה-6,false,,,,,,,',
+  'm7,en,fx-word-7,true,true,,Explanation seven,,,,',
+  'm7,he,מילה-7,false,,,,,,,',
+  'm8,en,fx-draft,false,true,home,Draft explanation,,,,',
+  'm8,he,מילה-טיוטה,false,,,,,,,',
+  'm9,en,fx-expr-1,true,true,,Expression explanation,,מילולי-1,,',
+  'm9,he,ביטוי-1,false,,,,,,,',
+  'm10,he,מילה-א,true,true,home,,הסבר א,,,',
+  'm10,en,fx-he-a,false,,,,,,,',
 ].join('\n');
 
 export async function seedFixtures() {
@@ -107,10 +120,83 @@ export function authed(cookie: string, path: string, init: RequestInit & { json?
   });
 }
 
-export async function itemId(text: string): Promise<number> {
-  const row = await env.DB.prepare('SELECT id FROM items WHERE text = ?')
+/** A term's id by its text (fixture texts are unique across languages). */
+export async function termId(text: string): Promise<string> {
+  const row = await env.DB.prepare('SELECT id FROM terms WHERE text = ?')
     .bind(text)
-    .first<{ id: number }>();
-  if (!row) throw new Error(`No item ${text}`);
+    .first<{ id: string }>();
+  if (!row) throw new Error(`No term ${text}`);
   return row.id;
+}
+
+/** A meaning id of a term (its first one, or the given position). */
+export async function meaningOf(text: string, position = 1): Promise<string> {
+  const row = await env.DB.prepare(
+    `SELECT tm.meaning_id AS id FROM term_meanings tm JOIN terms t ON t.id = tm.term_id
+     WHERE t.text = ? AND tm.position_in_term = ?`,
+  )
+    .bind(text, position)
+    .first<{ id: string }>();
+  if (!row) throw new Error(`No meaning ${position} of ${text}`);
+  return row.id;
+}
+
+/** A practice token for these cards, signed as the server would after serving them. */
+export function tokenFor(userId: string, cards: { termId: string; langTarget: string }[]) {
+  return signPracticeToken(env.PRACTICE_TOKEN_SECRET, userId, cards, Date.now());
+}
+
+/** Marks cards known through the progress endpoint, with a token covering them. */
+export async function markKnown(
+  learner: { cookie: string; userId: string },
+  marks: { termId: string; langTarget: string; round?: number }[],
+) {
+  const res = await authed(learner.cookie, '/me/practice-progress', {
+    method: 'POST',
+    json: {
+      practiceToken: await tokenFor(learner.userId, marks),
+      known: marks.map((m) => ({
+        termId: m.termId,
+        langTarget: m.langTarget,
+        round: m.round ?? 1,
+      })),
+      saved: [],
+    },
+  });
+  if (res.status !== 200) throw new Error(`progress failed: ${res.status} ${await res.text()}`);
+  return res.json<{
+    known: number;
+    saved: { termId: string; result: string }[];
+    savedLimit: number;
+  }>();
+}
+
+/** Saves (or unsaves) cards through the progress endpoint. */
+export async function saveCards(
+  learner: { cookie: string; userId: string },
+  saves: { termId: string; langTarget: string; saved?: boolean }[],
+) {
+  const res = await authed(learner.cookie, '/me/practice-progress', {
+    method: 'POST',
+    json: {
+      practiceToken: await tokenFor(learner.userId, saves),
+      known: [],
+      saved: saves.map((s) => ({
+        termId: s.termId,
+        langTarget: s.langTarget,
+        saved: s.saved ?? true,
+      })),
+    },
+  });
+  if (res.status !== 200) throw new Error(`progress failed: ${res.status} ${await res.text()}`);
+  return res.json<{
+    known: number;
+    saved: { termId: string; result: string }[];
+    savedLimit: number;
+  }>();
+}
+
+/** After a test changes content rows directly: rebuilds every derived row, as the admin would. */
+export async function rebuildDerived() {
+  await createContainer(env.DB).derived.rebuildAll();
 }

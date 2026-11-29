@@ -59,19 +59,54 @@ describe('GET /api/me', () => {
 
   it('passes on the daily rolling refresh of the session cookie (and only then)', async () => {
     const { cookie, userId } = await signIn('user');
-    const fresh = await authed(cookie, '/me');
-    expect(fresh.headers.get('Set-Cookie')).toBeNull();
+    const first = await authed(cookie, '/me');
+    const set = first.headers.getSetCookie();
+    // The 5-minute cookie cache (§11.2): its cookie is set; the session itself isn't refreshed.
+    const cache = set.find((c) => c.startsWith('better-auth.session_data='));
+    expect(cache).toBeDefined();
+    expect(set.some((c) => c.startsWith('better-auth.session_token='))).toBe(false);
+    const cached = await authed(`${cookie}; ${cache!.split(';')[0]}`, '/me');
+    expect(cached.headers.get('Set-Cookie')).toBeNull();
     // Make the session two days old: the next use refreshes it (updateAge = 1 day).
     const day = 24 * 60 * 60 * 1000;
     await env.DB.prepare('UPDATE session SET expires_at = ? WHERE user_id = ?')
       .bind(Date.now() + 28 * day, userId)
       .run();
     const res = await authed(cookie, '/me');
-    expect(res.headers.get('Set-Cookie')).toMatch(/better-auth\.session_token=/);
+    expect(res.headers.getSetCookie().some((c) => c.startsWith('better-auth.session_token='))).toBe(
+      true,
+    );
     const row = await env.DB.prepare('SELECT expires_at FROM session WHERE user_id = ?')
       .bind(userId)
       .first<{ expires_at: number }>();
     expect(row!.expires_at).toBeGreaterThan(Date.now() + 29 * day);
+  });
+
+  it('the cookie cache serves learner reads; admin routes and account deletion check the database', async () => {
+    const cacheOf = async (cookie: string) => {
+      const set = (await authed(cookie, '/me')).headers.getSetCookie();
+      const cache = set.find((c) => c.startsWith('better-auth.session_data='))!.split(';')[0];
+      return `${cookie}; ${cache}`;
+    };
+    // A learner banned in the database stays signed in on learner reads until the cache expires.
+    const learner = await signIn('user', 'cached@example.test');
+    const learnerCookies = await cacheOf(learner.cookie);
+    await env.DB.prepare('UPDATE "user" SET banned = 1 WHERE id = ?').bind(learner.userId).run();
+    expect(await me(learnerCookies)).not.toBeNull();
+    expect(await me(learner.cookie)).toBeNull(); // without the cache: the database decides
+    // ...but deleting the account checks the database.
+    const del = await authed(learnerCookies, '/me', {
+      method: 'DELETE',
+      json: { confirm: 'DELETE' },
+    });
+    expect(del.status).toBe(401);
+
+    // An admin demoted in the database is refused at once, cache or not.
+    const admin = await signIn('admin', 'cached-admin@example.test');
+    const adminCookies = await cacheOf(admin.cookie);
+    expect((await authed(adminCookies, '/admin/stats')).status).toBe(200);
+    await env.DB.prepare(`UPDATE "user" SET role = 'user' WHERE id = ?`).bind(admin.userId).run();
+    expect((await authed(adminCookies, '/admin/stats')).status).toBe(403);
   });
 });
 

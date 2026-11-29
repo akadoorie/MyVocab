@@ -5,7 +5,8 @@ import {
   api,
   authed,
   BASE,
-  itemId,
+  markKnown,
+  termId,
   mockTurnstile,
   ORIGIN,
   postJson,
@@ -29,7 +30,7 @@ beforeEach(seedFixtures);
 
 describe('security headers (PRD §14.4)', () => {
   it('every /api response is noindex, no-store and carries the security headers', async () => {
-    for (const res of [await api('/health'), await api('/meta'), await api('/nope')]) {
+    for (const res of [await api('/health'), await api('/home'), await api('/nope')]) {
       expect(res.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
       expect(res.headers.get('Cache-Control')).toBe('no-store');
       expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
@@ -41,7 +42,7 @@ describe('security headers (PRD §14.4)', () => {
   });
 
   it('production errors are generic', async () => {
-    const res = await api('/admin/items/not-a-number', { headers: {} });
+    const res = await api('/admin/terms/not-a-uuid', { headers: {} });
     expect(res.status).toBe(401);
     const body = await res.text();
     expect(body).not.toMatch(/SELECT|sqlite|stack|at .*\.ts/i);
@@ -69,21 +70,18 @@ describe('burst limits (PRD §14.3)', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
       body: JSON.stringify({
-        source: 'en',
-        target: 'he',
-        topicId: null,
+        langSource: 'en',
+        langTarget: 'he',
+        selection: { kind: 'all' },
         turnstileToken: 't',
       }),
     });
     expect(practice.status).toBe(429);
     expect(fetchSpy).not.toHaveBeenCalled(); // not even the Turnstile call
     fetchSpy.mockRestore();
-    const available = await fetchWith(
-      { RL_AVAILABLE: refuse },
-      '/practices/available?source=en&target=he',
-      {},
-    );
-    expect(available.status).toBe(429);
+    for (const path of ['/practices/counts?langSource=en&langTarget=he', '/home']) {
+      expect((await fetchWith({ RL_COUNTS: refuse }, path, {})).status, path).toBe(429);
+    }
     const auth = await fetchWith({ RL_AUTH: refuse }, '/auth/sign-in/social', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
@@ -95,10 +93,10 @@ describe('burst limits (PRD §14.3)', () => {
 
   it("a learner's own data changes are limited per account (security review)", async () => {
     const learner = await signIn('user');
-    const res = await fetchWith({ RL_ME: refuse }, '/me/known', {
+    const res = await fetchWith({ RL_ME: refuse }, '/me/practice-progress', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: ORIGIN, Cookie: learner.cookie },
-      body: JSON.stringify({ items: [{ itemId: 1, target: 'he', round: 1 }] }),
+      body: JSON.stringify({ practiceToken: 'x', known: [], saved: [] }),
     });
     expect(res.status).toBe(429);
     // Reading stays unlimited by it.
@@ -121,24 +119,24 @@ describe('write discipline (PRD §11.2)', () => {
   it('read-only requests of guests, learners and admins write nothing', async () => {
     const learner = await signIn('user');
     const admin = await signIn('admin');
-    const id = await itemId('fx-word-1');
-    await authed(learner.cookie, '/me/known', {
-      method: 'POST',
-      json: { items: [{ itemId: id, target: 'he', round: 1 }] },
-    });
+    const id = await termId('fx-word-1');
+    await markKnown(learner, [{ termId: id, langTarget: 'he' }]);
     const before = await snapshot();
     const reads = [
-      api('/meta'),
-      api('/practices/available?source=en&target=he'),
+      api('/home'),
+      api('/practices/counts?langSource=en&langTarget=he'),
       api('/me'),
       authed(learner.cookie, '/me'),
-      authed(learner.cookie, '/practices/available?source=en&target=en'),
+      authed(learner.cookie, '/home'),
+      authed(learner.cookie, '/practices/counts?langSource=en&langTarget=en'),
       authed(learner.cookie, '/me/known?sort=az'),
+      authed(learner.cookie, '/me/saved'),
       ...[
         '/admin/stats',
-        '/admin/items',
-        `/admin/items/${id}`,
-        `/admin/items/${id}/preview`,
+        '/admin/terms',
+        `/admin/terms/${id}`,
+        `/admin/terms/${id}/preview`,
+        '/admin/terms/lookup?lang=en&text=fx-word-1',
         '/admin/trash',
         '/admin/topics',
         '/admin/languages',
@@ -163,20 +161,32 @@ describe('write discipline (PRD §11.2)', () => {
         body: '{}',
       }),
       await postJson('/practices', {
-        source: 'en',
-        target: 'he',
-        topicId: null,
+        langSource: 'en',
+        langTarget: 'he',
+        selection: { kind: 'all' },
         turnstileToken: 'x',
       }),
-      await postJson('/me/known', { items: [{ itemId: 1, target: 'he', round: 1 }] }),
-      await authed(learner.cookie, '/admin/items', {
+      await postJson('/me/practice-progress', { practiceToken: 'x', known: [], saved: [] }),
+      await authed(learner.cookie, '/admin/terms', {
         method: 'POST',
         json: { lang: 'en', text: 'x' },
       }),
-      await authed(learner.cookie, '/me/known', { method: 'POST', json: { items: [] } }),
+      await authed(learner.cookie, '/me/practice-progress', {
+        method: 'POST',
+        json: { known: [] },
+      }),
+      // A forged token writes nothing either.
+      await authed(learner.cookie, '/me/practice-progress', {
+        method: 'POST',
+        json: {
+          practiceToken: 'forged.token',
+          known: [{ termId: await termId('fx-word-2'), langTarget: 'he', round: 1 }],
+          saved: [{ termId: await termId('fx-word-2'), langTarget: 'he', saved: true }],
+        },
+      }),
     ];
     fetchSpy.mockRestore();
-    expect(refused.map((r) => r.status)).toEqual([403, 403, 401, 403, 400]);
+    expect(refused.map((r) => r.status)).toEqual([403, 403, 401, 403, 400, 200]);
     expect(await snapshot()).toBe(before);
   });
 
@@ -187,7 +197,7 @@ describe('write discipline (PRD §11.2)', () => {
     expect(await count()).toBe(0);
     const res = await authed(learner.cookie, '/practices', {
       method: 'POST',
-      json: { source: 'en', target: 'he', topicId: null, size: 10 },
+      json: { langSource: 'en', langTarget: 'he', selection: { kind: 'all' }, size: 10 },
     });
     expect(res.status).toBe(200);
     expect(await count()).toBe(1);

@@ -28,7 +28,7 @@ type Statement = SQL | { toSQL(): { sql: string; params: unknown[] } };
 // ---------------------------------------------------------------------------------------------
 
 const TOPIC_COLUMNS = sql`c.id, c.slug, c.name, c.name_he, c.is_active, c.sort_order, c.excludes_topic_id,
-  (SELECT COUNT(*) FROM item_topics ic WHERE ic.topic_id = c.id) AS item_count`;
+  (SELECT COUNT(*) FROM term_topics tt WHERE tt.topic_id = c.id) AS term_count`;
 
 type TopicDbRow = {
   id: number;
@@ -38,7 +38,7 @@ type TopicDbRow = {
   is_active: number;
   sort_order: number;
   excludes_topic_id: number | null;
-  item_count: number;
+  term_count: number;
 };
 
 const toTopic = (r: TopicDbRow): TopicWithCount => ({
@@ -49,7 +49,7 @@ const toTopic = (r: TopicDbRow): TopicWithCount => ({
   isActive: r.is_active === 1,
   sortOrder: r.sort_order,
   excludesTopicId: r.excludes_topic_id,
-  itemCount: r.item_count,
+  termCount: r.term_count,
 });
 
 export class D1AdminTopicRepository implements AdminTopicRepository {
@@ -142,7 +142,7 @@ export class D1AdminTopicRepository implements AdminTopicRepository {
   async delete(id: number, actor: Actor, audit: AuditDetails, now: number): Promise<boolean> {
     const [result] = await runBatch(this.d1, [
       sql`DELETE FROM topics WHERE id = ${id}
-          AND NOT EXISTS (SELECT 1 FROM item_topics WHERE topic_id = ${id})`,
+          AND NOT EXISTS (SELECT 1 FROM term_topics WHERE topic_id = ${id})`,
       // Its partner, if any, is free again (runs after the delete; harmless if it was blocked,
       // since then the topic still exists and keeps its pair).
       sql`UPDATE topics SET excludes_topic_id = NULL
@@ -200,9 +200,9 @@ export class D1AdminTopicRepository implements AdminTopicRepository {
 
   async countInBoth(a: number, b: number): Promise<number> {
     const row = await this.db.get<{ n: number }>(sql`
-      SELECT COUNT(*) AS n FROM item_topics x
-      JOIN item_topics y ON y.item_id = x.item_id AND y.topic_id = ${b}
-      JOIN items i ON i.id = x.item_id AND i.deleted_at IS NULL
+      SELECT COUNT(*) AS n FROM term_topics x
+      JOIN term_topics y ON y.term_id = x.term_id AND y.topic_id = ${b}
+      JOIN terms t ON t.id = x.term_id AND t.deleted_at IS NULL
       WHERE x.topic_id = ${a}`);
     return row?.n ?? 0;
   }
@@ -304,10 +304,11 @@ type UserDbRow = {
   ban_reason: string | null;
   created_at: number;
   last_seen_at: number | null;
+  saved_cards_limit: number | null;
 };
 
 const USER_COLUMNS = sql`u.id, u.name, u.email, u.email_verified, u.image, u.role, u.banned,
-  u.ban_reason, u.created_at,
+  u.ban_reason, u.created_at, u.saved_cards_limit,
   (SELECT MAX(s.updated_at) FROM session s WHERE s.user_id = u.id) AS last_seen_at`;
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -324,6 +325,7 @@ const toUser = (r: UserDbRow): AdminUserRow => ({
   createdAt: r.created_at,
   // Day precision (FR-A40): sessions are refreshed at most once a day anyway.
   lastSeenAt: r.last_seen_at === null ? null : Math.floor(r.last_seen_at / DAY) * DAY,
+  savedCardsLimit: r.saved_cards_limit,
 });
 
 export class D1AdminUserRepository implements AdminUserRepository {
@@ -376,13 +378,19 @@ export class D1AdminUserRepository implements AdminUserRepository {
 
   async apply(
     id: string,
-    changes: { role?: string; banned?: boolean; banReason?: string | null },
+    changes: {
+      role?: string;
+      banned?: boolean;
+      banReason?: string | null;
+      savedCardsLimit?: number | null;
+    },
     audits: readonly AuditDetails[],
     actor: Actor,
     now: number,
   ): Promise<void> {
     const set: Record<string, unknown> = { updatedAt: new Date(now) };
     if (changes.role !== undefined) set.role = changes.role;
+    if (changes.savedCardsLimit !== undefined) set.savedCardsLimit = changes.savedCardsLimit;
     if (changes.banned !== undefined) {
       set.banned = changes.banned;
       set.banReason = changes.banned ? (changes.banReason ?? null) : null;
@@ -503,59 +511,69 @@ export class D1StatsRepository implements StatsRepository {
     const [totals, byLang, missing, users, other, sampleByDirection] = await Promise.all([
       this.db.get<{
         total: number;
-        drafts: number;
-        no_explanation: number;
-        no_hints: number;
+        not_cards: number;
+        awaiting: number;
         multiple_meanings: number;
         sample_set: number;
       }>(sql`
         SELECT COUNT(*) AS total,
-               COALESCE(SUM(status = 'draft'), 0) AS drafts,
-               COALESCE(SUM(json_array_length(explanation) = 0), 0) AS no_explanation,
-               COALESCE(SUM(json_array_length(hints) = 0), 0) AS no_hints,
-               COALESCE(SUM(multiple_meanings), 0) AS multiple_meanings,
+               COALESCE(SUM(is_card = 0), 0) AS not_cards,
+               COALESCE(SUM(awaiting_approval = 1), 0) AS awaiting,
+               COALESCE(SUM(meaning_count > 1), 0) AS multiple_meanings,
                COALESCE(SUM(in_sample_set), 0) AS sample_set
-        FROM items WHERE deleted_at IS NULL`),
+        FROM terms WHERE deleted_at IS NULL`),
       this.db.all<{ lang: string; count: number }>(sql`
-        SELECT lang, COUNT(*) AS count FROM items WHERE deleted_at IS NULL
+        SELECT lang, COUNT(*) AS count FROM terms WHERE deleted_at IS NULL
         GROUP BY lang ORDER BY lang`),
-      this.db.all<{ target: string; count: number }>(sql`
-        SELECT l.value AS target, COUNT(i.id) AS count
-        FROM json_each(${langs}) AS l
-        LEFT JOIN items AS i ON i.deleted_at IS NULL AND i.lang <> l.value
-          AND COALESCE(json_array_length(i.translation_meaning, '$."' || l.value || '"'), 0) = 0
-        GROUP BY l.value`),
+      // From the stored gaps (PRD §11.2).
+      this.db.all<{ kind: string; lang: string; count: number }>(sql`
+        SELECT g.kind, g.lang, COUNT(*) AS count FROM term_gaps AS g
+        JOIN terms AS t ON t.id = g.term_id AND t.deleted_at IS NULL
+        WHERE g.kind IN ('no_translation', 'no_hints')
+          OR (g.kind = 'no_explanation' AND g.lang = t.lang)
+        GROUP BY g.kind, g.lang`),
       this.db
         .select({ total: count(), admins: sql<number>`COALESCE(SUM(${user.role} = 'admin'), 0)` })
         .from(user)
         .get(),
       this.db.get<{ trash: number; limit_events: number }>(sql`
-        SELECT (SELECT COUNT(*) FROM items WHERE deleted_at IS NOT NULL) AS trash,
+        SELECT (SELECT COUNT(*) FROM terms WHERE deleted_at IS NOT NULL) AS trash,
                (SELECT COUNT(*) FROM audit_log WHERE created_at >= ${since}
                   AND action = 'limit.exceeded') AS limit_events`),
-      // What guests can play (D-038): the practice's playability rule, sample set only.
-      this.db.all<{ source: string; target: string; count: number }>(sql`
-        SELECT s.value AS source, t.value AS target, COUNT(*) AS count
-        FROM json_each(${langs}) AS s
-        JOIN json_each(${langs}) AS t
-        JOIN items AS i ON i.lang = s.value AND i.in_sample_set = 1
-          AND i.status = 'published' AND i.deleted_at IS NULL
-          AND CASE WHEN s.value = t.value THEN json_array_length(i.explanation) > 0
-            ELSE COALESCE(json_array_length(i.translation_meaning, '$."' || t.value || '"'), 0) > 0
-          END
-        GROUP BY s.value, t.value
-        ORDER BY s.value, t.value`),
+      // What guests can play (D-038): the stored sample-set counts of the active directions.
+      this.db.all<{ lang_source: string; lang_target: string; count: number }>(sql`
+        SELECT c.lang_source, c.lang_target, c.count FROM practice_counts AS c
+        WHERE c.topic_id = 0 AND c.sample = 1 AND c.count > 0
+          AND c.lang_source IN (SELECT value FROM json_each(${langs}))
+          AND c.lang_target IN (SELECT value FROM json_each(${langs}))
+        ORDER BY c.lang_source, c.lang_target`),
     ]);
+    const missingTranslation: Record<string, number> = Object.fromEntries(
+      activeLangs.map((l) => [l, 0]),
+    );
+    let noHints = 0;
+    let noExplanation = 0;
+    for (const m of missing) {
+      if (m.kind === 'no_translation' && m.lang in missingTranslation)
+        missingTranslation[m.lang] = m.count;
+      if (m.kind === 'no_hints') noHints = m.count;
+      if (m.kind === 'no_explanation') noExplanation += m.count;
+    }
     return {
       total: totals?.total ?? 0,
-      drafts: totals?.drafts ?? 0,
-      noExplanation: totals?.no_explanation ?? 0,
-      noHints: totals?.no_hints ?? 0,
+      notCards: totals?.not_cards ?? 0,
+      awaitingApproval: totals?.awaiting ?? 0,
+      noExplanation,
+      noHints,
       multipleMeanings: totals?.multiple_meanings ?? 0,
       sampleSet: totals?.sample_set ?? 0,
-      sampleByDirection,
+      sampleByDirection: sampleByDirection.map((r) => ({
+        langSource: r.lang_source,
+        langTarget: r.lang_target,
+        count: r.count,
+      })),
       byLang,
-      missingTranslation: Object.fromEntries(missing.map((m) => [m.target, m.count])),
+      missingTranslation,
       users: users?.total ?? 0,
       admins: users?.admins ?? 0,
       trash: other?.trash ?? 0,

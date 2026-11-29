@@ -31,7 +31,7 @@ export class AccountService {
   }
 
   /**
-   * FR-L71: deletes the user, their sessions, accounts, known items and usage counters. The last
+   * FR-L71: deletes the user, their sessions, accounts, known terms, saved cards and usage counters. The last
    * admin (owner or not) can't delete themselves.
    */
   async deleteAccount(userId: string): Promise<void> {

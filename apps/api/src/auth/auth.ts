@@ -20,6 +20,8 @@ import { account, session, user, verification } from '../db/schema';
 const DAY = 60 * 60 * 24;
 export const SESSION_EXPIRES_IN = 30 * DAY;
 export const SESSION_UPDATE_AGE = DAY;
+/** Seconds the signed session is trusted from its cookie (§11.2 rule 5). */
+export const SESSION_COOKIE_CACHE_SECONDS = 5 * 60;
 
 type AuthConfig = Pick<
   AppConfig,
@@ -68,12 +70,24 @@ export function createAuth(config: AuthConfig, db: Db) {
         disableIdTokenSignIn: true,
       },
     },
-    session: { expiresIn: SESSION_EXPIRES_IN, updateAge: SESSION_UPDATE_AGE },
+    session: {
+      expiresIn: SESSION_EXPIRES_IN,
+      updateAge: SESSION_UPDATE_AGE,
+      // The session in a signed cookie for 5 minutes, so most learner requests skip the session
+      // table (§11.2 rule 5). Admin routes and account deletion bypass it (§14.4).
+      cookieCache: { enabled: true, maxAge: SESSION_COOKIE_CACHE_SECONDS },
+    },
     account: {
       updateAccountOnSignIn: false,
       storeStateStrategy: 'cookie',
     },
-    user: { deleteUser: { enabled: false } },
+    user: {
+      deleteUser: { enabled: false },
+      additionalFields: {
+        // The user's own saved-cards limit (FR-A43): set by admins only, never through sign-in.
+        savedCardsLimit: { type: 'number', required: false, input: false },
+      },
+    },
     rateLimit: { storage: 'memory' },
     advanced: {
       ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },

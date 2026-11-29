@@ -67,7 +67,12 @@ export const meaningOrderSchema = z
   .strict();
 /** PATCH /api/admin/terms/:id/meanings/:meaningId: this term's lists in this meaning. */
 export const termMeaningPatchSchema = z
-  .object({ hints: rawEntries.optional(), otherSynonyms: rawEntries.optional() })
+  .object({
+    /** The term's version (the lists belong to the term in this meaning). */
+    version: z.number().int().positive(),
+    hints: rawEntries.optional(),
+    otherSynonyms: rawEntries.optional(),
+  })
   .strict();
 /** PATCH /api/admin/meanings/:id: explanations per language (null or empty removes one). */
 export const meaningPatchSchema = z

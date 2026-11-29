@@ -6,6 +6,7 @@ import type { Db } from '../../db/client';
 export type TermNode = {
   data: TermData;
   isCard: boolean;
+  awaitingApproval: boolean;
   inSampleSet: boolean;
   deleted: boolean;
   topicIds: number[];
@@ -31,11 +32,12 @@ export class D1TermGraph {
         literal: string;
         literal_same_as_translation: string;
         is_card: number;
+        awaiting_approval: number;
         in_sample_set: number;
         deleted_at: number | null;
       }>(sql`
         SELECT t.id, t.lang, t.text, t.literal, t.literal_same_as_translation, t.is_card,
-               t.in_sample_set, t.deleted_at
+               t.awaiting_approval, t.in_sample_set, t.deleted_at
         FROM json_each(${ids(termIds)}) AS j JOIN terms AS t ON t.id = j.value`),
       this.db.all<{
         term_id: string;
@@ -106,6 +108,7 @@ export class D1TermGraph {
           meanings: linksOf.get(t.id) ?? [],
         },
         isCard: t.is_card === 1,
+        awaitingApproval: t.awaiting_approval === 1,
         inSampleSet: t.in_sample_set === 1,
         deleted: t.deleted_at !== null,
         topicIds: (topicsOf.get(t.id) ?? []).sort((a, b) => a - b),

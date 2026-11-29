@@ -4,7 +4,7 @@
 interface __BaseEnv_Env {
 	DB: D1Database;
 	RL_PRACTICES: RateLimit;
-	RL_AVAILABLE: RateLimit;
+	RL_COUNTS: RateLimit;
 	RL_AUTH: RateLimit;
 	RL_IMPORT: RateLimit;
 	RL_ADMIN: RateLimit;
@@ -21,6 +21,7 @@ interface __BaseEnv_Env {
 	ADMIN_EMAILS: string;
 	TURNSTILE_SECRET_KEY: string;
 	USAGE_HASH_SECRET: string;
+	PRACTICE_TOKEN_SECRET: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
@@ -33,7 +34,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "ENVIRONMENT" | "APP_URL" | "TURNSTILE_SITE_KEY" | "CF_ACCESS_TEAM_DOMAIN" | "CF_ACCESS_AUD" | "BETTER_AUTH_SECRET" | "GOOGLE_CLIENT_ID" | "GOOGLE_CLIENT_SECRET" | "ADMIN_EMAILS" | "TURNSTILE_SECRET_KEY" | "USAGE_HASH_SECRET">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "ENVIRONMENT" | "APP_URL" | "TURNSTILE_SITE_KEY" | "CF_ACCESS_TEAM_DOMAIN" | "CF_ACCESS_AUD" | "BETTER_AUTH_SECRET" | "GOOGLE_CLIENT_ID" | "GOOGLE_CLIENT_SECRET" | "ADMIN_EMAILS" | "TURNSTILE_SECRET_KEY" | "USAGE_HASH_SECRET" | "PRACTICE_TOKEN_SECRET">> {}
 }
 declare module "*.txt" {
 	const value: string;

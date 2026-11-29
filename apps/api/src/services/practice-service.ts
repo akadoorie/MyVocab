@@ -1,4 +1,10 @@
-import { buildCard, toLanguageMap, type CardView } from '@myvocab/core';
+import type {
+  PracticeCard,
+  PracticeCounts,
+  PracticeSelectionInput,
+  StartPracticeResponse,
+} from '@myvocab/contracts';
+import { signPracticeToken } from '../auth/practice-token';
 import type { BotCheck } from '../auth/turnstile';
 import {
   BotCheckFailedError,
@@ -7,13 +13,8 @@ import {
   UnauthorizedError,
   ValidationError,
 } from '../middleware/errors';
-import type {
-  TopicRepository,
-  LanguageRepository,
-  PracticeRepository,
-  PracticeSelection,
-  PlayableCounts,
-} from '../repositories/interfaces';
+import { shuffle, type D1PracticePool, type PoolSelection } from '../repositories/d1/practice-pool';
+import type { LanguageRepository, LanguageRow, TopicRepository } from '../repositories/interfaces';
 import type { SettingsService } from './settings-service';
 import type { UsageLimitService } from './usage-limit-service';
 
@@ -21,83 +22,109 @@ export type Requester =
   | { kind: 'guest'; ipHash: string; ip: string | null }
   | { kind: 'learner'; userId: string; isAdmin: boolean };
 
-export type PracticeQuery = {
-  source: string;
-  target: string;
-  topicId: number | null;
+export type StartPracticeInput = {
+  langSource: string;
+  langTarget: string;
+  selection: PracticeSelectionInput;
+  size?: number | undefined;
   /** Ask for the sample set only (D-038). Honoured for admins; guests always get it. */
   sample?: boolean | undefined;
+  turnstileToken?: string | undefined;
 };
 
-export type StartPracticeInput = PracticeQuery & { size?: number; turnstileToken?: string };
-
-export type StartPracticeResult = { requested: number; returned: number; cards: CardView[] };
-
-/** Learning practices (PRD §6.1–6.4, §12.1). */
+/** Learning practices (PRD §6.1–6.4, §6.7, §11.3, §12.1). */
 export class PracticeService {
   constructor(
     private readonly deps: {
       languages: LanguageRepository;
       topics: TopicRepository;
-      practices: PracticeRepository;
+      pool: D1PracticePool;
       settings: SettingsService;
       limits: UsageLimitService;
       botCheck: BotCheck;
+      tokenSecret: string;
+      now?: () => number;
+      random?: () => number;
     },
   ) {}
 
+  private now(): number {
+    return (this.deps.now ?? Date.now)();
+  }
+
+  private async activeLanguages(): Promise<LanguageRow[]> {
+    return (await this.deps.languages.listAll()).filter((l) => l.isActive);
+  }
+
+  private async checkLanguages(langSource: string, langTarget: string): Promise<LanguageRow[]> {
+    const languages = await this.activeLanguages();
+    const codes = new Set(languages.map((l) => l.code));
+    if (!codes.has(langSource) || !codes.has(langTarget)) {
+      throw new ValidationError('Unknown or inactive language');
+    }
+    return languages;
+  }
+
+  /**
+   * Every count for one direction (D-064) from the stored counts (PRD §11.2): a learner's own known
+   * terms are left out; guests get the full counts. "Saved cards" counts the learner's saved cards in
+   * the direction, known ones included (FR-L85).
+   */
+  async counts(
+    langSource: string,
+    langTarget: string,
+    requester: Requester,
+  ): Promise<PracticeCounts> {
+    await this.checkLanguages(langSource, langTarget);
+    const total = await this.deps.pool.counts(langSource, langTarget);
+    if (requester.kind === 'guest') {
+      return { all: total.all, sample: total.sample, saved: null, topics: total.topics };
+    }
+    const [known, saved] = await Promise.all([
+      this.deps.pool.knownCounts(requester.userId, langSource, langTarget),
+      this.deps.pool.savedCount(requester.userId, langSource, langTarget),
+    ]);
+    const topics: Record<number, number> = {};
+    for (const [id, n] of Object.entries(total.topics)) {
+      topics[Number(id)] = Math.max(0, n - (known.topics[Number(id)] ?? 0));
+    }
+    return {
+      all: Math.max(0, total.all - known.all),
+      sample: Math.max(0, total.sample - known.sample),
+      saved,
+      topics,
+    };
+  }
+
   /**
    * What a requester may play (D-038): guests always get the sample set across every topic,
-   * whatever they ask for; admins get it when they ask (to check what guests see); other
-   * learners never do.
+   * whatever they ask for; admins get it when they ask; saved cards need a signed-in learner.
    */
-  private async selection(q: PracticeQuery, requester: Requester): Promise<PracticeSelection> {
-    await this.checkLanguages(q.source, q.target);
-    const sampleOnly = requester.kind === 'guest' || (requester.isAdmin && q.sample === true);
-    const topicId = sampleOnly ? null : q.topicId;
-    if (topicId !== null) {
+  private async poolSelection(
+    input: StartPracticeInput,
+    requester: Requester,
+  ): Promise<PoolSelection | 'saved'> {
+    if (input.selection.kind === 'saved') {
+      if (requester.kind === 'guest')
+        throw new UnauthorizedError('Sign-in to practise saved cards');
+      return 'saved';
+    }
+    const sampleOnly = requester.kind === 'guest' || (requester.isAdmin && input.sample === true);
+    const topicId = !sampleOnly && input.selection.kind === 'topic' ? input.selection.topicId : 0;
+    if (topicId !== 0) {
       const topic = (await this.deps.topics.listAll()).find((c) => c.id === topicId);
       if (!topic?.isActive) throw new ValidationError('Unknown or inactive topic');
     }
     return {
-      source: q.source,
-      target: q.target,
+      langSource: input.langSource,
+      langTarget: input.langTarget,
       topicId,
-      sampleOnly,
+      sample: sampleOnly ? 1 : 0,
       userId: requester.kind === 'learner' ? requester.userId : null,
     };
   }
 
-  private async checkLanguages(source: string, target: string): Promise<void> {
-    const languages = (await this.deps.languages.listAll()).filter((l) => l.isActive);
-    const codes = new Set(languages.map((l) => l.code));
-    if (!codes.has(source) || !codes.has(target)) {
-      throw new ValidationError('Unknown or inactive language');
-    }
-  }
-
-  async available(q: PracticeQuery, requester: Requester): Promise<number> {
-    return this.deps.practices.countPlayable(await this.selection(q, requester));
-  }
-
-  /**
-   * Every count for one direction, for the Topic list (D-064). A learner's own known words are
-   * left out. Guests get the full counts, a preview of what signing in unlocks; what they can
-   * play is the `sample` count (D-038).
-   */
-  async availableByTopic(
-    q: { source: string; target: string },
-    requester: Requester,
-  ): Promise<PlayableCounts> {
-    await this.checkLanguages(q.source, q.target);
-    return this.deps.practices.countPlayableByTopic({
-      source: q.source,
-      target: q.target,
-      userId: requester.kind === 'learner' ? requester.userId : null,
-    });
-  }
-
-  async start(input: StartPracticeInput, requester: Requester): Promise<StartPracticeResult> {
+  async start(input: StartPracticeInput, requester: Requester): Promise<StartPracticeResponse> {
     const settings = await this.deps.settings.get();
     const isAdmin = requester.kind === 'learner' && requester.isAdmin;
     if (settings['maintenance.enabled'] && !isAdmin) {
@@ -117,14 +144,14 @@ export class PracticeService {
       }
     }
     // Reads only: an invalid language or topic is refused before anything is counted.
-    const selection = await this.selection(input, requester);
+    const languages = await this.checkLanguages(input.langSource, input.langTarget);
+    const selection = await this.poolSelection(input, requester);
 
     if (requester.kind === 'guest') {
-      // Bot check first: an unverified request must not write anything (PRD §11.2 rule 5).
+      // Bot check first: an unverified request must not write anything (PRD §11.2 rule 4).
       if (!(await this.deps.botCheck.verify(input.turnstileToken, requester.ip))) {
         throw new BotCheckFailedError();
       }
-      // Checked and counted in one step, so parallel requests can't overshoot (security review).
       const decision = await this.deps.limits.consumeGuestPractice(
         requester.ipHash,
         settings['guests.practicesPerHour'],
@@ -135,6 +162,7 @@ export class PracticeService {
         );
       }
     } else if (!isAdmin) {
+      // Saved-cards practices count toward the daily card limit too (§14.3).
       const decision = await this.deps.limits.reserveLearnerCards(
         requester.userId,
         size,
@@ -145,16 +173,53 @@ export class PracticeService {
       }
     }
 
-    const items = await this.deps.practices.selectPlayable(selection, size);
-    const languages = toLanguageMap(
-      (await this.deps.languages.listAll()).filter((l) => l.isActive),
-    );
-    const cards = items.map((item) => buildCard(item, input.target, languages));
+    const random = this.deps.random ?? Math.random;
+    let termIds: string[];
+    if (selection === 'saved') {
+      const userId = (requester as { userId: string }).userId;
+      const saved = await this.deps.pool.savedTermIds(userId, input.langSource, input.langTarget);
+      termIds = shuffle(saved, random).slice(0, size);
+    } else {
+      termIds = await this.deps.pool.pick(
+        selection,
+        size,
+        await this.deps.pool.available(selection),
+      );
+    }
+    const cardsById = await this.deps.pool.cards(termIds, input.langTarget);
+    const savedSet =
+      requester.kind === 'learner'
+        ? await this.deps.pool.savedAmong(requester.userId, termIds, input.langTarget)
+        : null;
+    const cards: PracticeCard[] = termIds.flatMap((id) => {
+      const card = cardsById.get(id);
+      if (!card) return [];
+      return [savedSet ? { ...card, saved: savedSet.has(id) } : card];
+    });
 
     if (requester.kind === 'learner' && !isAdmin) {
       await this.deps.limits.releaseLearnerCards(requester.userId, size - cards.length);
     }
-
-    return { requested: size, returned: cards.length, cards };
+    const dirOf = (code: string) => languages.find((l) => l.code === code)?.dir ?? 'ltr';
+    return {
+      requested: size,
+      returned: cards.length,
+      direction: {
+        langSource: input.langSource,
+        langTarget: input.langTarget,
+        sourceDir: dirOf(input.langSource),
+        targetDir: dirOf(input.langTarget),
+      },
+      practiceToken:
+        requester.kind === 'learner'
+          ? await signPracticeToken(
+              this.deps.tokenSecret,
+              requester.userId,
+              cards.map((c) => ({ termId: c.termId, langTarget: input.langTarget })),
+              this.now(),
+            )
+          : null,
+      cards,
+    };
   }
 }

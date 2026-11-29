@@ -34,7 +34,7 @@ export class D1AccountRepository implements AccountRepository {
   }
 
   async deleteUser(userId: string, now: number): Promise<void> {
-    // One batch = one transaction. Sessions, accounts and known items go by FK cascade.
+    // One batch = one transaction. Sessions, accounts, known terms and saved cards go by FK cascade.
     await this.db.batch([
       this.db
         .delete(usageCounters)

@@ -2,7 +2,6 @@ import { TurnstileVerifier } from './auth/turnstile';
 import type { AppConfig } from './config';
 import { createDb, type Db } from './db/client';
 import { D1AccountRepository } from './repositories/d1/accounts';
-import { D1AdminItemRepository } from './repositories/d1/admin-items';
 import {
   D1AdminTopicRepository,
   D1AdminLanguageRepository,
@@ -12,40 +11,49 @@ import {
   D1StatsRepository,
 } from './repositories/d1/admin-misc';
 import { D1AuditRepository } from './repositories/d1/audit';
-import { D1TopicRepository } from './repositories/d1/topics';
 import { D1ImportWriter } from './repositories/d1/import-writer';
-import { D1ItemRepository } from './repositories/d1/items';
-import { D1KnownRepository } from './repositories/d1/known';
 import { D1LanguageRepository } from './repositories/d1/languages';
-import { D1PracticeRepository } from './repositories/d1/practices';
+import { D1LearnerTerms } from './repositories/d1/learner-terms';
+import { D1PracticePool } from './repositories/d1/practice-pool';
 import { D1SettingsRepository } from './repositories/d1/settings';
+import { D1TermGraph } from './repositories/d1/term-graph';
+import { D1TermRepository } from './repositories/d1/terms';
+import { D1TopicRepository } from './repositories/d1/topics';
 import { D1UsageRepository } from './repositories/d1/usage';
 import { AccountService } from './services/account-service';
 import { CatalogAdminService } from './services/admin/catalog-admin-service';
-import { ItemAdminService } from './services/admin/item-admin-service';
 import { OpsAdminService } from './services/admin/ops-admin-service';
+import { TermAdminService } from './services/admin/term-admin-service';
 import { UserAdminService } from './services/admin/user-admin-service';
 import { CsvImportService } from './services/csv-import-service';
-import { KnownItemsService } from './services/known-items-service';
-import { PracticeService } from './services/practice-service';
+import { DerivedDataService } from './services/derived-data-service';
+import { LearnerService } from './services/learner-service';
 import { MaintenanceService } from './services/maintenance-service';
+import { PracticeService } from './services/practice-service';
 import { SettingsService } from './services/settings-service';
 import { UsageLimitService } from './services/usage-limit-service';
 
+export type ContainerConfig = Pick<
+  AppConfig,
+  'TURNSTILE_SECRET_KEY' | 'turnstileHostname' | 'ownerEmails' | 'PRACTICE_TOKEN_SECRET'
+>;
+
 /** Per-request dependency wiring (PRD §10.4): concrete D1 implementations behind interfaces. */
-export function createContainer(
-  d1: D1Database,
-  config?: Pick<AppConfig, 'TURNSTILE_SECRET_KEY' | 'turnstileHostname' | 'ownerEmails'>,
-) {
+export function createContainer(d1: D1Database, config?: ContainerConfig) {
   const db: Db = createDb(d1);
   const languages = new D1LanguageRepository(db);
   const topics = new D1TopicRepository(db);
-  const items = new D1ItemRepository(db);
   const audit = new D1AuditRepository(db);
   const settings = new SettingsService(new D1SettingsRepository(db));
   const limits = new UsageLimitService(new D1UsageRepository(db), audit);
-  const adminItems = new ItemAdminService({
-    items: new D1AdminItemRepository(db, d1),
+  const graph = new D1TermGraph(db);
+  const termRepo = new D1TermRepository(db, d1);
+  const derived = new DerivedDataService({ db, d1, graph, languages });
+  const tokenSecret = config?.PRACTICE_TOKEN_SECRET ?? '';
+  const terms = new TermAdminService({
+    terms: termRepo,
+    graph,
+    derived,
     languages,
     topics,
     settings,
@@ -54,19 +62,27 @@ export function createContainer(
     db,
     languages,
     topics,
-    items,
     audit,
     settings,
     limits,
+    derived,
     csvImport: new CsvImportService({
+      db,
       languages,
       topics,
-      items,
-      writer: new D1ImportWriter(db, d1),
+      terms: termRepo,
+      writer: new D1ImportWriter(d1),
+      derived,
     }),
-    known: new KnownItemsService({ known: new D1KnownRepository(db), languages }),
+    learner: new LearnerService({
+      terms: new D1LearnerTerms(db),
+      languages,
+      settings,
+      limits,
+      tokenSecret,
+    }),
     admin: {
-      items: adminItems,
+      terms,
       catalog: new CatalogAdminService({
         topics: new D1AdminTopicRepository(db, d1),
         languages,
@@ -85,18 +101,19 @@ export function createContainer(
         topics,
       }),
     },
-    maintenance: new MaintenanceService({ db, items: adminItems }),
+    maintenance: new MaintenanceService({ db, terms, derived }),
     accounts: new AccountService({ accounts: new D1AccountRepository(db) }),
     practices: new PracticeService({
       languages,
       topics,
-      practices: new D1PracticeRepository(db),
+      pool: new D1PracticePool(db, d1),
       settings,
       limits,
       botCheck: new TurnstileVerifier(
         config?.TURNSTILE_SECRET_KEY ?? '',
         config?.turnstileHostname ?? null,
       ),
+      tokenSecret,
     }),
   };
 }

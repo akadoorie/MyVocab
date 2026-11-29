@@ -1,7 +1,15 @@
 import {
-  adminItemCreateSchema,
-  adminItemListQuerySchema,
-  adminItemPatchSchema,
+  addMeaningSchema,
+  addMeaningTermSchema,
+  adminTermCreateSchema,
+  adminTermListQuerySchema,
+  adminTermPatchSchema,
+  bulkTopicsSchema,
+  meaningOrderSchema,
+  meaningPatchSchema,
+  meaningTermsOrderSchema,
+  termMeaningPatchSchema,
+  uuidSchema,
   adminUserListQuerySchema,
   adminUserPatchSchema,
   auditQuerySchema,
@@ -26,6 +34,10 @@ import { requireAdmin } from '../middleware/require-admin';
 import { importTemplateCsv } from '../services/admin/import-template';
 
 const idParam = z.object({ id: z.coerce.number().int().positive() });
+const uuidParam = z.object({ id: uuidSchema });
+const termMeaningParams = z.object({ id: uuidSchema, meaningId: uuidSchema });
+const meaningTermParams = z.object({ id: uuidSchema, termId: uuidSchema });
+const lookupQuery = z.object({ lang: langCodeSchema, text: z.string().min(1).max(2000) }).strict();
 const userIdParam = z.object({ id: z.string().min(1).max(200) });
 const codeParam = z.object({ code: langCodeSchema });
 
@@ -39,45 +51,124 @@ export const adminRoutes = new Hono<AppEnv>()
 
   .get('/stats', async (c) => c.json(await c.get('container').admin.ops.stats()))
 
-  // Items
-  .get('/items', async (c) => {
-    const filter = parseOrThrow(adminItemListQuerySchema, c.req.query());
-    return c.json(await c.get('container').admin.items.list(filter));
+  // Terms (FR-A10–14)
+  .get('/terms', async (c) => {
+    const filter = parseOrThrow(adminTermListQuerySchema, c.req.query());
+    return c.json(await c.get('container').admin.terms.list(filter));
   })
-  .post('/items', async (c) => {
-    const body = parseOrThrow(adminItemCreateSchema, await readJson(c.req));
-    return c.json(await c.get('container').admin.items.create(body, c.get('actor')), 201);
+  .post('/terms', async (c) => {
+    const body = parseOrThrow(adminTermCreateSchema, await readJson(c.req));
+    return c.json(await c.get('container').admin.terms.create(body, c.get('actor')), 201);
   })
-  .get('/items/:id', async (c) => {
-    const { id } = parseOrThrow(idParam, c.req.param());
-    return c.json(await c.get('container').admin.items.get(id));
+  /** The "Is it one of these?" guard: a term by text, with its meanings, or null. */
+  .get('/terms/lookup', async (c) => {
+    const q = parseOrThrow(lookupQuery, c.req.query());
+    return c.json({ term: await c.get('container').admin.terms.lookup(q.lang, q.text) });
   })
-  .patch('/items/:id', async (c) => {
-    const { id } = parseOrThrow(idParam, c.req.param());
-    const body = parseOrThrow(adminItemPatchSchema, await readJson(c.req));
-    return c.json(await c.get('container').admin.items.update(id, body, c.get('actor')));
+  .post('/terms/topics', async (c) => {
+    const body = parseOrThrow(bulkTopicsSchema, await readJson(c.req));
+    return c.json(
+      await c
+        .get('container')
+        .admin.terms.bulkTopics(
+          body.termIds,
+          { add: body.add, remove: body.remove },
+          c.get('actor'),
+        ),
+    );
   })
-  .delete('/items/:id', async (c) => {
-    const { id } = parseOrThrow(idParam, c.req.param());
-    await c.get('container').admin.items.trash(id, c.get('actor'));
+  .get('/terms/:id', async (c) => {
+    const { id } = parseOrThrow(uuidParam, c.req.param());
+    return c.json(await c.get('container').admin.terms.get(id));
+  })
+  .patch('/terms/:id', async (c) => {
+    const { id } = parseOrThrow(uuidParam, c.req.param());
+    const body = parseOrThrow(adminTermPatchSchema, await readJson(c.req));
+    return c.json(await c.get('container').admin.terms.update(id, body, c.get('actor')));
+  })
+  .delete('/terms/:id', async (c) => {
+    const { id } = parseOrThrow(uuidParam, c.req.param());
+    await c.get('container').admin.terms.trash(id, c.get('actor'));
     return c.json({ ok: true as const });
   })
-  .get('/items/:id/preview', async (c) => {
-    const { id } = parseOrThrow(idParam, c.req.param());
-    return c.json(await c.get('container').admin.items.preview(id));
+  .post('/terms/:id/approve', async (c) => {
+    const { id } = parseOrThrow(uuidParam, c.req.param());
+    return c.json(await c.get('container').admin.terms.approve(id, c.get('actor')));
+  })
+  .get('/terms/:id/preview', async (c) => {
+    const { id } = parseOrThrow(uuidParam, c.req.param());
+    return c.json({ cards: await c.get('container').admin.terms.preview(id) });
+  })
+
+  // A term's meanings
+  .post('/terms/:id/meanings', async (c) => {
+    const { id } = parseOrThrow(uuidParam, c.req.param());
+    const body = parseOrThrow(addMeaningSchema, await readJson(c.req));
+    return c.json(
+      await c.get('container').admin.terms.addMeaning(id, body.meaningId, c.get('actor')),
+      201,
+    );
+  })
+  .put('/terms/:id/meanings/order', async (c) => {
+    const { id } = parseOrThrow(uuidParam, c.req.param());
+    const body = parseOrThrow(meaningOrderSchema, await readJson(c.req));
+    return c.json(
+      await c.get('container').admin.terms.orderMeanings(id, body.meaningIds, c.get('actor')),
+    );
+  })
+  .patch('/terms/:id/meanings/:meaningId', async (c) => {
+    const { id, meaningId } = parseOrThrow(termMeaningParams, c.req.param());
+    const body = parseOrThrow(termMeaningPatchSchema, await readJson(c.req));
+    return c.json(
+      await c.get('container').admin.terms.patchTermMeaning(id, meaningId, body, c.get('actor')),
+    );
+  })
+  .delete('/terms/:id/meanings/:meaningId', async (c) => {
+    const { id, meaningId } = parseOrThrow(termMeaningParams, c.req.param());
+    return c.json(
+      await c.get('container').admin.terms.removeMeaning(id, meaningId, c.get('actor')),
+    );
+  })
+
+  // Meanings
+  .patch('/meanings/:id', async (c) => {
+    const { id } = parseOrThrow(uuidParam, c.req.param());
+    const body = parseOrThrow(meaningPatchSchema, await readJson(c.req));
+    return c.json(await c.get('container').admin.terms.patchMeaning(id, body, c.get('actor')));
+  })
+  .post('/meanings/:id/terms', async (c) => {
+    const { id } = parseOrThrow(uuidParam, c.req.param());
+    const body = parseOrThrow(addMeaningTermSchema, await readJson(c.req));
+    return c.json(
+      await c.get('container').admin.terms.addMeaningTerm(id, body, c.get('actor')),
+      201,
+    );
+  })
+  .put('/meanings/:id/terms/order', async (c) => {
+    const { id } = parseOrThrow(uuidParam, c.req.param());
+    const body = parseOrThrow(meaningTermsOrderSchema, await readJson(c.req));
+    await c
+      .get('container')
+      .admin.terms.orderMeaningTerms(id, body.lang, body.termIds, c.get('actor'));
+    return c.json({ ok: true as const });
+  })
+  .delete('/meanings/:id/terms/:termId', async (c) => {
+    const { id, termId } = parseOrThrow(meaningTermParams, c.req.param());
+    await c.get('container').admin.terms.removeMeaningTerm(id, termId, c.get('actor'));
+    return c.json({ ok: true as const });
   })
 
   // Trash
-  .get('/trash', async (c) => c.json(await c.get('container').admin.items.listTrash()))
+  .get('/trash', async (c) => c.json(await c.get('container').admin.terms.listTrash()))
   .post('/trash/:id/restore', async (c) => {
-    const { id } = parseOrThrow(idParam, c.req.param());
-    await c.get('container').admin.items.restore(id, c.get('actor'));
+    const { id } = parseOrThrow(uuidParam, c.req.param());
+    await c.get('container').admin.terms.restore(id, c.get('actor'));
     return c.json({ ok: true as const });
   })
   .delete('/trash/:id', async (c) => {
-    const { id } = parseOrThrow(idParam, c.req.param());
+    const { id } = parseOrThrow(uuidParam, c.req.param());
     parseOrThrow(purgeRequestSchema, await readJson(c.req));
-    await c.get('container').admin.items.purge(id, c.get('actor'));
+    await c.get('container').admin.terms.purge(id, c.get('actor'));
     return c.json({ ok: true as const });
   })
 

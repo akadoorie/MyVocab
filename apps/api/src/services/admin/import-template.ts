@@ -1,48 +1,46 @@
 import { csvHeader, serializeCsv } from '@myvocab/core';
 
 /**
- * The CSV template (FR-A60, PRD §8.3): the header for every language (D-027) and the
- * illustrative rows (the second shows the three kinds of translation). UTF-8 with BOM so Excel shows Hebrew correctly.
+ * The CSV template (FR-A60, PRD §8.3): the header for every language (D-027) and illustrative rows,
+ * one per term in one meaning. "Swift" has two meanings; each meaning's Hebrew term is its
+ * translation (and gets "Swift" as its translation back). UTF-8 with BOM so Excel shows Hebrew.
  */
 const EXAMPLES: Record<string, string>[] = [
   {
+    meaning: 'swift-fast',
     lang: 'en',
     text: 'Swift',
-    type: 'word',
-    multiple_meanings: 'true',
-    topics: '',
-    translation_meaning_he: 'מהיר|סנונית',
-    explanation: 'Moving or able to move very fast|A small bird that flies very fast',
-    synonyms: 'fast|quick|rapid',
-    hints: 'He gave a swift reply.|A swift nested under the roof.',
-    status: 'published',
+    card: 'true',
+    explanation_en: 'Moving or able to move very fast',
+    hints: 'He gave a swift reply.',
+    other_synonyms: 'quick|rapid',
   },
   {
-    lang: 'en',
-    text: 'sample expression',
-    type: 'expr',
-    multiple_meanings: 'false',
-    topics: '',
-    translation_parallel_he: 'ביטוי מקביל לדוגמה',
-    translation_meaning_he: 'משמעות לדוגמה',
-    translation_literal_he: 'תרגום מילולי לדוגמה',
-    explanation: 'What the expression means',
-    synonyms: '',
-    hints: 'A sentence that uses the sample expression.',
-    status: 'published',
-  },
-  {
+    meaning: 'swift-fast',
     lang: 'he',
     text: 'מהיר',
-    type: 'word',
-    multiple_meanings: 'false',
-    topics: '',
-    translation_meaning_en: 'fast|quick',
-    explanation: 'שנע או פועל במהירות רבה',
-    synonyms: 'זריז',
+    card: 'true',
     hints: 'הרכבת המהירה הגיעה בזמן.',
-    status: 'published',
   },
+  { meaning: 'swift-fast', lang: 'en', text: 'fast', card: 'false' },
+  {
+    meaning: 'swift-bird',
+    lang: 'en',
+    text: 'Swift',
+    explanation_en: 'A small bird that flies very fast',
+    hints: 'A swift nested under the roof.',
+  },
+  { meaning: 'swift-bird', lang: 'he', text: 'סנונית', card: 'false' },
+  {
+    meaning: 'sample-expression',
+    lang: 'en',
+    text: 'sample expression',
+    card: 'true',
+    explanation_en: 'What the expression means',
+    literal_he: 'תרגום מילולי לדוגמה',
+    hints: 'A sentence that uses the sample expression.',
+  },
+  { meaning: 'sample-expression', lang: 'he', text: 'ביטוי מקביל לדוגמה', card: 'false' },
 ];
 
 export function importTemplateCsv(languages: readonly string[]): string {

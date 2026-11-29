@@ -1,0 +1,187 @@
+import type { ReadyCard } from '@myvocab/core';
+import { sql, type SQL } from 'drizzle-orm';
+import { runBatch } from '../../db/batch';
+import type { Db } from '../../db/client';
+
+/**
+ * Practice selection (PRD §11.3): random-key lookups in the practice pool, stored counts and ready
+ * cards. Each lookup jumps through the pool's primary key, so a practice reads about as many rows as
+ * it serves, whatever the vocabulary size.
+ */
+
+export type PoolSelection = {
+  langSource: string;
+  langTarget: string;
+  /** 0 = all topics. */
+  topicId: number;
+  /** 1 = the sample-set rows (guests). */
+  sample: 0 | 1;
+  /** A signed-in learner: their known cards in this direction are skipped (D-028). */
+  userId: string | null;
+};
+
+export type PoolCounts = { all: number; sample: number; topics: Record<number, number> };
+
+const MAX_KEY = 0x7fffffff;
+
+export class D1PracticePool {
+  constructor(
+    private readonly db: Db,
+    private readonly d1: D1Database,
+    private readonly random: () => number = Math.random,
+  ) {}
+
+  private notKnown(s: PoolSelection): SQL {
+    return s.userId
+      ? sql`AND NOT EXISTS (SELECT 1 FROM user_known_terms AS k
+          WHERE k.user_id = ${s.userId} AND k.term_id = p.term_id AND k.lang_target = p.lang_target)`
+      : sql``;
+  }
+
+  private lookup(s: PoolSelection, from: number): SQL {
+    return sql`
+      SELECT p.term_id FROM practice_pool AS p
+      WHERE p.lang_source = ${s.langSource} AND p.lang_target = ${s.langTarget}
+        AND p.topic_id = ${s.topicId} AND p.sample = ${s.sample} AND p.rand_key >= ${from}
+        ${this.notKnown(s)}
+      ORDER BY p.rand_key LIMIT 1`;
+  }
+
+  /**
+   * Up to `n` distinct random terms: ~n+5 lookups in one batch, a wrap-around for draws above the
+   * last key, more rounds for duplicates; when few remain, the rest are read directly.
+   */
+  async pick(s: PoolSelection, n: number, available: number): Promise<string[]> {
+    const want = Math.min(n, available);
+    if (want <= 0) return [];
+    // Few candidates: reading them all is cheaper than random lookups.
+    if (available <= want * 2) {
+      const rows = await this.db.all<{ term_id: string }>(sql`
+        SELECT p.term_id FROM practice_pool AS p
+        WHERE p.lang_source = ${s.langSource} AND p.lang_target = ${s.langTarget}
+          AND p.topic_id = ${s.topicId} AND p.sample = ${s.sample} ${this.notKnown(s)}`);
+      return shuffle(
+        rows.map((r) => r.term_id),
+        this.random,
+      ).slice(0, want);
+    }
+    const found = new Set<string>();
+    for (let round = 0; round < 4 && found.size < want; round++) {
+      const draws = Array.from({ length: want - found.size + 5 }, () =>
+        Math.floor(this.random() * MAX_KEY),
+      );
+      const results = await runBatch(
+        this.d1,
+        draws.map((r) => this.lookup(s, r)),
+      );
+      let missed = 0;
+      for (const res of results) {
+        const id = (res.results[0] as { term_id?: string } | undefined)?.term_id;
+        if (id) found.add(id);
+        else missed++;
+      }
+      if (missed > 0 && found.size < want) {
+        // Draws above the last key wrap around to the start.
+        const [wrap] = await runBatch(this.d1, [this.lookup(s, 0)]);
+        const id = (wrap?.results[0] as { term_id?: string } | undefined)?.term_id;
+        if (id) found.add(id);
+      }
+    }
+    return shuffle([...found], this.random).slice(0, want);
+  }
+
+  /** The stored counts for one direction (PRD §11.2). */
+  async counts(langSource: string, langTarget: string): Promise<PoolCounts> {
+    const rows = await this.db.all<{ topic_id: number; sample: number; count: number }>(sql`
+      SELECT topic_id, sample, count FROM practice_counts
+      WHERE lang_source = ${langSource} AND lang_target = ${langTarget}`);
+    return toCounts(rows.map((r) => ({ topicId: r.topic_id, sample: r.sample, n: r.count })));
+  }
+
+  /** A learner's known cards in one direction, counted like the pool (read from their own rows). */
+  async knownCounts(userId: string, langSource: string, langTarget: string): Promise<PoolCounts> {
+    const rows = await this.db.all<{ topic_id: number; sample: number; n: number }>(sql`
+      SELECT p.topic_id, p.sample, COUNT(*) AS n
+      FROM user_known_terms AS k
+      JOIN practice_pool AS p ON p.term_id = k.term_id AND p.lang_target = k.lang_target
+        AND p.lang_source = ${langSource}
+      WHERE k.user_id = ${userId} AND k.lang_target = ${langTarget}
+      GROUP BY p.topic_id, p.sample`);
+    return toCounts(rows.map((r) => ({ topicId: r.topic_id, sample: r.sample, n: r.n })));
+  }
+
+  /** How many cards one selection can serve now. */
+  async available(s: PoolSelection): Promise<number> {
+    const counts = await this.counts(s.langSource, s.langTarget);
+    const total =
+      s.sample === 1
+        ? counts.sample
+        : s.topicId === 0
+          ? counts.all
+          : (counts.topics[s.topicId] ?? 0);
+    if (!s.userId) return total;
+    const known = await this.knownCounts(s.userId, s.langSource, s.langTarget);
+    const k =
+      s.sample === 1 ? known.sample : s.topicId === 0 ? known.all : (known.topics[s.topicId] ?? 0);
+    return Math.max(0, total - k);
+  }
+
+  /** A learner's saved cards in one direction that can be shown (a ready card exists). */
+  async savedTermIds(userId: string, langSource: string, langTarget: string): Promise<string[]> {
+    const rows = await this.db.all<{ term_id: string }>(sql`
+      SELECT s.term_id FROM user_saved_cards AS s
+      JOIN terms AS t ON t.id = s.term_id AND t.lang = ${langSource} AND t.deleted_at IS NULL
+      JOIN term_cards AS c ON c.term_id = s.term_id AND c.lang_target = s.lang_target
+      WHERE s.user_id = ${userId} AND s.lang_target = ${langTarget}`);
+    return rows.map((r) => r.term_id);
+  }
+
+  async savedCount(userId: string, langSource: string, langTarget: string): Promise<number> {
+    return (await this.savedTermIds(userId, langSource, langTarget)).length;
+  }
+
+  /** The ready cards of the given terms in one direction. */
+  async cards(termIds: readonly string[], langTarget: string): Promise<Map<string, ReadyCard>> {
+    const out = new Map<string, ReadyCard>();
+    if (termIds.length === 0) return out;
+    const rows = await this.db.all<{ term_id: string; card: string }>(sql`
+      SELECT c.term_id, c.card FROM json_each(${JSON.stringify(termIds)}) AS j
+      JOIN term_cards AS c ON c.term_id = j.value AND c.lang_target = ${langTarget}`);
+    for (const r of rows) out.set(r.term_id, JSON.parse(r.card) as ReadyCard);
+    return out;
+  }
+
+  /** Which of the given cards (one direction) the learner saved. */
+  async savedAmong(
+    userId: string,
+    termIds: readonly string[],
+    langTarget: string,
+  ): Promise<Set<string>> {
+    if (termIds.length === 0) return new Set();
+    const rows = await this.db.all<{ term_id: string }>(sql`
+      SELECT s.term_id FROM json_each(${JSON.stringify(termIds)}) AS j
+      JOIN user_saved_cards AS s ON s.user_id = ${userId} AND s.term_id = j.value AND s.lang_target = ${langTarget}`);
+    return new Set(rows.map((r) => r.term_id));
+  }
+}
+
+function toCounts(rows: readonly { topicId: number; sample: number; n: number }[]): PoolCounts {
+  const out: PoolCounts = { all: 0, sample: 0, topics: {} };
+  for (const r of rows) {
+    if (r.sample === 1) {
+      if (r.topicId === 0) out.sample = r.n;
+    } else if (r.topicId === 0) out.all = r.n;
+    else out.topics[r.topicId] = r.n;
+  }
+  return out;
+}
+
+/** Fisher–Yates. */
+export function shuffle<T>(items: T[], random: () => number): T[] {
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [a[i], a[j]] = [a[j] as T, a[i] as T];
+  }
+  return a;
+}

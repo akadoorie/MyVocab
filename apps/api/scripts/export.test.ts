@@ -45,20 +45,28 @@ async function withDb<T>(config: string, fn: (d1: D1Database) => Promise<T>): Pr
   }
 }
 
-/** All vocabulary content, comparable across databases (ids differ). */
-function content(d1: D1Database) {
-  return d1
+/**
+ * All vocabulary content, comparable across databases: term ids differ, meaning ids are kept by
+ * the round trip (the export writes them in the `meaning` column).
+ */
+async function content(d1: D1Database) {
+  const terms = await d1
     .prepare(
-      `SELECT i.lang, i.text, i.multiple_meanings, i.translation_parallel,
-              i.translation_meaning, i.translation_literal, i.explanation,
-              i.synonyms, i.hints, i.status,
-              (SELECT group_concat(slug, '|') FROM (SELECT c.slug FROM item_topics ic
-                 JOIN topics c ON c.id = ic.topic_id WHERE ic.item_id = i.id ORDER BY c.slug))
-                AS topics
-       FROM items i WHERE i.deleted_at IS NULL ORDER BY i.lang, i.normalized_text`,
+      `SELECT t.lang, t.text, t.is_card, t.in_sample_set, t.literal, t.literal_same_as_translation,
+              (SELECT group_concat(slug, '|') FROM (SELECT c.slug FROM term_topics tt
+                 JOIN topics c ON c.id = tt.topic_id WHERE tt.term_id = t.id ORDER BY c.slug))
+                AS topics,
+              (SELECT json_group_array(json_array(x.meaning_id, x.position_in_term,
+                 x.position_in_meaning, x.hints, x.other_synonyms))
+               FROM (SELECT * FROM term_meanings WHERE term_id = t.id ORDER BY position_in_term) AS x)
+                AS links
+       FROM terms t WHERE t.deleted_at IS NULL ORDER BY t.lang, t.normalized_text`,
     )
-    .all()
-    .then((r) => r.results);
+    .all();
+  const explanations = await d1
+    .prepare('SELECT meaning_id, lang, text FROM meaning_explanations ORDER BY meaning_id, lang')
+    .all();
+  return { terms: terms.results, explanations: explanations.results };
 }
 
 const source = freshDb('source');
@@ -82,8 +90,9 @@ describe('pnpm db:export', () => {
     seed(target, out);
     const [a, b] = [await withDb(source, content), await withDb(target, content)];
     // Only the synthetic sample: proves the throw-away databases were used, not apps/api/.wrangler.
-    expect(a.length).toBe(13);
-    expect(a.every((row) => /sample|לדוגמה|טיוטה/.test(String(row.text)))).toBe(true);
+    expect(a.terms.length).toBe(19); // 20 rows: sample-word-2 has two meanings
+    expect(a.terms.every((row) => /sample|לדוגמה/.test(String(row.text)))).toBe(true);
+    expect(a.explanations.length).toBeGreaterThan(0);
     expect(b).toEqual(a);
   });
 
@@ -96,7 +105,8 @@ describe('pnpm db:export', () => {
       'sqlite/schema.sql',
       'sqlite/data.sql',
       'csv/vocabulary.csv',
-      'json/items.json',
+      'json/terms.json',
+      'json/term_meanings.json',
       'json/user.json',
       'json/audit_log.json',
     ]) {
@@ -120,20 +130,22 @@ describe('pnpm db:export', () => {
       return out;
     });
     expect(manifest.tables).toEqual(counts);
-    expect(manifest.tables.items).toBeGreaterThan(0);
+    expect(manifest.tables.terms).toBe(19);
 
-    const items = JSON.parse(readFileSync(path.join(dir, 'json', 'items.json'), 'utf8')) as {
-      translation_parallel: unknown;
-      translation_meaning: unknown;
-      explanation: unknown;
+    const terms = JSON.parse(readFileSync(path.join(dir, 'json', 'terms.json'), 'utf8')) as {
+      literal: unknown;
+      literal_same_as_translation: unknown;
       created_at: number;
       created_at_iso: string;
     }[];
-    expect(items).toHaveLength(manifest.tables.items!);
-    expect(typeof items[0]!.translation_parallel).toBe('object');
-    expect(typeof items[0]!.translation_meaning).toBe('object');
-    expect(Array.isArray(items[0]!.explanation)).toBe(true);
-    expect(items[0]!.created_at_iso).toBe(new Date(items[0]!.created_at).toISOString());
+    expect(terms).toHaveLength(manifest.tables.terms!);
+    expect(typeof terms[0]!.literal).toBe('object');
+    expect(Array.isArray(terms[0]!.literal_same_as_translation)).toBe(true);
+    expect(terms[0]!.created_at_iso).toBe(new Date(terms[0]!.created_at).toISOString());
+    const links = JSON.parse(
+      readFileSync(path.join(dir, 'json', 'term_meanings.json'), 'utf8'),
+    ) as { hints: unknown }[];
+    expect(Array.isArray(links[0]!.hints)).toBe(true);
     expect(readFileSync(path.join(dir, 'README.md'), 'utf8')).toContain('personal data');
 
     // The zip holds every file of the folder.

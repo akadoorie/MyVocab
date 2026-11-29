@@ -9,8 +9,7 @@ beforeEach(async () => {
   admin = await signIn('admin');
 });
 
-const HEADER =
-  'lang,text,type,multiple_meanings,topics,translation_he,translation_en,explanation,synonyms,hints,status';
+const HEADER = 'meaning,lang,text,card,topics,explanation_en,hints';
 
 function upload(
   content: string | Uint8Array<ArrayBuffer>,
@@ -30,7 +29,7 @@ function upload(
 type Report = {
   dryRun: boolean;
   committed: boolean;
-  totals: { newItems: number; mergedItems: number; newTopics: number } | null;
+  totals: { newTerms: number; mergedTerms: number; newTopics: number } | null;
   errors: { row: number; column: string; message: string }[];
   warnings: unknown[];
 };
@@ -43,25 +42,27 @@ describe('GET /api/admin/import/template', () => {
     const bytes = new Uint8Array(await res.arrayBuffer());
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const text = new TextDecoder().decode(bytes);
-    expect(text.split(/\r?\n/)[0]).toContain(
-      'translation_meaning_en,translation_meaning_he,translation_parallel_en,translation_parallel_he,translation_literal_en,translation_literal_he',
+    expect(text.split(/\r?\n/)[0]).toBe(
+      'meaning,lang,text,card,sample,topics,position_in_meaning,explanation_en,explanation_he,literal_en,literal_he,hints,other_synonyms',
     );
     const report = await (await upload(bytes)).json<Report>();
     expect(report.errors).toEqual([]);
-    expect(report.totals).toMatchObject({ newItems: 3, newLiteralEntries: 1 });
+    expect(report.totals).toMatchObject({ newTerms: 6, newMeanings: 3, newLiteralEntries: 1 });
   });
 });
 
 describe('POST /api/admin/import', () => {
-  const good = [HEADER, 'en,import-new,word,false,home,מילה-חדשה,,An explanation,,,published'].join(
-    '\n',
-  );
+  const good = [
+    HEADER,
+    'n1,en,import-new,true,home,An explanation,',
+    'n1,he,מילה-חדשה,false,,,',
+  ].join('\n');
 
   it('a dry run reports totals and writes nothing', async () => {
-    const before = await count('items');
+    const before = await count('terms');
     const report = await (await upload(good, '?dryRun=true')).json<Report>();
-    expect(report).toMatchObject({ dryRun: true, committed: false, totals: { newItems: 1 } });
-    expect(await count('items')).toBe(before);
+    expect(report).toMatchObject({ dryRun: true, committed: false, totals: { newTerms: 2 } });
+    expect(await count('terms')).toBe(before);
     expect(await count('audit_log')).toBe(0);
   });
 
@@ -69,7 +70,7 @@ describe('POST /api/admin/import', () => {
     const report = await (
       await upload(good, '?dryRun=false', admin.cookie, 'my-batch.csv')
     ).json<Report>();
-    expect(report).toMatchObject({ committed: true, totals: { newItems: 1 } });
+    expect(report).toMatchObject({ committed: true, totals: { newTerms: 2 } });
     const audit = await env.DB.prepare(
       'SELECT action, actor_user_id, details FROM audit_log',
     ).first<{
@@ -84,7 +85,7 @@ describe('POST /api/admin/import', () => {
   });
 
   it('refuses to commit a file with row errors', async () => {
-    const bad = [HEADER, 'en,bad-row,word,false,,,own-language,,,,published'].join('\n');
+    const bad = [HEADER, 'b1,en,bad-row,maybe,,,'].join('\n');
     const report = await (await upload(bad, '?dryRun=false')).json<Report>();
     expect(report.committed).toBe(false);
     expect(report.errors[0]).toMatchObject({ row: 2 });
@@ -92,7 +93,7 @@ describe('POST /api/admin/import', () => {
   });
 
   it('creates missing topics only when asked', async () => {
-    const csv = [HEADER, 'en,cat-row,word,false,brand-new,מילה,,,,,published'].join('\n');
+    const csv = [HEADER, 'c1,en,cat-row,true,brand-new,Explained,'].join('\n');
     const refused = await (await upload(csv, '?dryRun=true')).json<Report>();
     expect(refused.errors.length).toBeGreaterThan(0);
     const ok = await (await upload(csv, '?dryRun=false&createMissingTopics=true')).json<Report>();
