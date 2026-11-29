@@ -12,6 +12,7 @@ import {
   inputClass,
   Loading,
   PageTitle,
+  IdBadge,
 } from './ui';
 
 /** `/admin/audit` (FR-A70): read-only, filters, detail JSON. */
@@ -134,9 +135,15 @@ function AuditRow({ entry }: { entry: AuditEntryView }) {
       <div className="flex flex-col gap-1 md:flex-row md:items-center md:gap-4">
         <span className="text-sm text-muted md:w-44">{formatDateTime(entry.createdAt)}</span>
         <span className="font-mono text-sm">{entry.action}</span>
-        <span className="text-sm text-muted">
+        <span className="flex items-center gap-1 text-sm text-muted">
           {entry.entityType}
-          {entry.entityId ? ` #${entry.entityId}` : ''}
+          {entry.entityId &&
+            // Terms and meanings have UUIDs: small, grey and copyable (PRD §7).
+            (/^[0-9a-f]{8}-/.test(entry.entityId) ? (
+              <IdBadge id={entry.entityId} short />
+            ) : (
+              ` #${entry.entityId}`
+            ))}
         </span>
         <span className="truncate text-sm text-muted md:ml-auto">
           {entry.actorEmail ?? entry.actorUserId ?? s.audit.system}

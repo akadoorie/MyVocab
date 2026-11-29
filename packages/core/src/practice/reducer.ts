@@ -3,7 +3,7 @@ import { shuffle, type RngState } from './random';
 
 /**
  * The shrinking-practice engine (PRD §6.2, §10.4): a pure reducer with no DOM or I/O. Cards are
- * identified by item id; the UI looks up the card content separately.
+ * identified by term id; the UI looks up the card content separately.
  */
 
 export type PracticePhase = 'deciding' | 'revealed' | 'roundBreak' | 'finished' | 'stopped';
@@ -12,17 +12,20 @@ export type CardSide = 'front' | 'back';
  * A Know in this practice. `again`: "Know · ask again" (FR-L27a): a Know for this practice that is not
  * recorded in the learner's known items, so the word stays in the pool.
  */
-export type KnownMark = { id: number; round: number; again?: true };
+export type KnownMark<Id extends CardId = string> = { id: Id; round: number; again?: true };
 
 /** An answer given to a card in the current round (FR-L29a). */
 export type CardAnswer = 'know' | 'knowAgain' | 'dontKnow';
 
-export type PracticeState = {
+/** A card's id: the term id (tests may use numbers). */
+export type CardId = string | number;
+
+export type PracticeState<Id extends CardId = string> = {
   phase: PracticePhase;
   /** 1-based round number. */
   round: number;
   /** Card ids of the current round, in the order shown. */
-  order: number[];
+  order: Id[];
   /** Position of the current card in `order`. */
   index: number;
   side: CardSide;
@@ -32,11 +35,11 @@ export type PracticeState = {
    * Cards of this round whose hints cover was left open (D-048): Back or Next onto them shows
    * it open again. Optional so a practice saved before D-048 still loads.
    */
-  hintsOpen?: number[];
+  hintsOpen?: Id[];
   /** "Don't know" cards collected for the next round. */
-  nextRound: number[];
+  nextRound: Id[];
   /** Cards marked Know in this practice, with the round they were marked in. */
-  known: KnownMark[];
+  known: KnownMark<Id>[];
   totalCards: number;
   rng: RngState;
 };
@@ -55,7 +58,10 @@ export type PracticeAction =
 export type PracticeActionType = PracticeAction['type'];
 
 /** Starts a practice: round 1 is every card, shuffled. */
-export function createPractice(cardIds: readonly number[], seed: RngState): PracticeState {
+export function createPractice<Id extends CardId>(
+  cardIds: readonly Id[],
+  seed: RngState,
+): PracticeState<Id> {
   const unique = [...new Set(cardIds)];
   if (unique.length === 0) throw new Error('A practice needs at least one card');
   const [order, rng] = shuffle(unique, seed);
@@ -75,13 +81,13 @@ export function createPractice(cardIds: readonly number[], seed: RngState): Prac
 }
 
 /** Whether the card at `index` was left with its hints cover open in this round (D-048). */
-function leftOpen(state: PracticeState, index: number): boolean {
+function leftOpen<Id extends CardId>(state: PracticeState<Id>, index: number): boolean {
   const id = state.order[index];
   return id !== undefined && (state.hintsOpen ?? []).includes(id);
 }
 
 /** Moves past the current card: the next card, a round break, or the end of the practice. */
-function advance(state: PracticeState): PracticeState {
+function advance<Id extends CardId>(state: PracticeState<Id>): PracticeState<Id> {
   const index = state.index + 1;
   if (index < state.order.length) {
     return {
@@ -105,7 +111,7 @@ function advance(state: PracticeState): PracticeState {
  * The answer already given to a card in the current round (PRD FR-L29a): Know, Don't know, or null
  * when it hasn't been answered yet. Derived from `known` and `nextRound`, so it can't drift.
  */
-export function answerOf(state: PracticeState, id: number): CardAnswer | null {
+export function answerOf<Id extends CardId>(state: PracticeState<Id>, id: Id): CardAnswer | null {
   const mark = state.known.find((k) => k.id === id && k.round === state.round);
   if (mark) return mark.again ? 'knowAgain' : 'know';
   if (state.nextRound.includes(id)) return 'dontKnow';
@@ -113,7 +119,10 @@ export function answerOf(state: PracticeState, id: number): CardAnswer | null {
 }
 
 /** Which actions are allowed right now (drives the button states in PRD FR-L24). */
-export function canDispatch(state: PracticeState, type: PracticeActionType): boolean {
+export function canDispatch<Id extends CardId>(
+  state: PracticeState<Id>,
+  type: PracticeActionType,
+): boolean {
   const onCard = state.phase === 'deciding' || state.phase === 'revealed';
   switch (type) {
     case 'KNOW':
@@ -151,7 +160,10 @@ export function canDispatch(state: PracticeState, type: PracticeActionType): boo
   }
 }
 
-export function practiceReducer(state: PracticeState, action: PracticeAction): PracticeState {
+export function practiceReducer<Id extends CardId>(
+  state: PracticeState<Id>,
+  action: PracticeAction,
+): PracticeState<Id> {
   if (!canDispatch(state, action.type)) return state;
   switch (action.type) {
     case 'KNOW':
@@ -160,7 +172,7 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
       // between the two Knows (FR-L27a).
       const id = currentId(state);
       const again = action.type === 'KNOW_AGAIN';
-      const mark: KnownMark = again
+      const mark: KnownMark<Id> = again
         ? { id, round: state.round, again }
         : { id, round: state.round };
       return advance({
@@ -227,18 +239,18 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
   }
 }
 
-function currentId(state: PracticeState): number {
-  return state.order[state.index] as number;
+function currentId<Id extends CardId>(state: PracticeState<Id>): Id {
+  return state.order[state.index] as Id;
 }
 
 /** The card on screen, or null outside the deciding/revealed phases. */
-export function currentCardId(state: PracticeState): number | null {
+export function currentCardId<Id extends CardId>(state: PracticeState<Id>): Id | null {
   if (state.phase !== 'deciding' && state.phase !== 'revealed') return null;
   return state.order[state.index] ?? null;
 }
 
 /** Header progress: "Round 2 · Card 1/3 · 2 known" (FR-L23). */
-export function practiceProgress(state: PracticeState) {
+export function practiceProgress<Id extends CardId>(state: PracticeState<Id>) {
   return {
     round: state.round,
     cardNumber: Math.min(state.index + 1, state.order.length),
@@ -250,7 +262,7 @@ export function practiceProgress(state: PracticeState) {
 }
 
 /** End-of-practice summary (FR-L32). */
-export function practiceSummary(state: PracticeState) {
+export function practiceSummary<Id extends CardId>(state: PracticeState<Id>) {
   const alreadyKnew = state.known.filter((k) => k.round === 1).length;
   return {
     totalCards: state.totalCards,

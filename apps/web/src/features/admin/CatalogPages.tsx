@@ -308,7 +308,7 @@ export function TopicsPage() {
                       )}
                     </p>
                     <p className="text-xs text-muted">
-                      {c.slug} · {s.topics.items(c.itemCount)}
+                      {c.slug} · {s.topics.terms(c.termCount)}
                     </p>
                   </div>
                 )}

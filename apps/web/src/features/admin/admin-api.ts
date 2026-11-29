@@ -1,21 +1,24 @@
 import {
-  adminTopicListSchema,
-  adminTopicSchema,
-  adminItemListResponseSchema,
-  adminItemSchema,
   adminLanguageListSchema,
   adminStatsSchema,
+  adminTermListResponseSchema,
+  adminTermSchema,
+  adminTopicListSchema,
+  adminTopicSchema,
   adminUserListResponseSchema,
   adminUserSchema,
   auditListResponseSchema,
-  cardViewSchema,
+  bulkTopicsResponseSchema,
   errorResponseSchema,
   importReportSchema,
+  readyCardSchema,
   settingsSchema,
+  termMeaningsBriefSchema,
   trashListResponseSchema,
-  type AdminItemCreate,
-  type AdminItemListQuery,
-  type AdminItemPatch,
+  uuidSchema,
+  type AdminTermCreate,
+  type AdminTermListQuery,
+  type AdminTermPatch,
   type AdminUserPatch,
   type AuditQuery,
   type LanguageCreate,
@@ -80,18 +83,70 @@ const ok = z.object({ ok: z.literal(true) });
 export const adminApi = {
   stats: () => adminRequest('/stats', adminStatsSchema),
 
-  items: (q: AdminItemListQuery) => adminRequest(`/items${query(q)}`, adminItemListResponseSchema),
-  item: (id: number) => adminRequest(`/items/${id}`, adminItemSchema),
-  createItem: (body: AdminItemCreate) =>
-    adminRequest('/items', adminItemSchema, json('POST', body)),
-  patchItem: (id: number, body: AdminItemPatch) =>
-    adminRequest(`/items/${id}`, adminItemSchema, json('PATCH', body)),
-  deleteItem: (id: number) => adminRequest(`/items/${id}`, ok, { method: 'DELETE' }),
-  preview: (id: number) => adminRequest(`/items/${id}/preview`, z.array(cardViewSchema)),
+  terms: (q: AdminTermListQuery) => adminRequest(`/terms${query(q)}`, adminTermListResponseSchema),
+  term: (id: string) => adminRequest(`/terms/${id}`, adminTermSchema),
+  createTerm: (body: AdminTermCreate) =>
+    adminRequest('/terms', adminTermSchema, json('POST', body)),
+  patchTerm: (id: string, body: AdminTermPatch) =>
+    adminRequest(`/terms/${id}`, adminTermSchema, json('PATCH', body)),
+  deleteTerm: (id: string) => adminRequest(`/terms/${id}`, ok, { method: 'DELETE' }),
+  approveTerm: (id: string) =>
+    adminRequest(`/terms/${id}/approve`, adminTermSchema, json('POST', {})),
+  preview: (id: string) =>
+    adminRequest(
+      `/terms/${id}/preview`,
+      z.object({ cards: z.array(z.object({ langTarget: z.string(), card: readyCardSchema })) }),
+    ),
+  /** The "Is it one of these?" guard: a term by text, with its meanings. */
+  lookup: (lang: string, text: string) =>
+    adminRequest(
+      `/terms/lookup${query({ lang, text })}`,
+      z.object({ term: termMeaningsBriefSchema.nullable() }),
+    ),
+  bulkTopics: (body: { termIds: string[]; add?: number; remove?: number }) =>
+    adminRequest('/terms/topics', bulkTopicsResponseSchema, json('POST', body)),
+
+  // A term's meanings
+  addMeaning: (termId: string, meaningId?: string) =>
+    adminRequest(
+      `/terms/${termId}/meanings`,
+      adminTermSchema,
+      json('POST', meaningId ? { meaningId } : {}),
+    ),
+  orderMeanings: (termId: string, meaningIds: string[]) =>
+    adminRequest(`/terms/${termId}/meanings/order`, adminTermSchema, json('PUT', { meaningIds })),
+  patchTermMeaning: (
+    termId: string,
+    meaningId: string,
+    body: { version: number; hints?: string[]; otherSynonyms?: string[] },
+  ) => adminRequest(`/terms/${termId}/meanings/${meaningId}`, adminTermSchema, json('PATCH', body)),
+  removeMeaning: (termId: string, meaningId: string) =>
+    adminRequest(`/terms/${termId}/meanings/${meaningId}`, adminTermSchema, { method: 'DELETE' }),
+
+  // Meanings
+  patchMeaning: (
+    meaningId: string,
+    body: { version: number; explanations: Record<string, string | null> },
+  ) =>
+    adminRequest(
+      `/meanings/${meaningId}`,
+      z.object({ termIds: z.array(uuidSchema) }),
+      json('PATCH', body),
+    ),
+  addMeaningTerm: (meaningId: string, body: { lang: string; text: string }) =>
+    adminRequest(
+      `/meanings/${meaningId}/terms`,
+      z.object({ termId: uuidSchema, created: z.boolean() }),
+      json('POST', body),
+    ),
+  orderMeaningTerms: (meaningId: string, lang: string, termIds: string[]) =>
+    adminRequest(`/meanings/${meaningId}/terms/order`, ok, json('PUT', { lang, termIds })),
+  removeMeaningTerm: (meaningId: string, termId: string) =>
+    adminRequest(`/meanings/${meaningId}/terms/${termId}`, ok, { method: 'DELETE' }),
 
   trash: () => adminRequest('/trash', trashListResponseSchema),
-  restore: (id: number) => adminRequest(`/trash/${id}/restore`, ok, json('POST', {})),
-  purge: (id: number) => adminRequest(`/trash/${id}`, ok, json('DELETE', { confirm: 'PURGE' })),
+  restore: (id: string) => adminRequest(`/trash/${id}/restore`, ok, json('POST', {})),
+  purge: (id: string) => adminRequest(`/trash/${id}`, ok, json('DELETE', { confirm: 'PURGE' })),
 
   topics: () => adminRequest('/topics', adminTopicListSchema),
   createTopic: (body: { slug: string; name: string; nameHe?: string }) =>

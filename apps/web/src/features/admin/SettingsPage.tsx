@@ -171,7 +171,6 @@ function SettingsForm({
         {num('practice.maxSize')}
         {num('practice.nextSeconds')}
         {num('practice.continueSeconds')}
-        {num('undo.windowSeconds')}
       </Group>
       <Group title={s.settings.groups.guests}>
         {bool('guests.enabled')}
@@ -190,6 +189,11 @@ function SettingsForm({
           onChange={(v) => set('maintenance.message', v)}
           maxLength={280}
         />
+      </Group>
+      <Group title={s.settings.groups.saved}>
+        {bool('saved.enabled')}
+        {num('saved.limitDefault')}
+        {num('saved.dailyChangesMax')}
       </Group>
       <Group title={s.settings.groups.trash}>{num('trash.retentionHours')}</Group>
       {error !== null && (

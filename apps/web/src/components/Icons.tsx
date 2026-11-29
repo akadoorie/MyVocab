@@ -97,6 +97,13 @@ export const LockIcon = () => (
   </Svg>
 );
 
+/** The bookmark on a card (saved cards, FR-L80): an outline, filled when the card is saved. */
+export const BookmarkIcon = ({ filled = false }: { filled?: boolean }) => (
+  <Svg strokeWidth={2.2} fill={filled ? 'currentColor' : 'none'}>
+    <path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z" />
+  </Svg>
+);
+
 /** The MyVocab mark: two stacked cards. */
 export function LogoMark({ className }: { className?: string }) {
   return (

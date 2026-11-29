@@ -5,11 +5,12 @@ import { Button3D } from '../../components/Button3D';
 import { useToast } from '../../components/Toast';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi, errorMessage } from './admin-api';
+import { combineReports, splitImport } from './import-parts';
 import { PageTitle } from './ui';
 
 /**
  * `/admin/import` (PRD §8.3, FR-A60–61): download the template, upload, dry run (counts, per-row
- * errors and warnings), then commit. Commit is offered only after a clean dry run of the same file
+ * errors and warnings), then commit. A large file is sent in parts (import-parts.ts). Commit is offered only after a clean dry run of the same file
  * and options; the server refuses a file with errors anyway.
  */
 export function ImportPage() {
@@ -22,6 +23,7 @@ export function ImportPage() {
   const [checked, setChecked] = useState<{ file: File; createTopics: boolean } | null>(null);
   const [busy, setBusy] = useState<'dry' | 'commit' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [parts, setParts] = useState(1);
 
   const canCommit =
     report !== null &&
@@ -30,27 +32,41 @@ export function ImportPage() {
     checked?.file === file &&
     checked?.createTopics === createTopics;
 
+  const [progress, setProgress] = useState<string | null>(null);
+
   async function run(dryRun: boolean) {
     if (!file) return;
     setBusy(dryRun ? 'dry' : 'commit');
     setError(null);
     try {
-      const result = await adminApi.importCsv(file, {
-        dryRun,
-        createMissingTopics: createTopics,
-      });
+      // A large file goes in parts, each meaning's rows kept together; one combined report.
+      const parts = splitImport(await file.text());
+      const reports = [];
+      for (const [i, part] of parts.entries()) {
+        if (parts.length > 1) setProgress(s.import.part(i + 1, parts.length));
+        const partFile =
+          parts.length === 1 ? file : new File([part.csv], file.name, { type: 'text/csv' });
+        const result = await adminApi.importCsv(partFile, {
+          dryRun,
+          createMissingTopics: createTopics,
+        });
+        reports.push(result);
+        if (!result.dryRun && !result.committed) break; // stop at a part that was refused
+      }
+      const result = combineReports(parts, reports);
       setReport(result);
+      setParts(parts.length);
       setChecked(dryRun ? { file, createTopics } : null);
       if (result.committed) {
         toast.show({ message: s.import.committed });
         void queryClient.invalidateQueries({ queryKey: ['admin'] });
-        void queryClient.invalidateQueries({ queryKey: ['meta'] });
       }
     } catch (e) {
       setReport(null);
       setError(errorMessage(e, s.common.genericError));
     } finally {
       setBusy(null);
+      setProgress(null);
     }
   }
 
@@ -102,6 +118,12 @@ export function ImportPage() {
         </div>
       </div>
 
+      {progress && (
+        <p role="status" className="text-sm text-muted">
+          {progress}
+        </p>
+      )}
+      {report && parts > 1 && <p className="text-sm text-muted">{s.import.partsNote(parts)}</p>}
       {error && (
         <p role="alert" className="text-sm text-dontknow">
           {error}

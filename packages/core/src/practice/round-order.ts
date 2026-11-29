@@ -3,7 +3,7 @@ import { shuffle, type RngState } from './random';
 export const MAX_RESHUFFLES = 10;
 
 /** True when the shared cards of both orders appear in the same relative order. */
-export function sameRelativeOrder(next: readonly number[], previous: readonly number[]): boolean {
+export function sameRelativeOrder<T>(next: readonly T[], previous: readonly T[]): boolean {
   const inNext = new Set(next);
   const inPrev = new Set(previous);
   const a = next.filter((id) => inPrev.has(id));
@@ -17,13 +17,13 @@ export function sameRelativeOrder(next: readonly number[], previous: readonly nu
  * card — different from their relative order in the previous round. Up to 10 re-shuffles, then a
  * rotation by one, which always differs.
  */
-export function orderNextRound(
-  cards: readonly number[],
-  previousOrder: readonly number[],
+export function orderNextRound<T>(
+  cards: readonly T[],
+  previousOrder: readonly T[],
   state: RngState,
-): [number[], RngState] {
+): [T[], RngState] {
   let s = state;
-  let order: number[] = [...cards];
+  let order: T[] = [...cards];
   for (let attempt = 0; attempt < MAX_RESHUFFLES; attempt++) {
     [order, s] = shuffle(cards, s);
     if (!sameRelativeOrder(order, previousOrder)) return [order, s];

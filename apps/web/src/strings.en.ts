@@ -256,14 +256,10 @@ export const en = {
      * The labels of a card's answer are in the ANSWER's language, not the UI's (D-097):
      * FlipCard takes them from the English or the Hebrew strings by the answer's language.
      */
-    /** The main answer when there is no parallel: the meaning, simply the translation (D-097). */
+    /** The target-language terms on a meaning (PRD §9.3). */
     translation: 'Translation',
-    /** The main answer of an expression card is its parallel (PRD §9.3, D-024). */
-    parallel: 'Parallel translation',
-    /** The parallel is also the word-for-word translation (D-026); the label breaks before the brackets. */
-    parallelAlsoLiteral: 'Parallel translation\n(also literally)',
-    /** The meaning, under a parallel. */
-    meaning: 'Meaning',
+    /** The translation is also the word-for-word one (D-133); the label breaks before the brackets. */
+    translationAlsoLiteral: 'Translation\n(also literally)',
     explanation: 'Explanation',
     literal: 'Literally',
     hints: 'Hints',
@@ -271,6 +267,12 @@ export const en = {
     synonyms: 'Synonyms',
     noHints: 'Hint is not available',
     multipleMeanings: 'Multiple meanings',
+    /** The bookmark (FR-L80–83). */
+    saveCard: 'Save this card',
+    unsaveCard: 'Remove from saved cards',
+    saveSignIn: 'Sign-in required',
+    savePaused: 'Saving cards is paused for now',
+    saveLimit: (limit: number) => `You can save up to ${limit} cards`,
     showingFront: 'Showing front',
     showingAnswer: 'Showing answer',
     hintsShown: 'Hints shown',

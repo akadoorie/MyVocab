@@ -5,17 +5,18 @@ import { adminStrings as s } from '../../strings-admin';
 import { AuditPage } from './AuditPage';
 import { TopicsPage, LanguagesPage } from './CatalogPages';
 import { Dashboard } from './Dashboard';
-import { ItemEditorPage, NewItemPage } from './ItemEditor';
 import { ImportPage } from './ImportPage';
-import { ItemsPage } from './ItemsPage';
 import { SettingsPage } from './SettingsPage';
 import { TrashPage } from './TrashPage';
+import { NewTermPage } from './NewTermPage';
+import { TermEditorPage } from './TermEditor';
+import { TermsPage } from './TermsPage';
 import { Loading } from './ui';
 import { UsersPage } from './UsersPage';
 
 const NAV = [
   { to: '/admin', label: s.nav.dashboard, end: true },
-  { to: '/admin/items', label: s.nav.items },
+  { to: '/admin/terms', label: s.nav.terms },
   { to: '/admin/topics', label: s.nav.topics },
   { to: '/admin/languages', label: s.nav.languages },
   { to: '/admin/import', label: s.nav.import },
@@ -65,6 +66,14 @@ export function AdminApp() {
           {item.label}
         </NavLink>
       ))}
+      <a
+        href="/api/admin/docs"
+        target="_blank"
+        rel="noopener"
+        className="flex min-h-11 items-center rounded-[10px] px-3 text-muted hover:text-text"
+      >
+        {s.nav.docs} <span aria-hidden="true">&nbsp;↗</span>
+      </a>
     </nav>
   );
 
@@ -110,9 +119,9 @@ export function AdminApp() {
         <main id="main" className="min-w-0 flex-1 px-4 py-6 md:px-0">
           <Routes>
             <Route index element={<Dashboard />} />
-            <Route path="items" element={<ItemsPage />} />
-            <Route path="items/new" element={<NewItemPage />} />
-            <Route path="items/:id" element={<ItemEditorPage />} />
+            <Route path="terms" element={<TermsPage />} />
+            <Route path="terms/new" element={<NewTermPage />} />
+            <Route path="terms/:id" element={<TermEditorPage />} />
             <Route path="trash" element={<TrashPage />} />
             <Route path="topics" element={<TopicsPage />} />
             <Route path="languages" element={<LanguagesPage />} />

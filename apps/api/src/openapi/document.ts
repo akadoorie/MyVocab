@@ -313,6 +313,7 @@ export const ENDPOINTS: readonly Endpoint[] = [
     summary: "A meaning's explanations (with its version)",
     params: uuidParam,
     body: meaningPatchSchema,
+    response: z.object({ termIds: z.array(uuidSchema) }),
   },
   {
     method: 'post',

@@ -1,5 +1,5 @@
 import type { AdminUser, AdminUserPatch } from '@myvocab/contracts';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
@@ -19,7 +19,60 @@ import {
   PageTitle,
 } from './ui';
 
-/** `/admin/users` (FR-A40–42). The server enforces the owner / self / last-admin rules. */
+/** A learner's own saved-cards limit (FR-A43): empty = the default from Settings. */
+function SavedLimit({
+  user,
+  defaultLimit,
+  busy,
+  onSave,
+}: {
+  user: AdminUser;
+  defaultLimit: number | null;
+  busy: boolean;
+  onSave: (limit: number | null) => void;
+}) {
+  const id = useId();
+  const [value, setValue] = useState(
+    user.savedCardsLimit === null ? '' : String(user.savedCardsLimit),
+  );
+  const parsed = value.trim() === '' ? null : Number(value);
+  const valid = parsed === null || (Number.isInteger(parsed) && parsed >= 0 && parsed <= 100_000);
+  const changed = parsed !== user.savedCardsLimit;
+  return (
+    <div className="flex items-end gap-2">
+      <div className="flex flex-col gap-1">
+        <label htmlFor={id} className="text-xs text-muted">
+          {s.users.savedLimit}
+        </label>
+        <input
+          id={id}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={100000}
+          value={value}
+          placeholder={defaultLimit === null ? '' : String(defaultLimit)}
+          aria-describedby={`${id}-help`}
+          onChange={(e) => setValue(e.target.value)}
+          className={`${inputClass} w-28`}
+        />
+        <span id={`${id}-help`} className="text-xs text-muted">
+          {defaultLimit === null ? '' : s.users.savedLimitHelp(defaultLimit)}
+        </span>
+      </div>
+      <button
+        type="button"
+        className={`${ghostButton} mb-5`}
+        disabled={busy || !valid || !changed}
+        onClick={() => onSave(parsed)}
+      >
+        {s.users.savedLimitSave}
+      </button>
+    </div>
+  );
+}
+
+/** `/admin/users` (FR-A40–43). The server enforces the owner / self / last-admin rules. */
 export function UsersPage() {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -52,6 +105,8 @@ export function UsersPage() {
     },
   });
   const users = list.data?.pages.flatMap((p) => p.users) ?? [];
+  const settings = useQuery({ queryKey: ['admin', 'settings'], queryFn: adminApi.settings });
+  const defaultLimit = settings.data?.['saved.limitDefault'] ?? null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -99,7 +154,16 @@ export function UsersPage() {
                   </p>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-end gap-2">
+                <SavedLimit
+                  key={`${u.id}-${u.savedCardsLimit}`}
+                  user={u}
+                  defaultLimit={defaultLimit}
+                  busy={patch.isPending}
+                  onSave={(savedCardsLimit) =>
+                    patch.mutate({ id: u.id, body: { savedCardsLimit } })
+                  }
+                />
                 <button
                   type="button"
                   className={ghostButton}

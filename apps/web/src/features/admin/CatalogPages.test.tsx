@@ -15,7 +15,7 @@ const EXISTING = {
   nameHe: null,
   isActive: true,
   sortOrder: 0,
-  itemCount: 0,
+  termCount: 0,
   excludesTopicId: null,
 };
 

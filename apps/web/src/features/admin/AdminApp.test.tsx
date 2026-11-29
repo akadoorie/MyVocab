@@ -1,4 +1,4 @@
-import type { AdminItem, SessionUser } from '@myvocab/contracts';
+import type { AdminTerm, SessionUser } from '@myvocab/contracts';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockFetch, renderRoutes, TEST_USER } from '../../test/render';
@@ -7,28 +7,36 @@ import { AdminApp } from './AdminApp';
 const ADMIN: SessionUser = { ...TEST_USER, role: 'admin' };
 
 // Synthetic content only.
-const ITEM: AdminItem = {
-  itemId: 7,
-  text: 'sample-item',
+const TERM_ID = '11111111-1111-4111-8111-111111111111';
+const MEANING_ID = '22222222-2222-4222-8222-222222222222';
+const HE_ID = '33333333-3333-4333-8333-333333333333';
+const TERM: AdminTerm = {
+  termId: TERM_ID,
+  text: 'sample-term',
   lang: 'en',
-  multipleMeanings: false,
+  isCard: true,
+  awaitingApproval: false,
+  inSampleSet: true,
   topicIds: [],
   topics: [],
-  parallel: {},
-  meaning: { he: ['מילה'] },
   literal: {},
-  explanation: [],
-  synonyms: [],
-  hints: ['First hint.'],
-  status: 'published',
-  inSampleSet: true,
+  literalSameAsTranslation: [],
+  meanings: [
+    {
+      meaningId: MEANING_ID,
+      version: 1,
+      explanations: { en: 'A synthetic explanation' },
+      terms: [{ termId: HE_ID, lang: 'he', text: 'מילה', isCard: false, awaitingApproval: false }],
+      hints: ['First hint.'],
+      otherSynonyms: [],
+    },
+  ],
   version: 1,
   createdAt: 1,
   updatedAt: 1,
-  warnings: [
-    { path: 'explanation', code: 'NOT_PLAYABLE', message: 'No explanation: not playable EN → EN' },
-  ],
-  playableTargets: ['he'],
+  savedCount: 2,
+  warnings: [{ path: 'meanings[0]', code: 'EMPTY_MEANING', message: 'A synthetic warning' }],
+  playableTargets: ['he', 'en'],
 };
 
 const LANGUAGES = {
@@ -54,12 +62,15 @@ const LANGUAGES = {
   ],
 };
 
+const emptyList = () => Response.json({ terms: [], nextCursor: null, total: 0, pageSize: 50 });
+
 function render(path: string, routes: Parameters<typeof mockFetch>[0], user: SessionUser = ADMIN) {
   mockFetch(
     {
       'GET /api/admin/languages': () => Response.json(LANGUAGES),
       'GET /api/admin/topics': () => Response.json({ topics: [] }),
-      'GET /api/admin/items/7/preview': () => Response.json([]),
+      [`GET /api/admin/terms/${TERM_ID}/preview`]: () => Response.json({ cards: [] }),
+      'GET /api/admin/terms': emptyList,
       ...routes,
     },
     user,
@@ -78,76 +89,131 @@ describe('AdminApp', () => {
     expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeVisible();
   });
 
-  it('items: "Multiple meanings" is its own filter and combines with a gap', async () => {
+  it('terms: the filters combine (multiple meanings, a gap, Card: No)', async () => {
     const urls: string[] = [];
-    render('/admin/items', {
-      'GET /api/admin/items': (_init, url) => {
+    render('/admin/terms', {
+      'GET /api/admin/terms': (_init, url) => {
         urls.push(url);
-        return Response.json({ items: [], total: 0, page: 1, pageSize: 50 });
+        return emptyList();
       },
     });
-    const multiple = await screen.findByLabelText('Multiple meanings');
-    fireEvent.change(multiple, { target: { value: 'true' } });
-    fireEvent.change(screen.getByLabelText('Gaps'), { target: { value: 'missing:he' } });
-    await waitFor(() => {
-      const last = new URL(urls.at(-1) ?? '', 'http://x').searchParams;
-      expect(last.get('multipleMeanings')).toBe('true');
-      expect(last.get('missingTranslation')).toBe('he');
-    });
-    fireEvent.change(multiple, { target: { value: 'false' } });
-    await waitFor(() =>
-      expect(new URL(urls.at(-1) ?? '', 'http://x').searchParams.get('multipleMeanings')).toBe(
-        'false',
-      ),
-    );
-  });
-
-  it('items: coming back shows the list as it was left (filters, search and page)', async () => {
-    const urls: string[] = [];
-    const routes = {
-      'GET /api/admin/items': (_init: RequestInit | undefined, url: string) => {
-        urls.push(url);
-        return Response.json({ items: [], total: 0, page: 1, pageSize: 50 });
-      },
-    };
-    render('/admin/items', routes);
     fireEvent.change(await screen.findByLabelText('Multiple meanings'), {
       target: { value: 'true' },
     });
-    fireEvent.change(screen.getByLabelText('Gaps'), { target: { value: 'noHints' } });
+    fireEvent.change(screen.getByLabelText('Gaps'), { target: { value: 'no_translation:he' } });
+    fireEvent.change(screen.getByLabelText('Card'), { target: { value: 'false' } });
+    await waitFor(() => {
+      const last = new URL(urls.at(-1) ?? '', 'http://x').searchParams;
+      expect(last.get('multipleMeanings')).toBe('true');
+      expect(last.get('gap')).toBe('no_translation:he');
+      expect(last.get('isCard')).toBe('false');
+    });
+  });
+
+  it('terms: coming back shows the list as it was left', async () => {
+    render('/admin/terms', {});
+    fireEvent.change(await screen.findByLabelText('Gaps'), { target: { value: 'no_hints' } });
     cleanup();
-    render('/admin/items', routes);
-    expect(await screen.findByLabelText('Multiple meanings')).toHaveValue('true');
-    expect(screen.getByLabelText('Gaps')).toHaveValue('noHints');
-    const last = new URL(urls.at(-1) ?? '', 'http://x').searchParams;
-    expect(last.get('multipleMeanings')).toBe('true');
-    expect(last.get('noHints')).toBe('true');
+    render('/admin/terms', {});
+    expect(await screen.findByLabelText('Gaps')).toHaveValue('no_hints');
   });
 
-  it('item editor: shows warnings, a fixed language and the translation list for the other language', async () => {
-    render('/admin/items/7', { 'GET /api/admin/items/7': () => Response.json(ITEM) });
-    expect(await screen.findByRole('heading', { name: 'sample-item', level: 1 })).toBeVisible();
-    expect(screen.getByText('No explanation: not playable EN → EN')).toBeVisible();
+  it('terms: rows show the id, the counts and Card: No; bulk "Add to topic" sends the ticked terms', async () => {
+    const posts: unknown[] = [];
+    render('/admin/terms', {
+      'GET /api/admin/topics': () =>
+        Response.json({
+          topics: [
+            {
+              id: 4,
+              slug: 'home',
+              name: 'Home',
+              nameHe: null,
+              isActive: true,
+              sortOrder: 1,
+              termCount: 0,
+              excludesTopicId: null,
+            },
+          ],
+        }),
+      'GET /api/admin/terms': () =>
+        Response.json({
+          terms: [
+            {
+              termId: HE_ID,
+              text: 'מילה',
+              lang: 'he',
+              dir: 'rtl',
+              isCard: false,
+              awaitingApproval: false,
+              inSampleSet: false,
+              multipleMeanings: false,
+              topics: [],
+              translationCounts: { en: 1 },
+              explanationLangs: [],
+              hintCount: 0,
+              savedCount: 3,
+              updatedAt: 1,
+            },
+          ],
+          nextCursor: null,
+          total: 1,
+          pageSize: 50,
+        }),
+      'POST /api/admin/terms/topics': (init) => {
+        posts.push(JSON.parse(String(init?.body)));
+        return Response.json({ changed: 1, unchanged: 0, skipped: 0 });
+      },
+    });
+    const row = (await screen.findByRole('link', { name: 'מילה' })).closest('li')!;
+    expect(within(row).getByText('Card: No')).toBeVisible();
+    expect(within(row).getByText('Saved by 3')).toBeVisible();
+    expect(within(row).getByTitle(HE_ID)).toBeVisible();
+    fireEvent.click(within(row).getByRole('checkbox', { name: 'Select מילה' }));
+    fireEvent.change(screen.getByLabelText('Topic', { selector: 'select:not([id])' }), {
+      target: { value: '4' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add to topic' }));
+    await waitFor(() => expect(posts).toEqual([{ termIds: [HE_ID], add: 4 }]));
+    expect(await screen.findByText('1 changed, 0 already so')).toBeVisible();
+  });
+
+  it('editor: the term box, the id, a meaning with its explanation, chips and "also used by"', async () => {
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+    });
+    expect(await screen.findByRole('heading', { name: 'sample-term', level: 1 })).toBeVisible();
+    expect(screen.getAllByTitle(TERM_ID)[0]).toBeVisible();
+    expect(screen.getByText('Saved by 2 learners')).toBeVisible();
     expect(screen.getByText(/language is fixed after creation/)).toBeVisible();
-    // The three kinds of translation for the other language (D-024).
-    for (const name of [
-      'Hebrew meaning (required)',
-      'Hebrew parallel',
-      'Hebrew literal translation',
-    ])
-      expect(screen.getByRole('heading', { name })).toBeVisible();
-    expect(screen.queryByRole('heading', { name: 'English translation' })).toBeNull();
+    expect(screen.getByText('A synthetic warning')).toBeVisible();
+    const meaning = screen.getByTestId('meaning-1');
+    expect(within(meaning).getByText('A synthetic explanation')).toBeVisible();
+    expect(within(meaning).getByText(/Also used by:/)).toBeVisible();
+    // The Hebrew translation is a term of its own (Card: No), opened with ↗.
+    expect(within(meaning).getByRole('link', { name: 'Open “מילה”' })).toHaveAttribute(
+      'href',
+      `/admin/terms/${HE_ID}`,
+    );
+    expect(within(meaning).getByRole('heading', { name: 'Hints' })).toBeVisible();
+    expect(within(meaning).getByRole('heading', { name: 'Other synonyms' })).toBeVisible();
   });
 
-  it('a list change saves with the item version; a 409 reloads the item and says why', async () => {
+  it('a hint change saves with the term version; a 409 reloads the term and says why', async () => {
     let version = 1;
     const patches: unknown[] = [];
-    render('/admin/items/7', {
-      'GET /api/admin/items/7': () =>
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () =>
         Response.json(
-          version === 1 ? ITEM : { ...ITEM, version: 2, hints: ['Changed elsewhere.'] },
+          version === 1
+            ? TERM
+            : {
+                ...TERM,
+                version: 2,
+                meanings: [{ ...TERM.meanings[0]!, hints: ['Changed elsewhere.'] }],
+              },
         ),
-      'PATCH /api/admin/items/7': (init) => {
+      [`PATCH /api/admin/terms/${TERM_ID}/meanings/${MEANING_ID}`]: (init) => {
         patches.push(JSON.parse(String(init?.body)));
         version = 2;
         return Response.json(
@@ -165,78 +231,93 @@ describe('AdminApp', () => {
     );
     expect(
       await screen.findByText(
-        'This item was changed by someone else. Your last change was not saved.',
+        'This term was changed by someone else. Your last change was not saved.',
       ),
     ).toBeVisible();
-    expect(await within(hints).findByText('Changed elsewhere.')).toBeVisible();
+    expect(await screen.findByText('Changed elsewhere.')).toBeVisible();
   });
 
-  it('literal: "Same as the parallel" saves the marker and replaces the list (D-026)', async () => {
-    const IDIOM = {
-      ...ITEM,
-      meaning: { he: ['משמעות'] },
-      parallel: { he: ['מקבילה'] },
-      literal: {},
-    };
-    let current: typeof IDIOM = IDIOM;
-    const patches: unknown[] = [];
-    render('/admin/items/7', {
-      'GET /api/admin/items/7': () => Response.json(current),
-      'PATCH /api/admin/items/7': (init) => {
-        const body = JSON.parse(String(init?.body)) as { literal: Record<string, string[]> };
-        patches.push(body);
-        current = { ...current, literal: body.literal, version: current.version + 1 };
-        return Response.json(current);
+  it('typing a translation and Enter adds it to the meaning (found or created)', async () => {
+    const posts: unknown[] = [];
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+      [`POST /api/admin/meanings/${MEANING_ID}/terms`]: (init) => {
+        posts.push(JSON.parse(String(init?.body)));
+        return Response.json({ termId: HE_ID, created: true }, { status: 201 });
       },
     });
-    const literal = (
-      await screen.findByRole('heading', { name: 'Hebrew literal translation' })
-    ).closest('section')!;
-    fireEvent.click(within(literal).getByRole('checkbox', { name: 'Same as the parallel' }));
-    await waitFor(() => expect(patches).toEqual([{ version: 1, literal: { he: ['=parallel'] } }]));
-    expect(
-      await within(literal).findByText(/The parallel is also the word-for-word translation/),
-    ).toBeVisible();
-    expect(within(literal).queryByLabelText(/Add to/)).toBeNull();
-    expect(within(literal).getByRole('checkbox', { name: 'Same as the parallel' })).toBeChecked();
+    const box = await screen.findByRole('combobox', { name: 'Add to Hebrew translations' });
+    fireEvent.change(box, { target: { value: 'מילה-חדשה' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(posts).toEqual([{ lang: 'he', text: 'מילה-חדשה' }]));
+    expect(await screen.findByText('“מילה-חדשה” created (Card: No)')).toBeVisible();
   });
 
-  it('preview: opens on the other language and says what a direction that is not ready needs', async () => {
-    render('/admin/items/7', { 'GET /api/admin/items/7': () => Response.json(ITEM) });
+  it('the guard: a term with meanings typed into an empty meaning offers to join one', async () => {
+    const empty: AdminTerm = {
+      ...TERM,
+      meanings: [{ ...TERM.meanings[0]!, terms: [], explanations: {} }],
+    };
+    const calls: string[] = [];
+    const OTHER = '44444444-4444-4444-8444-444444444444';
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(empty),
+      'GET /api/admin/terms/lookup': () =>
+        Response.json({
+          term: {
+            termId: HE_ID,
+            meanings: [{ meaningId: OTHER, explanations: { en: 'The fruit' }, terms: [] }],
+          },
+        }),
+      [`POST /api/admin/terms/${TERM_ID}/meanings`]: (init) => {
+        calls.push(`join ${String(init?.body)}`);
+        return Response.json(empty, { status: 201 });
+      },
+      [`DELETE /api/admin/terms/${TERM_ID}/meanings/${MEANING_ID}`]: () => {
+        calls.push('drop empty');
+        return Response.json(empty);
+      },
+    });
+    const box = await screen.findByRole('combobox', { name: 'Add to Hebrew translations' });
+    fireEvent.change(box, { target: { value: 'מילה' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('1. The fruit')).toBeVisible();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use this meaning' }));
+    await waitFor(() => expect(calls).toEqual([`join {"meaningId":"${OTHER}"}`, 'drop empty']));
+  });
+
+  it('literally: "Same as the translation" needs exactly one translation, then saves the flag', async () => {
+    const patches: unknown[] = [];
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+      [`PATCH /api/admin/terms/${TERM_ID}`]: (init) => {
+        patches.push(JSON.parse(String(init?.body)));
+        return Response.json({ ...TERM, version: 2, literalSameAsTranslation: ['he'] });
+      },
+    });
+    const same = await screen.findByRole('checkbox', { name: /Same as the translation/ });
+    expect(same).toBeEnabled();
+    fireEvent.click(same);
+    await waitFor(() =>
+      expect(patches).toEqual([{ version: 1, literalSameAsTranslation: ['he'], literal: {} }]),
+    );
+    expect(await screen.findByText('The card shows “Translation (also literally)”.')).toBeVisible();
+  });
+
+  it('preview: opens on the other language; the term’s own language comes last', async () => {
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+    });
     const picker = await screen.findByRole('group', { name: 'Show the answer in' });
     const hebrew = within(picker).getByRole('button', { name: 'Hebrew, ready' });
-    const english = within(picker).getByRole('button', { name: 'English, not shown yet' });
-    // The translation language comes first and is chosen; the item's own language is last.
+    const english = within(picker).getByRole('button', { name: 'English, ready' });
     expect(within(picker).getAllByRole('button')).toEqual([hebrew, english]);
     expect(hebrew).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('heading', { name: 'English → Hebrew · Translation' })).toBeVisible();
-
-    fireEvent.click(english);
-    expect(english).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('heading', { name: 'English → English · Explanation' })).toBeVisible();
-    expect(screen.getByText('Not shown to learners yet: add an explanation.')).toBeVisible();
   });
 
-  it('preview: a Hebrew item opens on English', async () => {
-    const hebrewItem: AdminItem = {
-      ...ITEM,
-      lang: 'he',
-      text: 'פריט-לדוגמה',
-      meaning: { en: ['sample'] },
-      explanation: ['הסבר'],
-      warnings: [],
-      playableTargets: ['en', 'he'],
-    };
-    render('/admin/items/7', { 'GET /api/admin/items/7': () => Response.json(hebrewItem) });
-    const picker = await screen.findByRole('group', { name: 'Show the answer in' });
-    expect(within(picker).getByRole('button', { name: 'English, ready' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.getByRole('heading', { name: 'Hebrew → English · Translation' })).toBeVisible();
-  });
-
-  it('editor: an inactive language gets its own marked block and preview button (D-027)', async () => {
+  it('an inactive language gets a marked row and a marked preview button (D-027)', async () => {
     const withArabic = {
       languages: [
         ...LANGUAGES.languages,
@@ -251,25 +332,54 @@ describe('AdminApp', () => {
         },
       ],
     };
-    render('/admin/items/7', {
-      'GET /api/admin/items/7': () => Response.json(ITEM),
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
       'GET /api/admin/languages': () => Response.json(withArabic),
     });
-    expect(await screen.findByRole('heading', { name: 'Arabic meaning (required)' })).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Hebrew meaning (required)' })).toBeVisible();
-    expect(screen.getByText(/^Arabic is inactive: learners don’t see it yet\./)).toBeVisible();
-
+    expect(
+      await screen.findByRole('combobox', { name: 'Add to Arabic translations' }),
+    ).toBeVisible();
     const picker = screen.getByRole('group', { name: 'Show the answer in' });
-    const arabic = within(picker).getByRole('button', { name: 'Arabic, not shown yet, inactive' });
-    // The active, ready translation language is still the default.
-    expect(within(picker).getByRole('button', { name: 'Hebrew, ready' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    fireEvent.click(
+      within(picker).getByRole('button', { name: 'Arabic, not shown yet, inactive' }),
     );
-    fireEvent.click(arabic);
-    expect(screen.getByRole('heading', { name: 'English → Arabic · Translation' })).toBeVisible();
-    expect(screen.getByText('Not shown to learners yet: add a meaning in Arabic.')).toBeVisible();
-    expect(screen.getByText(/^Arabic is inactive: learners won’t see this card/)).toBeVisible();
+    expect(
+      screen.getByText(
+        'Not shown to learners yet: add a translation or explanation in Arabic to a meaning.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('quick add: creates the term with its first meaning', async () => {
+    const posts: unknown[] = [];
+    render('/admin/terms/new', {
+      'POST /api/admin/terms': (init) => {
+        posts.push(JSON.parse(String(init?.body)));
+        return Response.json(TERM, { status: 201 });
+      },
+    });
+    fireEvent.change(await screen.findByLabelText('Text (front of the card)'), {
+      target: { value: 'fork' },
+    });
+    const box = screen.getByRole('combobox', { name: 'Add to Hebrew translations' });
+    fireEvent.change(box, { target: { value: 'מזלג-לדוגמה' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(await screen.findByText('מזלג-לדוגמה')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Create and add another' }));
+    await waitFor(() =>
+      expect(posts).toEqual([
+        {
+          lang: 'en',
+          text: 'fork',
+          isCard: true,
+          inSampleSet: false,
+          topicIds: [],
+          firstMeaning: { explanations: {}, translations: { he: ['מזלג-לדוגמה'] } },
+        },
+      ]),
+    );
+    // "Add another" keeps the page, empty and ready for the next term.
+    expect(await screen.findByLabelText('Text (front of the card)')).toHaveValue('');
   });
 
   it('topics: the pairing lists topic names, "— (none)" first; an inactive topic has no badge (D-061)', async () => {
@@ -280,7 +390,7 @@ describe('AdminApp', () => {
       nameHe: null,
       isActive: true,
       sortOrder: id,
-      itemCount: 0,
+      termCount: 0,
       excludesTopicId: null,
       ...extra,
     });
@@ -313,7 +423,7 @@ describe('AdminApp', () => {
       nameHe: null,
       isActive: true,
       sortOrder: id,
-      itemCount: 0,
+      termCount: 0,
       excludesTopicId: null,
     });
     const names = () =>

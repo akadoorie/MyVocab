@@ -6,14 +6,14 @@ import { AdminApp } from './AdminApp';
 
 const ADMIN: SessionUser = { ...TEST_USER, role: 'admin' };
 const TOTALS = {
-  newItems: 1,
-  mergedItems: 0,
-  newTranslationEntries: 1,
-  newMeaningEntries: 0,
-  newLiteralEntries: 0,
-  newExplanationEntries: 0,
-  newSynonyms: 0,
+  newTerms: 1,
+  mergedTerms: 0,
+  newMeanings: 1,
+  newLinks: 1,
+  newExplanations: 0,
   newHints: 0,
+  newOtherSynonyms: 0,
+  newLiteralEntries: 0,
   newTopics: 0,
   skippedDuplicates: 0,
   sampleSetChanges: 0,
@@ -49,9 +49,9 @@ function setup(handler: (url: string) => Response) {
 }
 
 async function chooseFile() {
-  const input = await screen.findByLabelText('CSV file (≤ 2 MB, ≤ 5,000 rows)');
+  const input = await screen.findByLabelText('CSV file (a large file is sent in parts)');
   fireEvent.change(input, {
-    target: { files: [new File(['lang,text,type'], 'batch.csv', { type: 'text/csv' })] },
+    target: { files: [new File(['meaning,lang,text'], 'batch.csv', { type: 'text/csv' })] },
   });
 }
 

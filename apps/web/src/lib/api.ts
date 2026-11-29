@@ -1,23 +1,22 @@
 import {
-  availableByTopicResponseSchema,
-  availableResponseSchema,
   deleteKnownResponseSchema,
+  deleteSavedResponseSchema,
   errorResponseSchema,
+  homeResponseSchema,
   knownListResponseSchema,
   meResponseSchema,
-  metaResponseSchema,
-  postKnownResponseSchema,
-  registeredUsersResponseSchema,
+  practiceCountsSchema,
+  practiceProgressResponseSchema,
   restoreKnownResponseSchema,
+  savedListResponseSchema,
   socialSignInResponseSchema,
   startPracticeResponseSchema,
-  type AvailableQuery,
   type ErrorCode,
-  type KnownListQuery,
-  type KnownMarkInput,
+  type PracticeProgressRequest,
   type RestoreKnownRequest,
   type SocialSignInRequest,
   type StartPracticeRequest,
+  type TermListQuery,
 } from '@myvocab/contracts';
 import { z } from 'zod';
 
@@ -66,20 +65,23 @@ function json(method: string, body: unknown, extra: RequestInit = {}): RequestIn
 
 const okSchema = z.object({ ok: z.literal(true) });
 
+function listQuery(q: TermListQuery): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(q)) {
+    if (value !== undefined && value !== '') params.set(key, String(value));
+  }
+  return params.toString();
+}
+
 export const api = {
-  meta: () => request('/meta', metaResponseSchema),
-  registeredUsers: () => request('/stats/registered-users', registeredUsersResponseSchema),
-  available: (q: AvailableQuery) => {
-    const params = new URLSearchParams({ source: q.source, target: q.target });
-    if (q.topicId !== undefined) params.set('topicId', String(q.topicId));
-    if (q.sample !== undefined) params.set('sample', q.sample);
-    return request(`/practices/available?${params}`, availableResponseSchema);
-  },
-  /** Every count for one direction, for the Topic list (D-064). */
-  availableByTopic: (source: string, target: string) =>
+  /** Everything the home page needs, in one request (PRD §12.1). */
+  home: (direction?: { langSource: string; langTarget: string }) =>
+    request(`/home${direction ? `?${new URLSearchParams(direction)}` : ''}`, homeResponseSchema),
+  /** Every count for another direction (D-064). */
+  counts: (langSource: string, langTarget: string) =>
     request(
-      `/practices/available-by-topic?${new URLSearchParams({ source, target })}`,
-      availableByTopicResponseSchema,
+      `/practices/counts?${new URLSearchParams({ langSource, langTarget })}`,
+      practiceCountsSchema,
     ),
   startPractice: (body: StartPracticeRequest) =>
     request('/practices', startPracticeResponseSchema, json('POST', body)),
@@ -91,21 +93,32 @@ export const api = {
     request('/auth/sign-in/social', socialSignInResponseSchema, json('POST', body)),
   signOut: () => request('/auth/sign-out', z.unknown(), json('POST', {})),
 
-  // Known items (PRD §12.3)
-  markKnown: (items: KnownMarkInput[], keepalive = false) =>
-    request('/me/known', postKnownResponseSchema, json('POST', { items }, { keepalive })),
-  /** Undo of a Know in one direction (D-028). */
-  unmarkKnown: (itemId: number, target: string) =>
-    request(`/me/known/${itemId}?target=${encodeURIComponent(target)}`, deleteKnownResponseSchema, {
-      method: 'DELETE',
-    }),
+  /** A practice's known marks and saves, in one request (D-137); `keepalive` when the page hides. */
+  practiceProgress: (body: PracticeProgressRequest, keepalive = false) =>
+    request(
+      '/me/practice-progress',
+      practiceProgressResponseSchema,
+      json('POST', body, { keepalive }),
+    ),
+
+  // Known terms (PRD §12.3)
+  knownList: (q: TermListQuery) => request(`/me/known?${listQuery(q)}`, knownListResponseSchema),
+  /** "Return to practices" for one direction (D-028). */
+  removeKnown: (termId: string, langTarget: string) =>
+    request(
+      `/me/known/${termId}?${new URLSearchParams({ langTarget })}`,
+      deleteKnownResponseSchema,
+      { method: 'DELETE' },
+    ),
   restoreKnown: (body: RestoreKnownRequest) =>
     request('/me/known/restore', restoreKnownResponseSchema, json('POST', body)),
-  knownList: (q: KnownListQuery) => {
-    const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(q)) {
-      if (value !== undefined && value !== '') params.set(key, String(value));
-    }
-    return request(`/me/known?${params}`, knownListResponseSchema);
-  },
+
+  // Saved cards (FR-L80–86)
+  savedList: (q: TermListQuery) => request(`/me/saved?${listQuery(q)}`, savedListResponseSchema),
+  removeSaved: (termId: string, langTarget: string) =>
+    request(
+      `/me/saved/${termId}?${new URLSearchParams({ langTarget })}`,
+      deleteSavedResponseSchema,
+      { method: 'DELETE' },
+    ),
 };

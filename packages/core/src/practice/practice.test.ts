@@ -10,11 +10,12 @@ import {
   practiceReducer,
   practiceSummary,
   type PracticeAction,
+  type CardId,
   type PracticeState,
 } from './reducer';
 
 const A = (type: PracticeAction['type']): PracticeAction => ({ type });
-const run = (state: PracticeState, ...types: PracticeAction['type'][]) =>
+const run = <Id extends CardId>(state: PracticeState<Id>, ...types: PracticeAction['type'][]) =>
   types.reduce((s, t) => practiceReducer(s, A(t)), state);
 
 describe('random', () => {

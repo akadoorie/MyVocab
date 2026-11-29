@@ -1,0 +1,853 @@
+import type { AdminLanguage, AdminMeaning, AdminTerm, AdminTopic } from '@myvocab/contracts';
+import { TERM_LIMITS } from '@myvocab/core';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { Button3D } from '../../components/Button3D';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { useToast } from '../../components/Toast';
+import { ApiError } from '../../lib/api';
+import { adminStrings as s } from '../../strings-admin';
+import type { CardView } from '../practice/card-view';
+import { FlipCard } from '../practice/FlipCard';
+import { adminApi, errorMessage } from './admin-api';
+import { ListEditor } from './ListEditor';
+import {
+  ExplanationField,
+  languagesFor,
+  MeaningGuard,
+  TermFields,
+  TermPicker,
+  useCatalog,
+  type GuardMeaning,
+  type TermFieldsValue,
+} from './term-parts';
+import { Badge, ErrorState, ghostButton, IdBadge, inputClass, Loading, PageTitle } from './ui';
+
+const isStale = (e: unknown) =>
+  e instanceof ApiError &&
+  e.code === 'CONFLICT' &&
+  (e.details as { reason?: string } | undefined)?.reason === 'stale';
+
+/** `/admin/terms/:id`: the full editor (FR-A11/12, PRD §7). */
+export function TermEditorPage() {
+  const id = useParams().id ?? '';
+  const termQuery = useQuery({
+    queryKey: ['admin', 'term', id],
+    queryFn: () => adminApi.term(id),
+    enabled: id.length > 0,
+  });
+  const catalog = useCatalog();
+  if (termQuery.isError) {
+    const notFound =
+      termQuery.error instanceof ApiError &&
+      (termQuery.error.status === 404 || termQuery.error.status === 400);
+    return notFound ? (
+      <div className="flex flex-col gap-3">
+        <p>{s.editor.notFound}</p>
+        <Link to="/admin/terms" className="text-accent">
+          ← {s.editor.back}
+        </Link>
+      </div>
+    ) : (
+      <ErrorState onRetry={() => void termQuery.refetch()} />
+    );
+  }
+  if (!termQuery.data || !catalog.ready) return <Loading />;
+  return (
+    <Editor
+      key={termQuery.data.termId}
+      term={termQuery.data}
+      languages={catalog.languages}
+      topics={catalog.topics}
+    />
+  );
+}
+
+const fieldsOf = (t: AdminTerm): TermFieldsValue => ({
+  text: t.text,
+  isCard: t.isCard,
+  inSampleSet: t.inSampleSet,
+  topicIds: t.topicIds,
+});
+
+/** Every change goes through here: run it, then show the term as the server has it now. */
+function useTermActions(term: AdminTerm) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const key = ['admin', 'term', term.termId];
+  const latest = useRef(term);
+  useEffect(() => {
+    latest.current = term;
+  }, [term]);
+  // One change at a time, each with the newest version.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+
+  const refresh = async () => {
+    const fresh = await adminApi.term(term.termId).catch(() => null);
+    if (fresh) {
+      latest.current = fresh;
+      queryClient.setQueryData(key, fresh);
+    }
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'terms'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'preview', term.termId] });
+  };
+
+  function run(change: (current: AdminTerm) => Promise<unknown>): Promise<boolean> {
+    const next = queue.current.then(async () => {
+      try {
+        const result = await change(latest.current);
+        if (result && typeof result === 'object' && 'termId' in result && 'meanings' in result) {
+          latest.current = result as AdminTerm;
+          queryClient.setQueryData(key, result);
+          void queryClient.invalidateQueries({ queryKey: ['admin', 'terms'] });
+          void queryClient.invalidateQueries({ queryKey: ['admin', 'preview', term.termId] });
+        } else {
+          await refresh();
+        }
+        return true;
+      } catch (e) {
+        if (isStale(e)) {
+          const meaning = (e as ApiError).message.includes('meaning');
+          toast.show({ message: meaning ? s.editor.meaningConflict : s.editor.conflict });
+          await refresh();
+        } else {
+          toast.show({ message: errorMessage(e, s.common.genericError) });
+        }
+        return false;
+      }
+    });
+    queue.current = next;
+    return next;
+  }
+  return { run, latest };
+}
+
+function Editor({
+  term,
+  languages,
+  topics,
+}: {
+  term: AdminTerm;
+  languages: AdminLanguage[];
+  topics: AdminTopic[];
+}) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const { run } = useTermActions(term);
+  const [fields, setFields] = useState<TermFieldsValue>(() => fieldsOf(term));
+  const [savingFields, setSavingFields] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const own = languages.find((l) => l.code === term.lang);
+  const dir = own?.dir ?? 'ltr';
+  const dirty = JSON.stringify(fields) !== JSON.stringify(fieldsOf(term));
+
+  async function saveFields() {
+    setSavingFields(true);
+    const base = fieldsOf(term);
+    const patch: Partial<TermFieldsValue> = {};
+    for (const k of Object.keys(fields) as (keyof TermFieldsValue)[]) {
+      if (JSON.stringify(fields[k]) !== JSON.stringify(base[k]))
+        Object.assign(patch, { [k]: fields[k] });
+    }
+    const ok = await run((t) => adminApi.patchTerm(t.termId, { version: t.version, ...patch }));
+    setSavingFields(false);
+    if (ok) toast.show({ message: s.editor.saved });
+  }
+  // A refresh from the server (another save, a conflict) shows what is stored, unless the term box
+  // has unsaved typing, which is kept.
+  const base = useRef(fieldsOf(term));
+  useEffect(() => {
+    const before = JSON.stringify(base.current);
+    const next = fieldsOf(term);
+    base.current = next;
+    setFields((current) => (JSON.stringify(current) === before ? next : current));
+  }, [term]);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Link to="/admin/terms" className="text-sm text-accent">
+        ← {s.editor.back}
+      </Link>
+      <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <PageTitle>
+            <bdi lang={term.lang} dir={dir}>
+              {term.text}
+            </bdi>
+          </PageTitle>
+          <span className="text-sm text-muted">
+            {own?.name ?? term.lang} · {s.editor.version(term.version)}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <IdBadge id={term.termId} />
+          {term.savedCount > 0 && <Badge>{s.editor.savedBy(term.savedCount)}</Badge>}
+        </div>
+      </div>
+
+      {term.awaitingApproval && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-hint p-4">
+          <p className="text-sm text-hint">{s.editor.awaiting}</p>
+          <Button3D
+            onClick={() =>
+              void run((t) => adminApi.approveTerm(t.termId)).then(
+                (ok) => ok && toast.show({ message: s.editor.approved }),
+              )
+            }
+          >
+            {s.editor.approve}
+          </Button3D>
+        </div>
+      )}
+
+      <section className="grid gap-4 rounded-[14px] border border-border bg-surface p-5 md:grid-cols-2">
+        <div className="md:col-span-2">
+          <p className="text-sm text-muted">{s.editor.language}</p>
+          <p className="font-medium">{own?.name ?? term.lang}</p>
+          <p className="text-xs text-muted">{s.editor.languageFixed}</p>
+          {own && !own.isActive && (
+            <p className="mt-1 text-xs text-hint">{s.editor.inactiveLanguageNote(own.name)}</p>
+          )}
+        </div>
+        <TermFields
+          value={fields}
+          onChange={setFields}
+          topics={topics}
+          errors={{}}
+          lang={term.lang}
+          dir={dir}
+        />
+        <div className="md:col-span-2">
+          <Button3D
+            disabled={!dirty || savingFields || !fields.text.trim()}
+            onClick={() => void saveFields()}
+          >
+            {savingFields ? s.common.saving : s.editor.saveTerm}
+          </Button3D>
+        </div>
+      </section>
+
+      <section aria-label={s.editor.meanings} className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">{s.editor.meanings}</h2>
+          <button
+            type="button"
+            className={ghostButton}
+            disabled={term.meanings.length >= TERM_LIMITS.meaningsMax}
+            onClick={() => void run((t) => adminApi.addMeaning(t.termId))}
+          >
+            + {s.editor.addMeaning}
+          </button>
+        </div>
+        {term.meanings.length === 0 && <p className="text-sm text-muted">{s.editor.noMeanings}</p>}
+        {term.meanings.map((m, i) => (
+          <MeaningBox
+            key={m.meaningId}
+            term={term}
+            meaning={m}
+            index={i}
+            languages={languages}
+            run={run}
+          />
+        ))}
+      </section>
+
+      <LiteralSection term={term} languages={languages} run={run} />
+
+      <section
+        aria-label={s.editor.warnings}
+        className="rounded-[14px] border border-border bg-surface p-5"
+      >
+        <h2 className="mb-2 text-lg font-semibold">{s.editor.warnings}</h2>
+        {term.warnings.length === 0 ? (
+          <p className="text-sm text-muted">{s.editor.noWarnings}</p>
+        ) : (
+          <ul className="flex flex-wrap gap-2">
+            {term.warnings.map((w, i) => (
+              <li
+                key={`${w.path}-${w.code}-${i}`}
+                className="rounded-full border border-hint px-3 py-1 text-sm text-hint"
+              >
+                {w.message}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <Preview term={term} languages={languages} />
+
+      <div className="border-t border-border pt-6">
+        <Button3D variant="dontknow" onClick={() => setConfirmDelete(true)}>
+          {s.editor.deleteTerm}
+        </Button3D>
+      </div>
+
+      {confirmDelete && (
+        <ConfirmDialog
+          title={s.editor.deleteTitle(term.text)}
+          body={s.editor.deleteBody}
+          confirmLabel={s.editor.deleteTerm}
+          cancelLabel={s.common.cancel}
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={() => {
+            adminApi
+              .deleteTerm(term.termId)
+              .then(() => {
+                void queryClient.invalidateQueries({ queryKey: ['admin'] });
+                toast.show({ message: s.editor.deleted });
+                navigate('/admin/terms');
+              })
+              .catch((e: unknown) => {
+                setConfirmDelete(false);
+                toast.show({ message: errorMessage(e, s.common.genericError) });
+              });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+type Run = (change: (current: AdminTerm) => Promise<unknown>) => Promise<boolean>;
+
+/**
+ * One meaning of the term (PRD §7): per language its explanation and its terms (translations, or
+ * exact synonyms in the term's own language) as chips; the own-language row also holds this term's
+ * hints and other synonyms in this meaning.
+ */
+function MeaningBox({
+  term,
+  meaning,
+  index,
+  languages,
+  run,
+}: {
+  term: AdminTerm;
+  meaning: AdminMeaning;
+  index: number;
+  languages: AdminLanguage[];
+  run: Run;
+}) {
+  const toast = useToast();
+  const count = term.meanings.length;
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [guard, setGuard] = useState<{
+    text: string;
+    lang: string;
+    meanings: GuardMeaning[];
+  } | null>(null);
+  const ordered = languagesFor(term.lang, languages);
+  const n = index + 1;
+
+  const move = (delta: number) =>
+    run((t) => {
+      const ids = t.meanings.map((m) => m.meaningId);
+      const at = ids.indexOf(meaning.meaningId);
+      const to = at + delta;
+      if (at < 0 || to < 0 || to >= ids.length) return Promise.resolve(t);
+      [ids[at], ids[to]] = [ids[to] as string, ids[at] as string];
+      return adminApi.orderMeanings(t.termId, ids);
+    });
+
+  const addTerm = (lang: string, text: string) =>
+    run(async () => {
+      const res = await adminApi.addMeaningTerm(meaning.meaningId, { lang, text });
+      if (res.created) toast.show({ message: s.editor.termCreated(text) });
+      return res;
+    });
+
+  /** Before adding a term to an empty meaning: does it already have meanings? (the guard) */
+  async function tryAdd(lang: string, text: string): Promise<boolean> {
+    if (meaning.terms.length === 0) {
+      const found = await adminApi.lookup(lang, text).catch(() => null);
+      const meanings = found?.term?.meanings.filter((m) => m.meaningId !== meaning.meaningId) ?? [];
+      if (found?.term && meanings.length > 0) {
+        setGuard({ text, lang, meanings });
+        return true;
+      }
+    }
+    return addTerm(lang, text);
+  }
+
+  return (
+    <div
+      className="rounded-[14px] border border-border bg-surface p-5"
+      data-testid={`meaning-${n}`}
+    >
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="font-semibold">{s.editor.meaning(n)}</h3>
+          <IdBadge id={meaning.meaningId} short />
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            className={ghostButton}
+            disabled={index === 0}
+            aria-label={s.editor.moveUp(n)}
+            onClick={() => void move(-1)}
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            className={ghostButton}
+            disabled={index === count - 1}
+            aria-label={s.editor.moveDown(n)}
+            onClick={() => void move(1)}
+          >
+            ↓
+          </button>
+          <button type="button" className={ghostButton} onClick={() => setConfirmRemove(true)}>
+            {s.editor.removeMeaning}
+          </button>
+        </div>
+      </div>
+      {meaning.terms.length > 0 && (
+        <p className="mb-4 text-sm text-muted" title={s.editor.alsoUsedByHelp}>
+          {s.editor.alsoUsedBy}{' '}
+          {meaning.terms.map((t, i) => (
+            <span key={t.termId}>
+              {i > 0 && ', '}
+              <bdi lang={t.lang}>{t.text}</bdi> ({t.lang})
+            </span>
+          ))}
+        </p>
+      )}
+
+      <div className="flex flex-col divide-y divide-border">
+        {ordered.map((l) => {
+          const isOwn = l.code === term.lang;
+          const terms = meaning.terms.filter((t) => t.lang === l.code);
+          const kind = isOwn ? s.editor.synonyms : s.editor.translations;
+          return (
+            <div
+              key={l.code}
+              className="grid gap-3 py-4 first:pt-0 last:pb-0 md:grid-cols-[8rem_1fr]"
+            >
+              <p className="font-medium">
+                {l.name}{' '}
+                {!l.isActive && <span className="text-xs text-hint">{s.editor.inactiveShort}</span>}
+              </p>
+              <div className="flex min-w-0 flex-col gap-3">
+                <div>
+                  <p className="text-sm text-muted">{s.editor.explanation}</p>
+                  <ExplanationField
+                    value={meaning.explanations[l.code] ?? null}
+                    lang={l.code}
+                    dir={l.dir}
+                    languageName={l.name}
+                    onSave={(next) =>
+                      run(() =>
+                        adminApi.patchMeaning(meaning.meaningId, {
+                          version: meaning.version,
+                          explanations: { [l.code]: next },
+                        }),
+                      )
+                    }
+                  />
+                </div>
+                <div>
+                  <p className="mb-1 text-sm text-muted">{kind}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isOwn && (
+                      <span className="rounded-full border border-accent px-3 py-1 text-sm text-accent">
+                        <bdi lang={term.lang}>{term.text}</bdi>
+                      </span>
+                    )}
+                    {terms.map((t) => (
+                      <span
+                        key={t.termId}
+                        title={t.termId}
+                        className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm ${t.isCard ? 'border-border' : 'border-dashed border-border text-muted'}`}
+                      >
+                        <Link
+                          to={`/admin/terms/${t.termId}`}
+                          aria-label={s.editor.openTerm(t.text)}
+                          className="hover:text-accent"
+                        >
+                          <bdi lang={t.lang} dir={l.dir}>
+                            {t.text}
+                          </bdi>{' '}
+                          <span aria-hidden="true">↗</span>
+                        </Link>
+                        {!t.isCard && <span className="sr-only">{s.editor.termCardNo}</span>}
+                        {t.awaitingApproval && <Badge tone="hint">{s.terms.awaitingBadge}</Badge>}
+                        <button
+                          type="button"
+                          aria-label={s.editor.unlinkTerm(t.text)}
+                          className="ms-1 rounded px-1 text-muted hover:text-dontknow"
+                          onClick={() =>
+                            void run(() => adminApi.removeMeaningTerm(meaning.meaningId, t.termId))
+                          }
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                    <TermPicker
+                      lang={l.code}
+                      dir={l.dir}
+                      label={s.editor.addTermLabel(kind, l.name)}
+                      exclude={[...terms.map((t) => t.text), ...(isOwn ? [term.text] : [])]}
+                      disabled={terms.length >= TERM_LIMITS.termsPerLanguageMax}
+                      onAdd={(text) => tryAdd(l.code, text)}
+                    />
+                  </div>
+                </div>
+                {isOwn && (
+                  <>
+                    <ListEditor
+                      label={s.editor.otherSynonyms}
+                      entries={meaning.otherSynonyms}
+                      lang={l.code}
+                      dir={l.dir}
+                      maxEntries={TERM_LIMITS.otherSynonyms.maxEntries}
+                      maxLength={TERM_LIMITS.otherSynonyms.entryMax}
+                      onSave={(otherSynonyms) =>
+                        run((t) =>
+                          adminApi.patchTermMeaning(t.termId, meaning.meaningId, {
+                            version: t.version,
+                            otherSynonyms,
+                          }),
+                        )
+                      }
+                    />
+                    <ListEditor
+                      label={s.editor.hints}
+                      entries={meaning.hints}
+                      lang={l.code}
+                      dir={l.dir}
+                      maxEntries={TERM_LIMITS.hints.maxEntries}
+                      maxLength={TERM_LIMITS.hints.entryMax}
+                      onSave={(hints) =>
+                        run((t) =>
+                          adminApi.patchTermMeaning(t.termId, meaning.meaningId, {
+                            version: t.version,
+                            hints,
+                          }),
+                        )
+                      }
+                    />
+                  </>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {confirmRemove && (
+        <ConfirmDialog
+          title={s.editor.removeMeaningTitle(n)}
+          body={s.editor.removeMeaningBody}
+          confirmLabel={s.editor.removeMeaning}
+          cancelLabel={s.common.cancel}
+          onCancel={() => setConfirmRemove(false)}
+          onConfirm={() => {
+            setConfirmRemove(false);
+            void run((t) => adminApi.removeMeaning(t.termId, meaning.meaningId));
+          }}
+        />
+      )}
+      {guard && (
+        <MeaningGuard
+          text={guard.text}
+          meanings={guard.meanings}
+          onCancel={() => setGuard(null)}
+          onNew={() => {
+            const { lang, text } = guard;
+            setGuard(null);
+            void addTerm(lang, text);
+          }}
+          onJoin={(meaningId) => {
+            setGuard(null);
+            // Join the existing meaning, and drop this empty one (no term uses it any more).
+            void run(async (t) => {
+              await adminApi.addMeaning(t.termId, meaningId);
+              const result = await adminApi.removeMeaning(t.termId, meaning.meaningId);
+              toast.show({ message: s.editor.guardJoined });
+              return result;
+            });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Literally (word for word) per language, and "Same as the translation" (D-133). */
+function LiteralSection({
+  term,
+  languages,
+  run,
+}: {
+  term: AdminTerm;
+  languages: AdminLanguage[];
+  run: Run;
+}) {
+  const others = languages.filter((l) => l.code !== term.lang);
+  const translationsIn = (code: string) =>
+    term.meanings.reduce((n, m) => n + m.terms.filter((t) => t.lang === code).length, 0);
+  return (
+    <section
+      aria-label={s.editor.literal}
+      className="rounded-[14px] border border-border bg-surface p-5"
+    >
+      <h2 className="text-lg font-semibold">{s.editor.literal}</h2>
+      <p className="mb-4 text-sm text-muted">{s.editor.literalHelp}</p>
+      <div className="flex flex-col gap-5">
+        {others.map((l) => {
+          const same = term.literalSameAsTranslation.includes(l.code);
+          const canSame = translationsIn(l.code) === 1;
+          const control = (
+            <label
+              className={`flex min-h-11 items-center gap-2 text-sm ${!same && !canSame ? 'opacity-50' : ''}`}
+            >
+              <input
+                type="checkbox"
+                checked={same}
+                disabled={!same && !canSame}
+                aria-describedby={`same-help-${l.code}`}
+                onChange={(e) => {
+                  const next = e.target.checked
+                    ? [...term.literalSameAsTranslation, l.code]
+                    : term.literalSameAsTranslation.filter((c) => c !== l.code);
+                  const literal = { ...term.literal };
+                  if (e.target.checked) delete literal[l.code];
+                  void run((t) =>
+                    adminApi.patchTerm(t.termId, {
+                      version: t.version,
+                      literalSameAsTranslation: next,
+                      literal,
+                    }),
+                  );
+                }}
+                className="h-5 w-5 accent-[var(--accent)]"
+              />
+              {s.editor.literalSameAsTranslation}
+              <span id={`same-help-${l.code}`} className="sr-only">
+                {s.editor.literalSameAsTranslationHelp}
+              </span>
+            </label>
+          );
+          return (
+            <ListEditor
+              key={l.code}
+              label={`${s.editor.literal} · ${l.name}`}
+              help={canSame || same ? undefined : s.editor.literalSameAsTranslationHelp}
+              control={control}
+              {...(same
+                ? { replacement: <p className="text-sm text-muted">{s.editor.literalSameNote}</p> }
+                : {})}
+              entries={term.literal[l.code] ?? []}
+              lang={l.code}
+              dir={l.dir}
+              maxEntries={TERM_LIMITS.literal.maxEntries}
+              maxLength={TERM_LIMITS.literal.entryMax}
+              onSave={(next) =>
+                run((t) => {
+                  const literal = { ...t.literal };
+                  if (next.length > 0) literal[l.code] = next;
+                  else delete literal[l.code];
+                  return adminApi.patchTerm(t.termId, { version: t.version, literal });
+                })
+              }
+            />
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** Above this many answer languages, the picker is a dropdown instead of buttons. */
+const PICKER_BUTTONS_MAX = 6;
+
+/**
+ * "Preview as learner" (FR-A12): one card at a time, from the same ready cards a practice serves.
+ * The picker lists the other languages (translation cards) then the term's own (explanation card),
+ * each marked ready or not; inactive languages are listed and marked (D-027).
+ */
+function Preview({ term, languages }: { term: AdminTerm; languages: AdminLanguage[] }) {
+  const preview = useQuery({
+    queryKey: ['admin', 'preview', term.termId, term.version],
+    queryFn: () => adminApi.preview(term.termId),
+  });
+  const pickerId = useId();
+  const own = languages.find((l) => l.code === term.lang);
+  const options = [...languages.filter((l) => l.code !== term.lang), ...(own ? [own] : [])];
+  const ready = (code: string) => term.playableTargets.includes(code);
+  const translations = options.filter((l) => l.code !== term.lang && ready(l.code));
+  const fallback = translations.find((l) => l.isActive) ?? translations[0] ?? options[0];
+  const [chosen, setChosen] = useState<string | null>(null);
+  const target = options.find((l) => l.code === chosen) ?? fallback;
+  if (!target) return null;
+
+  const isExplanation = target.code === term.lang;
+  const ready_ = preview.data?.cards.find((c) => c.langTarget === target.code);
+  const card: CardView | null = ready_
+    ? {
+        ...ready_.card,
+        direction: {
+          langSource: term.lang,
+          langTarget: target.code,
+          sourceDir: own?.dir ?? 'ltr',
+          targetDir: target.dir,
+        },
+      }
+    : null;
+  const mark = (code: string) => (ready(code) ? '✓' : '✗');
+  const status = (l: AdminLanguage) =>
+    [
+      ready(l.code) ? s.editor.previewReady : s.editor.previewNotReady,
+      ...(l.isActive ? [] : [s.editor.previewInactive]),
+    ].join(', ');
+  const label = (l: AdminLanguage) =>
+    l.isActive ? l.name : `${l.name} (${s.editor.previewInactive})`;
+
+  return (
+    <section aria-label={s.editor.preview} className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-lg font-semibold">{s.editor.preview}</h2>
+        <p className="text-sm text-muted">{s.editor.previewIntro}</p>
+        {!term.isCard && <p className="text-sm text-hint">{s.editor.previewNotCard}</p>}
+      </div>
+      {options.length > PICKER_BUTTONS_MAX ? (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={pickerId} className="text-sm text-muted">
+            {s.editor.previewAnswerIn}
+          </label>
+          <select
+            id={pickerId}
+            value={target.code}
+            onChange={(e) => setChosen(e.target.value)}
+            className={inputClass}
+          >
+            {options.map((l) => (
+              <option key={l.code} value={l.code}>
+                {`${label(l)} ${mark(l.code)}`}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : (
+        <div role="group" aria-label={s.editor.previewAnswerIn} className="flex flex-col gap-2">
+          <p aria-hidden="true" className="text-sm text-muted">
+            {s.editor.previewAnswerIn}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {options.map((l) => {
+              const on = l.code === target.code;
+              return (
+                <button
+                  key={l.code}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={`${l.name}, ${status(l)}`}
+                  onClick={() => setChosen(l.code)}
+                  className={`min-h-10 rounded-full border px-3 text-sm ${on ? 'border-accent bg-accent-strong text-[var(--on-color)]' : 'border-border text-muted hover:text-text'} ${l.isActive ? '' : 'border-dashed'}`}
+                >
+                  {label(l)}{' '}
+                  <span
+                    aria-hidden="true"
+                    className={on ? '' : ready(l.code) ? 'text-know' : 'text-dontknow'}
+                  >
+                    {mark(l.code)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <div className="flex flex-col gap-1">
+        <h3 className="font-semibold">
+          {own?.name ?? term.lang} → {target.name} ·{' '}
+          {isExplanation ? s.editor.previewExplanation : s.editor.previewTranslation}
+        </h3>
+        <p className="text-sm text-muted">
+          {ready(target.code)
+            ? isExplanation
+              ? s.editor.previewBackExplanation(target.name)
+              : s.editor.previewBackTranslation(target.name)
+            : isExplanation
+              ? s.editor.previewMissingExplanation
+              : s.editor.previewMissingTranslation(target.name)}
+        </p>
+        {!target.isActive && (
+          <p className="text-sm text-hint">{s.editor.previewInactiveNote(target.name)}</p>
+        )}
+      </div>
+      {ready(target.code) && card && <PreviewCard key={target.code} card={card} />}
+    </section>
+  );
+}
+
+/**
+ * The practice card's size at this window (PracticePage, desktop): the page is at most 1100px wide
+ * with 32px side padding, and the card is clamp(420px, 58vh, 600px) tall. The preview draws the card
+ * at exactly that size and scales it down to its column, so it is a true miniature of the practice
+ * card. Null on phones (and where it can't be measured), where the card simply fills the column.
+ */
+function usePracticeCardFit(ref: RefObject<HTMLDivElement | null>) {
+  const [fit, setFit] = useState<{ width: number; height: number; scale: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const mq = window.matchMedia?.('(min-width: 768px)');
+    if (!el || !mq || typeof ResizeObserver === 'undefined') return;
+    const update = () => {
+      if (!mq.matches) return setFit(null);
+      const width = Math.min(1100, document.documentElement.clientWidth) - 64;
+      const height = Math.min(600, Math.max(420, window.innerHeight * 0.58));
+      setFit({ width, height, scale: Math.min(1, el.clientWidth / width) });
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    window.addEventListener('resize', update);
+    mq.addEventListener('change', update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', update);
+      mq.removeEventListener('change', update);
+    };
+  }, [ref]);
+  return fit;
+}
+
+function PreviewCard({ card }: { card: CardView }) {
+  const [side, setSide] = useState<'front' | 'back'>('front');
+  const [hintsShown, setHintsShown] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
+  const fit = usePracticeCardFit(frame);
+  return (
+    <div className="flex w-full flex-col gap-5">
+      <div
+        ref={frame}
+        className={fit ? 'relative w-full' : 'flex h-[min(68dvh,560px)] w-full flex-col'}
+        style={fit ? { height: fit.height * fit.scale } : undefined}
+      >
+        <div
+          className={fit ? 'absolute top-0 left-0 flex origin-top-left flex-col' : 'contents'}
+          style={
+            fit
+              ? { width: fit.width, height: fit.height, transform: `scale(${fit.scale})` }
+              : undefined
+          }
+        >
+          <FlipCard
+            card={card}
+            side={side}
+            hintsShown={hintsShown}
+            onFlip={() => setSide((v) => (v === 'front' ? 'back' : 'front'))}
+            onToggleHints={() => setHintsShown((v) => !v)}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

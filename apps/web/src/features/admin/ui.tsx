@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useToast } from '../../components/Toast';
 import { adminStrings as s } from '../../strings-admin';
 
 /** Small shared building blocks of the admin pages. */
@@ -80,4 +81,35 @@ export function formatDate(ms: number): string {
 
 export function formatDateTime(ms: number): string {
   return new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+/**
+ * A UUID, small, grey and copyable (PRD §7): the id in monospace with a ⧉ button that copies it
+ * and confirms with a toast. `short` shows the first 8 characters (the full id is in the tooltip).
+ */
+export function IdBadge({ id, short = false }: { id: string; short?: boolean }) {
+  const toast = useToast();
+  return (
+    <span className="inline-flex max-w-full items-center gap-1 font-mono text-xs text-muted">
+      <span className="truncate" title={id} translate="no">
+        {short ? `${id.slice(0, 8)}…` : id}
+      </span>
+      <button
+        type="button"
+        aria-label={s.id.copy(id)}
+        title={s.id.copy(id)}
+        className="rounded px-1 hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+        onClick={(e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          void navigator.clipboard?.writeText(id).then(
+            () => toast.show({ message: s.id.copied }),
+            () => undefined,
+          );
+        }}
+      >
+        <span aria-hidden="true">⧉</span>
+      </button>
+    </span>
+  );
 }
