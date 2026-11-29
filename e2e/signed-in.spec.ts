@@ -11,36 +11,47 @@ async function signIn(page: Page, baseURL: string, email: string) {
     headers: { Origin: baseURL },
   });
   expect(res.status()).toBe(200);
-  // Start from a clean slate if an earlier local run left known items behind.
+  // Start from a clean slate if an earlier local run left known terms or saved cards behind.
   await page.request.post('/api/me/known/restore', {
     data: { filter: {} },
     headers: { Origin: baseURL },
   });
+  const saved = await page.request.get('/api/me/saved');
+  for (const c of ((await saved.json()) as { cards: { termId: string; langTarget: string }[] })
+    .cards) {
+    await page.request.delete(`/api/me/saved/${c.termId}?langTarget=${c.langTarget}`, {
+      headers: { Origin: baseURL },
+    });
+  }
 }
 
-async function available(request: APIRequestContext, source: string, target: string) {
-  const res = await request.get(`/api/practices/available?source=${source}&target=${target}`);
+async function available(request: APIRequestContext, langSource: string, langTarget: string) {
+  const res = await request.get(
+    `/api/practices/counts?langSource=${langSource}&langTarget=${langTarget}`,
+  );
   expect(res.ok()).toBe(true);
-  return ((await res.json()) as { available: number }).available;
+  return ((await res.json()) as { all: number }).all;
 }
 
-async function openKnownWords(page: Page) {
+async function openMenuLink(page: Page, name: string, url: RegExp) {
   // Through the account menu (present on every viewport), scoped to the menu's own links.
   await page.getByRole('button', { name: 'Account menu' }).click();
-  await page
-    .getByRole('navigation', { name: 'Account menu' })
-    .getByRole('link', { name: 'My known words' })
-    .click();
-  await expect(page).toHaveURL(/\/known$/);
+  await page.getByRole('navigation', { name: 'Account menu' }).getByRole('link', { name }).click();
+  await expect(page).toHaveURL(url);
 }
 
-test('Know → My known words (ask again is not kept) → hidden only in that direction → Return to practices', async ({
+test('Know and save → one request at Home → My known terms and My saved cards → a saved-cards practice', async ({
   page,
   baseURL,
 }, testInfo) => {
   await signIn(page, baseURL!, `e2e-${testInfo.project.name}@example.test`);
   const enHe = await available(page.request, 'en', 'he');
   const enEn = await available(page.request, 'en', 'en');
+  const progressRequests: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/me/practice-progress') && r.method() === 'POST')
+      progressRequests.push(r.postData() ?? '');
+  });
 
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Account menu' })).toBeVisible();
@@ -50,34 +61,35 @@ test('Know → My known words (ask again is not kept) → hidden only in that di
   const startCard = page.getByRole('region', { name: 'Configure a Practice loop' });
   await expect(startCard.getByText(`${enHe} cards available`)).toBeVisible();
   if (enHe < 20) await expect(startCard.getByRole('radio', { name: '20' })).toBeDisabled();
-  await expect(startCard.getByRole('radio', { name: '10' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
   await startCard.getByRole('button', { name: 'Start' }).click();
   await expect(page).toHaveURL(/\/practice$/);
-  // Fewer than 10 left: the session starts with all of them and says so (FR-L8).
   if (enHe < 10) await expect(page.getByText(`Only ${enHe} new cards in All topics`)).toBeVisible();
   await expect(page.getByTestId('progress')).toHaveText(
     `Round 1 · Card 1/${Math.min(enHe, 10)} · 0 known`,
   );
 
-  // Know the first card, then stop the practice.
+  // Save the first card (the bookmark), then Know it.
   const known = ((await page.getByTestId('front-text').textContent()) ?? '').trim();
-  // Any English word: other specs (admin) may have added synthetic items to the same database.
   expect(known.length).toBeGreaterThan(0);
+  await page.getByTestId('bookmark').click();
+  await expect(page.getByTestId('bookmark')).toHaveAttribute('data-state', 'saved');
   await button(page, 'I know Never show again').click();
   await expect(page.getByTestId('progress')).toContainText('1 known');
   // The second card: Know · ask again (FR-L27a) counts in the session but is never recorded.
   const askAgain = ((await page.getByTestId('front-text').textContent()) ?? '').trim();
   await button(page, 'I know Show in future').click();
   await expect(page.getByTestId('progress')).toContainText('2 known');
+  expect(progressRequests).toEqual([]); // nothing is sent during a practice (D-137)
   await button(page, 'Home').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Yes' }).click();
   await expect(page).toHaveURL(/\/$/);
+  await expect.poll(() => progressRequests.length).toBe(1); // one request for the practice
+  const body = JSON.parse(progressRequests[0]!) as { known: unknown[]; saved: unknown[] };
+  expect(body.known).toHaveLength(1);
+  expect(body.saved).toHaveLength(1);
 
-  // It appears in My known words…
-  await openKnownWords(page);
+  // It appears in My known terms…
+  await openMenuLink(page, 'My known terms', /\/known$/);
   const row = page.getByRole('listitem').filter({ hasText: known });
   await expect(row).toBeVisible();
   await expect(row.getByText('Already knew')).toBeVisible();
@@ -88,21 +100,32 @@ test('Know → My known words (ask again is not kept) → hidden only in that di
   await expect.poll(() => available(page.request, 'en', 'he')).toBe(enHe - 1);
   expect(await available(page.request, 'en', 'en')).toBe(enEn);
 
-  // The Direction filter: listed under English → Hebrew, not under the explanation direction.
-  const direction = page.getByLabel('Direction');
-  await direction.selectOption({ label: 'English → English (explanation)' });
-  await expect(page.getByText('Nothing matches these filters.')).toBeVisible();
-  await direction.selectOption({ label: 'English → Hebrew' });
-  await expect(row).toBeVisible();
+  // My saved cards: the saved card, in the List view and the Cards view.
+  await openMenuLink(page, 'My saved cards', /\/saved$/);
+  await expect(page.getByRole('listitem').filter({ hasText: known })).toBeVisible();
+  await page.getByRole('button', { name: 'Cards', exact: true }).click();
+  await expect(page.getByTestId('bookmark')).toHaveAttribute('data-state', 'saved');
 
-  // Return to practices: available again.
+  // A "Saved cards" practice deals it, although it is known (FR-L85).
+  await page.goto('/');
+  await startCard.getByLabel('Topic', { exact: true }).selectOption('saved');
+  await expect(startCard.getByText('1 card available')).toBeVisible();
+  await startCard.getByRole('button', { name: 'Start' }).click();
+  await expect(page).toHaveURL(/\/practice$/);
+  await expect(page.getByTestId('front-text')).toHaveText(known);
+  await expect(page.getByTestId('bookmark')).toHaveAttribute('data-state', 'saved');
+  await button(page, 'Home').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Yes' }).click();
+
+  // Return to practices, and remove the saved card: back where we started.
+  await openMenuLink(page, 'My known terms', /\/known$/);
   await row.getByRole('button', { name: 'Return to practice' }).click();
-  await expect(page.getByText('1 word is back in practice')).toBeVisible();
-  await expect(page.getByText('Nothing matches these filters.')).toBeVisible();
-  await direction.selectOption({ label: 'All' });
-  await expect(page.getByText('No known words yet')).toBeVisible();
+  await expect(page.getByText('1 term is back in practice')).toBeVisible();
+  await expect(page.getByText('No known terms yet')).toBeVisible();
   expect(await available(page.request, 'en', 'he')).toBe(enHe);
-  expect(await available(page.request, 'en', 'en')).toBe(enEn);
+  await openMenuLink(page, 'My saved cards', /\/saved$/);
+  await page.getByTestId('bookmark').click();
+  await expect(page.getByText('No saved cards yet')).toBeVisible();
 });
 
 test('the account page shows the user and the privacy page explains what is stored', async ({

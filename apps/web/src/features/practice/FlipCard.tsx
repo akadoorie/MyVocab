@@ -125,7 +125,7 @@ function Back({ card, tid }: { card: CardView; tid: (id: string) => string | und
         const number = numbered ? i + 1 : null;
         const hasTranslation = back.kind === 'translation' && m.translations.length > 0;
         return (
-          <div key={i} className="contents" data-testid={tid(`meaning-${i + 1}`)}>
+          <div key={i} className="contents" data-testid={tid(`back-meaning-${i + 1}`)}>
             {hasTranslation && (
               <Line
                 label={

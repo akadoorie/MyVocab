@@ -62,12 +62,17 @@ test('signed-in and admin pages: no accessibility violations', async ({
   baseURL,
 }, testInfo) => {
   await session(page, baseURL!, 'admin', `a11y-${testInfo.project.name}`);
+  const terms = (await (await page.request.get('/api/admin/terms')).json()) as {
+    terms: { termId: string }[];
+  };
   for (const [path, ready] of [
-    ['/known', 'My known words'],
+    ['/known', 'My known terms'],
+    ['/saved', 'My saved cards'],
     ['/account', 'Account'],
     ['/admin', 'Dashboard'],
-    ['/admin/items', 'Items'],
-    ['/admin/items/1', 'Preview as learner'],
+    ['/admin/terms', 'Terms'],
+    ['/admin/terms/new', 'New term'],
+    [`/admin/terms/${terms.terms[0]!.termId}`, 'Preview as learner'],
     ['/admin/trash', 'Trash'],
     ['/admin/topics', 'Topics'],
     ['/admin/users', 'Users'],

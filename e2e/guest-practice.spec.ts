@@ -127,7 +127,7 @@ test('a guest starts with the defaults and plays a practice to the summary', asy
     else await button(page, 'I know Show in future').click();
   }
   await expect(page.getByRole('heading', { name: 'Practice completed' })).toBeVisible();
-  await expect(page.getByText('Sign-in to skip words that no longer need to repeat')).toBeVisible();
+  await expect(page.getByText('Sign-in to skip terms that no longer need to repeat')).toBeVisible();
 
   // New practice starts the next practice right away, with the same choices (FR-L32).
   await page.getByRole('button', { name: 'New practice' }).click();

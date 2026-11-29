@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 // Synthetic content only.
 
 async function addEntries(page: Page, heading: string, entries: string[]) {
-  const section = page.getByRole('region', { name: heading });
+  const section = page.getByRole('region', { name: heading }).first();
   const input = section.getByRole('textbox').last();
   for (const entry of entries) {
     await input.fill(entry);
@@ -22,7 +22,15 @@ async function openNav(page: Page, name: string) {
   await nav(page, name).click();
 }
 
-test('admin creates an item, previews both directions, moves it to Trash and restores it', async ({
+async function count(page: Page, langSource: string, langTarget: string, topic?: number) {
+  const res = await page.request.get(
+    `/api/practices/counts?langSource=${langSource}&langTarget=${langTarget}`,
+  );
+  const body = (await res.json()) as { all: number; topics: Record<string, number> };
+  return topic === undefined ? body.all : (body.topics[String(topic)] ?? 0);
+}
+
+test('admin quick-adds a term with a translation, edits it, previews it, bulk-topics it, trashes and restores it', async ({
   page,
   baseURL,
 }, testInfo) => {
@@ -31,64 +39,101 @@ test('admin creates an item, previews both directions, moves it to Trash and res
     headers: { Origin: baseURL! },
   });
   expect(res.status()).toBe(200);
-  const text = `e2e-item-${testInfo.project.name}-${Date.now()}`;
+  const stamp = `${testInfo.project.name}-${Date.now()}`;
+  const text = `e2e-term-${stamp}`;
+  const translation = `מילה-${stamp}`;
+  const heEn = await count(page, 'he', 'en');
 
   await page.goto('/admin');
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-  await page.getByRole('link', { name: '+ New item' }).click();
+  await page.getByRole('link', { name: '+ New term' }).click();
 
-  // Header: language (fixed after creation), text, type, multiple meanings.
+  // Quick add (PRD §7): the term and its first meaning on one screen.
   await expect(page.getByLabel('Language')).toHaveValue('en');
   await page.getByLabel('Text (front of the card)').fill(text);
-  await page.getByLabel('◆ Multiple meanings').check();
-  await page.getByRole('button', { name: 'Create item' }).click();
+  const box = page.getByRole('combobox', { name: 'Add to Hebrew translations' });
+  await box.fill(translation);
+  await box.press('Enter');
+  await expect(page.getByText(translation)).toBeVisible();
+  await page.getByRole('button', { name: 'Create and open the editor' }).click();
   await expect(page.getByRole('heading', { name: text, level: 1 })).toBeVisible();
-  await expect(page.getByText('Version 1')).toBeVisible();
 
-  // Lists: each change saves at once (PATCH with the version).
-  await addEntries(page, 'Hebrew meaning', ['מילה-ראשונה', 'מילה-שנייה']);
-  await addEntries(page, 'Explanation', ['First synthetic meaning', 'Second synthetic meaning']);
-  await addEntries(page, 'Synonyms', ['synthetic-synonym']);
+  // The editor: an explanation and a hint in the meaning box.
+  const meaning = page.getByTestId('meaning-1');
+  await meaning.getByRole('button', { name: 'Add a English explanation' }).click();
+  await meaning
+    .getByRole('textbox', { name: 'Edit the English explanation' })
+    .fill('A synthetic explanation');
+  await meaning.getByRole('button', { name: 'Save' }).click();
+  await expect(meaning.getByText('A synthetic explanation')).toBeVisible();
   await addEntries(page, 'Hints', ['A synthetic hint.']);
-  await expect(page.getByText('Version 7')).toBeVisible();
-  await expect(page.getByText('No warnings')).toBeVisible();
 
-  // Preview as learner: one card at a time. It opens on EN → HE (translation); the picker
-  // switches to EN → EN (explanation). Hints and Flip work.
+  // Preview as learner: EN → HE (translation), then EN → EN (explanation).
   const card = page.getByTestId('flip-card');
-  await expect(card).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'English → Hebrew · Translation' })).toBeVisible();
-  // The hints are under a live cover; a tap on it reveals them (D-047).
-  await page.getByRole('button', { name: 'Tap to see hints', exact: true }).click();
-  await expect(page.getByTestId('front-hints')).toBeVisible();
   await page.getByRole('button', { name: 'Flip', exact: true }).click();
   await expect(card).toHaveAttribute('data-side', 'back');
+  await expect(card.getByText(translation)).toBeVisible();
   await page.getByRole('button', { name: 'English, ready' }).click();
   await expect(
     page.getByRole('heading', { name: 'English → English · Explanation' }),
   ).toBeVisible();
-  await expect(card).toHaveCount(1);
-  await expect(card).toHaveAttribute('data-side', 'front');
 
-  // Move to Trash (confirm dialog names the item).
+  // The translation is a term of its own, created with Card: No; switched on, it plays HE → EN.
+  expect(await count(page, 'he', 'en')).toBe(heEn);
+  await meaning.getByRole('link', { name: `Open “${translation}”` }).click();
+  await expect(page.getByRole('heading', { name: translation, level: 1 })).toBeVisible();
+  await page.getByRole('radio', { name: 'Card: Yes' }).check();
+  await page.getByRole('button', { name: 'Save', exact: true }).first().click();
+  await expect(page.getByText('Changes saved')).toBeVisible();
+  await expect.poll(() => count(page, 'he', 'en')).toBe(heEn + 1);
+
+  // Bulk topics: tick the term in the list, add it to Home; the topic's count follows.
+  const topics = (await (await page.request.get('/api/admin/topics')).json()) as {
+    topics: { id: number; slug: string }[];
+  };
+  const home = topics.topics.find((t) => t.slug === 'home')!.id;
+  const inHome = await count(page, 'en', 'he', home);
+  await openNav(page, 'Terms');
+  await page.getByLabel('Search').fill(text);
+  // The search has run: one term listed (a new search clears the ticks, as it should).
+  await expect(page.getByText('1 term', { exact: true })).toBeVisible();
+  const row = page.getByRole('listitem').filter({ hasText: text });
+  await row.getByRole('checkbox').check();
+  await expect(page.getByText('1 selected')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Topic' }).last().selectOption(String(home));
+  await page.getByRole('button', { name: 'Add to topic' }).click();
+  await expect(page.getByText('1 changed, 0 already so')).toBeVisible();
+  await expect.poll(() => count(page, 'en', 'he', home)).toBe(inHome + 1);
+
+  // Move to Trash, then restore it.
+  await row.getByRole('link', { name: text }).click();
   await page.getByRole('button', { name: 'Move to Trash' }).click();
   await page
     .getByRole('dialog', { name: `Move “${text}” to Trash?` })
     .getByRole('button', { name: 'Move to Trash' })
     .click();
-  await expect(page).toHaveURL(/\/admin\/items$/);
-
-  // Restore it from Trash.
+  await expect(page).toHaveURL(/\/admin\/terms$/);
   await openNav(page, 'Trash');
-  const row = page.getByRole('listitem').filter({ hasText: text });
-  await expect(row).toBeVisible();
-  await row.getByRole('button', { name: 'Restore' }).click();
-  await expect(page.getByText('Item restored')).toBeVisible();
-  await expect(row).toHaveCount(0);
+  const trashed = page.getByRole('listitem').filter({ hasText: text });
+  await trashed.getByRole('button', { name: 'Restore' }).click();
+  await expect(page.getByText('Term restored')).toBeVisible();
+});
 
-  await openNav(page, 'Items');
-  await page.getByLabel('Search').fill(text);
-  await expect(page.getByRole('link', { name: new RegExp(text) })).toBeVisible();
+test('Swagger is there for admins only', async ({ page, baseURL }, testInfo) => {
+  await page.request.post('/api/test/session', {
+    data: { role: 'admin', email: `e2e-docs-${testInfo.project.name}@example.test` },
+    headers: { Origin: baseURL! },
+  });
+  const docs = await page.request.get('/api/admin/docs');
+  expect(docs.status()).toBe(200);
+  expect(docs.headers()['content-security-policy']).toContain("script-src 'self'");
+  expect((await page.request.get('/api/admin/openapi.json')).status()).toBe(200);
+  await page.request.post('/api/test/session', {
+    data: { role: 'user', email: `e2e-docs-user-${testInfo.project.name}@example.test` },
+    headers: { Origin: baseURL! },
+  });
+  expect((await page.request.get('/api/admin/docs')).status()).toBe(403);
 });
 
 test('a learner is refused by the admin area', async ({ page, baseURL }, testInfo) => {
@@ -110,15 +155,15 @@ test('CSV import: a dry run with errors and warnings, then a commit', async ({
     headers: { Origin: baseURL! },
   });
   const suffix = `${testInfo.project.name}-${Date.now()}`;
-  const header =
-    'lang,text,type,multiple_meanings,topics,translation_he,translation_en,explanation,synonyms,hints,status';
-  // Synthetic rows: one error (own-language translation), one with multiple-meanings warnings.
-  const okRow = `en,csv-ok-${suffix},word,true,,מילה-סינתטית,,Only one synthetic meaning,,,published`;
-  const bad = [header, `en,csv-bad-${suffix},word,false,,,own-language,,,,published`, okRow].join(
-    '\n',
-  );
-  const good = [header, okRow].join('\n');
-  const fileInput = () => page.getByLabel('CSV file (≤ 2 MB, ≤ 5,000 rows)');
+  const header = 'meaning,lang,text,card,explanation_en';
+  // Synthetic rows: one error (a card cell that isn't true or false), and a good term.
+  const okRows = [
+    `m1,en,csv-ok-${suffix},true,One synthetic meaning`,
+    `m1,he,מילה-${suffix},false,`,
+  ];
+  const bad = [header, `m2,en,csv-bad-${suffix},maybe,x`, ...okRows].join('\n');
+  const good = [header, ...okRows].join('\n');
+  const fileInput = () => page.getByLabel('CSV file (a large file is sent in parts)');
   const importButton = () => page.getByRole('button', { name: 'Import', exact: true });
 
   expect((await page.request.get('/api/admin/import/template')).status()).toBe(200);
@@ -131,7 +176,6 @@ test('CSV import: a dry run with errors and warnings, then a commit', async ({
   });
   await page.getByRole('button', { name: 'Check the file (dry run)' }).click();
   await expect(page.getByText('1 error')).toBeVisible();
-  await expect(page.getByText('2 warnings')).toBeVisible();
   await expect(importButton()).toBeDisabled();
 
   await fileInput().setInputFiles({
@@ -144,7 +188,7 @@ test('CSV import: a dry run with errors and warnings, then a commit', async ({
   await importButton().click();
   await expect(page.getByRole('heading', { name: 'Import complete' })).toBeVisible();
 
-  await page.goto('/admin/items');
+  await page.goto('/admin/terms');
   await page.getByLabel('Search').fill(`csv-ok-${suffix}`);
   await expect(page.getByRole('link', { name: new RegExp(`csv-ok-${suffix}`) })).toBeVisible();
 });

@@ -138,7 +138,7 @@ describe('FlipCard', () => {
         onFlip={vi.fn()}
       />,
     );
-    expect(screen.getByTestId('meaning-1')).toHaveTextContent(/1\.\s*תאריך/);
+    expect(screen.getByTestId('back-meaning-1')).toHaveTextContent(/1\.\s*תאריך/);
     expect(screen.getByTestId('explanation-2')).toHaveTextContent(/2\.\s*פרי/);
     const hints = screen.getByTestId('back-hints');
     expect(hints).toHaveTextContent(/1\.\s*•?\s*First hint\./);
