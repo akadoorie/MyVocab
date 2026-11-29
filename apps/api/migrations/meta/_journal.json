@@ -71,6 +71,13 @@
       "when": 1795395600000,
       "tag": "0009_practice_round",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1795954144192,
+      "tag": "0010_terms_and_meanings",
+      "breakpoints": true
     }
   ]
 }

@@ -2,9 +2,10 @@
  * Database schema (PRD §11.1). SQLite (D1) via Drizzle. Our timestamps are INTEGER epoch ms.
  *
  * Notes:
- * - Item lists live inside the item row as JSON (PRD §11.2 rule 1), guarded by CHECK constraints.
- * - `item_topics`, `user_known_items` and `usage_counters` are WITHOUT ROWID. Drizzle can't
- *   express that, so the generated migration is edited by hand and a test asserts it (D-010).
+ * - Terms and meanings use UUIDs (D-133). A term's literal translations are JSON in its row; its
+ *   hints and other synonyms in a meaning are JSON on its `term_meanings` row.
+ * - The link and derived tables with small rows, and `usage_counters`, are WITHOUT ROWID. Drizzle
+ *   can't express that, so the migrations are written by hand and a test asserts it (D-010).
  * - Better Auth tables use camelCase property names (the adapter maps by property name) and
  *   snake_case column names.
  */
@@ -18,7 +19,7 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
-import type { ItemStatus, TextDir, Translations } from '@myvocab/core';
+import type { GapKind, LangCode, ReadyCard, TextDir } from '@myvocab/core';
 
 // ---------------------------------------------------------------------------------------------
 // Better Auth (core tables + admin plugin fields)
@@ -37,6 +38,8 @@ export const user = sqliteTable('user', {
   banned: integer('banned', { mode: 'boolean' }).notNull().default(false),
   banReason: text('ban_reason'),
   banExpires: integer('ban_expires', { mode: 'timestamp_ms' }),
+  // Saved-cards limit for this user; null = the default setting (FR-A43). Not writable by users.
+  savedCardsLimit: integer('saved_cards_limit'),
 });
 
 export const session = sqliteTable(
@@ -120,7 +123,7 @@ export const topics = sqliteTable('topics', {
   isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
   sortOrder: integer('sort_order').notNull().default(0),
   /**
-   * An item can't be in this topic and that one together (D-046), e.g. "Expressions (except
+   * A term can't be in this topic and that one together (D-046), e.g. "Expressions (except
    * Idioms)" and "Idioms". Kept symmetric by the topic service; a plain id (no foreign key, so
    * the column can be added without rebuilding the table).
    */
@@ -129,46 +132,37 @@ export const topics = sqliteTable('topics', {
   updatedAt: integer('updated_at').notNull(),
 });
 
-/** One row per word/expression; its lists live inside the row as JSON (PRD §11.2 rule 1). */
-export const items = sqliteTable(
-  'items',
+/**
+ * One row per term: a word, an expression or an idiom in one language (PRD §8.1, D-133). Its
+ * meanings, explanations and translations live in `term_meanings` / `meaning_explanations`.
+ */
+export const terms = sqliteTable(
+  'terms',
   {
-    id: integer('id').primaryKey(),
+    id: text('id').primaryKey(), // UUID
     lang: text('lang')
       .notNull()
       .references(() => languages.code),
     text: text('text').notNull(),
     normalizedText: text('normalized_text').notNull(),
-    multipleMeanings: integer('multiple_meanings', { mode: 'boolean' }).notNull().default(false),
-    // The three kinds of translation per other language (PRD §8.1, D-024): the equivalent word or
-    // expression, what it means, and the word-for-word translation.
-    parallel: text('translation_parallel', { mode: 'json' })
-      .$type<Translations>()
-      .notNull()
-      .default(sql`'{}'`),
-    meaning: text('translation_meaning', { mode: 'json' })
-      .$type<Translations>()
-      .notNull()
-      .default(sql`'{}'`),
-    literal: text('translation_literal', { mode: 'json' })
-      .$type<Translations>()
-      .notNull()
-      .default(sql`'{}'`),
-    explanation: text('explanation', { mode: 'json' })
-      .$type<string[]>()
-      .notNull()
-      .default(sql`'[]'`),
-    synonyms: text('synonyms', { mode: 'json' })
-      .$type<string[]>()
-      .notNull()
-      .default(sql`'[]'`),
-    hints: text('hints', { mode: 'json' })
-      .$type<string[]>()
-      .notNull()
-      .default(sql`'[]'`),
-    status: text('status').$type<ItemStatus>().notNull().default('published'),
-    // Guests play only these items (D-038). New items start outside the set.
+    // Practised as a card of its own; a term typed as a new translation starts as No.
+    isCard: integer('is_card', { mode: 'boolean' }).notNull().default(true),
+    // Created by an agent and not yet approved by an admin.
+    awaitingApproval: integer('awaiting_approval', { mode: 'boolean' }).notNull().default(false),
+    // Guests play only these terms (D-038). New terms start outside the set.
     inSampleSet: integer('in_sample_set', { mode: 'boolean' }).notNull().default(false),
+    // Word-for-word translation per other language.
+    literal: text('literal', { mode: 'json' })
+      .$type<Record<LangCode, string[]>>()
+      .notNull()
+      .default(sql`'{}'`),
+    // Languages where the literal translation is the same as the translation.
+    literalSameAsTranslation: text('literal_same_as_translation', { mode: 'json' })
+      .$type<LangCode[]>()
+      .notNull()
+      .default(sql`'[]'`),
+    // Derived: how many meanings the term has (for the "Multiple meanings" filter).
+    meaningCount: integer('meaning_count').notNull().default(0),
     version: integer('version').notNull().default(1),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: integer('created_at').notNull(),
@@ -177,91 +171,247 @@ export const items = sqliteTable(
     deletedBy: text('deleted_by').references(() => user.id, { onDelete: 'set null' }),
   },
   (t) => [
-    check('ck_items_status', sql`status IN ('draft','published')`),
-    check('ck_items_multiple_meanings', sql`multiple_meanings IN (0,1)`),
-    // The parallel and literal constraints keep their names from before the columns were renamed
-    // (migration 0003): SQLite can't rename a constraint without rebuilding the table.
+    check('ck_terms_is_card', sql`is_card IN (0,1)`),
+    check('ck_terms_awaiting_approval', sql`awaiting_approval IN (0,1)`),
+    check('ck_terms_in_sample_set', sql`in_sample_set IN (0,1)`),
+    check('ck_terms_literal_object', sql`json_valid(literal) AND json_type(literal) = 'object'`),
+    // No literal translation into the term's own language (PRD §8.1).
+    check('ck_terms_no_own_literal', sql`json_extract(literal, '$."' || lang || '"') IS NULL`),
     check(
-      'ck_items_translation_object',
-      sql`json_valid(translation_parallel) AND json_type(translation_parallel) = 'object'`,
+      'ck_terms_same_as_array',
+      sql`json_valid(literal_same_as_translation) AND json_type(literal_same_as_translation) = 'array'`,
     ),
-    // No translation of any kind into the item's own language (PRD §8.1).
-    check(
-      'ck_items_no_own_translation',
-      sql`json_extract(translation_parallel, '$."' || lang || '"') IS NULL`,
-    ),
-    check(
-      'ck_items_meaning_object',
-      sql`json_valid(translation_meaning) AND json_type(translation_meaning) = 'object'`,
-    ),
-    check(
-      'ck_items_no_own_meaning',
-      sql`json_extract(translation_meaning, '$."' || lang || '"') IS NULL`,
-    ),
-    check(
-      'ck_items_literal_object',
-      sql`json_valid(translation_literal) AND json_type(translation_literal) = 'object'`,
-    ),
-    check(
-      'ck_items_no_own_literal',
-      sql`json_extract(translation_literal, '$."' || lang || '"') IS NULL`,
-    ),
-    check(
-      'ck_items_explanation_array',
-      sql`json_valid(explanation) AND json_type(explanation) = 'array'`,
-    ),
-    check('ck_items_synonyms_array', sql`json_valid(synonyms) AND json_type(synonyms) = 'array'`),
-    check('ck_items_hints_array', sql`json_valid(hints) AND json_type(hints) = 'array'`),
-    uniqueIndex('ux_items_identity')
+    uniqueIndex('ux_terms_identity')
       .on(t.lang, t.normalizedText)
       .where(sql`deleted_at IS NULL`),
-    index('ix_items_playable')
-      .on(t.lang)
-      .where(sql`status = 'published' AND deleted_at IS NULL`),
-    index('ix_items_trash')
+    index('ix_terms_trash')
       .on(t.deletedAt)
       .where(sql`deleted_at IS NOT NULL`),
+    index('ix_terms_awaiting')
+      .on(t.lang)
+      .where(sql`awaiting_approval = 1 AND deleted_at IS NULL`),
+    index('ix_terms_not_card')
+      .on(t.lang)
+      .where(sql`is_card = 0 AND deleted_at IS NULL`),
+    index('ix_terms_multiple')
+      .on(t.lang)
+      .where(sql`meaning_count > 1 AND deleted_at IS NULL`),
+    // The admin Terms list's sort orders (cursor paging, §11.2).
+    index('ix_terms_updated')
+      .on(t.updatedAt, t.id)
+      .where(sql`deleted_at IS NULL`),
+    index('ix_terms_created')
+      .on(t.createdAt, t.id)
+      .where(sql`deleted_at IS NULL`),
+    index('ix_terms_text')
+      .on(t.normalizedText, t.id)
+      .where(sql`deleted_at IS NULL`),
   ],
 );
 
-export const itemTopics = sqliteTable(
-  'item_topics',
+/** One row per meaning, shared by the terms of every language (D-133). */
+export const meanings = sqliteTable('meanings', {
+  id: text('id').primaryKey(), // UUID
+  version: integer('version').notNull().default(1),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+/** A meaning described in one language (optional, one per language). WITHOUT ROWID. */
+export const meaningExplanations = sqliteTable(
+  'meaning_explanations',
   {
-    itemId: integer('item_id')
+    meaningId: text('meaning_id')
       .notNull()
-      .references(() => items.id, { onDelete: 'cascade' }),
+      .references(() => meanings.id, { onDelete: 'cascade' }),
+    lang: text('lang')
+      .notNull()
+      .references(() => languages.code),
+    text: text('text').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.meaningId, t.lang] })],
+);
+
+/**
+ * A term in a meaning: the link, its order on both sides, and what belongs to the term in this
+ * meaning (hints, other synonyms). WITHOUT ROWID.
+ */
+export const termMeanings = sqliteTable(
+  'term_meanings',
+  {
+    termId: text('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+    meaningId: text('meaning_id')
+      .notNull()
+      .references(() => meanings.id, { onDelete: 'cascade' }),
+    positionInTerm: integer('position_in_term').notNull(),
+    positionInMeaning: integer('position_in_meaning').notNull(),
+    hints: text('hints', { mode: 'json' })
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'`),
+    otherSynonyms: text('other_synonyms', { mode: 'json' })
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'`),
+  },
+  (t) => [
+    primaryKey({ columns: [t.termId, t.meaningId] }),
+    index('ix_term_meanings_meaning').on(t.meaningId, t.termId),
+    check('ck_term_meanings_hints_array', sql`json_valid(hints) AND json_type(hints) = 'array'`),
+    check(
+      'ck_term_meanings_other_synonyms_array',
+      sql`json_valid(other_synonyms) AND json_type(other_synonyms) = 'array'`,
+    ),
+  ],
+);
+
+export const termTopics = sqliteTable(
+  'term_topics',
+  {
+    termId: text('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
     topicId: integer('topic_id')
       .notNull()
       .references(() => topics.id, { onDelete: 'restrict' }),
   },
   (t) => [
-    primaryKey({ columns: [t.itemId, t.topicId] }),
-    index('ix_item_topics_topic').on(t.topicId, t.itemId),
+    primaryKey({ columns: [t.termId, t.topicId] }),
+    index('ix_term_topics_topic').on(t.topicId, t.termId),
   ],
 );
 
 /**
- * Known memory: one row per user + item + target language. It hides the item only in the
- * direction it was marked in (FR-L54, D-028); the explanation direction (target = the item's own
- * language) is a direction of its own.
+ * Known memory: one row per user + term + target language. It hides the term only in the
+ * direction it was marked in (FR-L54, D-028). WITHOUT ROWID.
  */
-export const userKnownItems = sqliteTable(
-  'user_known_items',
+export const userKnownTerms = sqliteTable(
+  'user_known_terms',
   {
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    itemId: integer('item_id')
+    termId: text('term_id')
       .notNull()
-      .references(() => items.id, { onDelete: 'cascade' }),
-    knownTarget: text('known_target').notNull(),
+      .references(() => terms.id, { onDelete: 'cascade' }),
+    langTarget: text('lang_target').notNull(),
     knownInRound: integer('known_in_round').notNull(),
     knownAt: integer('known_at').notNull(),
   },
   (t) => [
-    primaryKey({ columns: [t.userId, t.itemId, t.knownTarget] }),
-    index('ix_known_item').on(t.itemId),
+    primaryKey({ columns: [t.userId, t.termId, t.langTarget] }),
+    index('ix_known_term').on(t.termId),
     check('ck_known_round', sql`known_in_round >= 1`),
+  ],
+);
+
+/** Saved cards: one row per user + term + target language (§6.7). WITHOUT ROWID. */
+export const userSavedCards = sqliteTable(
+  'user_saved_cards',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    termId: text('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+    langTarget: text('lang_target').notNull(),
+    savedAt: integer('saved_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.termId, t.langTarget] }),
+    index('ix_saved_term').on(t.termId),
+  ],
+);
+
+// ---------------------------------------------------------------------------------------------
+// Derived data: rebuilt from the tables above on every admin change; never edited by hand
+// (PRD §11.2). All WITHOUT ROWID except term_cards (rows of about 1 KB).
+// ---------------------------------------------------------------------------------------------
+
+/** Ready cards: one finished card per term and playable direction. */
+export const termCards = sqliteTable(
+  'term_cards',
+  {
+    id: integer('id').primaryKey(),
+    termId: text('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+    langTarget: text('lang_target').notNull(),
+    card: text('card', { mode: 'json' }).$type<ReadyCard>().notNull(),
+  },
+  (t) => [uniqueIndex('ux_term_cards').on(t.termId, t.langTarget)],
+);
+
+/** The practice pool: one row per playable card, per topic (0 = all) and sample flag. */
+export const practicePool = sqliteTable(
+  'practice_pool',
+  {
+    langSource: text('lang_source').notNull(),
+    langTarget: text('lang_target').notNull(),
+    topicId: integer('topic_id').notNull(),
+    sample: integer('sample', { mode: 'boolean' }).notNull(),
+    randKey: integer('rand_key').notNull(),
+    termId: text('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({
+      columns: [t.langSource, t.langTarget, t.topicId, t.sample, t.randKey, t.termId],
+    }),
+    index('ix_pool_term').on(t.termId),
+  ],
+);
+
+/** Stored counts of the pool, kept with +1 / −1 updates. */
+export const practiceCounts = sqliteTable(
+  'practice_counts',
+  {
+    langSource: text('lang_source').notNull(),
+    langTarget: text('lang_target').notNull(),
+    topicId: integer('topic_id').notNull(),
+    sample: integer('sample', { mode: 'boolean' }).notNull(),
+    count: integer('count').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.langSource, t.langTarget, t.topicId, t.sample] })],
+);
+
+/** What a term lacks, for the admin filters: a row exists when the term lacks it. */
+export const termGaps = sqliteTable(
+  'term_gaps',
+  {
+    kind: text('kind').$type<GapKind>().notNull(),
+    lang: text('lang').notNull(),
+    termId: text('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.kind, t.lang, t.termId] }),
+    index('ix_gaps_term').on(t.termId),
+    check(
+      'ck_gaps_kind',
+      sql`kind IN ('no_translation','no_explanation','not_playable','no_hints')`,
+    ),
+  ],
+);
+
+/** One row per normalized word of a term's text (prefix search and autocomplete). */
+export const termSearchWords = sqliteTable(
+  'term_search_words',
+  {
+    lang: text('lang').notNull(),
+    word: text('word').notNull(),
+    termId: text('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.lang, t.word, t.termId] }),
+    index('ix_search_words_term').on(t.termId),
   ],
 );
 
