@@ -98,12 +98,17 @@ export class D1PracticePool {
     return toCounts(rows.map((r) => ({ topicId: r.topic_id, sample: r.sample, n: r.count })));
   }
 
-  /** A learner's known cards in one direction, counted like the pool (read from their own rows). */
+  /**
+   * A learner's known cards in one direction, counted like the pool (read from their own rows).
+   * CROSS JOIN fixes the order: SQLite would otherwise walk every pool row of the direction and look
+   * each one up in the marks, so the cost would grow with the vocabulary instead of with the
+   * learner's marks (found in the phase 7 rehearsal).
+   */
   async knownCounts(userId: string, langSource: string, langTarget: string): Promise<PoolCounts> {
     const rows = await this.db.all<{ topic_id: number; sample: number; n: number }>(sql`
       SELECT p.topic_id, p.sample, COUNT(*) AS n
       FROM user_known_terms AS k
-      JOIN practice_pool AS p ON p.term_id = k.term_id AND p.lang_target = k.lang_target
+      CROSS JOIN practice_pool AS p ON p.term_id = k.term_id AND p.lang_target = k.lang_target
         AND p.lang_source = ${langSource}
       WHERE k.user_id = ${userId} AND k.lang_target = ${langTarget}
       GROUP BY p.topic_id, p.sample`);
@@ -120,10 +125,14 @@ export class D1PracticePool {
           ? counts.all
           : (counts.topics[s.topicId] ?? 0);
     if (!s.userId) return total;
-    const known = await this.knownCounts(s.userId, s.langSource, s.langTarget);
-    const k =
-      s.sample === 1 ? known.sample : s.topicId === 0 ? known.all : (known.topics[s.topicId] ?? 0);
-    return Math.max(0, total - k);
+    // Only this selection's known cards: one pool lookup per mark (the per-topic counts of
+    // knownCounts read every topic row of each known term).
+    const known = await this.db.get<{ n: number }>(sql`
+      SELECT COUNT(*) AS n FROM user_known_terms AS k
+      CROSS JOIN practice_pool AS p ON p.term_id = k.term_id AND p.lang_source = ${s.langSource}
+        AND p.lang_target = k.lang_target AND p.topic_id = ${s.topicId} AND p.sample = ${s.sample}
+      WHERE k.user_id = ${s.userId} AND k.lang_target = ${s.langTarget}`);
+    return Math.max(0, total - (known?.n ?? 0));
   }
 
   /** A learner's saved cards in one direction that can be shown (a ready card exists). */
@@ -151,7 +160,10 @@ export class D1PracticePool {
     return out;
   }
 
-  /** Which of the given cards (one direction) the learner saved. */
+  /**
+   * Which of the given cards (one direction) the learner saved: one key lookup per card (CROSS
+   * JOIN keeps the list outside, as in savedKeys).
+   */
   async savedAmong(
     userId: string,
     termIds: readonly string[],
@@ -160,7 +172,7 @@ export class D1PracticePool {
     if (termIds.length === 0) return new Set();
     const rows = await this.db.all<{ term_id: string }>(sql`
       SELECT s.term_id FROM json_each(${JSON.stringify(termIds)}) AS j
-      JOIN user_saved_cards AS s ON s.user_id = ${userId} AND s.term_id = j.value AND s.lang_target = ${langTarget}`);
+      CROSS JOIN user_saved_cards AS s ON s.user_id = ${userId} AND s.term_id = j.value AND s.lang_target = ${langTarget}`);
     return new Set(rows.map((r) => r.term_id));
   }
 }

@@ -264,7 +264,11 @@ export class D1LearnerTerms {
     return res.meta.changes;
   }
 
-  /** Which of the given cards the learner already saved. */
+  /**
+   * Which of the given cards the learner already saved. CROSS JOIN keeps the given list as the
+   * outer loop (one key lookup per card); otherwise SQLite walks all the learner's saved rows and
+   * re-reads the list for each one.
+   */
   async savedKeys(
     userId: string,
     cards: readonly { termId: string; langTarget: string }[],
@@ -272,7 +276,7 @@ export class D1LearnerTerms {
     if (cards.length === 0) return new Set();
     const rows = await this.db.all<{ term_id: string; lang_target: string }>(sql`
       SELECT s.term_id, s.lang_target FROM json_each(${JSON.stringify(cards)}) AS j
-      JOIN user_saved_cards AS s ON s.user_id = ${userId}
+      CROSS JOIN user_saved_cards AS s ON s.user_id = ${userId}
         AND s.term_id = json_extract(j.value, '$.termId') AND s.lang_target = json_extract(j.value, '$.langTarget')`);
     return new Set(rows.map((r) => `${r.term_id}:${r.lang_target}`));
   }

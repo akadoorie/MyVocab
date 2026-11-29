@@ -80,11 +80,25 @@ async function fullScans(log: Captured[]): Promise<string[]> {
     if (!/^\s*(select|with)\b/i.test(sql)) continue;
     const plan = await env.DB.prepare(`EXPLAIN QUERY PLAN ${sql}`)
       .bind(...params)
-      .all<{ detail: string }>();
+      .all<{ id: number; parent: number; detail: string }>();
+    // A given list (json_each) placed inside another loop is read again for every outer row (the
+    // rehearsal found the saved check reading the learner's saved rows × the practice's cards).
+    const searched = new Set<number>();
+    for (const { parent, detail } of plan.results) {
+      if (/^SEARCH /.test(detail)) searched.add(parent);
+      else if (/^SCAN (?:json_each|j)\b.*VIRTUAL TABLE/.test(detail) && searched.has(parent))
+        found.add(`nested list: ${detail}  ←  ${sql.replace(/\s+/g, ' ').slice(0, 160)}`);
+    }
     for (const { detail } of plan.results) {
       // "SCAN x" reads every row of x (with or without an index); "SEARCH x" uses a key.
       const m = /^SCAN (\w+)(?: AS \w+)?/.exec(detail);
-      if (m && LARGE.includes(m[1]!))
+      // A key on the direction alone still reads every card of the direction (the rehearsal found
+      // the known count doing that): the pool is read by topic and random key, or by term.
+      const wholeDirection =
+        /^SEARCH (?:practice_pool|p) USING PRIMARY KEY \(lang_source=\? AND lang_target=\?\)/.test(
+          detail,
+        );
+      if ((m && LARGE.includes(m[1]!)) || wholeDirection)
         found.add(`${detail}  ←  ${sql.replace(/\s+/g, ' ').slice(0, 160)}`);
     }
   }
