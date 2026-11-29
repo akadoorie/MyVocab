@@ -185,13 +185,18 @@ What learners read is prepared when the admin saves, because admin writes are ra
 
 ```mermaid
 flowchart TD
-  S["Admin saves a term, meaning, explanation,<br/>link, topic, approval, trash/restore, import"] --> R["refresh the changed terms<br/>+ the terms sharing their meanings"]
+  S["Admin saves a term, meaning, explanation,<br/>link, topic, approval, trash/restore, import"] --> R["right after: rebuild the changed terms<br/>+ the terms sharing their meanings"]
   R --> C["term_cards: the finished card per direction"]
   R --> P["practice_pool: playable rows, new random keys"]
   R --> N["practice_counts: +1 / −1"]
   R --> G["term_gaps, meaning_count, term_search_words"]
-  S -.->|"same D1 batch, with the audit entry"| R
+  S -.->|"same D1 batch, with the audit entry:<br/>remove their derived rows, mark them pending"| R
 ```
+
+- **Two steps**:
+  - **In the change itself:** the change's own batch removes the affected derived rows and marks the terms as
+    pending, so a changed term is never served stale.
+  - **Right after:** the rows are rebuilt; the hourly job finishes anything still pending.
 
 - **Ready card**: the whole card (front, back per meaning, literal, hints, synonyms) in one row, so a practice, "My
   known terms" or "My saved cards" reads one row per card instead of assembling it from five tables.
@@ -243,7 +248,7 @@ sequenceDiagram
   D-->>A: cards
   A-->>B: cards + practice token (+ saved flags)
   Note over B: the practice runs in the browser
-  B->>A: Know marks / saves, batched, with the token
+  B->>A: one progress request at the end (Know marks + saves), with the token
 ```
 
 - **Topics** have their own pool rows (topic 0 = all topics), and guests use the sample-set rows.
@@ -254,8 +259,17 @@ sequenceDiagram
 
 - **Known terms** and **saved cards** are rows of user + term + direction. Known terms leave regular practices in that
   direction; saved cards can be practised on their own.
-- **Sending is batched**: a Know waits a few seconds and a save about one second, so a quick change of mind costs
-  nothing; pending changes are flushed when the page is left.
+- **One progress request per practice**:
+  - **During the practice:** nothing is sent. Know marks and saves stay in the browser, with a safety copy in local
+    storage.
+  - **The request:** one request carries them at the first of the summary, Home → Yes, the app being hidden (the phone
+    locked, the tab switched) or the idle exit. A failed request is retried on the next visit.
+  - **After a mid-practice send:** if the app was hidden, the next request carries only what changed since; a Know
+    taken back is removed on the server.
+- **The idle flow**: a practice left without a tap, click, key or swipe shows a message after 3 minutes and a 60-second
+  countdown 2 minutes later, then returns to Home, keeping what was marked. A light knock on the glass comes first, at 2
+  minutes. The stage is computed from the clock, so a phone that paused the page lands on the right step when it
+  wakes.
 - **The practice token**: a practice comes with a short signed list of the cards it served. A Know or a Save is accepted
   only for a card in that list. The signature uses a secret only the server knows, so the list can't be changed. The
   proof travels in the browser, so the check writes nothing to the database.
@@ -265,7 +279,7 @@ sequenceDiagram
   participant B as Browser
   participant A as API
   A-->>B: cards + token {user, served cards, expiry, signature}
-  B->>A: POST /me/known {token, marks}
+  B->>A: POST /me/practice-progress {token, known, saved, unknown}
   A->>A: recompute signature with the secret; same user; not expired; card in list
   A-->>B: saved (or ignored)
 ```
@@ -289,8 +303,10 @@ sequenceDiagram
   lookup.
 - **Search words**: one row per word of a term's text, so typing "blu" jumps to "Once in a blue moon" (about 10–20 rows
   per keystroke instead of every term).
-- **The index guard**: a test asks SQLite for the plan of every frequent query and fails if one would read a whole
-  table.
+- **Start from the learner's rows**: anything about one learner (their known counts, which cards they saved) starts
+  from that learner's own rows or from the cards in hand, never from all the cards of a direction.
+- **The index guard**: a test asks SQLite for the plan of every frequent query. It fails if one would read a whole
+  table, read every card of a direction, or re-read a list of cards inside another loop.
 
 ## 9. Exports and backups
 
@@ -337,6 +353,8 @@ Kept in the private content repository to avoid abuse.
 | Practice pool           | The playable cards with their random keys                                              |
 | Random key (`rand_key`) | A random number per pool row that makes random picking a cheap index jump              |
 | Practice token          | A signed list of the cards a practice served; Know and Save are accepted only for them |
+| Progress request        | The one request per practice that carries its Know marks and saves                     |
+| Idle flow               | Knock at 2 minutes, a message at 3, a countdown at 5, back to Home at 6                |
 | Card: Yes / No          | Whether a term is practised as a card of its own                                       |
 | Awaiting approval       | An agent-made term not yet approved                                                    |
 | Composite key           | A key made of two or more columns together (e.g. term + meaning)                       |

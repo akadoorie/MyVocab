@@ -12,13 +12,21 @@ references) are kept in the private content repository. The design concepts are 
 
 ## What it does
 
-- **Learners** pick languages, a topic and a type (or just press Start), then go through flip
-  cards: Hints on the front, Flip to see the answer, Know / Don't know. Guests get 5 cards per
-  practice; signed-in learners (Google) choose 10–50 and their known words are remembered and kept out
-  of future practices in the direction they were marked in. "My known words" lets them bring words back.
-- **Admins** manage items (translations, explanation, synonyms, hints, multiple meanings),
-  topics, languages, users and settings, import CSV files, restore from Trash and read the
-  audit log. The admin area is protected by **two locks**: the admin role and Cloudflare Access.
+- **Learners** pick languages and a topic (or just press Start), then go through flip cards: Hints
+  on the front, Flip to see the answer, Know / Don't know. Guests get 5 cards per practice.
+- **Signed-in learners** (Google) choose 10–50 cards per practice:
+  - **Known terms** are remembered and kept out of future practices in the direction they were
+    marked in; "My known terms" lets them bring terms back.
+  - **Saved cards:** a bookmark saves a card to "My saved cards", which can also be practised.
+  - **Progress** is sent in one request at the end of each practice.
+  - **Idle practices:** a practice left idle ends after a few minutes, and what was marked is kept.
+- **Admins:**
+  - **Content:** terms and their meanings (each term attaches to shared meanings, so one entry serves
+    every direction: translations, explanations, synonyms, hints), with a quick-add page and bulk
+    topics.
+  - **Everything else:** topics, languages, users and settings; CSV imports, Trash and the audit
+    log; the API docs (Swagger).
+  - **Protection:** the admin area has **two locks**, the admin role and Cloudflare Access.
 
 ## Architecture
 
@@ -33,22 +41,24 @@ flowchart LR
 ```
 
 One Worker serves the built SPA and `/api/*` from the same origin. The practice runs entirely in the
-browser after `POST /api/practices` returns the cards. The hourly cron purges the Trash and old usage
-counters.
+browser after `POST /api/practices` returns the cards; its known marks and saves go back in one
+request at the end. Ready cards and practice data are derived from the vocabulary whenever it
+changes. The hourly cron purges the Trash and old usage counters, and finishes any derived data
+still waiting.
 
 | Part  | Technology                                                                        |
 | ----- | --------------------------------------------------------------------------------- |
 | Web   | React 19, Vite, Tailwind CSS v4, React Router, TanStack Query                     |
 | API   | Hono on Cloudflare Workers, Better Auth (Google), Zod contracts                   |
-| Data  | Cloudflare D1 (SQLite) with Drizzle ORM; one row per item, lists as JSON          |
+| Data  | Cloudflare D1 (SQLite) with Drizzle ORM; terms tied by shared meanings            |
 | Tests | Vitest (unit, Worker integration, component), Playwright (E2E, axe accessibility) |
 
 ```
 apps/web            React SPA (learner pages + lazy-loaded admin area)
 apps/api            Cloudflare Worker: routes → services → repositories → D1
   migrations/       D1 migrations (applied by the deploy workflow)
-  scripts/          db:seed and db:export (run on your computer only)
-packages/core       pure domain logic: practice engine, card builder, item validation, CSV
+  scripts/          db:seed, db:export, db:rebuild-derived (run on your computer only)
+packages/core       pure domain logic: practice engine, card builder, term validation, CSV
 packages/contracts  Zod request/response schemas shared by web and API
 e2e/                Playwright tests (synthetic data only)
 seed/sample.csv     ≤ 20 obviously fake rows for development and CI
@@ -91,6 +101,7 @@ pnpm dev                                          # http://localhost:5173
 | `pnpm check:no-vocabulary`  | Fails if vocabulary, DB dumps or exports would enter this repo                                 |
 | `pnpm db:seed`              | Imports a CSV into the local database (see below)                                              |
 | `pnpm db:export`            | Exports the database on your computer (see below)                                              |
+| `pnpm db:rebuild-derived`   | Rebuilds the ready cards and practice data from the vocabulary (`--remote` for production)     |
 
 ## Testing
 
@@ -99,7 +110,8 @@ pnpm dev                                          # http://localhost:5173
   (`apps/web`), and script tests (`db:seed` / `db:export` round trip on throw-away databases).
 - `pnpm e2e` builds the SPA, seeds a separate local database with `seed/sample.csv` only, starts
   `wrangler dev` in test mode and runs the Playwright suite on a 1280×800 and a 390×844 viewport:
-  guest practice, signed-in known words, admin editor and Trash, CSV import, an axe accessibility scan
+  guest practice, known terms and saved cards (one progress request per practice), the idle flow,
+  the admin term editor, quick add, bulk topics and Trash, CSV import, an axe accessibility scan
   of every page, keyboard-only use and the security headers. The first run needs
   `pnpm exec playwright install chromium`.
 - CI (`.github/workflows/ci.yml`) runs all of it on every pull request and push. It never sees
@@ -118,8 +130,10 @@ MyVocab-Content (private repo)          MyVocab (this repo)               D1 (li
   overwrite), so re-importing an edited CSV doesn't change existing entries.
 - Keep the content repository **private**. Commit snapshots there regularly (below). The app never
   reads from GitHub.
-- CSV format: one row per item, `|` between list entries; see PRD §8.3 or download the template
-  in Admin → Import. In Excel, save as **CSV UTF-8 (Comma delimited)**.
+- CSV format: one row per term in a meaning (the `meaning` cell ties a meaning's rows together),
+  `|` between list entries; download the template in Admin → Import. In Excel, save as **CSV UTF-8
+  (Comma delimited)**.
+- An automatic monthly export without personal data runs in the private content repository.
 
 ## Export & migrate your data
 
@@ -147,8 +161,10 @@ another database.
 | `pnpm db:export -- --content-only`                  | Only the vocabulary CSV, written to `../MyVocab-Content/snapshots/vocabulary-<date>.csv` |
 | `pnpm db:export -- --content-only --out <file.csv>` | Only the vocabulary CSV, to the file you choose                                          |
 | `pnpm db:export -- --out <folder>`                  | A full export into the folder you choose                                                 |
+| `pnpm db:export -- --no-personal-data`              | A full export without personal data (no users, sessions, known terms or saved cards)     |
 
-> ⚠️ A **full export contains personal data** (user emails, names, sessions). It goes to the
+> ⚠️ A **full export contains personal data** (user emails, names, sessions, known terms, saved
+> cards) unless you add `--no-personal-data`, which refuses to write if any would remain. It goes to the
 > git-ignored `exports/` folder of this repository. Keep it private and never commit or upload it.
 > The command refuses to write a full export into the content repository. Only the
 > `--content-only` CSV belongs there.
@@ -157,24 +173,26 @@ another database.
 
 `exports/myvocab-export-<YYYY-MM-DD-HHmm>/` plus a `.zip` of the same folder:
 
-| File                 | What it is                                                                                                                                          |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `README.md`          | A guide to this export: every table with its columns, types and relations                                                                           |
-| `manifest.json`      | Export time, app version, schema version (last migration), rows per table                                                                           |
-| `sqlite/schema.sql`  | The tables and indexes (SQLite / D1)                                                                                                                |
-| `sqlite/data.sql`    | Every row as `INSERT` statements                                                                                                                    |
-| `json/<table>.json`  | One file per table, an array of rows. Item lists are real JSON arrays/objects; every timestamp `x_at` (milliseconds) also has a readable `x_at_iso` |
-| `csv/vocabulary.csv` | The live vocabulary (no Trash) in the import format: open it in Excel or import it again                                                            |
+| File                    | What it is                                                                                                                                            |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `README.md`             | A guide to this export: every table with its columns, types and relations                                                                             |
+| `manifest.json`         | Export time, app version, schema version (last migration), rows per table                                                                             |
+| `sqlite/schema.sql`     | The tables and indexes (SQLite / D1)                                                                                                                  |
+| `sqlite/data.sql`       | Every row as `INSERT` statements                                                                                                                      |
+| `sqlite/myvocab.sqlite` | A ready SQLite database with the schema and every row: open it in any SQLite tool                                                                     |
+| `json/<table>.json`     | One file per table, an array of rows. JSON columns are real JSON arrays/objects; every timestamp `x_at` (milliseconds) also has a readable `x_at_iso` |
+| `csv/vocabulary.csv`    | The live vocabulary (no Trash) in the import format: open it in Excel or import it again                                                              |
 
 ### Load it into SQLite
 
-With the [`sqlite3`](https://sqlite.org/download.html) command-line tool:
+`sqlite/myvocab.sqlite` is ready to open. To build one yourself with the
+[`sqlite3`](https://sqlite.org/download.html) command-line tool:
 
 ```sh
 cd exports/myvocab-export-2026-11-16-1430
 sqlite3 myvocab.db < sqlite/schema.sql
 sqlite3 myvocab.db < sqlite/data.sql
-sqlite3 myvocab.db "SELECT lang, text FROM items LIMIT 5;"
+sqlite3 myvocab.db "SELECT lang, text FROM terms LIMIT 5;"
 ```
 
 To load it into another D1 database instead:
@@ -184,9 +202,9 @@ To load it into another D1 database instead:
 ### Load it into PostgreSQL
 
 The `json/` files work with any database. The export's own `README.md` contains a complete worked
-example: `CREATE TABLE` statements (item lists as `jsonb`) and a short Node script that reads
-`json/languages.json`, `json/topics.json`, `json/items.json` and `json/item_topics.json`
-and inserts them with the `pg` package:
+example: `CREATE TABLE` statements (lists as `jsonb`) and a short Node script that reads the
+`json/` files of the languages, topics, terms, meanings, explanations and their links, and inserts
+them with the `pg` package:
 
 ```sh
 npm install pg
@@ -203,8 +221,8 @@ git commit -m "Vocabulary snapshot"
 git push
 ```
 
-The snapshot holds only the vocabulary (items, topics, lists, flags, statuses): no users,
-known lists, audit log or settings.
+The snapshot holds only the vocabulary (terms, meanings, explanations, topics, hints, synonyms,
+flags): no users, known terms, saved cards, audit log or settings.
 
 ### Restore a snapshot (or load any CSV)
 
@@ -213,9 +231,10 @@ pnpm db:seed -- --file ../MyVocab-Content/snapshots/vocabulary-2026-11-16.csv   
 pnpm db:seed -- --file ../MyVocab-Content/snapshots/vocabulary-2026-11-16.csv --remote   # production
 ```
 
-Imports only **add**: an item that already exists gets missing list entries appended and is never
-overwritten or deleted. Importing a snapshot into an empty database reproduces the same content
-(this round trip is tested). `--remote` writes to production and asks you to type
+Imports only **add**: terms are matched by language and text, meanings by their id; what already
+exists gets missing entries appended and is never overwritten or deleted. Importing a snapshot into
+an empty database reproduces the same content, and the import builds the ready cards and practice
+data itself (this round trip is tested). `--remote` writes to production and asks you to type
 `SEED PRODUCTION` first.
 
 ## Deployment
@@ -280,6 +299,7 @@ plans (Workers Free, D1, Turnstile, Zero Trust ≤ 50 users, GitHub Free).
    pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET
    pnpm exec wrangler secret put ADMIN_EMAILS           # your email(s), comma-separated
    pnpm exec wrangler secret put TURNSTILE_SECRET_KEY
+   pnpm exec wrangler secret put PRACTICE_TOKEN_SECRET  # another long random string
    ```
    Random strings: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
    (If the Worker doesn't exist yet, `wrangler secret put` offers to create it.)
@@ -309,7 +329,7 @@ plans (Workers Free, D1, Turnstile, Zero Trust ≤ 50 users, GitHub Free).
     pnpm db:seed -- --file ../MyVocab-Content/starter.csv --remote
     ```
 13. **Check it** on a phone and a desktop: play a practice as a guest (Turnstile is invisible), sign in
-    with Google, mark a word as known and find it in My known words. Open `/admin`: Cloudflare
+    with Google, mark a term as known and find it in My known terms. Open `/admin`: Cloudflare
     Access asks for a one-time code first; a non-admin email is refused; a signed-in non-admin calling
     `/api/admin/stats` gets 403. In the D1 dashboard, rows read/written stay far below the free
     limits.
@@ -338,12 +358,12 @@ The restore prints a bookmark of the state you replaced, so you can undo it with
 
 ## Free-tier limits to watch
 
-| Service             | Free limit (re-check Cloudflare's pricing pages)    | How MyVocab stays inside it                                           |
-| ------------------- | --------------------------------------------------- | --------------------------------------------------------------------- |
-| Workers             | 100,000 requests/day, 10 ms CPU per request         | Static files are free; the practice runs in the browser               |
-| D1                  | 5 M rows read/day, 100,000 rows written/day, 500 MB | One row per item; batched Know marks; no writes from blocked requests |
-| Turnstile           | Free                                                | Guests only                                                           |
-| Zero Trust (Access) | 50 users                                            | Admins only                                                           |
+| Service             | Free limit (re-check Cloudflare's pricing pages)    | How MyVocab stays inside it                                                                         |
+| ------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Workers             | 100,000 requests/day, 10 ms CPU per request         | Static files are free; the practice runs in the browser                                             |
+| D1                  | 5 M rows read/day, 100,000 rows written/day, 500 MB | Ready cards and a practice pool; one progress request per practice; no writes from blocked requests |
+| Turnstile           | Free                                                | Guests only                                                                                         |
+| Zero Trust (Access) | 50 users                                            | Admins only                                                                                         |
 
 The admin dashboard shows limit events from the last 24 hours. If you outgrow the free plan,
 Workers Paid ($5/month) raises the limits; nothing in the code has to change.
@@ -357,7 +377,8 @@ Workers Paid ($5/month) raises the limits; nothing in the code has to change.
   cap. Burst limits per minute with the Workers Rate Limiting binding.
 - Strict Content Security Policy and security headers on every response; `/api/*` is never cached
   or indexed. CSRF: SameSite cookies, Origin and Content-Type checks on every change.
-- Stored personal data: Google id, email, name and picture link, known words, usage counters. No
+- Stored personal data: Google id, email, name and picture link, known terms, saved cards, usage
+  counters. No
   IP addresses, browser details or Google tokens. Users can delete their account at any time.
 
 ## Licence
