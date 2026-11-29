@@ -141,6 +141,7 @@ describe('query plans of the frequent requests', () => {
       saved: practice.cards
         .slice(2, 3)
         .map((x) => ({ termId: x.termId, langTarget: 'he', saved: true })),
+      unknown: practice.cards.slice(3, 4).map((x) => ({ termId: x.termId, langTarget: 'he' })),
     });
     for (const sort of ['newest', 'oldest', 'az'] as const) {
       await c.learner.listKnown(learner.userId, { sort });

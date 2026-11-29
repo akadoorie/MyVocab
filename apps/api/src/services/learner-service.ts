@@ -156,6 +156,7 @@ export class LearnerService {
     if (!token) {
       return {
         known: 0,
+        unknown: 0,
         saved: req.saved.map((s) => ({
           termId: s.termId,
           langTarget: s.langTarget,
@@ -165,6 +166,10 @@ export class LearnerService {
       };
     }
 
+    // Marks taken back first (FR-L53), so a card marked again in the same request stays marked.
+    const takenBack = (req.unknown ?? []).filter((m) => token.has(m.termId, m.langTarget));
+    const unknown =
+      takenBack.length > 0 ? await this.deps.terms.removeKnownKeys(userId, takenBack) : 0;
     const marks = req.known.filter((m) => token.has(m.termId, m.langTarget));
     const known = await this.deps.terms.insertKnown(userId, marks, now);
 
@@ -211,6 +216,7 @@ export class LearnerService {
     }
     return {
       known,
+      unknown,
       saved: req.saved
         .filter(
           (s, i, all) =>

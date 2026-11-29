@@ -106,11 +106,28 @@ describe('POST /api/me/practice-progress (D-137)', () => {
     const body = practiceProgressResponseSchema.parse(await sent.json());
     expect(body).toEqual({
       known: 2,
+      unknown: 0,
       saved: [{ termId: c!.termId, langTarget: 'he', result: 'saved' }],
       savedLimit: 300,
     });
     expect(await count('user_known_terms')).toBe(2);
     expect(await count('user_saved_cards')).toBe(1);
+
+    // The app was hidden, then the learner took a Know back (FR-L53): a later request of the same
+    // practice removes it. A mark the token doesn't list (another direction here) is never touched.
+    const outside = await termId('fx-word-1');
+    await markKnown(learner, [{ termId: outside, langTarget: 'en' }]);
+    const again = await progress(learner, {
+      practiceToken: practice.practiceToken,
+      known: [],
+      saved: [],
+      unknown: [
+        { termId: b!.termId, langTarget: 'he' },
+        { termId: outside, langTarget: 'en' },
+      ],
+    });
+    expect(practiceProgressResponseSchema.parse(await again.json()).unknown).toBe(1);
+    expect(await count('user_known_terms')).toBe(2); // a + the outside mark
   });
 
   it('is idempotent and keeps the first mark of a card (D-028)', async () => {

@@ -5,18 +5,30 @@ import type { PracticeProgressRequest, PracticeProgressResponse } from '@myvocab
  * store while they practise. Nothing is sent during a practice; one request carries everything at
  * the summary, on Home → Yes, when the app is hidden (`keepalive`), or at the idle exit.
  *
+ * - The page hands over the practice's whole state each time it changes (`set`): its Know marks,
+ *   and its saves that differ from how the cards arrived.
+ * - The store also remembers what the server already confirmed for each practice, so a send carries
+ *   only the difference. When the app was hidden mid-practice and the learner then takes a Know
+ *   back, or reverts a save, the next send undoes it on the server (FR-L53).
  * - A safety copy lives in localStorage, keyed by user id, holding term ids, target languages,
  *   rounds and the practice token only (never card text), so marks survive a closed tab: a practice
  *   whose request failed is sent again on the next visit.
- * - The server is idempotent: sending a practice twice is harmless; a practice leaves the store
- *   only after the server confirmed it.
- * - One entry per card (term + target language, D-028): the last Know / Don't know and the last
- *   save / unsave decide.
+ * - The server is idempotent: sending a practice twice is harmless.
  */
 
-type Known = { termId: string; langTarget: string; round: number };
-type Saved = { termId: string; langTarget: string; saved: boolean };
-type Batch = { token: string; known: Known[]; saved: Saved[] };
+type Card = { termId: string; langTarget: string };
+type Known = Card & { round: number };
+type Saved = Card & { saved: boolean };
+type Batch = {
+  token: string;
+  /** The practice's Know marks now. */
+  known: Known[];
+  /** The practice's saves that differ from how the cards arrived, now. */
+  saved: Saved[];
+  /** What the server confirmed for this practice: its marks and its saves that differ from arrival. */
+  sent?: { known: Card[]; saved: Saved[] };
+};
+type Pending = Pick<PracticeProgressRequest, 'known' | 'saved'> & { unknown: Card[] };
 
 type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -27,8 +39,7 @@ export type ProgressTransport = (
 
 export const progressStorageKey = (userId: string) => `myvocab.progress.v1.${userId}`;
 
-const sameCard = (a: { termId: string; langTarget: string }, termId: string, langTarget: string) =>
-  a.termId === termId && a.langTarget === langTarget;
+const cardKey = (c: Card) => `${c.termId}:${c.langTarget}`;
 
 function isBatch(v: unknown): v is Batch {
   const b = v as Batch;
@@ -37,9 +48,33 @@ function isBatch(v: unknown): v is Batch {
     b !== null &&
     typeof b.token === 'string' &&
     Array.isArray(b.known) &&
-    Array.isArray(b.saved)
+    Array.isArray(b.saved) &&
+    (b.sent === undefined || (Array.isArray(b.sent.known) && Array.isArray(b.sent.saved)))
   );
 }
+
+/** What the server still lacks for a practice. */
+export function pendingOf(batch: Batch): Pending {
+  const sentKnown = new Set((batch.sent?.known ?? []).map(cardKey));
+  const nowKnown = new Set(batch.known.map(cardKey));
+  const sentSaved = new Map((batch.sent?.saved ?? []).map((s) => [cardKey(s), s.saved]));
+  const nowSaved = new Map(batch.saved.map((s) => [cardKey(s), s]));
+  return {
+    known: batch.known.filter((k) => !sentKnown.has(cardKey(k))),
+    unknown: (batch.sent?.known ?? [])
+      .filter((k) => !nowKnown.has(cardKey(k)))
+      .map(({ termId, langTarget }) => ({ termId, langTarget })),
+    saved: [
+      ...batch.saved.filter((s) => sentSaved.get(cardKey(s)) !== s.saved),
+      // Sent as changed, now back to how the card arrived: the opposite of what was sent.
+      ...(batch.sent?.saved ?? [])
+        .filter((s) => !nowSaved.has(cardKey(s)))
+        .map((s) => ({ termId: s.termId, langTarget: s.langTarget, saved: !s.saved })),
+    ],
+  };
+}
+
+const isEmpty = (p: Pending) => p.known.length + p.unknown.length + p.saved.length === 0;
 
 export class ProgressStore {
   private readonly key: string;
@@ -58,56 +93,28 @@ export class ProgressStore {
     this.storage = storage === undefined ? defaultStorage() : storage;
   }
 
-  /** The practices waiting to be sent (for tests and diagnostics). */
+  /** The practices in the store (for tests and diagnostics). */
   batches(): Batch[] {
     return this.read();
   }
 
-  /** A new practice: its token; earlier unsent practices stay queued. */
-  begin(token: string): void {
-    const batches = this.read().filter((b) => b.known.length > 0 || b.saved.length > 0);
-    if (!batches.some((b) => b.token === token)) batches.push({ token, known: [], saved: [] });
-    this.write(batches);
-  }
-
   /**
    * The whole practice at once, from the practice's own state (marks made before the store existed,
-   * e.g. right after a refresh, are kept too). Nothing marked: nothing to send.
+   * e.g. right after a refresh, are kept too). Other practices with nothing left to send are
+   * forgotten: the page drives one practice at a time.
    */
   set(token: string, known: Known[], saved: Saved[]): void {
-    const others = this.read().filter((b) => b.token !== token);
-    this.write(
-      known.length > 0 || saved.length > 0 ? [...others, { token, known, saved }] : others,
-    );
-  }
-
-  /** A Know (FR-L50). */
-  know(token: string, termId: string, langTarget: string, round: number): void {
-    this.update(token, (b) => {
-      b.known = b.known.filter((k) => !sameCard(k, termId, langTarget));
-      b.known.push({ termId, langTarget, round });
-    });
-  }
-
-  /** A Know taken back (Don't know or Know · ask again on a card reached with Back, FR-L29a). */
-  unknow(token: string, termId: string, langTarget: string): void {
-    this.update(token, (b) => {
-      b.known = b.known.filter((k) => !sameCard(k, termId, langTarget));
-    });
-  }
-
-  /** The bookmark (FR-L80): the last change for a card decides. */
-  save(token: string, termId: string, langTarget: string, saved: boolean): void {
-    this.update(token, (b) => {
-      b.saved = b.saved.filter((s) => !sameCard(s, termId, langTarget));
-      b.saved.push({ termId, langTarget, saved });
-    });
+    const current = this.read();
+    const sent = current.find((b) => b.token === token)?.sent;
+    const others = current.filter((b) => b.token !== token && !isEmpty(pendingOf(b)));
+    const batch: Batch = sent ? { token, known, saved, sent } : { token, known, saved };
+    this.write(isEmpty(pendingOf(batch)) && !sent ? others : [...others, batch]);
   }
 
   /**
-   * Sends every queued practice, one request each. Returns the last answer (null when nothing was
-   * sent or a send failed). `keepalive` lets the request outlive the page; `skipToken` leaves out
-   * the practice still in progress.
+   * Sends what each practice still lacks, one request each. Returns the last answer (null when
+   * nothing was sent or a send failed). `keepalive` lets the request outlive the page; `skipToken`
+   * leaves out the practice still in progress.
    */
   send(keepalive = false, skipToken?: string): Promise<PracticeProgressResponse | null> {
     if (this.sending && !keepalive && !skipToken) return this.sending;
@@ -115,16 +122,11 @@ export class ProgressStore {
       let last: PracticeProgressResponse | null = null;
       for (const batch of this.read()) {
         if (batch.token === skipToken) continue;
-        if (batch.known.length === 0 && batch.saved.length === 0) {
-          this.drop(batch.token);
-          continue;
-        }
+        const pending = pendingOf(batch);
+        if (isEmpty(pending)) continue;
         try {
-          last = await this.transport(
-            { practiceToken: batch.token, known: batch.known, saved: batch.saved },
-            keepalive,
-          );
-          this.drop(batch.token);
+          last = await this.transport({ practiceToken: batch.token, ...pending }, keepalive);
+          this.confirm(batch, pending);
           this.onSent?.(last);
         } catch (error) {
           const status = (error as { status?: unknown } | null)?.status;
@@ -151,14 +153,26 @@ export class ProgressStore {
 
   // -------------------------------------------------------------------------------------------
 
-  private update(token: string, change: (b: Batch) => void): void {
+  /** Records what the server now holds for a practice (the batch may have changed meanwhile). */
+  private confirm(sentBatch: Batch, pending: Pending): void {
     const batches = this.read();
-    let batch = batches.find((b) => b.token === token);
-    if (!batch) {
-      batch = { token, known: [], saved: [] };
-      batches.push(batch);
+    const batch = batches.find((b) => b.token === sentBatch.token);
+    if (!batch) return;
+    const gone = new Set(pending.unknown.map(cardKey));
+    const known = new Map(
+      (batch.sent?.known ?? []).filter((k) => !gone.has(cardKey(k))).map((k) => [cardKey(k), k]),
+    );
+    for (const k of pending.known)
+      known.set(cardKey(k), { termId: k.termId, langTarget: k.langTarget });
+    // Each sent save flips that card between "as it arrived" and "changed". One the server refused
+    // (paused, limit, daily cap) counts as settled too: the learner was told, and retrying it on
+    // every visit would only repeat the refusal.
+    const saved = new Map((batch.sent?.saved ?? []).map((s) => [cardKey(s), s]));
+    for (const s of pending.saved) {
+      if (saved.has(cardKey(s))) saved.delete(cardKey(s));
+      else saved.set(cardKey(s), s);
     }
-    change(batch);
+    batch.sent = { known: [...known.values()], saved: [...saved.values()] };
     this.write(batches);
   }
 
@@ -167,15 +181,14 @@ export class ProgressStore {
   }
 
   private read(): Batch[] {
-    if (!this.storage)
-      return this.memory.map((b) => ({ ...b, known: [...b.known], saved: [...b.saved] }));
+    if (!this.storage) return structuredClone(this.memory);
     try {
       const raw = this.storage.getItem(this.key);
       if (!raw) return [];
       const parsed: unknown = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed.filter(isBatch) : [];
     } catch {
-      return this.memory;
+      return structuredClone(this.memory);
     }
   }
 

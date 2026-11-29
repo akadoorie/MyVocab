@@ -122,7 +122,9 @@ export const PROGRESS_MAX = 1000;
 
 /**
  * POST /api/me/practice-progress: the practice's known marks and saves, in one request (sent at the
- * summary, Home → Yes, the app hidden or the idle exit).
+ * summary, Home → Yes, the app hidden or the idle exit). `unknown` takes back marks an earlier
+ * request of the same practice sent (the app was hidden, then a Know was changed, FR-L53); it
+ * defaults to empty.
  */
 export const practiceProgressRequestSchema = z
   .object({
@@ -141,9 +143,14 @@ export const practiceProgressRequestSchema = z
     saved: z
       .array(z.object({ termId: uuidSchema, langTarget: langCode, saved: z.boolean() }).strict())
       .max(PROGRESS_MAX),
+    unknown: z
+      .array(z.object({ termId: uuidSchema, langTarget: langCode }).strict())
+      .max(PROGRESS_MAX)
+      .default([]),
   })
   .strict();
-export type PracticeProgressRequest = z.infer<typeof practiceProgressRequestSchema>;
+/** What a client sends (`unknown` may be left out). */
+export type PracticeProgressRequest = z.input<typeof practiceProgressRequestSchema>;
 
 export const saveResultSchema = z.enum([
   'saved',
@@ -158,6 +165,8 @@ export type SaveResult = z.infer<typeof saveResultSchema>;
 export const practiceProgressResponseSchema = z.object({
   /** Known marks written (new ones; marks that already existed count as kept, not written). */
   known: z.number().int().nonnegative(),
+  /** Known marks taken back (`unknown`). */
+  unknown: z.number().int().nonnegative(),
   saved: z.array(z.object({ termId: uuidSchema, langTarget: langCode, result: saveResultSchema })),
   /** The learner's saved-cards limit, for the limit message. */
   savedLimit: z.number().int(),

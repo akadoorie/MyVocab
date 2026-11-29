@@ -99,7 +99,7 @@ export function useStartPractice({
         ...(turnstileToken ? { turnstileToken } : {}),
       });
       if (res.cards.length === 0) return 'empty';
-      if (res.practiceToken) progress?.begin(res.practiceToken);
+      if (res.practiceToken) progress?.set(res.practiceToken, [], []);
       savePractice({
         cards: withDirection(res.cards, res.direction),
         state: createPractice(
