@@ -17,66 +17,64 @@ export const publicRoutes = new Hono<AppEnv>()
   /** Everything the home page needs, in one response. */
   .get('/home', burstLimit('RL_COUNTS', ipKey), async (c) => {
     const q = parseOrThrow(directionQuerySchema, c.req.query());
-    const { settings, languages, topics, accounts, practices } = c.get('container');
-    const [s, langs, cats, registeredUsers, user] = await Promise.all([
-      settings.get(),
-      languages.listAll(),
-      topics.listAll(),
-      accounts.registeredUsers(),
-      c.get('currentUser')(),
-    ]);
-    const activeLangs = langs.filter((l) => l.isActive);
-    const activeCats = cats.filter((x) => x.isActive);
-    const defaults = resolveStartDefaults({
-      settings: {
+    const { settings, languages, topics, accounts, practices, publicCache } = c.get('container');
+    const siteKey = c.get('config').TURNSTILE_SITE_KEY;
+    // The same for everyone: cached briefly. The user and their own counts are added after.
+    const shared = await publicCache('home', async () => {
+      const [s, langs, cats, registeredUsers] = await Promise.all([
+        settings.get(),
+        languages.listAll(),
+        topics.listAll(),
+        accounts.registeredUsers(),
+      ]);
+      const activeLangs = langs.filter((l) => l.isActive);
+      const activeCats = cats.filter((x) => x.isActive);
+      const defaults = resolveStartDefaults({
+        settings: {
+          defaults: {
+            sourceLang: s['defaults.sourceLang'],
+            targetLang: s['defaults.targetLang'],
+            topicId: s['defaults.topicId'],
+          },
+          sizeOptions: s['practice.sizeOptions'],
+          defaultSize: s['practice.defaultSize'],
+          guestPracticeSize: s['guests.practiceSize'],
+        },
+        activeLanguages: activeLangs.map((l) => l.code),
+        activeTopicIds: activeCats.map((x) => x.id),
+        isGuest: false,
+      });
+      return {
+        languages: activeLangs.map(({ code, name, nativeName, dir }) => ({
+          code,
+          name,
+          nativeName,
+          dir,
+        })),
+        topics: activeCats.map(({ id, slug, name, nameHe }) => ({ id, slug, name, nameHe })),
         defaults: {
-          sourceLang: s['defaults.sourceLang'],
-          targetLang: s['defaults.targetLang'],
-          topicId: s['defaults.topicId'],
+          langSource: defaults.sourceLang,
+          langTarget: defaults.targetLang,
+          topicId: defaults.topicId,
+          size: defaults.size,
         },
         sizeOptions: s['practice.sizeOptions'],
-        defaultSize: s['practice.defaultSize'],
-        guestPracticeSize: s['guests.practiceSize'],
-      },
-      activeLanguages: activeLangs.map((l) => l.code),
-      activeTopicIds: activeCats.map((x) => x.id),
-      isGuest: false,
+        guest: { enabled: s['guests.enabled'], practiceSize: s['guests.practiceSize'] },
+        continueSeconds: s['practice.continueSeconds'],
+        nextSeconds: s['practice.nextSeconds'],
+        maintenance: { enabled: s['maintenance.enabled'], message: s['maintenance.message'] },
+        turnstileSiteKey: siteKey,
+        saved: { enabled: s['saved.enabled'] },
+        registeredUsers: { count: registeredUsers, showFrom: s['stats.registeredUsersMin'] },
+      } satisfies Omit<HomeResponse, 'user' | 'direction' | 'counts'>;
     });
     const direction = {
-      langSource: q.langSource ?? defaults.sourceLang,
-      langTarget: q.langTarget ?? defaults.targetLang,
+      langSource: q.langSource ?? shared.defaults.langSource,
+      langTarget: q.langTarget ?? shared.defaults.langTarget,
     };
-    const counts = await practices.counts(
-      direction.langSource,
-      direction.langTarget,
-      await c.get('requester')(),
-    );
-    return c.json<HomeResponse>({
-      languages: activeLangs.map(({ code, name, nativeName, dir }) => ({
-        code,
-        name,
-        nativeName,
-        dir,
-      })),
-      topics: activeCats.map(({ id, slug, name, nameHe }) => ({ id, slug, name, nameHe })),
-      defaults: {
-        langSource: defaults.sourceLang,
-        langTarget: defaults.targetLang,
-        topicId: defaults.topicId,
-        size: defaults.size,
-      },
-      sizeOptions: s['practice.sizeOptions'],
-      guest: { enabled: s['guests.enabled'], practiceSize: s['guests.practiceSize'] },
-      continueSeconds: s['practice.continueSeconds'],
-      nextSeconds: s['practice.nextSeconds'],
-      maintenance: { enabled: s['maintenance.enabled'], message: s['maintenance.message'] },
-      turnstileSiteKey: c.get('config').TURNSTILE_SITE_KEY,
-      saved: { enabled: s['saved.enabled'] },
-      user,
-      registeredUsers: { count: registeredUsers, showFrom: s['stats.registeredUsersMin'] },
-      direction,
-      counts,
-    });
+    const [user, requester] = await Promise.all([c.get('currentUser')(), c.get('requester')()]);
+    const counts = await practices.counts(direction.langSource, direction.langTarget, requester);
+    return c.json<HomeResponse>({ ...shared, user, direction, counts });
   })
   /** The counts for another direction (when the languages change). */
   .get('/practices/counts', burstLimit('RL_COUNTS', ipKey), async (c) => {

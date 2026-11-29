@@ -30,6 +30,8 @@ const envSchema = z
     USAGE_HASH_SECRET: z.string().min(16),
     /** Signs practice tokens (PRD §14.3): Know marks and saves only for served cards. */
     PRACTICE_TOKEN_SECRET: z.string().min(32),
+    /** Seconds the same-for-everyone data is cached (0 = off; tests turn it off). */
+    PUBLIC_CACHE_SECONDS: z.coerce.number().int().min(0).max(300).default(60),
     BETTER_AUTH_SECRET: z.string().min(32),
     GOOGLE_CLIENT_ID: z.string().default(''),
     GOOGLE_CLIENT_SECRET: z.string().default(''),

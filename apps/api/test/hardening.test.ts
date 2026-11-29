@@ -11,6 +11,7 @@ import {
   ORIGIN,
   postJson,
   seedFixtures,
+  setSetting,
   signIn,
 } from './helpers';
 
@@ -201,5 +202,45 @@ describe('write discipline (PRD §11.2)', () => {
     });
     expect(res.status).toBe(200);
     expect(await count()).toBe(1);
+  });
+});
+
+describe('the public cache (security safeguard 3)', () => {
+  /** The app with the cache on, as in production. */
+  async function cachedFetch(path: string, init: RequestInit = {}) {
+    const ctx = createExecutionContext();
+    const res = await createApp().fetch(
+      new Request(`${BASE}/api${path}`, init),
+      { ...env, PUBLIC_CACHE_SECONDS: '60' } as unknown as Env,
+      ctx,
+    );
+    await waitOnExecutionContext(ctx);
+    return res;
+  }
+  type Home = {
+    user: { id: string } | null;
+    maintenance: { message: string };
+    counts: { all: number; saved: number | null };
+  };
+
+  it('shares only same-for-everyone data; each learner gets their own user and counts', async () => {
+    const first = await (await cachedFetch('/home')).json<Home>();
+    await setSetting('maintenance.message', 'Changed');
+    const again = await cachedFetch('/home');
+    expect(again.headers.get('Cache-Control')).toBe('no-store'); // browsers never keep it
+    expect((await again.json<Home>()).maintenance.message).toBe(first.maintenance.message);
+
+    const learner = await signIn();
+    await markKnown(learner, [{ termId: await termId('fx-word-1'), langTarget: 'he' }]);
+    const mine = await (
+      await cachedFetch('/home', { headers: { Cookie: learner.cookie } })
+    ).json<Home>();
+    expect(mine.user?.id).toBe(learner.userId);
+    expect(mine.counts).toMatchObject({ all: first.counts.all - 1, saved: 0 });
+
+    // A guest right after never sees the learner's data.
+    const guest = await (await cachedFetch('/home')).json<Home>();
+    expect(guest.user).toBeNull();
+    expect(guest.counts).toMatchObject({ all: first.counts.all, saved: null });
   });
 });

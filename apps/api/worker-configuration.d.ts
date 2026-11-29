@@ -22,6 +22,7 @@ interface __BaseEnv_Env {
 	TURNSTILE_SECRET_KEY: string;
 	USAGE_HASH_SECRET: string;
 	PRACTICE_TOKEN_SECRET: string;
+	PUBLIC_CACHE_SECONDS?: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {

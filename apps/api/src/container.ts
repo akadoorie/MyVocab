@@ -1,6 +1,7 @@
 import { TurnstileVerifier } from './auth/turnstile';
 import type { AppConfig } from './config';
 import { createDb, type Db } from './db/client';
+import { createPublicCache } from './lib/public-cache';
 import { D1AccountRepository } from './repositories/d1/accounts';
 import {
   D1AdminTopicRepository,
@@ -35,7 +36,11 @@ import { UsageLimitService } from './services/usage-limit-service';
 
 export type ContainerConfig = Pick<
   AppConfig,
-  'TURNSTILE_SECRET_KEY' | 'turnstileHostname' | 'ownerEmails' | 'PRACTICE_TOKEN_SECRET'
+  | 'TURNSTILE_SECRET_KEY'
+  | 'turnstileHostname'
+  | 'ownerEmails'
+  | 'PRACTICE_TOKEN_SECRET'
+  | 'PUBLIC_CACHE_SECONDS'
 >;
 
 /** Per-request dependency wiring (PRD §10.4): concrete D1 implementations behind interfaces. */
@@ -50,6 +55,7 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
   const termRepo = new D1TermRepository(db, d1);
   const derived = new DerivedDataService({ db, d1, graph, languages });
   const tokenSecret = config?.PRACTICE_TOKEN_SECRET ?? '';
+  const publicCache = createPublicCache(config?.PUBLIC_CACHE_SECONDS ?? 0);
   const terms = new TermAdminService({
     terms: termRepo,
     graph,
@@ -66,6 +72,7 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
     settings,
     limits,
     derived,
+    publicCache,
     csvImport: new CsvImportService({
       db,
       languages,
@@ -114,6 +121,7 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
         config?.turnstileHostname ?? null,
       ),
       tokenSecret,
+      publicCache,
     }),
   };
 }

@@ -30,6 +30,8 @@ export default defineConfig(async () => {
             TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
             USAGE_HASH_SECRET: 'test-usage-hash-secret-0123456789',
             PRACTICE_TOKEN_SECRET: 'test-practice-token-secret-0123456789abcdef',
+            // Off in tests: settings and content changes show at once (one test turns it on).
+            PUBLIC_CACHE_SECONDS: '0',
             BETTER_AUTH_SECRET: 'test-better-auth-secret-0123456789abcdef',
             GOOGLE_CLIENT_ID: 'test-client-id',
             GOOGLE_CLIENT_SECRET: 'test-client-secret',

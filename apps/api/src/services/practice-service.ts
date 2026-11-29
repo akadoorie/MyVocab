@@ -15,6 +15,7 @@ import {
 } from '../middleware/errors';
 import { shuffle, type D1PracticePool, type PoolSelection } from '../repositories/d1/practice-pool';
 import type { LanguageRepository, LanguageRow, TopicRepository } from '../repositories/interfaces';
+import type { PublicCache } from '../lib/public-cache';
 import type { SettingsService } from './settings-service';
 import type { UsageLimitService } from './usage-limit-service';
 
@@ -43,6 +44,8 @@ export class PracticeService {
       limits: UsageLimitService;
       botCheck: BotCheck;
       tokenSecret: string;
+      /** The stored counts are the same for everyone: cached briefly (safeguard 3). */
+      publicCache?: PublicCache;
       now?: () => number;
       random?: () => number;
     },
@@ -76,7 +79,10 @@ export class PracticeService {
     requester: Requester,
   ): Promise<PracticeCounts> {
     await this.checkLanguages(langSource, langTarget);
-    const total = await this.deps.pool.counts(langSource, langTarget);
+    const cache = this.deps.publicCache ?? ((_key, compute) => compute());
+    const total = await cache(`counts:${langSource}:${langTarget}`, () =>
+      this.deps.pool.counts(langSource, langTarget),
+    );
     if (requester.kind === 'guest') {
       return { all: total.all, sample: total.sample, saved: null, topics: total.topics };
     }
