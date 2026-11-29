@@ -78,8 +78,8 @@ pnpm db:seed                                      # local database: migrations +
 pnpm dev                                          # http://localhost:5173
 ```
 
-- Edit `apps/api/.dev.vars`: replace `BETTER_AUTH_SECRET` and `USAGE_HASH_SECRET` with long random
-  strings (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). The
+- Edit `apps/api/.dev.vars`: replace `BETTER_AUTH_SECRET`, `USAGE_HASH_SECRET` and
+  `PRACTICE_TOKEN_SECRET` with long random strings (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). The
   Turnstile values are Cloudflare's always-pass test keys.
 - `pnpm db:seed` loads `../MyVocab-Content/starter.csv` if the private content folder is next to
   this one (set `CONTENT_DIR` to use another folder); otherwise the synthetic `seed/sample.csv`.

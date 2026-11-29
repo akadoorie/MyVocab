@@ -212,6 +212,11 @@ describe('FlipCard', () => {
       />,
     );
     expect(screen.getByTestId('bookmark')).toHaveAttribute('data-state', 'guest');
+    // The bookmark itself stays visible; a small lock sits on its corner.
+    expect(screen.getByTestId('bookmark').querySelector('path')).not.toBeNull();
+    expect(
+      screen.getByTestId('bookmark').querySelector('[data-testid="bookmark-lock"]'),
+    ).not.toBeNull();
     expect(screen.getByRole('status')).toHaveTextContent('Sign-in required');
   });
 

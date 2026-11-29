@@ -272,14 +272,24 @@ function Bookmark({ state, onPress, message, testId }: BookmarkProps & { testId?
           state === 'saved'
             ? 'text-dontknow'
             : state === 'guest'
-              ? 'text-hint'
+              ? 'text-muted'
               : state === 'paused'
                 ? 'text-muted opacity-50'
                 : 'text-muted hover:text-text'
         }`}
       >
-        <span className="h-[22px] w-[22px]">
-          {state === 'guest' ? <LockIcon /> : <BookmarkIcon filled={state === 'saved'} />}
+        <span className="relative h-[22px] w-[22px]">
+          <BookmarkIcon filled={state === 'saved'} />
+          {state === 'guest' && (
+            // Guests: the bookmark stays recognisable, with a small yellow lock on its corner.
+            <span
+              data-testid="bookmark-lock"
+              aria-hidden="true"
+              className="absolute -top-[3px] right-0 h-[11px] w-[11px] text-hint drop-shadow-[0_0_1.5px_rgba(0,0,0,0.9)]"
+            >
+              <LockIcon />
+            </span>
+          )}
         </span>
       </button>
       {message && (
