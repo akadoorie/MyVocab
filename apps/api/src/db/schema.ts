@@ -399,6 +399,17 @@ export const termGaps = sqliteTable(
   ],
 );
 
+/**
+ * Terms whose derived rows must be rebuilt: marked (and their old derived rows removed) in the same
+ * batch as the change, cleared by the rebuild right after; the hourly cron finishes any left over.
+ */
+export const termDerivedPending = sqliteTable('term_derived_pending', {
+  termId: text('term_id')
+    .primaryKey()
+    .references(() => terms.id, { onDelete: 'cascade' }),
+  markedAt: integer('marked_at').notNull(),
+});
+
 /** One row per normalized word of a term's text (prefix search and autocomplete). */
 export const termSearchWords = sqliteTable(
   'term_search_words',

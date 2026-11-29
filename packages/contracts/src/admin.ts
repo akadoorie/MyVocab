@@ -1,152 +1,226 @@
 import { z } from 'zod';
-import { dirSchema, itemIdSchema, langCodeSchema, topicRefSchema } from './common';
+import { dirSchema, intIdSchema, langCodeSchema, topicRefSchema, uuidSchema } from './common';
 
 /**
- * Admin API contracts (PRD §12.4). Item content limits (lengths, list sizes, duplicates, own
- * language) are enforced by the shared core item validation; these schemas whitelist fields and
- * cap raw sizes.
+ * Admin API contracts (PRD §12.4). Content limits (lengths, list sizes, duplicates, own language)
+ * are enforced by the shared core term validation; these schemas whitelist fields and cap raw sizes.
  */
 
 export const ADMIN_PAGE_SIZE = 50;
+/** Terms per bulk-topics request (the page sends larger selections in parts). */
+export const BULK_TOPICS_MAX = 200;
 
 const flag = z.enum(['true', 'false']).transform((v) => v === 'true');
-const rawEntries = z.array(z.string().max(2000)).max(100);
-const rawTranslation = z.record(langCodeSchema, rawEntries);
-export const itemStatusSchema = z.enum(['draft', 'published']);
+const rawText = z.string().max(2000);
+const rawEntries = z.array(rawText).max(100);
+const rawLiteral = z.record(langCodeSchema, rawEntries);
+const rawLangList = z.array(langCodeSchema).max(50);
 
 // ---------------------------------------------------------------------------------------------
-// Items
+// Terms and meanings
 // ---------------------------------------------------------------------------------------------
 
-/** POST /api/admin/items. */
-export const adminItemCreateSchema = z
+/** POST /api/admin/terms: quick add, with an optional first meaning (FR-A11). */
+export const adminTermCreateSchema = z
   .object({
     lang: langCodeSchema,
-    text: z.string().max(2000),
-    multipleMeanings: z.boolean().optional(),
-    status: itemStatusSchema.optional(),
-    /** In the sample set guests play (D-038); new items default to false. */
+    text: rawText,
+    isCard: z.boolean().optional(),
+    /** In the sample set guests play (D-038); new terms default to false. */
     inSampleSet: z.boolean().optional(),
-    topicIds: z.array(itemIdSchema).max(100).optional(),
-    parallel: rawTranslation.optional(),
-    meaning: rawTranslation.optional(),
-    literal: rawTranslation.optional(),
-    explanation: rawEntries.optional(),
-    synonyms: rawEntries.optional(),
-    hints: rawEntries.optional(),
+    topicIds: z.array(intIdSchema).max(100).optional(),
+    literal: rawLiteral.optional(),
+    literalSameAsTranslation: rawLangList.optional(),
+    firstMeaning: z
+      .object({
+        explanations: z.record(langCodeSchema, rawText).optional(),
+        /** Terms per other language: existing ones are linked, missing ones created (Card: No). */
+        translations: z.record(langCodeSchema, z.array(rawText).max(10)).optional(),
+        hints: rawEntries.optional(),
+        otherSynonyms: rawEntries.optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
-export type AdminItemCreate = z.infer<typeof adminItemCreateSchema>;
+export type AdminTermCreate = z.infer<typeof adminTermCreateSchema>;
 
-/**
- * PATCH /api/admin/items/:id. `lang` is not accepted (fixed after creation). A list field replaces
- * that whole list; `parallel`, `meaning` and `literal` each replace the whole object.
- */
-export const adminItemPatchSchema = z
+/** PATCH /api/admin/terms/:id. `lang` is not accepted (fixed after creation). */
+export const adminTermPatchSchema = z
   .object({
     version: z.number().int().positive(),
-    text: z.string().max(2000).optional(),
-    multipleMeanings: z.boolean().optional(),
-    status: itemStatusSchema.optional(),
-    /** In the sample set guests play (D-038); new items default to false. */
+    text: rawText.optional(),
+    isCard: z.boolean().optional(),
     inSampleSet: z.boolean().optional(),
-    topicIds: z.array(itemIdSchema).max(100).optional(),
-    parallel: rawTranslation.optional(),
-    meaning: rawTranslation.optional(),
-    literal: rawTranslation.optional(),
-    explanation: rawEntries.optional(),
-    synonyms: rawEntries.optional(),
-    hints: rawEntries.optional(),
+    topicIds: z.array(intIdSchema).max(100).optional(),
+    literal: rawLiteral.optional(),
+    literalSameAsTranslation: rawLangList.optional(),
   })
   .strict();
-export type AdminItemPatch = z.infer<typeof adminItemPatchSchema>;
+export type AdminTermPatch = z.infer<typeof adminTermPatchSchema>;
 
-export const itemIssueSchema = z.object({
+/** POST /api/admin/terms/:id/meanings: a new empty meaning, or join an existing one. */
+export const addMeaningSchema = z.object({ meaningId: uuidSchema.optional() }).strict();
+/** PUT /api/admin/terms/:id/meanings/order. */
+export const meaningOrderSchema = z
+  .object({ meaningIds: z.array(uuidSchema).min(1).max(20) })
+  .strict();
+/** PATCH /api/admin/terms/:id/meanings/:meaningId: this term's lists in this meaning. */
+export const termMeaningPatchSchema = z
+  .object({ hints: rawEntries.optional(), otherSynonyms: rawEntries.optional() })
+  .strict();
+/** PATCH /api/admin/meanings/:id: explanations per language (null or empty removes one). */
+export const meaningPatchSchema = z
+  .object({
+    version: z.number().int().positive(),
+    explanations: z.record(langCodeSchema, rawText.nullable()),
+  })
+  .strict();
+/** POST /api/admin/meanings/:id/terms: find the term or create it (Card: No), then link it. */
+export const addMeaningTermSchema = z.object({ lang: langCodeSchema, text: rawText }).strict();
+/** PUT /api/admin/meanings/:id/terms/order: the order of one language's terms on the meaning. */
+export const meaningTermsOrderSchema = z
+  .object({ lang: langCodeSchema, termIds: z.array(uuidSchema).min(1).max(20) })
+  .strict();
+/** POST /api/admin/terms/topics (FR-A10a). */
+export const bulkTopicsSchema = z
+  .object({
+    termIds: z.array(uuidSchema).min(1).max(BULK_TOPICS_MAX),
+    add: intIdSchema.optional(),
+    remove: intIdSchema.optional(),
+  })
+  .strict()
+  .refine((v) => (v.add === undefined) !== (v.remove === undefined), 'Either add or remove');
+export const bulkTopicsResponseSchema = z.object({
+  changed: z.number().int().nonnegative(),
+  unchanged: z.number().int().nonnegative(),
+  /** Terms in a topic that can't be combined with the added one (D-046). */
+  skipped: z.number().int().nonnegative(),
+});
+export type BulkTopicsResponse = z.infer<typeof bulkTopicsResponseSchema>;
+
+export const termIssueSchema = z.object({
   path: z.string(),
   code: z.string(),
   message: z.string(),
 });
-export type ItemIssueView = z.infer<typeof itemIssueSchema>;
+export type TermIssueView = z.infer<typeof termIssueSchema>;
 
-/** The full item (PRD §8.1) as the editor sees it. */
-export const adminItemSchema = z.object({
-  itemId: itemIdSchema,
-  text: z.string(),
+const meaningTermSchema = z.object({
+  termId: uuidSchema,
   lang: langCodeSchema,
-  multipleMeanings: z.boolean(),
+  text: z.string(),
+  isCard: z.boolean(),
+  awaitingApproval: z.boolean(),
+});
+
+/** One of a term's meanings, as the editor shows it. */
+export const adminMeaningSchema = z.object({
+  meaningId: uuidSchema,
+  version: z.number().int(),
+  explanations: z.record(z.string(), z.string()),
+  /** The other terms on the meaning (translations and exact synonyms), in order per language. */
+  terms: z.array(meaningTermSchema),
+  hints: z.array(z.string()),
+  otherSynonyms: z.array(z.string()),
+});
+export type AdminMeaning = z.infer<typeof adminMeaningSchema>;
+
+/** The full term (PRD §8.1) as the editor sees it. */
+export const adminTermSchema = z.object({
+  termId: uuidSchema,
+  lang: langCodeSchema,
+  text: z.string(),
+  isCard: z.boolean(),
+  awaitingApproval: z.boolean(),
+  inSampleSet: z.boolean(),
   topicIds: z.array(z.number().int()),
   topics: z.array(z.string()),
-  parallel: z.record(z.string(), z.array(z.string())),
-  meaning: z.record(z.string(), z.array(z.string())),
   literal: z.record(z.string(), z.array(z.string())),
-  explanation: z.array(z.string()),
-  synonyms: z.array(z.string()),
-  hints: z.array(z.string()),
-  status: itemStatusSchema,
-  inSampleSet: z.boolean(),
+  literalSameAsTranslation: z.array(langCodeSchema),
+  meanings: z.array(adminMeaningSchema),
   version: z.number().int(),
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
-  /** Non-blocking issues (FR-A11). */
-  warnings: z.array(itemIssueSchema),
-  /** Active target languages this item can be played in (translation or explanation). */
+  /** How many learners saved one of its cards (never who). */
+  savedCount: z.number().int(),
+  /** Non-blocking issues (FR-A12). */
+  warnings: z.array(termIssueSchema),
+  /** Every language the term can be played into (inactive ones too, for the preview, D-027). */
   playableTargets: z.array(langCodeSchema),
 });
-export type AdminItem = z.infer<typeof adminItemSchema>;
+export type AdminTerm = z.infer<typeof adminTermSchema>;
 
-export const adminItemSortSchema = z.enum(['updated', 'text', 'created']);
+/** A meaning a term could join (the "Is it one of these?" guard). */
+export const termMeaningsBriefSchema = z.object({
+  termId: uuidSchema,
+  meanings: z.array(
+    z.object({
+      meaningId: uuidSchema,
+      explanations: z.record(z.string(), z.string()),
+      terms: z.array(z.object({ lang: langCodeSchema, text: z.string() })),
+    }),
+  ),
+});
 
-/** GET /api/admin/items (FR-A10). */
-export const adminItemListQuerySchema = z
+export const adminTermSortSchema = z.enum(['updated', 'created', 'text', 'saved']);
+const GAP =
+  /^(?:(?:no_translation|no_explanation|not_playable):[a-z]{2,3}(?:-[a-z0-9]{2,8})?|no_hints)$/;
+
+/** GET /api/admin/terms (FR-A10). */
+export const adminTermListQuerySchema = z
   .object({
     q: z.string().trim().max(100).optional(),
     lang: langCodeSchema.optional(),
     topicId: z.coerce.number().int().positive().optional(),
-    status: itemStatusSchema.optional(),
-    multipleMeanings: flag.optional(),
+    isCard: flag.optional(),
+    awaitingApproval: flag.optional(),
     inSampleSet: flag.optional(),
-    missingTranslation: langCodeSchema.optional(),
-    missingExplanation: flag.optional(),
-    noHints: flag.optional(),
-    notPlayable: flag.optional(),
-    sort: adminItemSortSchema.default('updated'),
-    page: z.coerce.number().int().min(1).max(100_000).default(1),
+    multipleMeanings: flag.optional(),
+    /** A gap filter: `no_translation:he`, `no_explanation:en`, `not_playable:he` or `no_hints`. */
+    gap: z.string().regex(GAP).optional(),
+    sort: adminTermSortSchema.default('updated'),
+    cursor: z.string().min(1).max(600).optional(),
   })
   .strict();
-export type AdminItemListQuery = z.input<typeof adminItemListQuerySchema>;
-export type AdminItemListFilter = z.output<typeof adminItemListQuerySchema>;
+export type AdminTermListQuery = z.input<typeof adminTermListQuerySchema>;
+export type AdminTermListFilter = z.output<typeof adminTermListQuerySchema>;
 
-export const adminItemRowSchema = z.object({
-  itemId: itemIdSchema,
+export const adminTermRowSchema = z.object({
+  termId: uuidSchema,
   text: z.string(),
   lang: langCodeSchema,
   dir: dirSchema,
+  isCard: z.boolean(),
+  awaitingApproval: z.boolean(),
+  inSampleSet: z.boolean(),
   multipleMeanings: z.boolean(),
   topics: z.array(topicRefSchema),
+  /** Translations per language (terms of that language on its meanings). */
   translationCounts: z.record(z.string(), z.number().int()),
-  explanationCount: z.number().int(),
-  synonymCount: z.number().int(),
+  /** Languages it has an explanation in. */
+  explanationLangs: z.array(langCodeSchema),
   hintCount: z.number().int(),
-  status: itemStatusSchema,
-  inSampleSet: z.boolean(),
+  savedCount: z.number().int(),
   updatedAt: z.number().int(),
 });
-export type AdminItemRow = z.infer<typeof adminItemRowSchema>;
+export type AdminTermRow = z.infer<typeof adminTermRowSchema>;
 
-export const adminItemListResponseSchema = z.object({
-  items: z.array(adminItemRowSchema),
-  total: z.number().int(),
-  page: z.number().int(),
+export const adminTermListResponseSchema = z.object({
+  terms: z.array(adminTermRowSchema),
+  nextCursor: z.string().nullable(),
+  /** Total matching the filters; only on the first page (no cursor). */
+  total: z.number().int().nullable(),
   pageSize: z.number().int(),
 });
-export type AdminItemListResponse = z.infer<typeof adminItemListResponseSchema>;
+export type AdminTermListResponse = z.infer<typeof adminTermListResponseSchema>;
 
 // ---------------------------------------------------------------------------------------------
 // Trash (FR-A20–24)
 // ---------------------------------------------------------------------------------------------
 
-export const trashItemSchema = z.object({
-  itemId: itemIdSchema,
+export const trashTermSchema = z.object({
+  termId: uuidSchema,
   text: z.string(),
   lang: langCodeSchema,
   dir: dirSchema,
@@ -154,9 +228,9 @@ export const trashItemSchema = z.object({
   deletedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
   purgeAt: z.number().int(),
 });
-export type TrashItem = z.infer<typeof trashItemSchema>;
+export type TrashTerm = z.infer<typeof trashTermSchema>;
 export const trashListResponseSchema = z.object({
-  items: z.array(trashItemSchema),
+  terms: z.array(trashTermSchema),
   retentionHours: z.number().int(),
 });
 export const purgeRequestSchema = z.object({ confirm: z.literal('PURGE') }).strict();
@@ -180,8 +254,8 @@ export const adminTopicSchema = z.object({
   nameHe: z.string().nullable(),
   isActive: z.boolean(),
   sortOrder: z.number().int(),
-  itemCount: z.number().int(),
-  /** An item can't be in this topic and that one together (D-046). */
+  termCount: z.number().int(),
+  /** A term can't be in this topic and that one together (D-046). */
   excludesTopicId: z.number().int().nullable(),
 });
 export type AdminTopic = z.infer<typeof adminTopicSchema>;
@@ -201,10 +275,10 @@ export const topicPatchSchema = z
     nameHe: topicNameHe.optional(),
     isActive: z.boolean().optional(),
     /** null: combinable with every topic (D-046). Kept both ways by the server. */
-    excludesTopicId: itemIdSchema.nullable().optional(),
+    excludesTopicId: intIdSchema.nullable().optional(),
   })
   .strict();
-export const topicOrderSchema = z.object({ ids: z.array(itemIdSchema).min(1).max(500) }).strict();
+export const topicOrderSchema = z.object({ ids: z.array(intIdSchema).min(1).max(500) }).strict();
 
 export const adminLanguageSchema = z.object({
   code: langCodeSchema,
@@ -247,7 +321,7 @@ export const languagePatchSchema = z
 export type LanguagePatch = z.infer<typeof languagePatchSchema>;
 
 // ---------------------------------------------------------------------------------------------
-// Users (FR-A40–42)
+// Users (FR-A40–43)
 // ---------------------------------------------------------------------------------------------
 
 export const adminUserSchema = z.object({
@@ -262,6 +336,8 @@ export const adminUserSchema = z.object({
   createdAt: z.number().int(),
   /** Day precision: from the latest session refresh (never written per request). */
   lastSeenAt: z.number().int().nullable(),
+  /** The user's own saved-cards limit; null = the default setting (FR-A43). */
+  savedCardsLimit: z.number().int().nullable(),
 });
 export type AdminUser = z.infer<typeof adminUserSchema>;
 export const adminUserListQuerySchema = z
@@ -276,9 +352,13 @@ export const adminUserPatchSchema = z
     role: z.enum(['user', 'admin']).optional(),
     banned: z.boolean().optional(),
     banReason: z.string().trim().max(200).optional(),
+    savedCardsLimit: z.number().int().min(0).max(10_000).nullable().optional(),
   })
   .strict()
-  .refine((v) => v.role !== undefined || v.banned !== undefined, 'Nothing to change');
+  .refine(
+    (v) => v.role !== undefined || v.banned !== undefined || v.savedCardsLimit !== undefined,
+    'Nothing to change',
+  );
 export type AdminUserPatch = z.infer<typeof adminUserPatchSchema>;
 
 // ---------------------------------------------------------------------------------------------
@@ -313,19 +393,21 @@ export const auditListResponseSchema = z.object({
 });
 
 export const adminStatsSchema = z.object({
-  items: z.object({
+  terms: z.object({
     total: z.number().int(),
     byLang: z.array(z.object({ lang: z.string(), count: z.number().int() })),
-    drafts: z.number().int(),
+    notCards: z.number().int(),
+    awaitingApproval: z.number().int(),
+    /** Terms with no translation into each language. */
     missingTranslation: z.record(z.string(), z.number().int()),
     noExplanation: z.number().int(),
     noHints: z.number().int(),
     multipleMeanings: z.number().int(),
-    /** Items in the sample set (D-038). */
+    /** Terms in the sample set (D-038). */
     sampleSet: z.number().int(),
-    /** Sample-set items guests can play, per direction (published, with an answer). */
+    /** Sample-set cards guests can play, per direction. */
     sampleByDirection: z.array(
-      z.object({ source: z.string(), target: z.string(), count: z.number().int() }),
+      z.object({ langSource: z.string(), langTarget: z.string(), count: z.number().int() }),
     ),
   }),
   users: z.object({ total: z.number().int(), admins: z.number().int() }),
@@ -355,14 +437,14 @@ export const importReportSchema = z.object({
   committed: z.boolean(),
   totals: z
     .object({
-      newItems: z.number().int(),
-      mergedItems: z.number().int(),
-      newTranslationEntries: z.number().int(),
-      newMeaningEntries: z.number().int(),
-      newLiteralEntries: z.number().int(),
-      newExplanationEntries: z.number().int(),
-      newSynonyms: z.number().int(),
+      newTerms: z.number().int(),
+      mergedTerms: z.number().int(),
+      newMeanings: z.number().int(),
+      newLinks: z.number().int(),
+      newExplanations: z.number().int(),
       newHints: z.number().int(),
+      newOtherSynonyms: z.number().int(),
+      newLiteralEntries: z.number().int(),
       newTopics: z.number().int(),
       skippedDuplicates: z.number().int(),
       sampleSetChanges: z.number().int(),

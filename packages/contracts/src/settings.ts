@@ -22,10 +22,15 @@ export const settingsSchema = z.object({
   'users.cardsPerDay': z.number().int().min(1).max(100000).default(500),
   /** "Registered users: N" shows on the home page from this count; admins always see it (D-082). */
   'stats.registeredUsersMin': z.number().int().min(0).max(1_000_000).default(100),
-  'undo.windowSeconds': z.number().int().min(1).max(15).default(5),
   'maintenance.enabled': z.boolean().default(false),
   'maintenance.message': z.string().max(280).default(''),
   'trash.retentionHours': z.number().int().min(1).max(720).default(24),
+  /** Saving cards on / off for everyone; viewing and removing still work when off (FR-L81). */
+  'saved.enabled': z.boolean().default(true),
+  /** Saved cards per learner unless the user has their own limit (FR-L83, FR-A43). */
+  'saved.limitDefault': z.number().int().min(1).max(10_000).default(300),
+  /** Save/unsave actions per learner per UTC day (FR-L83, §14.3). */
+  'saved.dailyChangesMax': z.number().int().min(1).max(100_000).default(500),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;

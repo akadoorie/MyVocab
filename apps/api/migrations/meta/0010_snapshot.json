@@ -728,6 +728,44 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "term_derived_pending": {
+      "name": "term_derived_pending",
+      "columns": {
+        "term_id": {
+          "name": "term_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "marked_at": {
+          "name": "marked_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "term_derived_pending_term_id_terms_id_fk": {
+          "name": "term_derived_pending_term_id_terms_id_fk",
+          "tableFrom": "term_derived_pending",
+          "tableTo": "terms",
+          "columnsFrom": [
+            "term_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "term_gaps": {
       "name": "term_gaps",
       "columns": {

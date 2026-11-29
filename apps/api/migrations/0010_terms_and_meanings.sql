@@ -168,6 +168,12 @@ CREATE TABLE `term_search_words` (
 --> statement-breakpoint
 CREATE INDEX `ix_search_words_term` ON `term_search_words` (`term_id`);
 --> statement-breakpoint
+CREATE TABLE `term_derived_pending` (
+	`term_id` text PRIMARY KEY NOT NULL,
+	`marked_at` integer NOT NULL,
+	FOREIGN KEY (`term_id`) REFERENCES `terms`(`id`) ON UPDATE no action ON DELETE cascade
+) WITHOUT ROWID;
+--> statement-breakpoint
 -- 2. A per-user saved-cards limit (null = the default setting; not writable by users).
 ALTER TABLE `user` ADD `saved_cards_limit` integer;
 --> statement-breakpoint
@@ -210,7 +216,10 @@ UPDATE `audit_log` SET `entity_type` = 'term' WHERE `entity_type` = 'item';
 --> statement-breakpoint
 UPDATE `audit_log` SET `action` = 'term.' || substr(`action`, 6) WHERE `action` LIKE 'item.%';
 --> statement-breakpoint
--- 7. The old tables, children first, then the map.
+-- 7. A setting that no longer exists: Know marks are sent once per practice (D-137).
+DELETE FROM `app_settings` WHERE `key` = 'undo.windowSeconds';
+--> statement-breakpoint
+-- 8. The old tables, children first, then the map.
 DROP TABLE `item_topics`;
 --> statement-breakpoint
 DROP TABLE `user_known_items`;

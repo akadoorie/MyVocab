@@ -1,0 +1,170 @@
+import { buildCard, isPlayable, searchWords, termGaps } from '@myvocab/core';
+import { sql, type SQL } from 'drizzle-orm';
+import { runBatch } from '../db/batch';
+import type { Db } from '../db/client';
+import type { D1TermGraph, TermNode } from '../repositories/d1/term-graph';
+import type { LanguageRepository } from '../repositories/interfaces';
+
+/** Terms rebuilt per D1 batch (keeps each JSON parameter and the batch small). */
+export const DERIVED_CHUNK = 50;
+
+const json = (value: unknown) => JSON.stringify(value);
+const inList = (termIds: string) => sql`(SELECT value FROM json_each(${termIds}))`;
+
+/** A random 31-bit key for a practice-pool row (PRD §11.3). */
+function randKey(): number {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return (buf[0] as number) >>> 1;
+}
+
+/**
+ * Removes every derived row of the given terms, keeping the stored counts equal to the pool. Used in
+ * the change batch (so a changed or trashed term is never served stale) and at the start of a
+ * rebuild (a full replace).
+ */
+export function removeDerived(termIds: readonly string[]): SQL[] {
+  const ids = json(termIds);
+  const sameKey = sql`p.lang_source = practice_counts.lang_source
+    AND p.lang_target = practice_counts.lang_target AND p.topic_id = practice_counts.topic_id
+    AND p.sample = practice_counts.sample`;
+  return [
+    sql`UPDATE practice_counts
+        SET count = count - (SELECT COUNT(*) FROM practice_pool AS p
+                             WHERE p.term_id IN ${inList(ids)} AND ${sameKey})
+        WHERE EXISTS (SELECT 1 FROM practice_pool AS p WHERE p.term_id IN ${inList(ids)} AND ${sameKey})`,
+    sql`DELETE FROM practice_pool WHERE term_id IN ${inList(ids)}`,
+    sql`DELETE FROM term_cards WHERE term_id IN ${inList(ids)}`,
+    sql`DELETE FROM term_gaps WHERE term_id IN ${inList(ids)}`,
+    sql`DELETE FROM term_search_words WHERE term_id IN ${inList(ids)}`,
+  ];
+}
+
+/**
+ * The statements to add to a change batch (PRD §11.2): remove the derived rows of the affected
+ * terms and mark them for the rebuild that follows the batch. Put them after the change itself.
+ */
+export function invalidateDerived(termIds: readonly string[], now: number): SQL[] {
+  if (termIds.length === 0) return [];
+  const ids = json(termIds);
+  return [
+    ...removeDerived(termIds),
+    sql`INSERT INTO term_derived_pending (term_id, marked_at)
+        SELECT value, ${now} FROM json_each(${ids}) WHERE value IN (SELECT id FROM terms)
+        ON CONFLICT (term_id) DO UPDATE SET marked_at = excluded.marked_at`,
+  ];
+}
+
+/**
+ * Derived data (PRD §11.2): ready cards, the practice pool and its counts, gaps, search words and
+ * meaning counts, rebuilt from the content tables.
+ */
+export class DerivedDataService {
+  constructor(
+    private readonly deps: {
+      db: Db;
+      d1: D1Database;
+      graph: D1TermGraph;
+      languages: LanguageRepository;
+      now?: () => number;
+      randKey?: () => number;
+    },
+  ) {}
+
+  private now(): number {
+    return (this.deps.now ?? Date.now)();
+  }
+
+  /** Rebuilds the given terms (after a change batch), in chunks. */
+  async refresh(termIds: readonly string[]): Promise<void> {
+    const unique = [...new Set(termIds)];
+    if (unique.length === 0) return;
+    const langs = (await this.deps.languages.listAll()).map((l) => l.code);
+    for (let i = 0; i < unique.length; i += DERIVED_CHUNK) {
+      await this.refreshChunk(unique.slice(i, i + DERIVED_CHUNK), langs);
+    }
+  }
+
+  /** Rebuilds the terms a change marked but whose rebuild didn't finish (hourly cron). */
+  async refreshPending(limit = 500): Promise<number> {
+    const rows = await this.deps.db.all<{ term_id: string }>(
+      sql`SELECT term_id FROM term_derived_pending ORDER BY marked_at LIMIT ${limit}`,
+    );
+    await this.refresh(rows.map((r) => r.term_id));
+    return rows.length;
+  }
+
+  /** Rebuilds every term (`pnpm db:rebuild-derived`, after the migration or a large import). */
+  async rebuildAll(): Promise<number> {
+    const rows = await this.deps.db.all<{ id: string }>(sql`SELECT id FROM terms ORDER BY id`);
+    await this.deps.db.run(sql`DELETE FROM practice_counts`);
+    await this.deps.db.run(sql`DELETE FROM practice_pool`);
+    await this.refresh(rows.map((r) => r.id));
+    return rows.length;
+  }
+
+  private async refreshChunk(termIds: string[], langs: readonly string[]): Promise<void> {
+    const startedAt = this.now();
+    const nodes = await this.deps.graph.load(termIds);
+    const rows = this.rowsFor([...nodes.values()], langs);
+    const ids = json(termIds);
+    const statements: SQL[] = [
+      ...removeDerived(termIds),
+      sql`INSERT INTO term_cards (term_id, lang_target, card)
+          SELECT json_extract(value, '$.t'), json_extract(value, '$.l'), json_extract(value, '$.c')
+          FROM json_each(${json(rows.cards)})`,
+      sql`INSERT INTO practice_pool (lang_source, lang_target, topic_id, sample, rand_key, term_id)
+          SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'),
+                 json_extract(value, '$[3]'), json_extract(value, '$[4]'), json_extract(value, '$[5]')
+          FROM json_each(${json(rows.pool)})`,
+      sql`INSERT INTO practice_counts (lang_source, lang_target, topic_id, sample, count)
+          SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'),
+                 json_extract(value, '$[3]'), COUNT(*)
+          FROM json_each(${json(rows.pool)}) WHERE true
+          GROUP BY 1, 2, 3, 4
+          ON CONFLICT (lang_source, lang_target, topic_id, sample)
+          DO UPDATE SET count = count + excluded.count`,
+      sql`INSERT OR IGNORE INTO term_gaps (kind, lang, term_id)
+          SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]')
+          FROM json_each(${json(rows.gaps)})`,
+      sql`INSERT OR IGNORE INTO term_search_words (lang, word, term_id)
+          SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]')
+          FROM json_each(${json(rows.words)})`,
+      sql`UPDATE terms
+          SET meaning_count = (SELECT json_extract(value, '$[1]') FROM json_each(${json(rows.meaningCounts)})
+                               WHERE json_extract(value, '$[0]') = terms.id)
+          WHERE id IN (SELECT json_extract(value, '$[0]') FROM json_each(${json(rows.meaningCounts)}))`,
+      // A change marked after this rebuild started keeps its mark (it gets its own rebuild).
+      sql`DELETE FROM term_derived_pending
+          WHERE term_id IN ${inList(ids)} AND marked_at <= ${startedAt}`,
+    ];
+    await runBatch(this.deps.d1, statements);
+  }
+
+  /** The derived rows of the given terms (terms in Trash get none). Exported for the tests. */
+  rowsFor(nodes: readonly TermNode[], langs: readonly string[]) {
+    const cards: { t: string; l: string; c: unknown }[] = [];
+    const pool: [string, string, number, number, number, string][] = [];
+    const gaps: [string, string, string][] = [];
+    const words: [string, string, string][] = [];
+    const meaningCounts: [string, number][] = [];
+    const key = this.deps.randKey ?? randKey;
+    for (const node of nodes) {
+      const term = node.data;
+      meaningCounts.push([term.id, term.meanings.length]);
+      if (node.deleted) continue;
+      for (const target of langs) {
+        if (!isPlayable(term, target)) continue;
+        cards.push({ t: term.id, l: target, c: buildCard(term, target) });
+        if (!node.isCard) continue;
+        for (const topicId of [0, ...node.topicIds]) {
+          pool.push([term.lang, target, topicId, 0, key(), term.id]);
+          if (node.inSampleSet) pool.push([term.lang, target, topicId, 1, key(), term.id]);
+        }
+      }
+      for (const gap of termGaps(term, langs)) gaps.push([gap.kind, gap.lang, term.id]);
+      for (const word of searchWords(term.text)) words.push([term.lang, word, term.id]);
+    }
+    return { cards, pool, gaps, words, meaningCounts };
+  }
+}
