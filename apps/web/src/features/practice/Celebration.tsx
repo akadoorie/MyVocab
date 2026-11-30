@@ -1,16 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { readJson, writeJson } from '../../lib/storage';
-import { SameWidth } from '../../components/SameWidth';
-import { strings } from '../../strings';
-import { en } from '../../strings.en';
-import { he } from '../../strings.he';
 
 /**
  * The "Practice completed" celebration (PRD FR-L32a): a burst of confetti and a short applause.
  * Confetti is skipped with "reduce motion"; the sound can be turned off and stays off on this device.
  */
 
-const SOUND_KEY = 'myvocab.sound.v1';
 const COLORS = ['#8b6cff', '#b9a6ff', '#22c55e', '#facc15', '#f43f5e', '#38bdf8'];
 const DURATION_MS = 3400;
 /** As the last confetti falls (before it has fully faded): the crown sets off then. */
@@ -179,24 +173,7 @@ export function Crown({ fly }: { fly: boolean }) {
   );
 }
 
-/** Whether sound is on on this device (on by default): the knock reads it too (D-137). */
-export function isSoundOn(): boolean {
-  return readJson('local', SOUND_KEY, (v): v is boolean => typeof v === 'boolean') ?? true;
-}
-
-/** Sound on/off, remembered on this device (on by default). */
-export function useSoundSetting(): [boolean, (on: boolean) => void] {
-  const [on, setOn] = useState(
-    () => readJson('local', SOUND_KEY, (v): v is boolean => typeof v === 'boolean') ?? true,
-  );
-  return [
-    on,
-    (next: boolean) => {
-      setOn(next);
-      writeJson('local', SOUND_KEY, next);
-    },
-  ];
-}
+export { isSoundOn, useSoundSetting } from '../../lib/sound';
 
 /**
  * Plays the applause when the screen appears (the last tap allows sound in browsers). Turning the
@@ -211,23 +188,4 @@ export function useApplause(enabled: boolean) {
     void a.play()?.catch(() => undefined);
     return () => a.pause();
   }, [enabled]);
-}
-
-/** The small 🔊 / 🔇 switch on the summary. */
-export function SoundToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={() => onChange(!on)}
-      className="flex min-h-11 items-center gap-2 rounded-[10px] px-3 text-sm text-muted hover:text-text"
-    >
-      <span aria-hidden="true">{on ? '🔊' : '🔇'}</span>
-      {/* One width for on/off in both languages, so nothing beside it moves (D-130). */}
-      <SameWidth
-        shown={on ? strings.summary.soundOn : strings.summary.soundOff}
-        others={[en.summary.soundOn, en.summary.soundOff, he.summary.soundOn, he.summary.soundOff]}
-      />
-    </button>
-  );
 }

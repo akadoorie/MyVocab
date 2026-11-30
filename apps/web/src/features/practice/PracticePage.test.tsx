@@ -759,16 +759,26 @@ describe('PracticePage', () => {
     setup();
     for (let i = 0; i < 3; i++) fireEvent.click(btn('I know Show in future'));
     expect(play).toHaveBeenCalledTimes(1);
-    const toggle = screen.getByRole('button', { name: /Sound on/ });
+    // The switch sits in the summary's top bar, beside the language switch.
+    const toggle = screen.getByRole('button', { name: 'Sound' });
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(toggle).toHaveAttribute('title', 'Sound on');
     fireEvent.click(toggle);
     expect(pause).toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /Sound off/ })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
+    expect(screen.getByRole('button', { name: 'Sound' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Sound' })).toHaveAttribute('title', 'Sound off');
     expect(window.localStorage.getItem('myvocab.sound.v1')).toBe('false');
     vi.restoreAllMocks();
+  });
+
+  it('the practice header has the sound switch beside the language switch', () => {
+    window.localStorage.clear();
+    setup();
+    const sound = screen.getByRole('button', { name: 'Sound' });
+    expect(sound).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(sound);
+    expect(window.localStorage.getItem('myvocab.sound.v1')).toBe('false');
+    expect(sound.nextElementSibling).toBe(screen.getByTestId('language-switch'));
   });
 
   it('celebrates once: after Back and Next the summary returns without sound, crown still there', () => {

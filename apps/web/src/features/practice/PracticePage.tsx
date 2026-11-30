@@ -31,6 +31,7 @@ import { RollGhost, type KnowRoll } from './RollGhost';
 import { useCountdown } from './useCountdown';
 import { usePracticeShortcuts } from './usePracticeShortcuts';
 import { LanguageSwitch } from '../../components/LanguageSwitch';
+import { SoundSwitch } from '../../components/SoundSwitch';
 import { RoundBar } from './RoundBar';
 import { SlideGhost, type CardSlide } from './SlideGhost';
 import { useSwipe } from './useSwipe';
@@ -600,6 +601,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   // (D-123, D-124, D-125). Their Home buttons in the middle stay.
   const topBar = (onHome: () => void) => (
     <div className="flex h-11 items-center gap-2 md:gap-4 ltr:flex-row-reverse ltr:justify-end rtl:justify-end">
+      <SoundSwitch className="rounded-[var(--radius-practice)]" />
       <LanguageSwitch className="rounded-[var(--radius-practice)]" />
       <div className="relative flex shrink-0 items-center">
         <AppVersion className="absolute top-full left-1/2 mt-1 -translate-x-1/2 text-[10px] leading-none md:text-xs" />
@@ -682,10 +684,12 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
         {/* A little smaller on narrow phones, so the counter fits on one line beside the language
             switch and Home (D-122). */}
         <p
-          className="flex items-center gap-2 text-[13px] font-medium min-[380px]:text-sm min-[420px]:gap-3 min-[420px]:text-base md:text-xl"
+          className="flex items-center gap-2 text-[13px] font-medium min-[420px]:gap-3 min-[420px]:text-base md:text-xl"
           data-testid="progress"
         >
-          <LogoMark className="h-6 w-6 shrink-0 min-[380px]:h-7 min-[380px]:w-7 min-[420px]:h-8 min-[420px]:w-8 md:h-10 md:w-10" />
+          {/* On phones the logo makes way for Home, the language and sound switches (D-139), so the
+              progress stays on one line. */}
+          <LogoMark className="hidden h-8 w-8 shrink-0 min-[420px]:block md:h-10 md:w-10" />
           <span>
             {progressHead}
             <span
@@ -699,6 +703,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
         </p>
         <div className="flex items-center gap-2 md:gap-4 ltr:flex-row-reverse">
           <ShortcutsMenu signedIn={!stored.isGuest} />
+          <SoundSwitch className="rounded-[var(--radius-practice)]" />
           {/* The language, switchable throughout the practice loop (D-122). */}
           <LanguageSwitch className="rounded-[var(--radius-practice)]" />
           {/* The version, centred just below Home (above the card), on phones and desktop alike

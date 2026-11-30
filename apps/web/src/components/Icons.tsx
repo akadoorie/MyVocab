@@ -53,6 +53,23 @@ export const ChevronIcon = () => (
 );
 
 /** A house: the way back to the Home page, in place of the word "Home" (D-086). */
+/** Sound on: a speaker with two waves. */
+export const SoundOnIcon = ({ className = 'h-[22px] w-[22px]' }: { className?: string }) => (
+  <Svg strokeWidth={2.1} className={className}>
+    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+    <path d="M15.5 9a4 4 0 0 1 0 6" />
+    <path d="M18 6.5a7.5 7.5 0 0 1 0 11" />
+  </Svg>
+);
+
+/** Sound off: the speaker, crossed out. */
+export const SoundOffIcon = ({ className = 'h-[22px] w-[22px]' }: { className?: string }) => (
+  <Svg strokeWidth={2.1} className={className}>
+    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+    <path d="m15.5 9.5 5 5M20.5 9.5l-5 5" />
+  </Svg>
+);
+
 export const HomeIcon = ({ className = 'h-[22px] w-[22px]' }: { className?: string }) => (
   <Svg strokeWidth={2.2} className={className}>
     <path d="M3 11.5 12 4l9 7.5" />

@@ -1,0 +1,26 @@
+import { useSoundSetting } from '../lib/sound';
+import { strings } from '../strings';
+import { SoundOffIcon, SoundOnIcon } from './Icons';
+
+/**
+ * Sound on/off (the applause and the knock), beside the language switch on Home, in the practice
+ * header, on the round break and on the summary. A speaker with waves when on, crossed out when off;
+ * the tooltip says which.
+ */
+export function SoundSwitch({ className = 'rounded-[10px]' }: { className?: string }) {
+  const [on, setOn] = useSoundSetting();
+  const state = on ? strings.summary.soundOn : strings.summary.soundOff;
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={strings.nav.sound}
+      title={state}
+      onClick={() => setOn(!on)}
+      data-testid="sound-switch"
+      className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center border border-border text-muted hover:border-accent hover:text-text ${className}`}
+    >
+      {on ? <SoundOnIcon /> : <SoundOffIcon />}
+    </button>
+  );
+}

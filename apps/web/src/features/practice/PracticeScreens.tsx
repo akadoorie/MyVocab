@@ -7,14 +7,7 @@ import { en } from '../../strings.en';
 import { he } from '../../strings.he';
 import { startGoogleSignIn } from '../../lib/session';
 import { strings } from '../../strings';
-import {
-  CELEBRATION_MS,
-  Confetti,
-  Crown,
-  SoundToggle,
-  useApplause,
-  useSoundSetting,
-} from './Celebration';
+import { CELEBRATION_MS, Confetti, Crown, useApplause, useSoundSetting } from './Celebration';
 import { useCountdown } from './useCountdown';
 
 /** Animations are skipped for "reduce motion" (and where it can't be detected, e.g. tests). */
@@ -182,7 +175,7 @@ export function Summary({
   // (if sound is on), then the crown flies onto the card. On later visits the crown just sits there.
   const [first] = useState(celebrate);
   const [motion] = useState(motionAllowed);
-  const [sound, setSound] = useSoundSetting();
+  const [sound] = useSoundSetting();
   useApplause(sound && first);
   const [crown, setCrown] = useState<'none' | 'fly' | 'sit'>(first && motion ? 'none' : 'sit');
   useEffect(() => {
@@ -246,11 +239,9 @@ export function Summary({
           {error}
         </p>
       )}
-      {/* Laid out as in English in every language: ← Back to the last card, then the sound toggle, so a
-          language switch only translates the words (D-130). */}
+      {/* Laid out as in English in every language (D-130); the sound switch is in the top bar. */}
       <div dir="ltr" className="flex flex-wrap items-center justify-center gap-2">
         <BackToLastCard onBack={onBack} />
-        <SoundToggle on={sound} onChange={setSound} />
       </div>
       {first && motion && <Confetti />}
     </section>

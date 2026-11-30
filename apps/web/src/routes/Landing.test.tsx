@@ -4,6 +4,7 @@ import type { SessionUser } from '@myvocab/contracts';
 import { homeFor } from '../test/fixtures';
 import { mockFetch, renderRoutes, TEST_USER } from '../test/render';
 import { Landing } from './Landing';
+import { Layout } from './Layout';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -146,5 +147,22 @@ describe('Landing: the idle note (D-137)', () => {
         )
       ).length,
     ).toBeGreaterThan(0);
+  });
+});
+
+describe('the sound switch on Home', () => {
+  it('sits beside the language switch and is shared with the practice', async () => {
+    window.localStorage.clear();
+    mockFetch({}, null);
+    // The header belongs to the page frame (Layout), around the home page.
+    renderRoutes(
+      [{ path: '/', Component: Layout, children: [{ index: true, Component: Landing }] }],
+      ['/'],
+    );
+    const sound = await screen.findByRole('button', { name: 'Sound' });
+    expect(sound.nextElementSibling).toBe(screen.getByTestId('language-switch'));
+    fireEvent.click(sound);
+    expect(sound).toHaveAttribute('aria-pressed', 'false');
+    expect(window.localStorage.getItem('myvocab.sound.v1')).toBe('false');
   });
 });

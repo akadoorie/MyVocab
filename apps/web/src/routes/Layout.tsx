@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { AppVersion } from '../components/AppVersion';
 import { LanguageSwitch } from '../components/LanguageSwitch';
+import { SoundSwitch } from '../components/SoundSwitch';
 import { SameWidth } from '../components/SameWidth';
 import { HomeIcon, LogoMark } from '../components/Icons';
 import { UserMenu } from '../components/UserMenu';
@@ -62,7 +63,12 @@ export function Layout() {
               <HomeIcon />
             </Link>
           )}
-          {onHome && <LanguageSwitch />}
+          {onHome && (
+            <>
+              <SoundSwitch />
+              <LanguageSwitch />
+            </>
+          )}
           {session.user ? (
             <>
               {session.user.role === 'admin' && (

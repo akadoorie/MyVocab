@@ -22,6 +22,7 @@ export const he: Strings = {
   nav: {
     version: 'גרסה',
     home: 'דף הבית',
+    sound: 'צליל',
     signIn: 'התחברות עם Google',
     signInShort: 'התחברות',
     signInLink: 'התחברו',

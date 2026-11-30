@@ -22,6 +22,8 @@ export const en = {
   nav: {
     version: 'Version',
     home: 'Home',
+    /** The sound switch's name (its tooltip says on or off). */
+    sound: 'Sound',
     signIn: 'Sign-in with Google',
     /** The Home page's sign-in button on phones, to leave room for the language switch (D-083). */
     signInShort: 'Sign-in',
