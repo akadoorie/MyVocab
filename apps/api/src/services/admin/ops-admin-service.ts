@@ -65,6 +65,12 @@ export class OpsAdminService {
     if (next['practice.sizeOptions'].some((n) => n > next['practice.maxSize'])) {
       problem('practice.sizeOptions', 'Amount choices can’t exceed the maximum amount');
     }
+    if (
+      next['practice.knockMinutes'] > 0 &&
+      next['practice.knockMinutes'] >= next['practice.idleExitMinutes']
+    ) {
+      problem('practice.knockMinutes', 'Must be shorter than the time before going Home');
+    }
     if (problems.length > 0) throw new ValidationError('Invalid settings', problems);
 
     const changed: Record<string, unknown> = {};

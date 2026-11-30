@@ -20,6 +20,8 @@ function setup(
     count = CARDS.length,
     continueSeconds,
     nextSeconds,
+    knockMinutes,
+    idleExitMinutes,
     withProgress = false,
     savingEnabled = true,
   }: {
@@ -28,6 +30,8 @@ function setup(
     count?: number;
     continueSeconds?: number;
     nextSeconds?: number;
+    knockMinutes?: number;
+    idleExitMinutes?: number;
     /** The real progress store (signed-in learners), instead of no store. */
     withProgress?: boolean;
     savingEnabled?: boolean;
@@ -46,6 +50,8 @@ function setup(
     isGuest,
     ...(continueSeconds === undefined ? {} : { continueSeconds }),
     ...(nextSeconds === undefined ? {} : { nextSeconds }),
+    ...(knockMinutes === undefined ? {} : { knockMinutes }),
+    ...(idleExitMinutes === undefined ? {} : { idleExitMinutes }),
   });
   const router = createMemoryRouter(
     [
@@ -1208,7 +1214,7 @@ describe('saved cards and the one progress request (FR-L80, D-137)', () => {
   });
 });
 
-describe('the idle flow and the knock (D-137)', () => {
+describe('the idle flow and the knock (D-137, D-138)', () => {
   const minutes = (n: number) => n * 60_000;
   const advance = async (ms: number) => {
     await act(async () => {
@@ -1217,59 +1223,15 @@ describe('the idle flow and the knock (D-137)', () => {
   };
   /** With "reduce motion" (as in these tests) the knock is a glow pulse on the card's edge. */
   const knocking = () => document.querySelector('.knock-glow') !== null;
+  /** One knock plays for about 1.8 s. */
+  const KNOCK_MS = 2000;
 
   beforeEach(() => {
     vi.useFakeTimers();
     window.localStorage.clear();
   });
 
-  it('knocks once at 2 minutes, asks at 3, counts down at 5 and goes Home at 6, keeping the marks', async () => {
-    const router = setup(undefined, {
-      isGuest: false,
-      withProgress: true,
-      routes: {
-        'POST /api/me/practice-progress': () =>
-          Response.json({ known: 1, saved: [], savedLimit: 300 }),
-      },
-    });
-    fireEvent.click(btn('I know Never show again'));
-    await advance(minutes(2) + 1000);
-    expect(knocking()).toBe(true);
-    await advance(2000);
-    expect(knocking()).toBe(false); // once per idle spell
-    await advance(minutes(1));
-    const dialog = screen.getByRole('dialog', { name: 'No activity in the last 3 minutes' });
-    expect(within(dialog).getByRole('button', { name: 'Keep practising' })).toBeVisible();
-    await advance(minutes(2));
-    expect(screen.getByRole('dialog', { name: 'You left the practice idle' })).toHaveTextContent(
-      /Back to Home in \d+ seconds/,
-    );
-    await advance(minutes(1) + 1000);
-    expect(router.state.location.pathname).toBe('/');
-    const sent = router.fetchSpy.mock.calls.filter(
-      ([u]) => String(u) === '/api/me/practice-progress',
-    );
-    expect(sent).toHaveLength(1);
-    expect(JSON.parse(String((sent[0]![1] as RequestInit).body)).known).toHaveLength(1);
-  });
-
-  it('a tap resets it; automatic moves (the Next countdown) don’t', async () => {
-    setup(undefined, { isGuest: true, nextSeconds: 3 });
-    fireEvent.click(btn('I don’t know Show in next round'));
-    for (let i = 0; i < 4; i++) await advance(1000); // Next moves on by itself
-    await advance(minutes(2));
-    expect(progress()).toBe('Round 1 · Card 2/3 · 0 known');
-    expect(knocking()).toBe(true);
-    fireEvent.pointerDown(document.body);
-    await advance(minutes(2) + 30_000);
-    expect(screen.queryByRole('dialog')).toBeNull(); // 2.5 min since the tap
-    await advance(minutes(1));
-    expect(screen.getByRole('dialog', { name: 'No activity in the last 3 minutes' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Keep practising' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('Exit in the message goes Home, pressed like a real tap (the press itself is not activity)', async () => {
+  it('knocks every 2 minutes, never shows a message, and goes Home at 60 minutes keeping the marks', async () => {
     const router = setup(undefined, {
       isGuest: false,
       withProgress: true,
@@ -1280,38 +1242,58 @@ describe('the idle flow and the knock (D-137)', () => {
     });
     fireEvent.click(btn('I know Never show again'));
     await advance(1000); // the session (and with it the progress store) arrives
-    await advance(minutes(3));
-    const exit = within(
-      screen.getByRole('dialog', { name: 'No activity in the last 3 minutes' }),
-    ).getByRole('button', { name: 'Exit' });
-    fireEvent.pointerDown(exit);
-    fireEvent.click(exit);
-    await advance(100);
-    expect(router.state.location.pathname).toBe('/');
-    expect(
-      router.fetchSpy.mock.calls.filter(([u]) => String(u) === '/api/me/practice-progress'),
-    ).toHaveLength(1);
-  });
-
-  it('a press outside the message keeps it open; Keep practising closes it', async () => {
-    setup(undefined, { isGuest: true });
-    await advance(minutes(3) + 1000);
-    fireEvent.pointerDown(document.body);
-    await advance(1000);
-    expect(screen.getByRole('dialog', { name: 'No activity in the last 3 minutes' })).toBeVisible();
-    const keep = screen.getByRole('button', { name: 'Keep practising' });
-    fireEvent.pointerDown(keep);
-    fireEvent.click(keep);
+    for (const n of [2, 4, 6]) {
+      await advance(minutes(n) - (n === 2 ? 1000 : minutes(n - 2) + KNOCK_MS) + 500);
+      expect(knocking()).toBe(true);
+      await advance(KNOCK_MS);
+      expect(knocking()).toBe(false); // once per knock time
+    }
     expect(screen.queryByRole('dialog')).toBeNull();
+    await advance(minutes(60));
+    expect(router.state.location.pathname).toBe('/');
+    const sent = router.fetchSpy.mock.calls.filter(
+      ([u]) => String(u) === '/api/me/practice-progress',
+    );
+    expect(sent).toHaveLength(1);
+    expect(JSON.parse(String((sent[0]![1] as RequestInit).body)).known).toHaveLength(1);
   });
 
-  it('coming back after a long time away goes straight to the right step', async () => {
-    const router = setup(undefined, { isGuest: true });
+  it('a tap resets the count; automatic moves (the Next countdown) don’t', async () => {
+    const router = setup(undefined, { isGuest: true, nextSeconds: 3 });
+    fireEvent.click(btn('I don’t know Show in next round'));
+    for (let i = 0; i < 4; i++) await advance(1000); // Next moves on by itself
+    await advance(minutes(2));
+    expect(progress()).toBe('Round 1 · Card 2/3 · 0 known');
+    expect(knocking()).toBe(true);
+    await advance(KNOCK_MS);
+    fireEvent.pointerDown(document.body);
+    await advance(minutes(1));
+    expect(knocking()).toBe(false); // 1 minute since the tap
+    await advance(minutes(1) + 500);
+    expect(knocking()).toBe(true); // 2 minutes since the tap
+    await advance(minutes(57));
+    expect(router.state.location.pathname).toBe('/practice'); // 59 minutes since the tap: still here
+    await advance(minutes(1));
+    expect(router.state.location.pathname).toBe('/'); // 60 minutes since the tap
+  });
+
+  it('uses the times the practice started with; 0 means no knock', async () => {
+    const router = setup(undefined, { isGuest: true, knockMinutes: 0, idleExitMinutes: 10 });
+    await advance(minutes(9));
+    expect(knocking()).toBe(false);
+    await advance(minutes(1) + 1000);
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('coming back after time away: one knock, or straight to Home past the exit time', async () => {
+    const router = setup(undefined, { isGuest: true, knockMinutes: 2, idleExitMinutes: 20 });
     // Timers froze while the phone was locked: only the clock moved on.
-    act(() => vi.setSystemTime(Date.now() + minutes(4)));
+    act(() => vi.setSystemTime(Date.now() + minutes(9)));
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
-    expect(screen.getByRole('dialog', { name: 'No activity in the last 3 minutes' })).toBeVisible();
-    act(() => vi.setSystemTime(Date.now() + minutes(3)));
+    expect(knocking()).toBe(true); // one knock for the missed ones
+    await advance(KNOCK_MS);
+    expect(knocking()).toBe(false);
+    act(() => vi.setSystemTime(Date.now() + minutes(12)));
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
     expect(router.state.location.pathname).toBe('/');
   });

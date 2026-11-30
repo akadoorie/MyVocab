@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { StartCard } from '../features/setup/StartCard';
 import { useAutoReload } from '../lib/auto-reload';
+import { DEFAULT_IDLE_EXIT_MINUTES } from '../features/practice/useIdle';
 import { startGoogleSignIn, useHome, useSession } from '../lib/session';
 import { strings } from '../strings';
 import { ButtonGuide } from './ButtonGuide';
@@ -99,7 +100,9 @@ export function Landing() {
               </li>
             ))}
           </ol>
-          <p className="mt-3 text-sm text-muted">{strings.landing.idleNote}</p>
+          <p className="mt-3 text-sm text-muted">
+            {strings.landing.idleNote(meta.data?.idleExitMinutes ?? DEFAULT_IDLE_EXIT_MINUTES)}
+          </p>
           <ButtonGuide isGuest={session.isGuest} headingId="buttons-title" />
         </section>
       </div>
@@ -132,7 +135,9 @@ export function Landing() {
             <li key={step}>{step}</li>
           ))}
         </ol>
-        <p className="mt-3 text-sm text-muted">{strings.landing.idleNote}</p>
+        <p className="mt-3 text-sm text-muted">
+          {strings.landing.idleNote(meta.data?.idleExitMinutes ?? DEFAULT_IDLE_EXIT_MINUTES)}
+        </p>
         <ButtonGuide isGuest={session.isGuest} headingId="buttons-title-m" />
       </section>
     </main>

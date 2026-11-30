@@ -136,13 +136,13 @@ describe('Landing: registered users (D-036)', () => {
 });
 
 describe('Landing: the idle note (D-137)', () => {
-  it('says that an idle practice ends and what was marked is kept', async () => {
+  it('says after how many minutes an idle practice ends (from the settings), and that the marks are kept', async () => {
     mockFetch({}, null);
     renderRoutes(routes, ['/']);
     expect(
       (
         await screen.findAllByText(
-          'If a practice is left idle for a few minutes, it ends and you’re taken back to Home; what you marked is kept.',
+          'If a practice is left idle for 60 minutes, it ends and you’re taken back to Home; what you marked is kept.',
         )
       ).length,
     ).toBeGreaterThan(0);

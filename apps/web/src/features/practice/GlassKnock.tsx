@@ -93,9 +93,9 @@ function knockSound(): void {
 }
 
 /**
- * The knock on the glass at 2 minutes idle (D-137): a glass layer lies over the card, a fist behind
- * it at the top right (left of the bookmark) taps three times, each with a ring on the glass and a
- * "tink"; then the card tilts left and right, smaller each time, and settles. With "reduce motion", a soft glow pulse on the card's edge instead
+ * The knock on the glass when a practice is idle (D-137, D-138): a glass layer lies over the card, a
+ * fist behind it at the top right (left of the bookmark) taps three times, each with a ring on the
+ * glass and a "tink"; then the card tilts left and right, smaller each time, and settles. With "reduce motion", a soft glow pulse on the card's edge instead
  * (the sound still plays if on). Decorative: nothing for screen readers.
  */
 export function GlassKnock({
@@ -156,17 +156,70 @@ export function GlassKnock({
     <div className="glass-knock" aria-hidden="true" data-testid="glass-knock">
       {/* The fist sits behind the glass, at the top right of the card, left of the bookmark. */}
       <div ref={handSpot} className="glass-knock__spot">
-        <svg className="glass-knock__hand" viewBox="0 0 64 78">
-          <g strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round">
-            {/* Wrist, back of the hand, four curled fingers and the thumb across them (a fist). */}
-            <rect x="19" y="54" width="26" height="24" rx="5" />
-            <rect x="8" y="22" width="48" height="38" rx="12" />
-            <rect x="8" y="9" width="12" height="25" rx="6" />
-            <rect x="20" y="7" width="12" height="27" rx="6" />
-            <rect x="32" y="7" width="12" height="27" rx="6" />
-            <rect x="44" y="10" width="12" height="24" rx="6" />
-            <path d="M10 41c0-3 2-5 5-5h20c3 0 5 2.5 5 5.5s-2 5.5-5 5.5H17c-4 0-7-2.5-7-6z" />
+        {/* A fist in three-quarter view with a sleeve cuff (D-138): four folded fingers, the thumb
+            rising on the right with its nail, soft shading. Neutral tone for the dark theme. */}
+        <svg className="glass-knock__hand" viewBox="0 0 120 140">
+          <defs>
+            <linearGradient id="gk-skin" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#f3eefb" />
+              <stop offset="0.55" stopColor="#d8cdea" />
+              <stop offset="1" stopColor="#a596c4" />
+            </linearGradient>
+            <radialGradient id="gk-finger" cx="0.5" cy="0.25" r="0.85">
+              <stop offset="0" stopColor="#f7f3fd" />
+              <stop offset="0.65" stopColor="#d6cbe8" />
+              <stop offset="1" stopColor="#9f90c0" />
+            </radialGradient>
+            <linearGradient id="gk-gap" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#5a4b86" />
+              <stop offset="1" stopColor="#3a2f63" />
+            </linearGradient>
+            <linearGradient id="gk-nail" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#fff7fb" />
+              <stop offset="1" stopColor="#e4d6ea" />
+            </linearGradient>
+            <linearGradient id="gk-cuff" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor="#4a3f7a" />
+              <stop offset="0.5" stopColor="#6c5fa6" />
+              <stop offset="1" stopColor="#3d3368" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M42 100 C46 114 44 128 40 140 L96 140 C90 126 88 112 90 100 Z"
+            fill="url(#gk-cuff)"
+            stroke="#2c2450"
+            strokeWidth="1.1"
+          />
+          <path d="M41 101 C58 104 76 104 91 101" stroke="#8b7fc8" strokeWidth="2" fill="none" />
+          <path
+            d="M22 48 C22 32 32 22 48 21 L82 21 C98 22 106 34 104 50 L100 84 C98 96 88 104 74 104 L46 102 C32 100 22 92 22 78 Z"
+            fill="url(#gk-gap)"
+          />
+          <g fill="url(#gk-finger)" stroke="#7a6ca0" strokeWidth="1">
+            <path d="M24 44 C24 35 29 31 35 31 C41 31 45 35 45 42 L44 72 C44 77 40 80 34 80 C28 80 24 77 24 72 Z" />
+            <path d="M46 36 C46 27 51 23 57 23 C63 23 68 27 68 36 L67 73 C67 78 62 81 56 81 C50 81 46 78 46 73 Z" />
+            <path d="M69 35 C69 27 74 23 80 23 C86 23 90 27 90 35 L89 72 C89 77 85 80 79 80 C73 80 69 77 69 72 Z" />
+            <path d="M91 40 C91 33 95 29 99 29 C103 29 105 33 105 40 L103 68 C103 73 100 76 96 76 C92 76 90 73 90 68 Z" />
           </g>
+          <path
+            d="M28 56 q6 3 12 0 M50 54 q6 3 12 0 M73 54 q6 3 12 0 M93 55 q4 2 9 0"
+            stroke="#9a8cc0"
+            strokeWidth="1"
+            fill="none"
+            strokeLinecap="round"
+          />
+          <path
+            d="M100 56 C110 60 112 74 106 84 C100 92 88 94 80 90 C72 86 72 78 80 74 C88 70 93 62 100 56 Z"
+            fill="url(#gk-skin)"
+            stroke="#7a6ca0"
+            strokeWidth="1.1"
+          />
+          <path
+            d="M86 76 C92 74 98 77 98 83 C98 88 92 90 87 88 C83 87 82 84 82 81 C82 78 83 77 86 76 Z"
+            fill="url(#gk-nail)"
+            stroke="#9a8cc0"
+            strokeWidth="0.8"
+          />
         </svg>
       </div>
       <div className="glass-knock__glass" />

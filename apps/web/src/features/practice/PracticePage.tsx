@@ -205,8 +205,9 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
     enabled: state.phase !== 'finished' && state.phase !== 'stopped',
     initialLastActivity: stored.lastActivity,
     onExit: leave,
+    knockMinutes: stored.knockMinutes,
+    exitMinutes: stored.idleExitMinutes,
   });
-  const idleOpen = idle.stage === 'warn' || idle.stage === 'countdown';
 
   useEffect(() => {
     if (state.phase === 'stopped') clearPractice();
@@ -418,7 +419,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
 
   const onShortcut = useCallback(
     (action: PracticeActionType | 'ENTER' | 'SAVE') => {
-      if (confirmLeave || idleOpen) return; // a question is open
+      if (confirmLeave) return; // a question is open
       if (action === 'SAVE') return toggleSave();
       // "Never show again" needs signing in (D-042); K says so, like tapping the button (D-043).
       if (action === 'KNOW' && stored.isGuest) return showLocked();
@@ -427,29 +428,31 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
         setConfirmLeave(true); // Esc: the same question as Home
       else act(action);
     },
-    [act, state.phase, confirmLeave, idleOpen, stored.isGuest, showLocked, toggleSave],
+    [act, state.phase, confirmLeave, stored.isGuest, showLocked, toggleSave],
   );
   usePracticeShortcuts(onShortcut);
 
-  // The knock on the glass at 2 minutes idle (D-137): once per idle spell, only while the page is
-  // seen, on a card or the round break (never the summary). Other hints wait while it plays.
-  const [knockedFor, setKnockedFor] = useState<number | null>(null);
+  // The knock on the glass (D-137, D-138): every few minutes of an idle spell (the practice's own
+  // setting), once per knock time, only while the page is seen, on a card or the round break (never
+  // the summary). Other hints wait while it plays.
+  const [knockedFor, setKnockedFor] = useState<string | null>(null);
   const roundBreakRef = useRef<HTMLDivElement>(null);
+  const knockKey = `${idle.lastActivity}-${idle.knockNumber}`;
   const knock =
     idle.stage === 'knock' &&
-    knockedFor !== idle.lastActivity &&
+    knockedFor !== knockKey &&
     (state.phase === 'deciding' || state.phase === 'revealed' || state.phase === 'roundBreak') &&
     !confirmLeave &&
     document.visibilityState === 'visible'
-      ? idle.lastActivity
+      ? knockKey
       : null;
-  const endKnock = useCallback(() => setKnockedFor(idle.lastActivity), [idle.lastActivity]);
+  const endKnock = useCallback(() => setKnockedFor(knockKey), [knockKey]);
 
   const nudging = useNudge(
     `${state.round}-${state.index}-${state.phase}-${state.side}-${state.hintsShown}`,
     state.index < NUDGE_CARDS,
     // Waits while the Flip hint or the knock plays, so they don't move at once (D-136, D-137).
-    !confirmLeave && !idleOpen && motionAllowed() && flipHint === null && knock === null,
+    !confirmLeave && motionAllowed() && flipHint === null && knock === null,
   );
 
   // After "I don't know", Next counts down and moves on by itself; any tap, key or scroll stops
@@ -457,7 +460,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   const nextSeconds = stored.nextSeconds ?? DEFAULT_NEXT_SECONDS;
   const next = useCountdown(nextSeconds, () => act('NEXT'), {
     enabled: state.phase === 'revealed',
-    paused: confirmLeave || idleOpen,
+    paused: confirmLeave,
     resetKey: `${state.round}-${state.index}-${state.phase}`,
   });
 
@@ -506,7 +509,6 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   const cardKey = `${state.round}-${state.index}`;
   const busy =
     confirmLeave ||
-    idleOpen ||
     knock !== null ||
     roll !== null ||
     slide !== null ||
@@ -593,26 +595,6 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
     />
   );
 
-  // The idle messages (D-137): Keep practising, or Exit (like Home → Yes, without asking again).
-  const idleDialog = idleOpen && !confirmLeave && (
-    <ConfirmDialog
-      title={
-        idle.stage === 'countdown'
-          ? strings.practice.idleCountdownTitle
-          : strings.practice.idleTitle
-      }
-      body={
-        idle.stage === 'countdown'
-          ? strings.practice.idleCountdown(idle.secondsLeft)
-          : strings.practice.idleBody
-      }
-      confirmLabel={strings.practice.idleExit}
-      cancelLabel={strings.practice.idleKeep}
-      onConfirm={leave}
-      onCancel={idle.keep}
-    />
-  );
-
   // The round break and the summary: Home (the version under it) and the language switch at the
   // top left in every language, as in the practice header, for one look across the screens
   // (D-123, D-124, D-125). Their Home buttons in the middle stay.
@@ -650,7 +632,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
             onContinue={() => act('CONTINUE')}
             onBack={() => act('BACK')}
             onHome={() => setConfirmLeave(true)}
-            paused={confirmLeave || idleOpen}
+            paused={confirmLeave}
             seconds={stored.continueSeconds ?? DEFAULT_CONTINUE_SECONDS}
           />
           {knock !== null && (
@@ -663,7 +645,6 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
           )}
         </div>
         {leaveDialog}
-        {idleDialog}
       </main>
     );
   }
@@ -738,7 +719,6 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
           </div>
         </div>
         {leaveDialog}
-        {idleDialog}
       </header>
 
       <div

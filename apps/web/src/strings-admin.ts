@@ -351,6 +351,10 @@ export const adminStrings = {
         'On the break between rounds, Continue counts down and moves on by itself. 0 turns it off.',
       'practice.nextSeconds':
         'After “I don’t know”, Next counts down and moves to the next card by itself. 0 turns it off.',
+      'practice.knockMinutes':
+        'A practice left without a tap knocks on the card after this many minutes, and again every as many. 0 turns it off. Must be shorter than the time below.',
+      'practice.idleExitMinutes':
+        'A practice left without a tap this long ends and goes back to Home (no sign-out); what was marked is kept.',
       'practice.maxSize':
         'The largest number allowed in the choices above. Settings won’t save if a choice is bigger.',
       'stats.registeredUsersMin':
@@ -387,6 +391,8 @@ export const adminStrings = {
       'saved.dailyChangesMax': 'Save and remove actions per learner per day',
       'practice.continueSeconds': 'Seconds before the next round starts',
       'practice.nextSeconds': 'Seconds before the next card (after “I don’t know”)',
+      'practice.knockMinutes': 'Knock on the card after (minutes idle)',
+      'practice.idleExitMinutes': 'Back to Home after (minutes idle)',
       'maintenance.enabled': 'Maintenance mode',
       'maintenance.message': 'Maintenance message',
       'trash.retentionHours': 'Hours before Trash is purged',

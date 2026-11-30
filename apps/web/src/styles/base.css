@@ -2115,10 +2115,8 @@ body {
 .glass-knock__hand {
   width: 100%;
   height: 100%;
-  fill: #f1ecff;
-  stroke: #4b3d86;
-  opacity: 0.8;
-  filter: blur(0.5px) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
+  opacity: 0.92;
+  filter: blur(0.35px) drop-shadow(0 4px 7px rgba(0, 0, 0, 0.55));
   transform-origin: 50% 20%;
   animation: knock-tap 330ms ease-in-out 3;
 }

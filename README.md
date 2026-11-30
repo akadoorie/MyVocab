@@ -19,7 +19,8 @@ references) are kept in the private content repository. The design concepts are 
     marked in; "My known terms" lets them bring terms back.
   - **Saved cards:** a bookmark saves a card to "My saved cards", which can also be practised.
   - **Progress** is sent in one request at the end of each practice.
-  - **Idle practices:** a practice left idle ends after a few minutes, and what was marked is kept.
+  - **Idle practices:** a practice left idle gets a gentle knock every few minutes and ends after an hour (both
+    admin settings); what was marked is kept.
 - **Admins:**
   - **Content:** terms and their meanings (each term attaches to shared meanings, so one entry serves
     every direction: translations, explanations, synonyms, hints), with a quick-add page and bulk

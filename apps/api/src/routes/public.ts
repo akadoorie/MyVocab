@@ -62,6 +62,8 @@ export const publicRoutes = new Hono<AppEnv>()
         guest: { enabled: s['guests.enabled'], practiceSize: s['guests.practiceSize'] },
         continueSeconds: s['practice.continueSeconds'],
         nextSeconds: s['practice.nextSeconds'],
+        knockMinutes: s['practice.knockMinutes'],
+        idleExitMinutes: s['practice.idleExitMinutes'],
         maintenance: { enabled: s['maintenance.enabled'], message: s['maintenance.message'] },
         turnstileSiteKey: siteKey,
         saved: { enabled: s['saved.enabled'] },

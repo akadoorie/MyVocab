@@ -57,8 +57,9 @@ export const en = {
     guestBannerRest:
       ' to remember the words you already know, choose different topics and bigger practices.',
     /** Under "How it works" (D-137). */
-    idleNote:
-      'If a practice is left idle for a few minutes, it ends and you’re taken back to Home; what you marked is kept.',
+    /** The idle exit (D-138), with the minutes from the settings. */
+    idleNote: (minutes: number) =>
+      `If a practice is left idle for ${minutes} minutes, it ends and you’re taken back to Home; what you marked is kept.`,
     /** The answer buttons, explained under "How it works" (D-030). */
     buttonsTitle: 'Buttons',
     buttonGuide: {
@@ -262,13 +263,6 @@ export const en = {
     nextIn: (seconds: number) => `Next card in ${seconds} seconds`,
     insufficient: (n: number, topic: string) =>
       `Only ${n} new ${n === 1 ? 'card' : 'cards'} in ${topic}, starting with ${n}`,
-    /** The idle flow (D-137): a message after 3 minutes, a countdown 2 minutes later. */
-    idleTitle: 'No activity in the last 3 minutes',
-    idleBody: 'Keep practising, or exit to Home. What you marked is kept.',
-    idleCountdownTitle: 'You left the practice idle',
-    idleCountdown: (seconds: number) => `Back to Home in ${seconds} seconds`,
-    idleKeep: 'Keep practising',
-    idleExit: 'Exit',
     /** Sent at the end of a practice: saves that couldn't be kept (FR-L82–83). */
     savedLimit: (limit: number) => `Some cards weren’t saved: you can save up to ${limit} cards.`,
     savedPaused: 'Some cards weren’t saved: saving cards is paused for now.',

@@ -43,6 +43,10 @@ export const homeResponseSchema = z.object({
   continueSeconds: z.number().int(),
   /** Seconds before Next moves on by itself after "I don't know"; 0 = never (D-069). */
   nextSeconds: z.number().int(),
+  /** Minutes idle before the knock, repeated as often; 0 = never (D-138). */
+  knockMinutes: z.number().int(),
+  /** Minutes idle before the practice ends and goes Home (D-138). */
+  idleExitMinutes: z.number().int(),
   maintenance: z.object({ enabled: z.boolean(), message: z.string() }),
   turnstileSiteKey: z.string(),
   saved: z.object({ enabled: z.boolean() }),

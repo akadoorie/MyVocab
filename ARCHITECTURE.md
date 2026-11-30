@@ -266,10 +266,10 @@ sequenceDiagram
     locked, the tab switched) or the idle exit. A failed request is retried on the next visit.
   - **After a mid-practice send:** if the app was hidden, the next request carries only what changed since; a Know
     taken back is removed on the server.
-- **The idle flow**: a practice left without a tap, click, key or swipe shows a message after 3 minutes and a 60-second
-  countdown 2 minutes later, then returns to Home, keeping what was marked. A light knock on the glass comes first, at 2
-  minutes. The stage is computed from the clock, so a phone that paused the page lands on the right step when it
-  wakes.
+- **The idle flow**: a practice left without a tap, click, key or swipe gets a light knock on the glass every few
+  minutes (2 by default) and returns to Home after a longer time (60 minutes by default), keeping what was marked. There
+  are no messages, and both times are admin settings. The stage is computed from the clock, so a phone that paused the
+  page lands on the right step when it wakes.
 - **The practice token**: a practice comes with a short signed list of the cards it served. A Know or a Save is accepted
   only for a card in that list. The signature uses a secret only the server knows, so the list can't be changed. The
   proof travels in the browser, so the check writes nothing to the database.
@@ -354,7 +354,7 @@ Kept in the private content repository to avoid abuse.
 | Random key (`rand_key`) | A random number per pool row that makes random picking a cheap index jump              |
 | Practice token          | A signed list of the cards a practice served; Know and Save are accepted only for them |
 | Progress request        | The one request per practice that carries its Know marks and saves                     |
-| Idle flow               | Knock at 2 minutes, a message at 3, a countdown at 5, back to Home at 6                |
+| Idle flow               | A knock every 2 minutes idle, back to Home at 60 (both admin settings)                 |
 | Card: Yes / No          | Whether a term is practised as a card of its own                                       |
 | Awaiting approval       | An agent-made term not yet approved                                                    |
 | Composite key           | A key made of two or more columns together (e.g. term + meaning)                       |

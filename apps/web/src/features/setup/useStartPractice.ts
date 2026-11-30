@@ -111,6 +111,8 @@ export function useStartPractice({
         saves: {},
         continueSeconds: meta.continueSeconds,
         nextSeconds: meta.nextSeconds,
+        knockMinutes: meta.knockMinutes,
+        idleExitMinutes: meta.idleExitMinutes,
         selection: choices,
         isGuest,
       });

@@ -16,6 +16,10 @@ export const settingsSchema = z.object({
   'practice.continueSeconds': z.number().int().min(0).max(30).default(10),
   /** After "I don't know", Next moves on by itself after this many seconds; 0 = never (D-069). */
   'practice.nextSeconds': z.number().int().min(0).max(30).default(10),
+  /** An idle practice knocks on the card after this many minutes, and again every as many; 0 = never (D-138). */
+  'practice.knockMinutes': z.number().int().min(0).max(60).default(2),
+  /** An idle practice ends and goes Home after this many minutes; what was marked is kept (D-138). */
+  'practice.idleExitMinutes': z.number().int().min(5).max(480).default(60),
   'guests.enabled': z.boolean().default(true),
   'guests.practiceSize': z.number().int().min(1).max(50).default(5),
   'guests.practicesPerHour': z.number().int().min(1).max(1000).default(10),

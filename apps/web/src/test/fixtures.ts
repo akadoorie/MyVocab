@@ -35,6 +35,8 @@ export const META: HomeResponse = {
   guest: { enabled: true, practiceSize: 5 },
   continueSeconds: 10,
   nextSeconds: 10,
+  knockMinutes: 2,
+  idleExitMinutes: 60,
   maintenance: { enabled: false, message: '' },
   turnstileSiteKey: 'test-site-key',
   saved: { enabled: true },

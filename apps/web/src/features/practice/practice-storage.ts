@@ -46,6 +46,9 @@ const storedPracticeSchema = z.object({
   continueSeconds: z.number().int().min(0).max(30).optional(),
   /** Next's countdown after "I don't know", from the settings at start (D-069). */
   nextSeconds: z.number().int().min(0).max(30).optional(),
+  /** The idle knock and the exit to Home, in minutes, from the settings at start (D-138). */
+  knockMinutes: z.number().int().min(0).max(60).optional(),
+  idleExitMinutes: z.number().int().min(1).max(480).optional(),
   selection: z.object({
     sourceLang: z.string(),
     targetLang: z.string(),
@@ -71,6 +74,8 @@ export type StoredPractice = {
   saves: Record<string, boolean>;
   continueSeconds?: number;
   nextSeconds?: number;
+  knockMinutes?: number;
+  idleExitMinutes?: number;
   selection: StartChoices;
   isGuest: boolean;
   celebrated?: boolean;

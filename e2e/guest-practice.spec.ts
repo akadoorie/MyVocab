@@ -173,3 +173,25 @@ test('Home asks first, then ends the practice and returns home (no Stop, D-072)'
   await page.goto('/practice');
   await expect(page).toHaveURL(/\/$/); // nothing to resume
 });
+
+test('an idle practice knocks every 2 minutes and goes Home after 60, with no message (D-138)', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto('/');
+  await page
+    .getByRole('region', { name: 'Configure a Practice loop' })
+    .getByRole('button', { name: 'Start' })
+    .click();
+  await expect(page).toHaveURL(/\/practice$/);
+  const knock = page.getByTestId('glass-knock');
+  await page.clock.fastForward('02:01');
+  await expect(knock).toBeAttached();
+  await page.clock.fastForward('00:03'); // the knock plays for about 2 s
+  await expect(knock).toHaveCount(0);
+  await page.clock.fastForward('02:00');
+  await expect(knock).toBeAttached(); // again, 4 minutes in
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.clock.fastForward('56:00');
+  await expect(page).toHaveURL(/\/$/);
+});

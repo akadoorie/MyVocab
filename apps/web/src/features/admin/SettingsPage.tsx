@@ -171,6 +171,8 @@ function SettingsForm({
         {num('practice.maxSize')}
         {num('practice.nextSeconds')}
         {num('practice.continueSeconds')}
+        {num('practice.knockMinutes')}
+        {num('practice.idleExitMinutes')}
       </Group>
       <Group title={s.settings.groups.guests}>
         {bool('guests.enabled')}

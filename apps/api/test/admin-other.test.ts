@@ -487,6 +487,31 @@ describe('settings (FR-A50)', () => {
     expect(await meta()).toBe(0);
   });
 
+  it('the idle knock and exit: 2 and 60 minutes by default; the knock must come before the exit (D-138)', async () => {
+    const meta = async () =>
+      await (await api('/home')).json<{ knockMinutes: number; idleExitMinutes: number }>();
+    expect(await meta()).toMatchObject({ knockMinutes: 2, idleExitMinutes: 60 });
+    for (const json of [
+      { 'practice.knockMinutes': 61 },
+      { 'practice.idleExitMinutes': 4 },
+      { 'practice.knockMinutes': 30, 'practice.idleExitMinutes': 30 },
+    ]) {
+      const res = await req('/admin/settings', { method: 'PUT', json });
+      expect(res.status, JSON.stringify(json)).toBe(400);
+    }
+    // 0 turns the knock off, whatever the exit time.
+    await req('/admin/settings', {
+      method: 'PUT',
+      json: { 'practice.knockMinutes': 0, 'practice.idleExitMinutes': 5 },
+    });
+    expect(await meta()).toMatchObject({ knockMinutes: 0, idleExitMinutes: 5 });
+    await req('/admin/settings', {
+      method: 'PUT',
+      json: { 'practice.knockMinutes': 3, 'practice.idleExitMinutes': 90 },
+    });
+    expect(await meta()).toMatchObject({ knockMinutes: 3, idleExitMinutes: 90 });
+  });
+
   it('Next’s countdown after I don’t know: 10 seconds by default, its own setting (D-069)', async () => {
     const meta = async () =>
       (await (await api('/home')).json<{ nextSeconds: number }>()).nextSeconds;
