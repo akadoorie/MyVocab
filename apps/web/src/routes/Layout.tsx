@@ -83,7 +83,7 @@ export function Layout() {
               <NavLink
                 to="/known"
                 className={({ isActive }) =>
-                  `hidden min-h-11 items-center rounded-[10px] px-3 hover:text-text sm:flex ${isActive ? 'text-text' : 'text-muted'}`
+                  `hidden min-h-11 items-center rounded-[10px] border px-3 hover:border-accent hover:text-text sm:flex ${isActive ? 'border-accent text-text' : 'border-border text-muted'}`
                 }
               >
                 {strings.nav.knownTerms}
