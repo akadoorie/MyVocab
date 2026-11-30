@@ -580,6 +580,24 @@ function MeaningBox({
 }
 
 /** Literally (word for word) per language, and "Same as the translation" (D-133). */
+type LiteralDraft = { literal: Record<string, string[]>; same: string[] };
+const literalDraftOf = (term: AdminTerm): LiteralDraft => ({
+  literal: Object.fromEntries(Object.entries(term.literal).map(([k, v]) => [k, [...v]])),
+  same: [...term.literalSameAsTranslation].sort(),
+});
+/** What the draft would save: a language marked "same" keeps no literal entries (the rule). */
+const literalPatchOf = (d: LiteralDraft) => ({
+  literal: Object.fromEntries(
+    Object.entries(d.literal).filter(([k, v]) => v.length > 0 && !d.same.includes(k)),
+  ),
+  literalSameAsTranslation: [...d.same].sort(),
+});
+
+/**
+ * "Literally" (FR-A13): a draft until Save. Ticking "Same as the translation" or editing the entries
+ * changes only the screen; the entries of a ticked language stay in the draft, so unticking brings
+ * them back. Save writes it all in one change; Cancel returns to what is saved (D-140).
+ */
 function LiteralSection({
   term,
   languages,
@@ -592,6 +610,31 @@ function LiteralSection({
   const others = languages.filter((l) => l.code !== term.lang);
   const translationsIn = (code: string) =>
     term.meanings.reduce((n, m) => n + m.terms.filter((t) => t.lang === code).length, 0);
+  const savedDraft = literalDraftOf(term);
+  const savedKey = JSON.stringify(literalPatchOf(savedDraft));
+  const [draft, setDraft] = useState<LiteralDraft>(savedDraft);
+  const [base, setBase] = useState(savedKey);
+  const [busy, setBusy] = useState(false);
+  // The saved values changed (this Save, or another tab): follow them unless there are unsaved edits.
+  const dirty = JSON.stringify(literalPatchOf(draft)) !== base;
+  if (savedKey !== base && !dirty) {
+    setBase(savedKey);
+    setDraft(savedDraft);
+  }
+  const changed = JSON.stringify(literalPatchOf(draft)) !== savedKey;
+
+  const save = async () => {
+    setBusy(true);
+    const patch = literalPatchOf(draft);
+    const ok = await run((t) => adminApi.patchTerm(t.termId, { version: t.version, ...patch }));
+    setBusy(false);
+    if (ok) setBase(JSON.stringify(patch));
+  };
+  const cancel = () => {
+    setDraft(savedDraft);
+    setBase(savedKey);
+  };
+
   return (
     <section
       aria-label={s.editor.literal}
@@ -601,7 +644,7 @@ function LiteralSection({
       <p className="mb-4 text-sm text-muted">{s.editor.literalHelp}</p>
       <div className="flex flex-col gap-5">
         {others.map((l) => {
-          const same = term.literalSameAsTranslation.includes(l.code);
+          const same = draft.same.includes(l.code);
           const canSame = translationsIn(l.code) === 1;
           const control = (
             <label
@@ -610,22 +653,16 @@ function LiteralSection({
               <input
                 type="checkbox"
                 checked={same}
-                disabled={!same && !canSame}
+                disabled={busy || (!same && !canSame)}
                 aria-describedby={`same-help-${l.code}`}
-                onChange={(e) => {
-                  const next = e.target.checked
-                    ? [...term.literalSameAsTranslation, l.code]
-                    : term.literalSameAsTranslation.filter((c) => c !== l.code);
-                  const literal = { ...term.literal };
-                  if (e.target.checked) delete literal[l.code];
-                  void run((t) =>
-                    adminApi.patchTerm(t.termId, {
-                      version: t.version,
-                      literalSameAsTranslation: next,
-                      literal,
-                    }),
-                  );
-                }}
+                onChange={(e) =>
+                  setDraft((d) => ({
+                    ...d,
+                    same: e.target.checked
+                      ? [...d.same, l.code].sort()
+                      : d.same.filter((c) => c !== l.code),
+                  }))
+                }
                 className="h-5 w-5 accent-[var(--accent)]"
               />
               {s.editor.literalSameAsTranslation}
@@ -643,22 +680,41 @@ function LiteralSection({
               {...(same
                 ? { replacement: <p className="text-sm text-muted">{s.editor.literalSameNote}</p> }
                 : {})}
-              entries={term.literal[l.code] ?? []}
+              entries={draft.literal[l.code] ?? []}
               lang={l.code}
               dir={l.dir}
               maxEntries={TERM_LIMITS.literal.maxEntries}
               maxLength={TERM_LIMITS.literal.entryMax}
-              onSave={(next) =>
-                run((t) => {
-                  const literal = { ...t.literal };
-                  if (next.length > 0) literal[l.code] = next;
-                  else delete literal[l.code];
-                  return adminApi.patchTerm(t.termId, { version: t.version, literal });
-                })
-              }
+              onSave={(next) => {
+                setDraft((d) => ({ ...d, literal: { ...d.literal, [l.code]: next } }));
+                return Promise.resolve(true);
+              }}
             />
           );
         })}
+      </div>
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={!changed || busy}
+          className="min-h-11 rounded-[10px] bg-accent px-4 font-semibold text-white disabled:opacity-40"
+        >
+          {busy ? s.common.saving : s.common.save}
+        </button>
+        <button
+          type="button"
+          onClick={cancel}
+          disabled={!changed || busy}
+          className="min-h-11 rounded-[10px] border border-border px-4 disabled:opacity-40"
+        >
+          {s.common.cancel}
+        </button>
+        {changed && !busy && (
+          <span role="status" className="text-sm text-hint">
+            {s.editor.literalUnsaved}
+          </span>
+        )}
       </div>
     </section>
   );

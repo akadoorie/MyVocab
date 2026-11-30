@@ -287,20 +287,44 @@ describe('AdminApp', () => {
     await waitFor(() => expect(calls).toEqual([`join {"meaningId":"${OTHER}"}`, 'drop empty']));
   });
 
-  it('literally: "Same as the translation" needs exactly one translation, then saves the flag', async () => {
+  it('literally is a draft: ticking and unticking keeps the text, Cancel restores, Save sends one change (D-140)', async () => {
     const patches: unknown[] = [];
+    const withLiteral = { ...TERM, literal: { he: ['מילה-במילה'] } };
     render(`/admin/terms/${TERM_ID}`, {
-      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(withLiteral),
       [`PATCH /api/admin/terms/${TERM_ID}`]: (init) => {
         patches.push(JSON.parse(String(init?.body)));
         return Response.json({ ...TERM, version: 2, literalSameAsTranslation: ['he'] });
       },
     });
     const same = await screen.findByRole('checkbox', { name: /Same as the translation/ });
-    expect(same).toBeEnabled();
+    expect(screen.getByText('מילה-במילה')).toBeVisible();
+    const section = screen.getByRole('region', { name: 'Literally' });
+    const save = within(section).getByRole('button', { name: 'Save' });
+    const cancel = within(section).getByRole('button', { name: 'Cancel' });
+    expect(save).toBeDisabled();
+
+    // Tick, then untick: nothing is sent, and the literal translation is still there.
     fireEvent.click(same);
+    expect(screen.getByText('The card shows “Translation (also literally)”.')).toBeVisible();
+    expect(screen.queryByText('מילה-במילה')).toBeNull();
+    fireEvent.click(same);
+    expect(screen.getByText('מילה-במילה')).toBeVisible();
+    expect(patches).toEqual([]);
+
+    // Tick, then Cancel: back to what is saved.
+    fireEvent.click(same);
+    expect(save).toBeEnabled();
+    fireEvent.click(cancel);
+    expect(same).not.toBeChecked();
+    expect(screen.getByText('מילה-במילה')).toBeVisible();
+    expect(patches).toEqual([]);
+
+    // Tick, then Save: one change, the literal entries replaced by the flag.
+    fireEvent.click(same);
+    fireEvent.click(save);
     await waitFor(() =>
-      expect(patches).toEqual([{ version: 1, literalSameAsTranslation: ['he'], literal: {} }]),
+      expect(patches).toEqual([{ version: 1, literal: {}, literalSameAsTranslation: ['he'] }]),
     );
     expect(await screen.findByText('The card shows “Translation (also literally)”.')).toBeVisible();
   });

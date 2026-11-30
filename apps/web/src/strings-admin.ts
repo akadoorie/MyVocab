@@ -172,6 +172,8 @@ export const adminStrings = {
     literalSameAsTranslation: 'Same as the translation',
     literalSameAsTranslationHelp: 'Only with exactly one translation in this language.',
     literalSameNote: 'The card shows “Translation (also literally)”.',
+    /** The Literally section is a draft until Save (D-140). */
+    literalUnsaved: 'Unsaved changes: Save, or Cancel to keep what was there.',
     editExplanation: (lang: string) => `Edit the ${lang} explanation`,
     addExplanation: (lang: string) => `Add a ${lang} explanation`,
     explanationPlaceholder: 'An explanation, if it helps',
