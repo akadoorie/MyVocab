@@ -31,19 +31,63 @@ export function playTink(context: AudioContext, at: number): void {
   }
 }
 
-function knockSound(): void {
-  if (!isSoundOn()) return;
-  const Ctx =
+/**
+ * One audio context for the knock, made and unlocked during a tap. iPhones (and other browsers
+ * with autoplay rules) only let a page play sound it started in response to a tap, and the knock
+ * comes after two minutes without any: a context created then stays silent.
+ */
+let sharedContext: AudioContext | null = null;
+
+function audioContextClass(): typeof AudioContext | undefined {
+  return (
     window.AudioContext ??
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  );
+}
+
+/** Called on a tap or key: creates (or wakes) the context and plays a silent sample to unlock it. */
+export function unlockKnockSound(): void {
+  const Ctx = audioContextClass();
   if (!Ctx) return;
   try {
-    const context = new Ctx();
+    sharedContext ??= new Ctx();
+    if (sharedContext.state !== 'running') void sharedContext.resume();
+    const silent = sharedContext.createBuffer(1, 1, 22050);
+    const source = sharedContext.createBufferSource();
+    source.buffer = silent;
+    source.connect(sharedContext.destination);
+    source.start(0);
+  } catch {
+    // No audio here: the knock is still seen.
+  }
+}
+
+/** Unlocks the knock's sound on the practice's taps and keys (once per page is enough). */
+export function useUnlockKnockSound(): void {
+  useEffect(() => {
+    const events = ['touchend', 'click', 'keydown'] as const;
+    const unlock = () => {
+      unlockKnockSound();
+      if (sharedContext?.state === 'running')
+        for (const type of events) document.removeEventListener(type, unlock, true);
+    };
+    for (const type of events) document.addEventListener(type, unlock, true);
+    return () => {
+      for (const type of events) document.removeEventListener(type, unlock, true);
+    };
+  }, []);
+}
+
+function knockSound(): void {
+  if (!isSoundOn()) return;
+  const context = sharedContext;
+  if (!context) return; // never unlocked by a tap: the browser wouldn't play it anyway
+  try {
+    if (context.state !== 'running') void context.resume();
     const start = context.currentTime + 0.02;
     for (const t of KNOCK_TAP_TIMES_MS) playTink(context, start + t / 1000);
-    window.setTimeout(() => void context.close(), KNOCK_TAPS_MS + 400);
   } catch {
-    // No sound where the browser refuses (no recent tap): the knock is still seen.
+    // No sound where the browser refuses: the knock is still seen.
   }
 }
 

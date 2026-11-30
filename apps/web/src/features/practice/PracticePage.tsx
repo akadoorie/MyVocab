@@ -21,7 +21,7 @@ import { HomeIcon, LogoMark } from '../../components/Icons';
 import { ButtonBar } from './ButtonBar';
 import type { BookmarkState } from './card-view';
 import { FlipCard } from './FlipCard';
-import { GlassKnock } from './GlassKnock';
+import { GlassKnock, useUnlockKnockSound } from './GlassKnock';
 import { useIdle } from './useIdle';
 import { useProgress } from './ProgressProvider';
 import { clearPractice, loadPractice, savePractice, type StoredPractice } from './practice-storage';
@@ -199,6 +199,8 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
     clearPractice();
     navigate('/', { replace: true });
   }, [store, navigate]);
+  // The knock's sound must be unlocked by a tap (iPhones): any tap in the practice does it.
+  useUnlockKnockSound();
   const idle = useIdle({
     enabled: state.phase !== 'finished' && state.phase !== 'stopped',
     initialLastActivity: stored.lastActivity,
