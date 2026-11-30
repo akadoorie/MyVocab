@@ -61,7 +61,7 @@ export function PracticeButton({
         {labelExtra && <span aria-hidden="true">{labelExtra}</span>}
       </span>
       {locked && (
-        // A yellow lock on the top-left edge (the answer pills have no icons, D-058).
+        // A yellow lock on the top-right edge in every language (the answer pills have no icons, D-058).
         <span className="lock-badge lbtn__lock" aria-hidden="true">
           <LockIcon />
         </span>

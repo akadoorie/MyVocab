@@ -595,10 +595,10 @@ body {
     width: 100%;
     height: 100%;
   }
-  /* On the pill's top-left edge (a disabled pill sits 6px lower, pressed down). */
+  /* On the pill's top-right edge in every language (a disabled pill sits 6px lower, pressed down). */
   .lbtn__lock {
     top: -2px;
-    inset-inline-start: 10px;
+    right: 10px;
     width: 18px;
     height: 18px;
   }
@@ -1072,7 +1072,7 @@ body {
   }
   .mini-btn__lock {
     top: -6px;
-    inset-inline-start: 6px;
+    right: 6px;
     width: 13px;
     height: 13px;
   }

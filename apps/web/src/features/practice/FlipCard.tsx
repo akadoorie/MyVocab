@@ -281,11 +281,11 @@ function Bookmark({ state, onPress, message, testId }: BookmarkProps & { testId?
         <span className="relative h-[22px] w-[22px]">
           <BookmarkIcon filled={state === 'saved'} />
           {state === 'guest' && (
-            // Guests: the bookmark stays recognisable, with a small yellow lock on its top-left corner.
+            // Guests: the bookmark stays recognisable, with a small yellow lock on its top-right corner.
             <span
               data-testid="bookmark-lock"
               aria-hidden="true"
-              className="absolute -top-[4px] -left-px h-[13px] w-[13px] text-hint drop-shadow-[0_0_1.5px_rgba(0,0,0,0.9)]"
+              className="absolute -top-[4px] -right-px h-[13px] w-[13px] text-hint drop-shadow-[0_0_1.5px_rgba(0,0,0,0.9)]"
             >
               <LockIcon />
             </span>
