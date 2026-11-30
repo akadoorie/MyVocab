@@ -270,7 +270,7 @@ function Bookmark({ state, onPress, message, testId }: BookmarkProps & { testId?
         }}
         className={`bookmark flex h-9 w-9 items-center justify-center rounded-full ${
           state === 'saved'
-            ? 'text-dontknow'
+            ? 'text-hint'
             : state === 'guest'
               ? 'text-muted'
               : state === 'paused'
