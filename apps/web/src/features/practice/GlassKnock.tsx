@@ -62,14 +62,15 @@ export function unlockKnockSound(): void {
   }
 }
 
-/** Unlocks the knock's sound on the practice's taps and keys (once per page is enough). */
+/**
+ * Unlocks the knock's sound on the practice's taps and keys. It keeps listening: a phone or browser
+ * can put the audio back to sleep (app switched, phone locked, a call), and the next tap wakes it.
+ */
 export function useUnlockKnockSound(): void {
   useEffect(() => {
     const events = ['touchend', 'click', 'keydown'] as const;
     const unlock = () => {
-      unlockKnockSound();
-      if (sharedContext?.state === 'running')
-        for (const type of events) document.removeEventListener(type, unlock, true);
+      if (sharedContext?.state !== 'running') unlockKnockSound();
     };
     for (const type of events) document.addEventListener(type, unlock, true);
     return () => {
