@@ -4,7 +4,8 @@ Learn words and expressions in a **shrinking loop** of flip cards. English and H
 Each round shows only the cards you still don't know, until nothing is left. The full
 specification (the PRD, cited in the code as "PRD §…") and the implementation decisions (the "D-0xx"
 references) are kept in the private content repository. The design concepts are in
-[`ARCHITECTURE.md`](./ARCHITECTURE.md).
+[`ARCHITECTURE.md`](./ARCHITECTURE.md); every database table, its relationships and example
+queries are in [`DATABASE.md`](./DATABASE.md).
 
 > **Vocabulary privacy:** this repository is public and contains **no real vocabulary**.
 > Content lives only in the private `MyVocab-Content` repository and in the app's database.
@@ -47,12 +48,12 @@ request at the end. Ready cards and practice data are derived from the vocabular
 changes. The hourly cron purges the Trash and old usage counters, and finishes any derived data
 still waiting.
 
-| Part  | Technology                                                                        |
-| ----- | --------------------------------------------------------------------------------- |
-| Web   | React 19, Vite, Tailwind CSS v4, React Router, TanStack Query                     |
-| API   | Hono on Cloudflare Workers, Better Auth (Google), Zod contracts                   |
-| Data  | Cloudflare D1 (SQLite) with Drizzle ORM; terms tied by shared meanings            |
-| Tests | Vitest (unit, Worker integration, component), Playwright (E2E, axe accessibility) |
+| Part  | Technology                                                                                       |
+| ----- | ------------------------------------------------------------------------------------------------ |
+| Web   | React 19, Vite, Tailwind CSS v4, React Router, TanStack Query                                    |
+| API   | Hono on Cloudflare Workers, Better Auth (Google), Zod contracts                                  |
+| Data  | Cloudflare D1 (SQLite) with Drizzle ORM; terms tied by shared meanings ([tables](./DATABASE.md)) |
+| Tests | Vitest (unit, Worker integration, component), Playwright (E2E, axe accessibility)                |
 
 ```
 apps/web            React SPA (learner pages + lazy-loaded admin area)

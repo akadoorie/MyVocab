@@ -1,5 +1,7 @@
 /**
  * Database schema (PRD §11.1). SQLite (D1) via Drizzle. Our timestamps are INTEGER epoch ms.
+ * Every table and relationship is explained in DATABASE.md at the repo root: update it with any
+ * schema change.
  *
  * Notes:
  * - Terms and meanings use UUIDs (D-133). A term's literal translations are JSON in its row; its

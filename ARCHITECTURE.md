@@ -104,79 +104,19 @@ but isn't practised as a card of its own until switched on. A term created by an
 
 ## 3. Database structure
 
-Terms and meanings get **UUIDs**: random, impossible to guess or count, and copyable from the admin for direct
-database queries. Link tables are keyed by what they connect (**composite keys**). (PRD §11.1.)
+Every table, column, index and relationship, with a relationship diagram and example queries, is in
+[`DATABASE.md`](./DATABASE.md). The ideas in short (PRD §11.1):
 
-```mermaid
-erDiagram
-  languages ||--o{ terms : "language of"
-  terms ||--o{ term_meanings : "has"
-  meanings ||--o{ term_meanings : "used by"
-  meanings ||--o{ meaning_explanations : "described as"
-  terms ||--o{ term_topics : "tagged"
-  topics ||--o{ term_topics : "contains"
-  user ||--o{ user_known_terms : "knows"
-  terms ||--o{ user_known_terms : "known as"
-  user ||--o{ user_saved_cards : "saves"
-  terms ||--o{ user_saved_cards : "saved as"
-  terms ||--o{ term_cards : "ready card per direction"
-  terms ||--o{ practice_pool : "playable rows"
-  terms ||--o{ term_gaps : "missing parts"
-  terms ||--o{ term_search_words : "words"
-
-  terms {
-    text id PK "UUID"
-    text lang
-    text
-    text
-    int is_card
-    int awaiting_approval
-    json literal
-  }
-  meanings {
-    text id PK "UUID"
-  }
-  term_meanings {
-    text term_id PK
-    text meaning_id PK
-    int position_in_term
-    int position_in_meaning
-    json hints
-    json other_synonyms
-  }
-  meaning_explanations {
-    text meaning_id PK
-    text lang PK
-    text
-    text
-  }
-  user_known_terms {
-    text user_id PK
-    text term_id PK
-    text lang_target PK
-  }
-  user_saved_cards {
-    text user_id PK
-    text term_id PK
-    text lang_target PK
-  }
-```
-
-**Groups of tables:**
-
-| Group                 | Tables                                                                                             |
-| --------------------- | -------------------------------------------------------------------------------------------------- |
-| Content               | `languages`, `topics`, `terms`, `meanings`, `meaning_explanations`, `term_meanings`, `term_topics` |
-| Derived (rebuilt, §4) | `term_cards`, `practice_pool`, `practice_counts`, `term_gaps`, `term_search_words`                 |
-| Learners              | `user_known_terms`, `user_saved_cards`                                                             |
-| Operations            | `usage_counters`, `app_settings`, `audit_log`                                                      |
-| Sign-in (Better Auth) | `user`, `session`, `account`, `verification`                                                       |
-
-**Keys and WITHOUT ROWID.** By default SQLite gives every row a hidden number and keeps a separate index for the real
-key: two structures, the key stored twice. A **WITHOUT ROWID** table is stored directly in the order of its real key:
-one structure, one step per lookup, less space. The small link and derived tables use it; `term_cards` (rows of about
-1 KB) is a normal table with a unique index, because WITHOUT ROWID suits small rows. Known marks and saved cards point
-at the **term** (term + direction), not at a ready card, so they survive when a card is rebuilt.
+- **Groups:** content (`languages`, `topics`, `terms`, `meanings`, `meaning_explanations`, `term_meanings`,
+  `term_topics`), learners (`user_known_terms`, `user_saved_cards`), derived data (§4), operations, and the sign-in
+  tables of Better Auth.
+- **Terms ↔ meanings** is many-to-many through `term_meanings` (§2); terms ↔ topics through `term_topics`.
+- **Ids:** terms and meanings get **UUIDs**: random, impossible to guess or count, and copyable from the admin for
+  direct database queries. Link tables are keyed by what they connect (**composite keys**).
+- **WITHOUT ROWID:** the small link and derived tables are stored directly in the order of their key: one structure,
+  one step per lookup, less space.
+- **Known marks and saved cards** point at the **term** (term + direction), not at a ready card, so they survive when
+  a card is rebuilt.
 
 ## 4. Derived data
 
@@ -280,7 +220,7 @@ sequenceDiagram
   participant A as API
   A-->>B: cards + token {user, served cards, expiry, signature}
   B->>A: POST /me/practice-progress {token, known, saved, unknown}
-  A->>A: recompute signature with the secret; same user; not expired; card in list
+  A->>A: recompute signature with the secret, same user, not expired, card in list
   A-->>B: saved (or ignored)
 ```
 
