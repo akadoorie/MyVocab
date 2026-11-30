@@ -75,7 +75,7 @@ export function Layout() {
                 // Full-page navigation so Cloudflare Access can intercept it (PRD §13.4).
                 <a
                   href="/admin"
-                  className="hidden min-h-11 items-center rounded-[10px] px-3 text-muted hover:text-text sm:flex"
+                  className="hidden min-h-11 items-center rounded-[10px] border border-border px-3 text-muted hover:border-accent hover:text-text sm:flex"
                 >
                   {strings.nav.admin}
                 </a>
