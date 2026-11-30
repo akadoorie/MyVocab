@@ -2102,11 +2102,12 @@ body {
   pointer-events: none;
   border-radius: var(--radius-practice);
 }
-/* Top right of the card, just left of the bookmark. */
+/* The card's top line; the code places it in the free space between the direction label and the
+   "Clicked" chip or the bookmark (centred until then). */
 .glass-knock__spot {
   position: absolute;
   top: 0.55rem;
-  right: 4.1rem;
+  left: calc(50% - 1.7rem);
   width: 3.4rem;
   height: 4.1rem;
   display: grid;
@@ -2167,9 +2168,10 @@ body {
 }
 .glass-knock__ring {
   position: absolute;
-  top: 0.2rem;
-  width: 2.6rem;
-  height: 2.6rem;
+  top: 5%;
+  /* A share of the fist's size, so a smaller fist (phones) gets smaller rings. */
+  width: 76%;
+  aspect-ratio: 1;
   border-radius: 9999px;
   border: 2px solid rgba(255, 255, 255, 0.7);
   box-shadow: 0 0 8px rgba(255, 255, 255, 0.35);

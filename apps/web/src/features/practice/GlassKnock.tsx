@@ -94,7 +94,7 @@ function knockSound(): void {
 
 /**
  * The knock on the glass when a practice is idle (D-137, D-138): a glass layer lies over the card, a
- * fist behind it at the top right (left of the bookmark) taps three times, each with a ring on the
+ * fist behind it, in the free space of the card's top line, taps three times, each with a ring on the
  * glass and a "tink"; then the card tilts left and right, smaller each time, and settles. With "reduce motion", a soft glow pulse on the card's edge instead
  * (the sound still plays if on). Decorative: nothing for screen readers.
  */
@@ -135,19 +135,33 @@ export function GlassKnock({
     };
   }, [card, animate, onDone]);
 
-  // The fist sits just left of the card's bookmark, wherever the layout puts it (phone or desktop);
-  // without a bookmark (the round break), the CSS default at the top right applies.
+  // The fist goes in the free space of the card's top line: between the direction label and the next
+  // thing on the right (the "Clicked" chip when shown, else the bookmark), so it covers neither. It
+  // shrinks a little when that space is narrow (phones with the chip). Without that row (the round
+  // break), the CSS default applies.
   const handSpot = useRef<HTMLDivElement>(null);
   const ringSpot = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const box = card.current?.getBoundingClientRect();
-    const mark = card.current?.querySelector('[data-testid="bookmark"]')?.getBoundingClientRect();
-    if (!box || !mark || mark.width === 0) return;
-    const height = 4.1 * 16;
-    for (const el of [handSpot.current, ringSpot.current]) {
-      if (!el) continue;
-      el.style.right = `${Math.round(box.right - mark.left + 4)}px`;
-      el.style.top = `${Math.round(mark.top - box.top + mark.height / 2 - height * 0.42)}px`;
+    const el = card.current;
+    const box = el?.getBoundingClientRect();
+    const side = el?.querySelector('.flip-card__inner')?.getAttribute('data-side') ?? 'front';
+    const row = el?.querySelector(`.flip-card__${side} .flip-card__row`);
+    const label = row?.querySelector('.chip:not(.answer-chip)')?.getBoundingClientRect();
+    const next = (
+      row?.querySelector('.answer-chip') ?? row?.querySelector('.bookmark')
+    )?.getBoundingClientRect();
+    if (!box || !row || !label || !next || label.width === 0) return;
+    const rowBox = row.getBoundingClientRect();
+    const width = Math.max(30, Math.min(3.4 * 16, next.left - label.right - 8));
+    const height = width * (4.1 / 3.4);
+    const left = (label.right + next.left) / 2 - width / 2 - box.left;
+    const top = rowBox.top + rowBox.height / 2 - height * 0.42 - box.top;
+    for (const spot of [handSpot.current, ringSpot.current]) {
+      if (!spot) continue;
+      spot.style.left = `${Math.round(left)}px`;
+      spot.style.top = `${Math.round(top)}px`;
+      spot.style.width = `${Math.round(width)}px`;
+      spot.style.height = `${Math.round(height)}px`;
     }
   }, [card]);
 
