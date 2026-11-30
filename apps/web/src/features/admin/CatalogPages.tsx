@@ -299,14 +299,15 @@ export function TopicsPage() {
                   </form>
                 ) : (
                   <div className="w-full min-w-0">
-                    <p className="font-medium">
-                      {c.name}
-                      {c.nameHe && (
-                        <span dir="rtl" lang="he" className="ms-2 font-normal text-muted">
+                    <p className="font-medium">{c.name}</p>
+                    {/* The Hebrew name on its own line, under the English (left-aligned as the page). */}
+                    {c.nameHe && (
+                      <p className="text-sm text-muted">
+                        <span dir="rtl" lang="he">
                           {c.nameHe}
                         </span>
-                      )}
-                    </p>
+                      </p>
+                    )}
                     <p className="text-xs text-muted">
                       {c.slug} · {s.topics.terms(c.termCount)}
                     </p>
