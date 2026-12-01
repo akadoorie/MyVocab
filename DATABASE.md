@@ -1,7 +1,6 @@
 # MyVocab — Database guide
 
-Every table in the database, how the tables relate, what each column is for, and example queries. The database is
-**Cloudflare D1** (SQLite). The schema in code is [`apps/api/src/db/schema.ts`](./apps/api/src/db/schema.ts), and
+The database is **Cloudflare D1** (SQLite). The schema in code is [`apps/api/src/db/schema.ts`](./apps/api/src/db/schema.ts), and
 the SQL that creates it is in [`apps/api/migrations/`](./apps/api/migrations/). The design ideas behind it are in
 [`ARCHITECTURE.md`](./ARCHITECTURE.md). Keep this file in step with the schema: a migration that changes a table
 updates this guide too.
