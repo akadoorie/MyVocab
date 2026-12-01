@@ -54,9 +54,7 @@ text):
 - **Dashed line:** a link by value only (no foreign key), kept by the app.
 - **Many-to-many** relationships go through a link table: two one-to-many lines meeting at it (for example
   `terms` → `term_meanings` ← `meanings`). The short overview below draws them directly.
-- Only key columns are shown, as key · column · type. Every column is listed in sections 5 to 9.
-- **Keys:** `PK_` primary key, `FK_` foreign key, `UK_` unique, `PK_FK` both primary and foreign, `_` none. (Mermaid
-  reserves the plain words PK, FK and UK for its last column, hence the underscores.)
+- Only key columns are shown. Every column is listed in sections 5 to 9.
 
 ### Overview: the main relationships
 
@@ -105,105 +103,105 @@ erDiagram
   practice_counts ||..o{ practice_pool : "counts"
 
   user {
-    PK_ id "text"
-    UK_ email "text"
+    text id PK
+    text email UK
   }
   session {
-    PK_ id "text"
-    UK_ token "text"
-    FK_ user_id "text"
+    text id PK
+    text token UK
+    text user_id FK
   }
   account {
-    PK_ id "text"
-    FK_ user_id "text"
+    text id PK
+    text user_id FK
   }
   verification {
-    PK_ id "text"
-    _ identifier "text"
+    text id PK
+    text identifier
   }
   languages {
-    PK_ code "text"
+    text code PK
   }
   topics {
-    PK_ id "integer"
-    UK_ slug "text"
-    _ excludes_topic_id "integer"
+    integer id PK
+    text slug UK
+    integer excludes_topic_id
   }
   terms {
-    PK_ id "text, UUID"
-    FK_ lang "text"
-    _ normalized_text "text, unique per lang while live"
-    FK_ created_by "text"
-    FK_ deleted_by "text"
+    text id PK "UUID"
+    text lang FK
+    text normalized_text "unique per lang while live"
+    text created_by FK
+    text deleted_by FK
   }
   meanings {
-    PK_ id "text, UUID"
+    text id PK "UUID"
   }
   meaning_explanations {
-    PK_FK meaning_id "text"
-    PK_FK lang "text"
+    text meaning_id PK, FK
+    text lang PK, FK
   }
   term_meanings {
-    PK_FK term_id "text"
-    PK_FK meaning_id "text"
+    text term_id PK, FK
+    text meaning_id PK, FK
   }
   term_topics {
-    PK_FK term_id "text"
-    PK_FK topic_id "integer"
+    text term_id PK, FK
+    integer topic_id PK, FK
   }
   user_known_terms {
-    PK_FK user_id "text"
-    PK_FK term_id "text"
-    PK_ lang_target "text"
+    text user_id PK, FK
+    text term_id PK, FK
+    text lang_target PK
   }
   user_saved_cards {
-    PK_FK user_id "text"
-    PK_FK term_id "text"
-    PK_ lang_target "text"
+    text user_id PK, FK
+    text term_id PK, FK
+    text lang_target PK
   }
   term_cards {
-    PK_ id "integer"
-    FK_ term_id "text, unique with lang_target"
-    _ lang_target "text"
+    integer id PK
+    text term_id FK "unique with lang_target"
+    text lang_target
   }
   practice_pool {
-    PK_ lang_source "text"
-    PK_ lang_target "text"
-    PK_ topic_id "integer"
-    PK_ sample "integer"
-    PK_ rand_key "integer"
-    PK_FK term_id "text"
+    text lang_source PK
+    text lang_target PK
+    integer topic_id PK
+    integer sample PK
+    integer rand_key PK
+    text term_id PK, FK
   }
   practice_counts {
-    PK_ lang_source "text"
-    PK_ lang_target "text"
-    PK_ topic_id "integer"
-    PK_ sample "integer"
+    text lang_source PK
+    text lang_target PK
+    integer topic_id PK
+    integer sample PK
   }
   term_gaps {
-    PK_ kind "text"
-    PK_ lang "text"
-    PK_FK term_id "text"
+    text kind PK
+    text lang PK
+    text term_id PK, FK
   }
   term_search_words {
-    PK_ lang "text"
-    PK_ word "text"
-    PK_FK term_id "text"
+    text lang PK
+    text word PK
+    text term_id PK, FK
   }
   term_derived_pending {
-    PK_FK term_id "text"
+    text term_id PK, FK
   }
   app_settings {
-    PK_ key "text"
-    FK_ updated_by "text"
+    text key PK
+    text updated_by FK
   }
   usage_counters {
-    PK_ subject "text"
-    PK_ period "text"
+    text subject PK
+    text period PK
   }
   audit_log {
-    PK_ id "integer"
-    _ actor_user_id "text, no foreign key"
+    integer id PK
+    text actor_user_id "no foreign key"
   }
 ```
 
