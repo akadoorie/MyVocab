@@ -85,14 +85,14 @@ export function formatDateTime(ms: number): string {
 
 /**
  * A UUID, small, grey and copyable (PRD §7): the id in monospace with a ⧉ button that copies it
- * and confirms with a toast. `short` shows the first 8 characters (the full id is in the tooltip).
+ * and confirms with a toast. Always shown in full; on a narrow screen it wraps instead of being cut.
  */
-export function IdBadge({ id, short = false }: { id: string; short?: boolean }) {
+export function IdBadge({ id }: { id: string }) {
   const toast = useToast();
   return (
     <span className="inline-flex max-w-full items-center gap-1 font-mono text-xs text-muted">
-      <span className="truncate" title={id} translate="no">
-        {short ? `${id.slice(0, 8)}…` : id}
+      <span className="min-w-0 break-all" translate="no">
+        {id}
       </span>
       <button
         type="button"

@@ -380,7 +380,7 @@ function MeaningBox({
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-semibold">{s.editor.meaning(n)}</h3>
-          <IdBadge id={meaning.meaningId} short />
+          <IdBadge id={meaning.meaningId} />
         </div>
         <div className="flex items-center gap-1">
           <button

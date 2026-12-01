@@ -70,7 +70,7 @@ export function TrashPage() {
                     {item.text}
                   </bdi>
                   <span className="text-xs text-muted">{item.lang.toUpperCase()}</span>
-                  <IdBadge id={item.termId} short />
+                  <IdBadge id={item.termId} />
                 </p>
                 <p className="mt-1 text-xs text-muted">
                   {s.trash.deletedAt(formatDateTime(item.deletedAt))}

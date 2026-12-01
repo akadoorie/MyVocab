@@ -140,7 +140,7 @@ function AuditRow({ entry }: { entry: AuditEntryView }) {
           {entry.entityId &&
             // Terms and meanings have UUIDs: small, grey and copyable (PRD §7).
             (/^[0-9a-f]{8}-/.test(entry.entityId) ? (
-              <IdBadge id={entry.entityId} short />
+              <IdBadge id={entry.entityId} />
             ) : (
               ` #${entry.entityId}`
             ))}

@@ -372,7 +372,7 @@ export function TermsPage() {
                       {t.inSampleSet && <Badge tone="hint">{s.terms.sampleBadge}</Badge>}
                       <span className="text-xs text-muted">{langName(t.lang)}</span>
                     </p>
-                    <IdBadge id={t.termId} short />
+                    <IdBadge id={t.termId} />
                     {t.topics.length > 0 && (
                       <p className="mt-1 text-xs text-muted">
                         {t.topics.map((c) => c.name).join(' · ')}

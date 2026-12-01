@@ -168,7 +168,7 @@ describe('AdminApp', () => {
     const row = (await screen.findByRole('link', { name: 'מילה' })).closest('li')!;
     expect(within(row).getByText('Card: No')).toBeVisible();
     expect(within(row).getByText('Saved by 3')).toBeVisible();
-    expect(within(row).getByTitle(HE_ID)).toBeVisible();
+    expect(within(row).getByText(HE_ID)).toBeVisible();
     fireEvent.click(within(row).getByRole('checkbox', { name: 'Select מילה' }));
     fireEvent.change(screen.getByLabelText('Topic', { selector: 'select:not([id])' }), {
       target: { value: '4' },
@@ -183,7 +183,7 @@ describe('AdminApp', () => {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     expect(await screen.findByRole('heading', { name: 'sample-term', level: 1 })).toBeVisible();
-    expect(screen.getAllByTitle(TERM_ID)[0]).toBeVisible();
+    expect(screen.getAllByText(TERM_ID)[0]).toBeVisible();
     expect(screen.getByText('Saved by 2 learners')).toBeVisible();
     expect(screen.getByText(/language is fixed after creation/)).toBeVisible();
     expect(screen.getByText('A synthetic warning')).toBeVisible();
