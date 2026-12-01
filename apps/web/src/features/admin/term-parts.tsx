@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
+import { useReportDraft } from './preview-drafts';
 import { ghostButton, inputClass } from './ui';
 
 /** Shared pieces of the term editor and the quick-add page (PRD §7, FR-A11). */
@@ -279,15 +280,20 @@ export function ExplanationField({
   dir,
   languageName,
   onSave,
+  previewKey,
 }: {
   value: string | null;
   lang: string;
   dir: 'ltr' | 'rtl';
   languageName: string;
   onSave: (next: string | null) => Promise<boolean>;
+  /** In the term editor: the key its unsaved text is shown under in the preview (D-141). */
+  previewKey?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value ?? '');
+  const typed = draft.trim() ? draft.trim() : null;
+  useReportDraft(previewKey, editing && typed !== value ? typed : undefined);
   const [busy, setBusy] = useState(false);
   const id = useId();
   const area = useRef<HTMLTextAreaElement>(null);

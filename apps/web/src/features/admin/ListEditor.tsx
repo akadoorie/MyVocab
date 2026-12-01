@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useToast } from '../../components/Toast';
 import { adminStrings as s } from '../../strings-admin';
+import { useReportDraft } from './preview-drafts';
 
 /** Focuses the in-place edit input once, when it appears (a stable ref, so typing doesn't refocus). */
 const focusOnMount = (el: HTMLInputElement | null) => el?.focus();
@@ -22,6 +23,7 @@ export function ListEditor({
   numbered = false,
   control,
   replacement,
+  previewKey,
 }: {
   label: string;
   entries: readonly string[];
@@ -36,6 +38,8 @@ export function ListEditor({
   control?: ReactNode;
   /** When set, shown instead of the entries and the add field. */
   replacement?: ReactNode;
+  /** In the term editor: the key the list, with the entry being typed, is shown under in the preview (D-141). */
+  previewKey?: string;
 }) {
   const toast = useToast();
   const headingId = useId();
@@ -45,6 +49,13 @@ export function ListEditor({
   const [busy, setBusy] = useState(false);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const current = useRef(entries);
+  // What the list will be once the entry being typed or edited is saved (for the live preview).
+  const live = entries.map((e, i) =>
+    editing?.index === i && editing.value.trim() ? editing.value.trim() : e,
+  );
+  if (replacement === undefined && draft.trim() && live.length < maxEntries)
+    live.push(draft.trim());
+  useReportDraft(previewKey, JSON.stringify(live) !== JSON.stringify(entries) ? live : undefined);
   useEffect(() => {
     current.current = entries;
   }, [entries]);

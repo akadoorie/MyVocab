@@ -197,6 +197,10 @@ export const adminStrings = {
     preview: 'Preview as learner',
     previewIntro: 'A learner can see this term with the answer in each language below.',
     previewAnswerIn: 'Show the answer in',
+    /** The two sides of the card, both shown at once, as on a phone (D-141). */
+    previewFront: 'Front',
+    previewBack: 'Back',
+    previewUnsaved: 'Includes unsaved changes: save them for learners to see this card.',
     previewReady: 'ready',
     previewNotReady: 'not shown yet',
     previewTranslation: 'Translation',

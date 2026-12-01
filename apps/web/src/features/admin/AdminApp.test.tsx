@@ -341,6 +341,53 @@ describe('AdminApp', () => {
     expect(screen.getByRole('heading', { name: 'English → Hebrew · Translation' })).toBeVisible();
   });
 
+  /** The inside of one preview frame ("Front" or "Back"), as on a phone (D-141). */
+  const side = async (title: 'Front' | 'Back') => {
+    const frame = await screen.findByTitle<HTMLIFrameElement>(title);
+    return within(frame.contentDocument!.body);
+  };
+
+  it('preview: both sides at once, labelled, with the hints as plain text (D-141)', async () => {
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+    });
+    expect(await screen.findByText('Front', { selector: 'figcaption' })).toBeVisible();
+    expect(screen.getByText('Back', { selector: 'figcaption' })).toBeVisible();
+    const front = await side('Front');
+    expect(await front.findByTestId('front-text')).toHaveTextContent('sample-term');
+    // No cover over the hints: the text itself is on the front face.
+    const frontFace = (
+      await screen.findByTitle<HTMLIFrameElement>('Front')
+    ).contentDocument!.querySelector<HTMLElement>('.flip-card__front')!;
+    expect(within(frontFace).getByText('First hint.')).toBeVisible();
+    expect(front.queryByRole('button', { name: /hints/i })).toBeNull();
+    const back = await side('Back');
+    expect(await back.findByText('מילה')).toBeVisible();
+    expect(screen.queryByRole('status', { name: /unsaved/i })).toBeNull();
+  });
+
+  it('preview: an explanation being typed shows on the card, with the unsaved note (D-141)', async () => {
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'English, ready' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit the English explanation' }));
+    const box = screen.getByRole('textbox', { name: 'Edit the English explanation' });
+    fireEvent.change(box, { target: { value: 'Typed, not saved' } });
+    const back = await side('Back');
+    expect(await back.findByText('Typed, not saved')).toBeVisible();
+    expect(back.queryByText('A synthetic explanation')).toBeNull();
+    expect(
+      screen.getByText('Includes unsaved changes: save them for learners to see this card.'),
+    ).toBeVisible();
+    // Cancel: back to what is saved, and the note goes.
+    fireEvent.click(within(box.parentElement!).getByRole('button', { name: 'Cancel' }));
+    expect(await back.findByText('A synthetic explanation')).toBeVisible();
+    expect(
+      screen.queryByText('Includes unsaved changes: save them for learners to see this card.'),
+    ).toBeNull();
+  });
+
   it('an inactive language gets a marked row and a marked preview button (D-027)', async () => {
     const withArabic = {
       languages: [

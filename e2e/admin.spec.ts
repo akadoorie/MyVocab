@@ -68,16 +68,19 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
   await expect(meaning.getByText('A synthetic explanation')).toBeVisible();
   await addEntries(page, 'Hints', ['A synthetic hint.']);
 
-  // Preview as learner: EN → HE (translation), then EN → EN (explanation).
-  const card = page.getByTestId('flip-card');
+  // Preview as learner (D-141): both sides at once, each in a phone-sized frame; EN → HE
+  // (translation), then EN → EN (explanation).
+  const front = page.frameLocator('iframe[title="Front"]');
+  const back = page.frameLocator('iframe[title="Back"]');
   await expect(page.getByRole('heading', { name: 'English → Hebrew · Translation' })).toBeVisible();
-  await page.getByRole('button', { name: 'Flip', exact: true }).click();
-  await expect(card).toHaveAttribute('data-side', 'back');
-  await expect(card.getByText(translation)).toBeVisible();
+  await expect(front.getByTestId('front-text')).toHaveText(text);
+  await expect(front.locator('.flip-card__front').getByText('A synthetic hint.')).toBeVisible();
+  await expect(back.locator('.flip-card__back').getByText(translation)).toBeVisible();
   await page.getByRole('button', { name: 'English, ready' }).click();
   await expect(
     page.getByRole('heading', { name: 'English → English · Explanation' }),
   ).toBeVisible();
+  await expect(back.locator('.flip-card__back').getByText('A synthetic explanation')).toBeVisible();
 
   // The translation is a term of its own, created with Card: No; switched on, it plays HE → EN.
   expect(await count(page, 'he', 'en')).toBe(heEn);

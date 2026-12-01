@@ -56,7 +56,8 @@ function useFitText(part: RefObject<HTMLDivElement | null>) {
       el.style.setProperty('--fit', String(lo));
     };
     fit();
-    void document.fonts?.ready.then(fit);
+    // The card's own document: the admin preview draws it inside a phone-sized frame (D-141).
+    void el.ownerDocument.fonts?.ready.then(fit);
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(fit);
     observer.observe(el);
@@ -325,6 +326,7 @@ export function FlipCard({
   coverLearned = false,
   onCoverLearned = () => undefined,
   bookmark = null,
+  plainHints = false,
 }: {
   card: CardView;
   side: CardSide;
@@ -349,6 +351,8 @@ export function FlipCard({
   onCoverLearned?: () => void;
   /** Saved cards (FR-L80): absent in previews and the decorative copies. */
   bookmark?: BookmarkProps | null;
+  /** The admin preview (D-141): the front's hints and synonyms as plain text, without the cover. */
+  plainHints?: boolean;
 }) {
   const tid = (id: string) => (decorative ? undefined : id);
   const frontTop = useRef<HTMLDivElement>(null);
@@ -456,6 +460,10 @@ export function FlipCard({
           >
             {!hasExtras(card) ? (
               <Extras card={card} />
+            ) : plainHints ? (
+              <HintsArea>
+                <Extras card={card} />
+              </HintsArea>
             ) : (
               <HintsCover
                 open={hintsShown}
@@ -468,7 +476,7 @@ export function FlipCard({
               </HintsCover>
             )}
           </div>
-          {hintsShown && hasExtras(card) && (
+          {hintsShown && hasExtras(card) && !plainHints && (
             // A tap on the hints covers them again (D-078); this button stays for the keyboard and
             // screen readers, out of sight until it has keyboard focus.
             <button

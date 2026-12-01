@@ -1,7 +1,7 @@
 import type { AdminLanguage, AdminMeaning, AdminTerm, AdminTopic } from '@myvocab/contracts';
-import { TERM_LIMITS } from '@myvocab/core';
+import { buildCard, isPlayable, TERM_LIMITS } from '@myvocab/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Button3D } from '../../components/Button3D';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -12,6 +12,14 @@ import type { CardView } from '../practice/card-view';
 import { FlipCard } from '../practice/FlipCard';
 import { adminApi, errorMessage } from './admin-api';
 import { ListEditor } from './ListEditor';
+import { PHONE_CARD_HEIGHT, PHONE_CARD_WIDTH, PhoneFrame } from './PhoneFrame';
+import {
+  PreviewDraftProvider,
+  previewTermData,
+  useReportDraft,
+  withDraft,
+  type PreviewDrafts,
+} from './preview-drafts';
 import {
   ExplanationField,
   languagesFor,
@@ -142,6 +150,14 @@ function Editor({
   const own = languages.find((l) => l.code === term.lang);
   const dir = own?.dir ?? 'ltr';
   const dirty = JSON.stringify(fields) !== JSON.stringify(fieldsOf(term));
+  // Unsaved edits the preview shows (D-141); the term's text comes from the term box.
+  const [drafts, setDrafts] = useState<PreviewDrafts>({});
+  const setDraft = useCallback(
+    (key: string, value: unknown) => setDrafts((d) => withDraft(d, key, value)),
+    [],
+  );
+  const previewText = fields.text.trim() || term.text;
+  const unsaved = Object.keys(drafts).length > 0 || previewText !== term.text;
 
   async function saveFields() {
     setSavingFields(true);
@@ -202,88 +218,108 @@ function Editor({
         </div>
       )}
 
-      <section className="grid gap-4 rounded-[14px] border border-border bg-surface p-5 md:grid-cols-2">
-        <div className="md:col-span-2">
-          <p className="text-sm text-muted">{s.editor.language}</p>
-          <p className="font-medium">{own?.name ?? term.lang}</p>
-          <p className="text-xs text-muted">{s.editor.languageFixed}</p>
-          {own && !own.isActive && (
-            <p className="mt-1 text-xs text-hint">{s.editor.inactiveLanguageNote(own.name)}</p>
-          )}
+      {/* Wide screens: the editing sections on the left, and on the right the preview and the
+          warnings, which stay in view while the left side scrolls (D-141). Narrower: one column. */}
+      <PreviewDraftProvider value={setDraft}>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(26rem,1fr)_minmax(0,40rem)] xl:grid-rows-[auto_1fr]">
+          <div className="flex min-w-0 flex-col gap-6">
+            <section className="grid gap-4 rounded-[14px] border border-border bg-surface p-5 md:grid-cols-2">
+              <div className="md:col-span-2">
+                <p className="text-sm text-muted">{s.editor.language}</p>
+                <p className="font-medium">{own?.name ?? term.lang}</p>
+                <p className="text-xs text-muted">{s.editor.languageFixed}</p>
+                {own && !own.isActive && (
+                  <p className="mt-1 text-xs text-hint">
+                    {s.editor.inactiveLanguageNote(own.name)}
+                  </p>
+                )}
+              </div>
+              <TermFields
+                value={fields}
+                onChange={setFields}
+                topics={topics}
+                errors={{}}
+                lang={term.lang}
+                dir={dir}
+              />
+              <div className="md:col-span-2">
+                <Button3D
+                  disabled={!dirty || savingFields || !fields.text.trim()}
+                  onClick={() => void saveFields()}
+                >
+                  {savingFields ? s.common.saving : s.editor.saveTerm}
+                </Button3D>
+              </div>
+            </section>
+
+            <section aria-label={s.editor.meanings} className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold">{s.editor.meanings}</h2>
+                <button
+                  type="button"
+                  className={ghostButton}
+                  disabled={term.meanings.length >= TERM_LIMITS.meaningsMax}
+                  onClick={() => void run((t) => adminApi.addMeaning(t.termId))}
+                >
+                  + {s.editor.addMeaning}
+                </button>
+              </div>
+              {term.meanings.length === 0 && (
+                <p className="text-sm text-muted">{s.editor.noMeanings}</p>
+              )}
+              {term.meanings.map((m, i) => (
+                <MeaningBox
+                  key={m.meaningId}
+                  term={term}
+                  meaning={m}
+                  index={i}
+                  languages={languages}
+                  run={run}
+                />
+              ))}
+            </section>
+
+            <LiteralSection term={term} languages={languages} run={run} />
+          </div>
+
+          <aside className="flex flex-col gap-6 xl:sticky xl:top-4 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto xl:overscroll-contain">
+            <section
+              aria-label={s.editor.warnings}
+              className="rounded-[14px] border border-border bg-surface p-5 xl:order-last"
+            >
+              <h2 className="mb-2 text-lg font-semibold">{s.editor.warnings}</h2>
+              {term.warnings.length === 0 ? (
+                <p className="text-sm text-muted">{s.editor.noWarnings}</p>
+              ) : (
+                <ul className="flex flex-wrap gap-2">
+                  {term.warnings.map((w, i) => (
+                    <li
+                      key={`${w.path}-${w.code}-${i}`}
+                      className="rounded-full border border-hint px-3 py-1 text-sm text-hint"
+                    >
+                      {w.message}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <Preview
+              term={term}
+              languages={languages}
+              drafts={drafts}
+              text={previewText}
+              unsaved={unsaved}
+            />
+          </aside>
+
+          <div className="self-start border-t border-border pt-6 xl:col-start-1 xl:row-start-2">
+            <Button3D variant="dontknow" onClick={() => setConfirmDelete(true)}>
+              {s.editor.deleteTerm}
+            </Button3D>
+          </div>
         </div>
-        <TermFields
-          value={fields}
-          onChange={setFields}
-          topics={topics}
-          errors={{}}
-          lang={term.lang}
-          dir={dir}
-        />
-        <div className="md:col-span-2">
-          <Button3D
-            disabled={!dirty || savingFields || !fields.text.trim()}
-            onClick={() => void saveFields()}
-          >
-            {savingFields ? s.common.saving : s.editor.saveTerm}
-          </Button3D>
-        </div>
-      </section>
-
-      <section aria-label={s.editor.meanings} className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">{s.editor.meanings}</h2>
-          <button
-            type="button"
-            className={ghostButton}
-            disabled={term.meanings.length >= TERM_LIMITS.meaningsMax}
-            onClick={() => void run((t) => adminApi.addMeaning(t.termId))}
-          >
-            + {s.editor.addMeaning}
-          </button>
-        </div>
-        {term.meanings.length === 0 && <p className="text-sm text-muted">{s.editor.noMeanings}</p>}
-        {term.meanings.map((m, i) => (
-          <MeaningBox
-            key={m.meaningId}
-            term={term}
-            meaning={m}
-            index={i}
-            languages={languages}
-            run={run}
-          />
-        ))}
-      </section>
-
-      <LiteralSection term={term} languages={languages} run={run} />
-
-      <section
-        aria-label={s.editor.warnings}
-        className="rounded-[14px] border border-border bg-surface p-5"
-      >
-        <h2 className="mb-2 text-lg font-semibold">{s.editor.warnings}</h2>
-        {term.warnings.length === 0 ? (
-          <p className="text-sm text-muted">{s.editor.noWarnings}</p>
-        ) : (
-          <ul className="flex flex-wrap gap-2">
-            {term.warnings.map((w, i) => (
-              <li
-                key={`${w.path}-${w.code}-${i}`}
-                className="rounded-full border border-hint px-3 py-1 text-sm text-hint"
-              >
-                {w.message}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <Preview term={term} languages={languages} />
-
-      <div className="border-t border-border pt-6">
-        <Button3D variant="dontknow" onClick={() => setConfirmDelete(true)}>
-          {s.editor.deleteTerm}
-        </Button3D>
-      </div>
+      </PreviewDraftProvider>
 
       {confirmDelete && (
         <ConfirmDialog
@@ -440,6 +476,7 @@ function MeaningBox({
                     lang={l.code}
                     dir={l.dir}
                     languageName={l.name}
+                    previewKey={`explanation:${meaning.meaningId}:${l.code}`}
                     onSave={(next) =>
                       run(() =>
                         adminApi.patchMeaning(meaning.meaningId, {
@@ -507,6 +544,7 @@ function MeaningBox({
                       dir={l.dir}
                       maxEntries={TERM_LIMITS.otherSynonyms.maxEntries}
                       maxLength={TERM_LIMITS.otherSynonyms.entryMax}
+                      previewKey={`otherSynonyms:${meaning.meaningId}`}
                       onSave={(otherSynonyms) =>
                         run((t) =>
                           adminApi.patchTermMeaning(t.termId, meaning.meaningId, {
@@ -523,6 +561,7 @@ function MeaningBox({
                       dir={l.dir}
                       maxEntries={TERM_LIMITS.hints.maxEntries}
                       maxLength={TERM_LIMITS.hints.entryMax}
+                      previewKey={`hints:${meaning.meaningId}`}
                       onSave={(hints) =>
                         run((t) =>
                           adminApi.patchTermMeaning(t.termId, meaning.meaningId, {
@@ -622,6 +661,7 @@ function LiteralSection({
     setDraft(savedDraft);
   }
   const changed = JSON.stringify(literalPatchOf(draft)) !== savedKey;
+  useReportDraft('literal', changed ? literalPatchOf(draft) : undefined);
 
   const save = async () => {
     setBusy(true);
@@ -685,6 +725,7 @@ function LiteralSection({
               dir={l.dir}
               maxEntries={TERM_LIMITS.literal.maxEntries}
               maxLength={TERM_LIMITS.literal.entryMax}
+              previewKey={`literal:${l.code}`}
               onSave={(next) => {
                 setDraft((d) => ({ ...d, literal: { ...d.literal, [l.code]: next } }));
                 return Promise.resolve(true);
@@ -724,30 +765,42 @@ function LiteralSection({
 const PICKER_BUTTONS_MAX = 6;
 
 /**
- * "Preview as learner" (FR-A12): one card at a time, from the same ready cards a practice serves.
- * The picker lists the other languages (translation cards) then the term's own (explanation card),
- * each marked ready or not; inactive languages are listed and marked (D-027).
+ * "Preview as learner" (FR-A12, D-141): one direction at a time, both sides of the card at once, as on
+ * a phone. The picker lists the other languages (translation cards) then the term's own (explanation
+ * card), each marked ready or not; inactive languages are listed and marked (D-027). Unsaved edits
+ * show as you type, with a note.
  */
-function Preview({ term, languages }: { term: AdminTerm; languages: AdminLanguage[] }) {
-  const preview = useQuery({
-    queryKey: ['admin', 'preview', term.termId, term.version],
-    queryFn: () => adminApi.preview(term.termId),
-  });
+function Preview({
+  term,
+  languages,
+  drafts,
+  text,
+  unsaved,
+}: {
+  term: AdminTerm;
+  languages: AdminLanguage[];
+  drafts: PreviewDrafts;
+  text: string;
+  unsaved: boolean;
+}) {
   const pickerId = useId();
   const own = languages.find((l) => l.code === term.lang);
   const options = [...languages.filter((l) => l.code !== term.lang), ...(own ? [own] : [])];
-  const ready = (code: string) => term.playableTargets.includes(code);
-  const translations = options.filter((l) => l.code !== term.lang && ready(l.code));
+  // The card as it will be once saved: built here by the same card builder the server uses.
+  const data = useMemo(() => previewTermData(term, drafts, text), [term, drafts, text]);
+  const ready = (code: string) => isPlayable(data, code);
+  // Opens on the first ready translation language (as saved, so it doesn't jump while typing).
+  const savedReady = (code: string) => term.playableTargets.includes(code);
+  const translations = options.filter((l) => l.code !== term.lang && savedReady(l.code));
   const fallback = translations.find((l) => l.isActive) ?? translations[0] ?? options[0];
   const [chosen, setChosen] = useState<string | null>(null);
   const target = options.find((l) => l.code === chosen) ?? fallback;
   if (!target) return null;
 
   const isExplanation = target.code === term.lang;
-  const ready_ = preview.data?.cards.find((c) => c.langTarget === target.code);
-  const card: CardView | null = ready_
+  const card: CardView | null = ready(target.code)
     ? {
-        ...ready_.card,
+        ...buildCard(data, target.code),
         direction: {
           langSource: term.lang,
           langTarget: target.code,
@@ -838,72 +891,65 @@ function Preview({ term, languages }: { term: AdminTerm; languages: AdminLanguag
           <p className="text-sm text-hint">{s.editor.previewInactiveNote(target.name)}</p>
         )}
       </div>
-      {ready(target.code) && card && <PreviewCard key={target.code} card={card} />}
+      {unsaved && (
+        <p role="status" className="text-sm text-hint">
+          {s.editor.previewUnsaved}
+        </p>
+      )}
+      {card && <PreviewSides key={target.code} card={card} />}
     </section>
   );
 }
 
-/**
- * The practice card's size at this window (PracticePage, desktop): the page is at most 1100px wide
- * with 32px side padding, and the card is clamp(420px, 58vh, 600px) tall. The preview draws the card
- * at exactly that size and scales it down to its column, so it is a true miniature of the practice
- * card. Null on phones (and where it can't be measured), where the card simply fills the column.
- */
-function usePracticeCardFit(ref: RefObject<HTMLDivElement | null>) {
-  const [fit, setFit] = useState<{ width: number; height: number; scale: number } | null>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    const mq = window.matchMedia?.('(min-width: 768px)');
-    if (!el || !mq || typeof ResizeObserver === 'undefined') return;
-    const update = () => {
-      if (!mq.matches) return setFit(null);
-      const width = Math.min(1100, document.documentElement.clientWidth) - 64;
-      const height = Math.min(600, Math.max(420, window.innerHeight * 0.58));
-      setFit({ width, height, scale: Math.min(1, el.clientWidth / width) });
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(el);
-    window.addEventListener('resize', update);
-    mq.addEventListener('change', update);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', update);
-      mq.removeEventListener('change', update);
-    };
-  }, [ref]);
-  return fit;
-}
+/** Side by side when both sides fit at least at this scale; otherwise one above the other. */
+const SIDE_BY_SIDE_MIN_SCALE = 0.6;
+const SIDES_GAP = 16;
 
-function PreviewCard({ card }: { card: CardView }) {
-  const [side, setSide] = useState<'front' | 'back'>('front');
-  const [hintsShown, setHintsShown] = useState(false);
-  const frame = useRef<HTMLDivElement>(null);
-  const fit = usePracticeCardFit(frame);
+/**
+ * The card's front and back, both drawn at once (D-141), each in a phone-sized frame exactly as in
+ * a practice, scaled to the column: side by side when there is room, else one above the other. The
+ * front shows its hints and synonyms as plain text (no cover), so everything on the card is visible.
+ */
+function PreviewSides({ card }: { card: CardView }) {
+  const [width, setWidth] = useState(0);
+  const box = useCallback((el: HTMLDivElement | null) => {
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const pairScale = (width - SIDES_GAP) / (2 * PHONE_CARD_WIDTH);
+  const sideBySide = width === 0 || pairScale >= SIDE_BY_SIDE_MIN_SCALE;
+  const scale = width === 0 ? 1 : Math.min(1, sideBySide ? pairScale : width / PHONE_CARD_WIDTH);
+  const noop = () => undefined;
   return (
-    <div className="flex w-full flex-col gap-5">
-      <div
-        ref={frame}
-        className={fit ? 'relative w-full' : 'flex h-[min(68dvh,560px)] w-full flex-col'}
-        style={fit ? { height: fit.height * fit.scale } : undefined}
-      >
-        <div
-          className={fit ? 'absolute top-0 left-0 flex origin-top-left flex-col' : 'contents'}
-          style={
-            fit
-              ? { width: fit.width, height: fit.height, transform: `scale(${fit.scale})` }
-              : undefined
-          }
-        >
-          <FlipCard
-            card={card}
-            side={side}
-            hintsShown={hintsShown}
-            onFlip={() => setSide((v) => (v === 'front' ? 'back' : 'front'))}
-            onToggleHints={() => setHintsShown((v) => !v)}
-          />
-        </div>
-      </div>
+    <div ref={box} className={`flex gap-4 ${sideBySide ? 'flex-row items-start' : 'flex-col'}`}>
+      {(['front', 'back'] as const).map((side) => (
+        <figure key={side} className="m-0 flex flex-col gap-1.5">
+          <figcaption className="text-sm font-semibold text-muted">
+            {side === 'front' ? s.editor.previewFront : s.editor.previewBack}
+          </figcaption>
+          <PhoneFrame
+            title={side === 'front' ? s.editor.previewFront : s.editor.previewBack}
+            scale={scale}
+          >
+            <div
+              className="preview-side relative flex flex-col"
+              style={{ height: PHONE_CARD_HEIGHT }}
+              data-testid={`preview-${side}`}
+            >
+              <FlipCard
+                card={card}
+                side={side}
+                hintsShown={false}
+                plainHints
+                onFlip={noop}
+                decorative={side === 'back'}
+              />
+            </div>
+          </PhoneFrame>
+        </figure>
+      ))}
     </div>
   );
 }

@@ -1418,6 +1418,11 @@ body {
    the taller face and doesn't jump when flipped. */
 /* In the practice the card has a fixed height (the space on a phone, a clamp on desktop), so it never
    changes size when it flips or shows hints; a face with a lot of content scrolls inside. */
+/* The admin preview shows both sides at once (D-141): its cards don't turn. */
+.preview-side .flip-card__flip {
+  pointer-events: none;
+}
+
 .flip-card {
   position: relative;
   display: flex;

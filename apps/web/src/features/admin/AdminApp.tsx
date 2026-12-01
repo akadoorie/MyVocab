@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, Route, Routes } from 'react-router';
+import { NavLink, Route, Routes, useMatch } from 'react-router';
 import { useSession } from '../../lib/session';
 import { adminStrings as s } from '../../strings-admin';
 import { AuditPage } from './AuditPage';
@@ -34,6 +34,9 @@ const NAV = [
 export function AdminApp() {
   const session = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
+  // The term editor uses more of a wide screen: editing on the left, the preview on the right (D-141).
+  const editorMatch = useMatch('/admin/terms/:id');
+  const wide = editorMatch !== null && editorMatch.params.id !== 'new';
 
   if (session.loading) return <Loading />;
   if (session.user?.role !== 'admin') {
@@ -78,7 +81,9 @@ export function AdminApp() {
   );
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[1100px] flex-col md:px-4">
+    <div
+      className={`mx-auto flex min-h-dvh w-full max-w-[1100px] flex-col md:px-4 ${wide ? 'xl:max-w-[1800px]' : ''}`}
+    >
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:m-2 focus:rounded focus:bg-surface focus:p-2"
