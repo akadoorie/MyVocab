@@ -429,6 +429,12 @@ describe('AdminApp', () => {
     const same = await screen.findByRole('checkbox', { name: /Same as the translation/ });
     expect(screen.getByText('מילה-במילה')).toBeVisible();
     const section = screen.getByRole('region', { name: 'Literally' });
+    // It says it is a draft, and its add button says so too.
+    expect(
+      within(section).getByText('Changes here are kept as a draft until you click Save below.'),
+    ).toBeVisible();
+    expect(within(section).getByRole('button', { name: 'Add to draft' })).toBeVisible();
+    expect(within(section).queryByRole('button', { name: 'Add' })).toBeNull();
     const save = within(section).getByRole('button', { name: 'Save' });
     const cancel = within(section).getByRole('button', { name: 'Cancel' });
     expect(save).toBeDisabled();

@@ -805,7 +805,9 @@ function LiteralSection({
       className="rounded-[14px] border border-border bg-surface p-5"
     >
       <h2 className="text-lg font-semibold text-hint">{s.editor.literal}</h2>
-      <p className="mb-4 text-sm text-muted">{s.editor.literalHelp}</p>
+      <p className="text-sm text-muted">{s.editor.literalHelp}</p>
+      {/* Unlike the rest of the editor, this section saves only with its Save button (D-140). */}
+      <p className="mb-4 text-sm text-muted">{s.editor.literalDraftNote}</p>
       <div className="flex flex-col gap-5">
         {others.map((l) => {
           const same = draft.same.includes(l.code);
@@ -850,6 +852,7 @@ function LiteralSection({
               maxEntries={TERM_LIMITS.literal.maxEntries}
               maxLength={TERM_LIMITS.literal.entryMax}
               previewKey={`literal:${l.code}`}
+              addLabel={s.editor.addToDraft}
               onSave={(next) => {
                 setDraft((d) => ({ ...d, literal: { ...d.literal, [l.code]: next } }));
                 return Promise.resolve(true);

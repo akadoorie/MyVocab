@@ -24,6 +24,7 @@ export function ListEditor({
   control,
   replacement,
   previewKey,
+  addLabel = s.list.add,
 }: {
   label: string;
   entries: readonly string[];
@@ -40,6 +41,8 @@ export function ListEditor({
   replacement?: ReactNode;
   /** In the term editor: the key the list, with the entry being typed, is shown under in the preview (D-141). */
   previewKey?: string;
+  /** The add button's text: "Add to draft" where the list is part of a draft (Literally, D-140). */
+  addLabel?: string;
 }) {
   const toast = useToast();
   const headingId = useId();
@@ -279,7 +282,7 @@ export function ListEditor({
             onClick={() => void add()}
             className="min-h-11 rounded-[10px] border border-border px-4 hover:border-accent disabled:opacity-40"
           >
-            {s.list.add}
+            {addLabel}
           </button>
         </div>
       ) : (
