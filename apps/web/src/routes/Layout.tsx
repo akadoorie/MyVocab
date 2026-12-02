@@ -48,6 +48,8 @@ export function Layout() {
                 "Gloss" shines like lipgloss and sparkles. Keyed by the visit, so it plays again on
                 each return to Home. The sparkles are decorative. */}
             <span
+              // Always "FlipGloss", left to right, also on Hebrew pages.
+              dir="ltr"
               key={onHome ? location.key : 'logo'}
               className={onHome ? 'logo-name is-playing' : 'logo-name'}
             >

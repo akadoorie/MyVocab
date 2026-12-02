@@ -23,6 +23,8 @@ describe('Layout', () => {
     expect(await screen.findByText('start page')).toBeInTheDocument();
     const name = () => document.querySelector('.logo-name')!;
     expect(name()).toHaveClass('is-playing');
+    // "Flip" then "Gloss" in every language, Hebrew (right to left) too.
+    expect(name()).toHaveAttribute('dir', 'ltr');
     // The sparkles are decorative: the link still reads "FlipGloss".
     expect(screen.getByRole('link', { name: /^FlipGloss/ })).toBeInTheDocument();
     await router.navigate('/known');
