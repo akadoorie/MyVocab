@@ -52,6 +52,7 @@ export function ListEditor({
   const [busy, setBusy] = useState(false);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const current = useRef(entries);
+  const addInput = useRef<HTMLInputElement>(null);
   // What the list will be once the entry being typed or edited is saved (for the live preview).
   const live = entries.map((e, i) =>
     editing?.index === i && editing.value.trim() ? editing.value.trim() : e,
@@ -254,11 +255,13 @@ export function ListEditor({
       )}
 
       {replacement !== undefined ? null : entries.length < maxEntries ? (
-        <div className="flex gap-2">
+        // The buttons keep their words on one line and go under the field when it gets narrow.
+        <div className="flex flex-wrap gap-2">
           <label htmlFor={addId} className="sr-only">
             {s.list.addPlaceholder(label)}
           </label>
           <input
+            ref={addInput}
             autoComplete="off"
             id={addId}
             value={draft}
@@ -274,16 +277,32 @@ export function ListEditor({
             dir="auto"
             placeholder={s.list.newEntry}
             disabled={busy}
-            className="min-h-11 flex-1 rounded-[10px] border border-border bg-surface-2 px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="min-h-11 min-w-0 flex-[1_1_12rem] rounded-[10px] border border-border bg-surface-2 px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent"
           />
-          <button
-            type="button"
-            disabled={busy || !draft.trim()}
-            onClick={() => void add()}
-            className="min-h-11 rounded-[10px] border border-border px-4 hover:border-accent disabled:opacity-40"
-          >
-            {addLabel}
-          </button>
+          {/* The two buttons stay together: beside the field, or under it as a pair. */}
+          <div className="flex shrink-0 gap-2">
+            <button
+              type="button"
+              disabled={busy || !draft.trim()}
+              onClick={() => void add()}
+              className="min-h-11 shrink-0 rounded-[10px] border border-border px-4 whitespace-nowrap hover:border-accent disabled:opacity-40"
+            >
+              {addLabel}
+            </button>
+            {/* Empties the new-entry field in one click, and puts the cursor back in it. */}
+            <button
+              type="button"
+              disabled={busy || draft.length === 0}
+              onClick={() => {
+                setDraft('');
+                addInput.current?.focus();
+              }}
+              aria-label={s.list.cancelNew(label)}
+              className="min-h-11 shrink-0 rounded-[10px] border border-border px-4 whitespace-nowrap hover:border-accent disabled:opacity-40"
+            >
+              {s.list.cancel}
+            </button>
+          </div>
         </div>
       ) : (
         <p className="text-sm text-muted">{s.list.full(maxEntries)}</p>

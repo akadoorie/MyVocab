@@ -49,6 +49,20 @@ describe('ListEditor (FR-A12)', () => {
     await waitFor(() => expect(input).toHaveValue(''));
   });
 
+  it('Cancel next to Add empties the new-entry field, saving nothing', () => {
+    const save = setup(['alpha']);
+    const input = screen.getByLabelText('Add to hints and press Enter');
+    const cancel = screen.getByRole('button', { name: 'Cancel the new hints entry' });
+    expect(cancel).toBeDisabled();
+    fireEvent.change(input, { target: { value: 'half-typed' } });
+    expect(cancel).toBeEnabled();
+    fireEvent.click(cancel);
+    expect(input).toHaveValue('');
+    expect(input).toHaveFocus();
+    expect(cancel).toBeDisabled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('edits in place: Enter saves, Escape cancels', async () => {
     const save = setup(['alpha', 'beta']);
     fireEvent.click(screen.getByRole('button', { name: 'Edit “alpha”' }));

@@ -253,6 +253,7 @@ export const adminStrings = {
     editEntry: (entry: string) => `Edit “${entry}”`,
     save: 'Save',
     cancel: 'Cancel',
+    cancelNew: (label: string) => `Cancel the new ${label.toLowerCase()} entry`,
     deleteEntry: (entry: string) => `Delete “${entry}”`,
     moveUp: (entry: string) => `Move “${entry}” up`,
     moveDown: (entry: string) => `Move “${entry}” down`,
