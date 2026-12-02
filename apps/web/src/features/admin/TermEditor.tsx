@@ -405,7 +405,7 @@ function Editor({
             aria-label={s.editor.warnings}
             className="rounded-[14px] border border-border bg-surface p-5 xl:order-last"
           >
-            <h2 className="mb-2 text-lg font-semibold">{s.editor.warnings}</h2>
+            <h2 className="mb-2 text-lg font-semibold text-hint">{s.editor.warnings}</h2>
             {term.warnings.length === 0 ? (
               <p className="text-sm text-muted">{s.editor.noWarnings}</p>
             ) : (
@@ -944,7 +944,7 @@ function Preview({
   return (
     <section aria-label={s.editor.preview} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold">{s.editor.preview}</h2>
+        <h2 className="text-lg font-semibold text-hint">{s.editor.preview}</h2>
         <p className="text-sm text-muted">{s.editor.previewIntro}</p>
         {!term.isCard && <p className="text-sm text-hint">{s.editor.previewNotCard}</p>}
       </div>
@@ -1001,7 +1001,7 @@ function Preview({
         </div>
       )}
       <div className="flex flex-col gap-1">
-        <h3 className="font-semibold">
+        <h3 className="font-semibold text-hint">
           {own?.name ?? term.lang} → {target.name} ·{' '}
           {isGloss ? s.editor.previewGloss : s.editor.previewTranslation}
         </h3>
@@ -1079,7 +1079,7 @@ function PreviewSides({ card }: { card: CardView }) {
     <div ref={box} className={`flex gap-4 ${sideBySide ? 'flex-row items-start' : 'flex-col'}`}>
       {(['front', 'back'] as const).map((side) => (
         <figure key={side} className="m-0 flex flex-col gap-1.5">
-          <figcaption className="text-sm font-semibold text-muted">
+          <figcaption className="text-sm font-semibold text-hint">
             {side === 'front' ? s.editor.previewFront : s.editor.previewBack}
           </figcaption>
           <PhoneFrame
