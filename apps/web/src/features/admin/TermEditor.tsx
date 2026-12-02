@@ -257,7 +257,9 @@ function Editor({
   }, [term]);
 
   return (
-    <div className="flex flex-col gap-6">
+    // Wide screens: the page doesn't scroll; the header (links, term, "Same meaning") stays put and
+    // the editing column and the preview column scroll on their own.
+    <div className="flex flex-col gap-6 xl:min-h-0 xl:flex-1">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
         <Link to="/admin/terms" className="text-accent">
           ← {s.editor.back}
@@ -315,9 +317,15 @@ function Editor({
       {/* Wide screens: the editing sections on the left, and on the right the preview and the
           warnings, which stay in view while the left side scrolls (D-141). Narrower: one column. */}
       <PreviewDraftProvider value={setDraft}>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(25rem,1fr)_minmax(0,41rem)] xl:grid-rows-[auto_1fr]">
-          <div className="flex min-w-0 flex-col gap-6">
-            <section className="grid gap-4 rounded-[14px] border border-border bg-surface p-5 md:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(25rem,1fr)_minmax(0,41rem)] xl:grid-rows-[minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:pb-6 xl:[scrollbar-gutter:stable]">
+            <section
+              aria-label={s.editor.termDetails}
+              className="grid gap-4 rounded-[14px] border border-border bg-surface p-5 md:grid-cols-2"
+            >
+              <h2 className="text-lg font-semibold text-hint md:col-span-2">
+                {s.editor.termDetails}
+              </h2>
               <div className="md:col-span-2">
                 <p className="text-sm text-muted">{s.editor.language}</p>
                 <p className="font-medium">{own?.name ?? term.lang}</p>
@@ -383,9 +391,16 @@ function Editor({
             </section>
 
             <LiteralSection term={term} languages={languages} run={run} />
+
+            {/* Wide screens: at the end of the editing column (below, it follows the preview). */}
+            <div className="hidden border-t border-border pt-6 xl:block">
+              <Button3D variant="dontknow" onClick={() => setConfirmDelete(true)}>
+                {s.editor.deleteTerm}
+              </Button3D>
+            </div>
           </div>
 
-          <aside className="flex flex-col gap-6 xl:sticky xl:pr-4 xl:[scrollbar-gutter:stable] xl:top-4 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto xl:overscroll-contain">
+          <aside className="flex flex-col gap-6 xl:col-start-2 xl:row-start-1 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:pr-4 xl:pb-6 xl:[scrollbar-gutter:stable]">
             <section
               aria-label={s.editor.warnings}
               className="rounded-[14px] border border-border bg-surface p-5 xl:order-last"
@@ -416,7 +431,7 @@ function Editor({
             />
           </aside>
 
-          <div className="self-start border-t border-border pt-6 xl:col-start-1 xl:row-start-2">
+          <div className="self-start border-t border-border pt-6 xl:hidden">
             <Button3D variant="dontknow" onClick={() => setConfirmDelete(true)}>
               {s.editor.deleteTerm}
             </Button3D>

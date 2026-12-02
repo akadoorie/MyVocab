@@ -151,6 +151,7 @@ export const adminStrings = {
     approved: 'Approved',
     firstMeaning: 'First meaning',
     termLabel: 'Term:',
+    termDetails: 'Term details',
     meanings: 'Meanings',
     meaning: (n: number) => `Meaning ${n}`,
     addMeaning: 'Add a meaning',

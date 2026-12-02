@@ -73,9 +73,10 @@ export function TermFields({
       </div>
       <fieldset className="flex flex-col gap-1.5" aria-describedby={`${ids.card}-help`}>
         <legend className="mb-1 text-sm text-muted">{s.editor.card}</legend>
-        <div className="flex gap-4">
+        {/* Each option stays on one line; in a narrow column the second goes below. */}
+        <div className="flex flex-wrap gap-x-4">
           {[true, false].map((on) => (
-            <label key={String(on)} className="flex min-h-11 items-center gap-2">
+            <label key={String(on)} className="flex min-h-11 items-center gap-2 whitespace-nowrap">
               <input
                 type="radio"
                 name={ids.card}

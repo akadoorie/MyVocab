@@ -82,7 +82,8 @@ export function AdminApp() {
 
   return (
     <div
-      className={`mx-auto flex min-h-dvh w-full max-w-[1100px] flex-col md:px-4 ${wide ? 'xl:max-w-[1800px]' : ''}`}
+      // The term editor on wide screens: exactly the window's height, so only its columns scroll.
+      className={`mx-auto flex min-h-dvh w-full max-w-[1100px] flex-col md:px-4 ${wide ? 'xl:h-dvh xl:max-w-[1800px] xl:overflow-hidden' : ''}`}
     >
       <a
         href="#main"
@@ -119,9 +120,12 @@ export function AdminApp() {
           {nav}
         </div>
       )}
-      <div className="flex flex-1 flex-col md:flex-row md:gap-6">
+      <div className={`flex flex-1 flex-col md:flex-row md:gap-6 ${wide ? 'xl:min-h-0' : ''}`}>
         <aside className="hidden w-56 shrink-0 py-4 md:block">{nav}</aside>
-        <main id="main" className="min-w-0 flex-1 px-4 py-6 md:px-0">
+        <main
+          id="main"
+          className={`min-w-0 flex-1 px-4 py-6 md:px-0 ${wide ? 'xl:flex xl:min-h-0 xl:flex-col xl:pb-0' : ''}`}
+        >
           <Routes>
             <Route index element={<Dashboard />} />
             <Route path="terms" element={<TermsPage />} />
