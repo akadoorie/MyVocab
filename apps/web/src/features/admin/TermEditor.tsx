@@ -1,8 +1,8 @@
 import type { AdminLanguage, AdminMeaning, AdminTerm, AdminTopic } from '@myvocab/contracts';
 import { buildCard, isPlayable, TERM_LIMITS } from '@myvocab/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { Button3D } from '../../components/Button3D';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
@@ -69,6 +69,75 @@ export function TermEditorPage() {
       languages={catalog.languages}
       topics={catalog.topics}
     />
+  );
+}
+
+/** Kept with the history entry when one term's editor opens another: the "← Back to …" link. */
+type FromTerm = { termId: string; text: string; lang: string };
+
+/** A link to another term's editor that remembers the term it was opened from. */
+function TermLink({
+  from,
+  termId,
+  className,
+  label,
+  children,
+}: {
+  from: AdminTerm;
+  termId: string;
+  className?: string;
+  label?: string;
+  children: ReactNode;
+}) {
+  const state: { from: FromTerm } = {
+    from: { termId: from.termId, text: from.text, lang: from.lang },
+  };
+  return (
+    <Link to={`/admin/terms/${termId}`} state={state} aria-label={label} className={className}>
+      {children}
+    </Link>
+  );
+}
+
+/**
+ * Under the title: every other term that shares a meaning with this one, one row per meaning when
+ * there are several, so moving between parallel terms needs no scrolling.
+ */
+function LinkedTerms({ term, languages }: { term: AdminTerm; languages: AdminLanguage[] }) {
+  const rows = term.meanings
+    .map((m, i) => ({ n: i + 1, terms: m.terms }))
+    .filter((r) => r.terms.length > 0);
+  if (rows.length === 0) return null;
+  const several = term.meanings.length > 1;
+  const dirOf = (lang: string) => languages.find((l) => l.code === lang)?.dir ?? 'ltr';
+  return (
+    <nav aria-label={s.editor.sameMeaning} className="flex flex-col gap-2">
+      {several && <p className="text-sm text-muted">{s.editor.sameMeaning}</p>}
+      {rows.map((r) => (
+        <div key={r.n} className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-muted">
+            {several ? `${s.editor.meaning(r.n)}:` : `${s.editor.sameMeaning}:`}
+          </span>
+          {r.terms.map((t) => (
+            <TermLink
+              key={t.termId}
+              from={term}
+              termId={t.termId}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors hover:border-accent hover:text-accent ${t.isCard ? 'border-border' : 'border-dashed border-border text-muted'}`}
+            >
+              <bdi lang={t.lang} dir={dirOf(t.lang)}>
+                {t.text}
+              </bdi>
+              <span className="text-xs text-muted" translate="no">
+                {t.lang}
+              </span>
+              {t.awaitingApproval && <Badge tone="hint">{s.terms.awaitingBadge}</Badge>}
+              <span aria-hidden="true">↗</span>
+            </TermLink>
+          ))}
+        </div>
+      ))}
+    </nav>
   );
 }
 
@@ -143,6 +212,12 @@ function Editor({
   const queryClient = useQueryClient();
   const toast = useToast();
   const navigate = useNavigate();
+  // Opened from another term's editor: a way straight back to it (the browser's Back does the same).
+  const from = (useLocation().state as { from?: FromTerm } | null)?.from;
+  // Each term opens at its top, where its linked terms are (the editor remounts per term).
+  useEffect(() => {
+    if (window.scrollY > 0) window.scrollTo({ top: 0 });
+  }, []);
   const { run } = useTermActions(term);
   const [fields, setFields] = useState<TermFieldsValue>(() => fieldsOf(term));
   const [savingFields, setSavingFields] = useState(false);
@@ -183,9 +258,18 @@ function Editor({
 
   return (
     <div className="flex flex-col gap-6">
-      <Link to="/admin/terms" className="text-sm text-accent">
-        ← {s.editor.back}
-      </Link>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+        <Link to="/admin/terms" className="text-accent">
+          ← {s.editor.back}
+        </Link>
+        {from && (
+          <button type="button" className="text-accent" onClick={() => void navigate(-1)}>
+            <span aria-hidden="true">←</span> {s.editor.backTo}
+            <bdi lang={from.lang}>{from.text}</bdi>
+            {s.editor.backToEnd}
+          </button>
+        )}
+      </div>
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <PageTitle>
@@ -202,6 +286,8 @@ function Editor({
           {term.savedCount > 0 && <Badge>{s.editor.savedBy(term.savedCount)}</Badge>}
         </div>
       </div>
+
+      <LinkedTerms term={term} languages={languages} />
 
       {term.awaitingApproval && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-hint p-4">
@@ -448,7 +534,10 @@ function MeaningBox({
           {meaning.terms.map((t, i) => (
             <span key={t.termId}>
               {i > 0 && ', '}
-              <bdi lang={t.lang}>{t.text}</bdi> ({t.lang})
+              <TermLink from={term} termId={t.termId} className="text-accent hover:underline">
+                <bdi lang={t.lang}>{t.text}</bdi>
+              </TermLink>{' '}
+              ({t.lang})
             </span>
           ))}
         </p>
@@ -501,16 +590,17 @@ function MeaningBox({
                         title={t.termId}
                         className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm ${t.isCard ? 'border-border' : 'border-dashed border-border text-muted'}`}
                       >
-                        <Link
-                          to={`/admin/terms/${t.termId}`}
-                          aria-label={s.editor.openTerm(t.text)}
+                        <TermLink
+                          from={term}
+                          termId={t.termId}
+                          label={s.editor.openTerm(t.text)}
                           className="hover:text-accent"
                         >
                           <bdi lang={t.lang} dir={l.dir}>
                             {t.text}
                           </bdi>{' '}
                           <span aria-hidden="true">↗</span>
-                        </Link>
+                        </TermLink>
                         {!t.isCard && <span className="sr-only">{s.editor.termCardNo}</span>}
                         {t.awaitingApproval && <Badge tone="hint">{s.terms.awaitingBadge}</Badge>}
                         <button

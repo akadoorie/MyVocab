@@ -84,12 +84,20 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
 
   // The translation is a term of its own, created with Card: No; switched on, it plays HE → EN.
   expect(await count(page, 'he', 'en')).toBe(heEn);
-  await meaning.getByRole('link', { name: `Open “${translation}”` }).click();
+  // It is linked under the title (terms sharing a meaning); the meaning box links it too.
+  await expect(meaning.getByRole('link', { name: `Open “${translation}”` })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Same meaning' })
+    .getByRole('link', { name: new RegExp(translation) })
+    .click();
   await expect(page.getByRole('heading', { name: translation, level: 1 })).toBeVisible();
   await page.getByRole('radio', { name: 'Card: Yes' }).check();
   await page.getByRole('button', { name: 'Save', exact: true }).first().click();
   await expect(page.getByText('Changes saved')).toBeVisible();
   await expect.poll(() => count(page, 'he', 'en')).toBe(heEn + 1);
+  // One click back to the term it was opened from.
+  await page.getByRole('button', { name: `Back to “${text}”` }).click();
+  await expect(page.getByRole('heading', { name: text, level: 1 })).toBeVisible();
 
   // Bulk topics: tick the term in the list, add it to Home; the topic's count follows.
   const topics = (await (await page.request.get('/api/admin/topics')).json()) as {

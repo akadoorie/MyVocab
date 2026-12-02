@@ -177,6 +177,56 @@ describe('AdminApp', () => {
     expect(await screen.findByText('1 changed, 0 already so')).toBeVisible();
   });
 
+  it('editor: terms sharing a meaning are linked under the title, with a way back', async () => {
+    const he: AdminTerm = {
+      ...TERM,
+      termId: HE_ID,
+      text: 'מילה',
+      lang: 'he',
+      isCard: false,
+      meanings: [
+        {
+          ...TERM.meanings[0]!,
+          terms: [
+            {
+              termId: TERM_ID,
+              lang: 'en',
+              text: 'sample-term',
+              isCard: true,
+              awaitingApproval: false,
+            },
+          ],
+        },
+      ],
+    };
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+      [`GET /api/admin/terms/${HE_ID}`]: () => Response.json(he),
+    });
+    const strip = await screen.findByRole('navigation', { name: 'Same meaning' });
+    // Opened directly: only "All terms".
+    expect(screen.queryByRole('button', { name: /Back to/ })).toBeNull();
+    fireEvent.click(within(strip).getByRole('link', { name: /מילה/ }));
+    expect(await screen.findByRole('heading', { name: 'מילה', level: 1 })).toBeVisible();
+    expect(
+      within(screen.getByRole('navigation', { name: 'Same meaning' })).getByRole('link', {
+        name: /sample-term/,
+      }),
+    ).toHaveAttribute('href', `/admin/terms/${TERM_ID}`);
+    fireEvent.click(screen.getByRole('button', { name: 'Back to “sample-term”' }));
+    expect(await screen.findByRole('heading', { name: 'sample-term', level: 1 })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Back to/ })).toBeNull();
+  });
+
+  it('editor: no linked-terms strip when no meaning is shared', async () => {
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () =>
+        Response.json({ ...TERM, meanings: [{ ...TERM.meanings[0]!, terms: [] }] }),
+    });
+    expect(await screen.findByRole('heading', { name: 'sample-term', level: 1 })).toBeVisible();
+    expect(screen.queryByRole('navigation', { name: 'Same meaning' })).toBeNull();
+  });
+
   it('editor: the term box, the id, a meaning with its explanation, chips and "also used by"', async () => {
     render(`/admin/terms/${TERM_ID}`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
