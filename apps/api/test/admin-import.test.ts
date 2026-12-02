@@ -9,7 +9,7 @@ beforeEach(async () => {
   admin = await signIn('admin');
 });
 
-const HEADER = 'meaning,lang,text,card,topics,explanation_en,hints';
+const HEADER = 'meaning,lang,text,card,topics,gloss_en,hints';
 
 function upload(
   content: string | Uint8Array<ArrayBuffer>,
@@ -43,7 +43,7 @@ describe('GET /api/admin/import/template', () => {
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const text = new TextDecoder().decode(bytes);
     expect(text.split(/\r?\n/)[0]).toBe(
-      'meaning,lang,text,card,sample,topics,position_in_meaning,explanation_en,explanation_he,literal_en,literal_he,hints,other_synonyms',
+      'meaning,lang,text,card,sample,topics,position_in_meaning,gloss_en,gloss_he,literal_en,literal_he,hints,other_synonyms',
     );
     const report = await (await upload(bytes)).json<Report>();
     expect(report.errors).toEqual([]);
@@ -52,11 +52,9 @@ describe('GET /api/admin/import/template', () => {
 });
 
 describe('POST /api/admin/import', () => {
-  const good = [
-    HEADER,
-    'n1,en,import-new,true,home,An explanation,',
-    'n1,he,מילה-חדשה,false,,,',
-  ].join('\n');
+  const good = [HEADER, 'n1,en,import-new,true,home,A gloss,', 'n1,he,מילה-חדשה,false,,,'].join(
+    '\n',
+  );
 
   it('a dry run reports totals and writes nothing', async () => {
     const before = await count('terms');
@@ -86,20 +84,17 @@ describe('POST /api/admin/import', () => {
 
   it('skips an empty column of a language this database lacks (a snapshot of another database restores)', async () => {
     const csv = [
-      `${HEADER},explanation_xx,literal_xx`,
-      'n1,en,import-new,true,home,An explanation,,,',
+      `${HEADER},gloss_xx,literal_xx`,
+      'n1,en,import-new,true,home,A gloss,,,',
       'n1,he,מילה-חדשה,false,,,,,',
     ].join('\n');
     const report = await (await upload(csv, '?dryRun=false')).json<Report>();
     expect(report).toMatchObject({ committed: true, errors: [], totals: { newTerms: 2 } });
     expect(report.warnings).toEqual(
-      expect.arrayContaining([expect.objectContaining({ column: 'explanation_xx' })]),
+      expect.arrayContaining([expect.objectContaining({ column: 'gloss_xx' })]),
     );
     // With content in it, the column is refused.
-    const withContent = [
-      `${HEADER},explanation_xx`,
-      'n2,en,import-other,true,home,An explanation,,text',
-    ];
+    const withContent = [`${HEADER},gloss_xx`, 'n2,en,import-other,true,home,A gloss,,text'];
     const refused = await (await upload(withContent.join('\n'), '?dryRun=true')).json<Report>();
     expect(refused.errors[0]?.message).toMatch(/Unknown language "xx"/);
   });

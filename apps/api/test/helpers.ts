@@ -10,8 +10,8 @@ export const ORIGIN = 'http://localhost:5173'; // APP_URL in wrangler.jsonc vars
 // Synthetic content only (PRD §14.2). Every card is in the sample set guests play (D-038).
 // One row per term in one meaning; the translations are terms too (not cards unless marked).
 export const FIXTURE_CSV = [
-  'meaning,lang,text,card,sample,topics,explanation_en,explanation_he,literal_he,hints,other_synonyms',
-  'm1,en,fx-word-1,true,true,home,Explanation one,,,Hint one.,',
+  'meaning,lang,text,card,sample,topics,gloss_en,gloss_he,literal_he,hints,other_synonyms',
+  'm1,en,fx-word-1,true,true,home,Gloss one,,,Hint one.,',
   'm1,he,מילה-1,false,,,,,,,',
   'm2a,en,fx-word-2,true,true,home,First meaning,,,,syn-a',
   'm2a,he,מילה-2א,false,,,,,,,',
@@ -19,18 +19,18 @@ export const FIXTURE_CSV = [
   'm2b,he,מילה-2ב,false,,,,,,,',
   'm3,en,fx-word-3,true,true,nature,,,,,',
   'm3,he,מילה-3,false,,,,,,,',
-  'm4,en,fx-word-4,true,true,,Explanation four only,,,,',
-  'm5,en,fx-word-5,true,true,nature,Explanation five,,,,',
+  'm4,en,fx-word-4,true,true,,Gloss four only,,,,',
+  'm5,en,fx-word-5,true,true,nature,Gloss five,,,,',
   'm5,he,מילה-5,false,,,,,,,',
-  'm6,en,fx-word-6,true,true,home,Explanation six,,,,',
+  'm6,en,fx-word-6,true,true,home,Gloss six,,,,',
   'm6,he,מילה-6,false,,,,,,,',
-  'm7,en,fx-word-7,true,true,,Explanation seven,,,,',
+  'm7,en,fx-word-7,true,true,,Gloss seven,,,,',
   'm7,he,מילה-7,false,,,,,,,',
-  'm8,en,fx-draft,false,true,home,Draft explanation,,,,',
+  'm8,en,fx-draft,false,true,home,Draft gloss,,,,',
   'm8,he,מילה-טיוטה,false,,,,,,,',
-  'm9,en,fx-expr-1,true,true,,Expression explanation,,מילולי-1,,',
+  'm9,en,fx-expr-1,true,true,,Expression gloss,,מילולי-1,,',
   'm9,he,ביטוי-1,false,,,,,,,',
-  'm10,he,מילה-א,true,true,home,,הסבר א,,,',
+  'm10,he,מילה-א,true,true,home,,הגדרה א,,,',
   'm10,en,fx-he-a,false,,,,,,,',
 ].join('\n');
 

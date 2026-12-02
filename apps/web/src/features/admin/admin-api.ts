@@ -120,7 +120,7 @@ export const adminApi = {
   // Meanings
   patchMeaning: (
     meaningId: string,
-    body: { version: number; explanations: Record<string, string | null> },
+    body: { version: number; glosses: Record<string, string | null> },
   ) =>
     adminRequest(
       `/meanings/${meaningId}`,

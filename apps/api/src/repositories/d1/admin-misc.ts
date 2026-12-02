@@ -530,7 +530,7 @@ export class D1StatsRepository implements StatsRepository {
         SELECT g.kind, g.lang, COUNT(*) AS count FROM term_gaps AS g
         JOIN terms AS t ON t.id = g.term_id AND t.deleted_at IS NULL
         WHERE g.kind IN ('no_translation', 'no_hints')
-          OR (g.kind = 'no_explanation' AND g.lang = t.lang)
+          OR (g.kind = 'no_gloss' AND g.lang = t.lang)
         GROUP BY g.kind, g.lang`),
       this.db
         .select({ total: count(), admins: sql<number>`COALESCE(SUM(${user.role} = 'admin'), 0)` })
@@ -552,18 +552,18 @@ export class D1StatsRepository implements StatsRepository {
       activeLangs.map((l) => [l, 0]),
     );
     let noHints = 0;
-    let noExplanation = 0;
+    let noGloss = 0;
     for (const m of missing) {
       if (m.kind === 'no_translation' && m.lang in missingTranslation)
         missingTranslation[m.lang] = m.count;
       if (m.kind === 'no_hints') noHints = m.count;
-      if (m.kind === 'no_explanation') noExplanation += m.count;
+      if (m.kind === 'no_gloss') noGloss += m.count;
     }
     return {
       total: totals?.total ?? 0,
       notCards: totals?.not_cards ?? 0,
       awaitingApproval: totals?.awaiting ?? 0,
-      noExplanation,
+      noGloss,
       noHints,
       multipleMeanings: totals?.multiple_meanings ?? 0,
       sampleSet: totals?.sample_set ?? 0,

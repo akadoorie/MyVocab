@@ -83,7 +83,7 @@ describe('default vs selected styling', () => {
     expect(differsFromDefaults(choices, defaults)).toBe(true);
   });
 
-  it('detects the same-language (explanation) case', () => {
+  it('detects the same-language (gloss) case', () => {
     expect(isSameLanguage({ sourceLang: 'en', targetLang: 'en' })).toBe(true);
     expect(isSameLanguage(defaults)).toBe(false);
   });

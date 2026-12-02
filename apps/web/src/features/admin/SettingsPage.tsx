@@ -234,7 +234,7 @@ function NumberField({
   value: number;
   onChange: (v: number) => void;
   error?: string | undefined;
-  /** A short explanation under the field. */
+  /** A short help text under the field. */
   hint?: string | undefined;
 }) {
   const fieldId = useFieldId(id);

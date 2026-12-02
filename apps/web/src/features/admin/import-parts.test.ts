@@ -42,7 +42,7 @@ describe('splitImport (PRD §8.3)', () => {
       mergedTerms: 0,
       newMeanings: 0,
       newLinks: 0,
-      newExplanations: 0,
+      newGlosses: 0,
       newHints: 0,
       newOtherSynonyms: 0,
       newLiteralEntries: 0,

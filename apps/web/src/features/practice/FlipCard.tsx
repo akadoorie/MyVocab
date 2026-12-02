@@ -107,18 +107,18 @@ const LONG_SIZE =
   'text-[calc(var(--fit,1)*1.125rem)] font-semibold md:text-[calc(var(--fit,1)*1.25rem)]';
 
 /**
- * The card back (PRD §9.3): for each meaning in order, its translations and its explanation in the
+ * The card back (PRD §9.3): for each meaning in order, its translations and its gloss in the
  * target language (numbered when two or more); then "Literally" for a translation card. An
- * explanation card (same language) shows the explanations.
+ * gloss card (same language) shows the glosses.
  */
 function Back({ card, tid }: { card: CardView; tid: (id: string) => string | undefined }) {
   const labels = answerLabels(card.direction.langTarget);
   const { back } = card;
   const numbered = back.meanings.length > 1;
-  const long = back.meanings.some((m) => (m.explanation?.length ?? 0) > 60);
+  const long = back.meanings.some((m) => (m.gloss?.length ?? 0) > 60);
   // The first line on the card is the main one: shrinking to fit stops at its smallest size.
   const mainMeaning = back.meanings.findIndex(
-    (m) => (back.kind === 'translation' && m.translations.length > 0) || m.explanation,
+    (m) => (back.kind === 'translation' && m.translations.length > 0) || m.gloss,
   );
   return (
     <div className="flip-card__answer">
@@ -139,11 +139,11 @@ function Back({ card, tid }: { card: CardView; tid: (id: string) => string | und
                 className={MAIN_SIZE}
               />
             )}
-            {m.explanation && (
+            {m.gloss && (
               <Line
-                testId={tid(`explanation-${i + 1}`)}
-                label={labels.explanation}
-                text={m.explanation}
+                testId={tid(`gloss-${i + 1}`)}
+                label={labels.gloss}
+                text={m.gloss}
                 number={hasTranslation ? null : number}
                 card={card}
                 main={i === mainMeaning && !hasTranslation}

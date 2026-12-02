@@ -59,7 +59,7 @@ function recording(d1: D1Database, log: Captured[]): D1Database {
 const LARGE = [
   'terms',
   'meanings',
-  'meaning_explanations',
+  'meaning_glosses',
   'term_meanings',
   'term_topics',
   'user_known_terms',

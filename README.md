@@ -24,7 +24,7 @@ queries are in [`DATABASE.md`](./DATABASE.md).
     admin settings); what was marked is kept.
 - **Admins:**
   - **Content:** terms and their meanings (each term attaches to shared meanings, so one entry serves
-    every direction: translations, explanations, synonyms, hints), with a quick-add page and bulk
+    every direction: translations, glosses, synonyms, hints), with a quick-add page and bulk
     topics.
   - **Everything else:** topics, languages, users and settings; CSV imports, Trash and the audit
     log; the API docs (Swagger).
@@ -205,7 +205,7 @@ To load it into another D1 database instead:
 
 The `json/` files work with any database. The export's own `README.md` contains a complete worked
 example: `CREATE TABLE` statements (lists as `jsonb`) and a short Node script that reads the
-`json/` files of the languages, topics, terms, meanings, explanations and their links, and inserts
+`json/` files of the languages, topics, terms, meanings, glosses and their links, and inserts
 them with the `pg` package:
 
 ```sh
@@ -223,7 +223,7 @@ git commit -m "Vocabulary snapshot"
 git push
 ```
 
-The snapshot holds only the vocabulary (terms, meanings, explanations, topics, hints, synonyms,
+The snapshot holds only the vocabulary (terms, meanings, glosses, topics, hints, synonyms,
 flags): no users, known terms, saved cards, audit log or settings.
 
 ### Restore a snapshot (or load any CSV)

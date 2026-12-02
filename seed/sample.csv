@@ -1,21 +1,21 @@
-meaning,lang,text,card,sample,topics,explanation_en,explanation_he,literal_en,literal_he,hints,other_synonyms
-m1,en,sample-word-1,true,true,home,Synthetic explanation for sample word one,,,,Synthetic hint sentence for sample word one.,sample-synonym-1
+meaning,lang,text,card,sample,topics,gloss_en,gloss_he,literal_en,literal_he,hints,other_synonyms
+m1,en,sample-word-1,true,true,home,Synthetic gloss for sample word one,,,,Synthetic hint sentence for sample word one.,sample-synonym-1
 m1,he,מילה-לדוגמה-1,false,,,,,,,,
 m2a,en,sample-word-2,true,true,home,First synthetic meaning of sample word two,,,,Synthetic hint one for word two.,
 m2a,he,מילה-לדוגמה-2א,false,,,,,,,,
 m2b,en,sample-word-2,,,,Second synthetic meaning of sample word two,,,,Synthetic hint two for word two.,
 m2b,he,מילה-לדוגמה-2ב,false,,,,,,,,
-m3,en,sample-word-3,true,true,nature,Synthetic explanation for sample word three,,,,,sample-synonym-3a|sample-synonym-3b
-m3,he,מילה-לדוגמה-3,true,true,nature,,הסבר לדוגמה למילה 3,,,,
-m4,en,sample-word-4,true,true,nature,Synthetic explanation for sample word four,,,,Synthetic hint sentence for sample word four.,
+m3,en,sample-word-3,true,true,nature,Synthetic gloss for sample word three,,,,,sample-synonym-3a|sample-synonym-3b
+m3,he,מילה-לדוגמה-3,true,true,nature,,הגדרה לדוגמה למילה 3,,,,
+m4,en,sample-word-4,true,true,nature,Synthetic gloss for sample word four,,,,Synthetic hint sentence for sample word four.,
 m4,he,מילה-לדוגמה-4,false,,,,,,,,
-m5,en,sample-word-5,true,true,,Synthetic explanation for sample word five,,,,,
-m6,en,sample-expression-1,true,true,,Synthetic explanation for sample expression one,,,ביטוי-מילולי-1,Synthetic hint sentence for sample expression one.,
+m5,en,sample-word-5,true,true,,Synthetic gloss for sample word five,,,,,
+m6,en,sample-expression-1,true,true,,Synthetic gloss for sample expression one,,,ביטוי-מילולי-1,Synthetic hint sentence for sample expression one.,
 m6,he,ביטוי-לדוגמה-1,false,,,,,,,,
 m7,en,sample-draft-1,false,true,,Synthetic term that is not a card and never appears in practices,,,,,
-m8,he,מילה-לדוגמה-א,true,true,home,,הסבר לדוגמה למילה א,,,משפט רמז לדוגמה למילה א.,מילה-נרדפת-א
+m8,he,מילה-לדוגמה-א,true,true,home,,הגדרה לדוגמה למילה א,,,משפט רמז לדוגמה למילה א.,מילה-נרדפת-א
 m8,en,sample-he-word-a,false,,,,,,,,
-m9,he,מילה-לדוגמה-ב,true,true,nature,,הסבר לדוגמה למילה ב,,,,
+m9,he,מילה-לדוגמה-ב,true,true,nature,,הגדרה לדוגמה למילה ב,,,,
 m9,en,sample-he-word-b,false,,,,,,,,
-m10,he,ביטוי-לדוגמה-א,true,true,,,הסבר לדוגמה לביטוי א,(same),,,
+m10,he,ביטוי-לדוגמה-א,true,true,,,הגדרה לדוגמה לביטוי א,(same),,,
 m10,en,sample-he-expression-a,false,,,,,,,,

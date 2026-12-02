@@ -220,7 +220,7 @@ export interface StatsRepository {
     total: number;
     notCards: number;
     awaitingApproval: number;
-    noExplanation: number;
+    noGloss: number;
     noHints: number;
     multipleMeanings: number;
     sampleSet: number;

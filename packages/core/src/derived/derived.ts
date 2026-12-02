@@ -8,7 +8,7 @@ import { translationCount, type TermData } from '../term/types';
  * it, so admin filters and search are index lookups instead of reading every term.
  */
 
-export const GAP_KINDS = ['no_translation', 'no_explanation', 'not_playable', 'no_hints'] as const;
+export const GAP_KINDS = ['no_translation', 'no_gloss', 'not_playable', 'no_hints'] as const;
 export type GapKind = (typeof GAP_KINDS)[number];
 
 /** A gap row: what the term lacks, in which language ('' for `no_hints`). */
@@ -24,8 +24,8 @@ export function termGaps(term: TermData, langs: readonly LangCode[]): TermGap[] 
     if (lang !== term.lang && translationCount(term, lang) === 0) {
       gaps.push({ kind: 'no_translation', lang });
     }
-    if (!term.meanings.some((m) => m.explanations[lang] !== undefined)) {
-      gaps.push({ kind: 'no_explanation', lang });
+    if (!term.meanings.some((m) => m.glosses[lang] !== undefined)) {
+      gaps.push({ kind: 'no_gloss', lang });
     }
     if (!isPlayable(term, lang)) gaps.push({ kind: 'not_playable', lang });
   }

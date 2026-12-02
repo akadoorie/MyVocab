@@ -14,7 +14,7 @@ export function makeCard(n: number, over: Partial<CardView> = {}): CardView {
     front: { text: `sample-${n}` },
     back: {
       kind: 'translation',
-      meanings: [{ translations: [`מילה-${n}`], explanation: null }],
+      meanings: [{ translations: [`מילה-${n}`], gloss: null }],
       literal: [],
       literalSameAsTranslation: false,
     },

@@ -31,7 +31,7 @@ export type ExistingTerm = {
   }[];
 };
 
-export type ExistingMeaning = { id: string; explanations: Record<LangCode, string> };
+export type ExistingMeaning = { id: string; glosses: Record<LangCode, string> };
 
 export type PlanContext = {
   languages: LanguageMap;
@@ -77,13 +77,13 @@ export type PlannedMeaningCreate = {
   ref: string;
   /** The UUID given in the file (kept on a round trip), or null for a label (a new UUID). */
   id: string | null;
-  explanations: Record<LangCode, string>;
+  glosses: Record<LangCode, string>;
   rows: number[];
 };
 
 export type PlannedMeaningUpdate = {
   id: string;
-  explanationsToSet: Record<LangCode, string>;
+  glossesToSet: Record<LangCode, string>;
   rows: number[];
 };
 
@@ -107,7 +107,7 @@ export type ImportTotals = {
   mergedTerms: number;
   newMeanings: number;
   newLinks: number;
-  newExplanations: number;
+  newGlosses: number;
   newHints: number;
   newOtherSynonyms: number;
   newLiteralEntries: number;
@@ -162,7 +162,7 @@ type MeaningState = {
   key: string;
   existing?: ExistingMeaning;
   givenId: string | null;
-  explanations: Record<LangCode, { text: string; row: number }>;
+  glosses: Record<LangCode, { text: string; row: number }>;
   rows: number[];
 };
 
@@ -190,7 +190,7 @@ export function planImport(rows: readonly ParsedRow[], ctx: PlanContext): Import
       mergedTerms: 0,
       newMeanings: 0,
       newLinks: 0,
-      newExplanations: 0,
+      newGlosses: 0,
       newHints: 0,
       newOtherSynonyms: 0,
       newLiteralEntries: 0,
@@ -260,22 +260,22 @@ export function planImport(rows: readonly ParsedRow[], ctx: PlanContext): Import
         key: mKey,
         ...(existing ? { existing } : {}),
         givenId,
-        explanations: {},
+        glosses: {},
         rows: [],
       };
       meanings.set(mKey, meaning);
     }
     meaning.rows.push(row.row);
-    for (const [lang, text] of Object.entries(row.explanations)) {
-      const earlier = meaning.explanations[lang];
+    for (const [lang, text] of Object.entries(row.glosses)) {
+      const earlier = meaning.glosses[lang];
       if (earlier && normalize(earlier.text) !== normalize(text)) {
         plan.errors.push({
           row: row.row,
-          column: perLanguageColumn('explanation', lang),
-          message: `Differs from the explanation on row ${earlier.row} for the same meaning`,
+          column: perLanguageColumn('gloss', lang),
+          message: `Differs from the gloss (definition) on row ${earlier.row} for the same meaning`,
         });
       } else if (!earlier) {
-        meaning.explanations[lang] = { text, row: row.row };
+        meaning.glosses[lang] = { text, row: row.row };
       }
     }
 
@@ -392,37 +392,37 @@ export function planImport(rows: readonly ParsedRow[], ctx: PlanContext): Import
 
   // ── meanings ──
   for (const meaning of meanings.values()) {
-    const explanations = Object.fromEntries(
-      Object.entries(meaning.explanations).map(([lang, e]) => [lang, e.text]),
+    const glosses = Object.fromEntries(
+      Object.entries(meaning.glosses).map(([lang, e]) => [lang, e.text]),
     );
     if (meaning.existing) {
       const toSet: Record<LangCode, string> = {};
-      for (const [lang, text] of Object.entries(explanations)) {
-        const current = meaning.existing.explanations[lang];
+      for (const [lang, text] of Object.entries(glosses)) {
+        const current = meaning.existing.glosses[lang];
         if (current === undefined) toSet[lang] = text;
         else if (normalize(current) !== normalize(text)) {
           plan.warnings.push({
-            row: meaning.explanations[lang]?.row ?? 0,
-            column: perLanguageColumn('explanation', lang),
-            message: 'The meaning already has a different explanation; it is kept',
+            row: meaning.glosses[lang]?.row ?? 0,
+            column: perLanguageColumn('gloss', lang),
+            message: 'The meaning already has a different gloss (definition); it is kept',
           });
         }
       }
-      plan.totals.newExplanations += Object.keys(toSet).length;
+      plan.totals.newGlosses += Object.keys(toSet).length;
       if (Object.keys(toSet).length > 0) {
         plan.meaningUpdates.push({
           id: meaning.existing.id,
-          explanationsToSet: toSet,
+          glossesToSet: toSet,
           rows: meaning.rows,
         });
       }
     } else {
       plan.totals.newMeanings++;
-      plan.totals.newExplanations += Object.keys(explanations).length;
+      plan.totals.newGlosses += Object.keys(glosses).length;
       plan.meaningCreates.push({
         ref: meaning.key,
         id: meaning.givenId,
-        explanations,
+        glosses,
         rows: meaning.rows,
       });
     }
@@ -465,8 +465,8 @@ export function planImport(rows: readonly ParsedRow[], ctx: PlanContext): Import
       literalSameAsTranslation: [...term.sameAs],
       meanings: termLinks.map((l) => ({
         meaningId: l.meaning.key,
-        explanations: Object.fromEntries(
-          Object.entries(l.meaning.explanations).map(([lang, e]) => [lang, e.text]),
+        glosses: Object.fromEntries(
+          Object.entries(l.meaning.glosses).map(([lang, e]) => [lang, e.text]),
         ),
         terms: [],
         hints: l.hints,

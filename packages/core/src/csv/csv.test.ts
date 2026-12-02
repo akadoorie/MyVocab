@@ -34,7 +34,7 @@ const rowsOf = (text: string): ParsedRow[] => {
 };
 
 const HEADER =
-  'meaning,lang,text,topics,explanation_en,explanation_he,literal_he,literal_en,hints,other_synonyms';
+  'meaning,lang,text,topics,gloss_en,gloss_he,literal_he,literal_en,hints,other_synonyms';
 const BLUE_MOON = [
   'blue-moon,en,Once in a blue moon,idioms,Very rarely,לעיתים רחוקות מאוד,פעם בירח כחול,,We only eat out once in a blue moon.,',
   'blue-moon,he,אחת ליובל,idioms,,,,Once in a jubilee,,',
@@ -82,7 +82,7 @@ describe('columns', () => {
   it('splits and joins list cells, and names per-language columns', () => {
     expect(splitList(' a | b ||c ')).toEqual(['a', 'b', 'c']);
     expect(joinList(['a', 'b'])).toBe('a|b');
-    expect(perLanguageColumn('explanation', 'he')).toBe('explanation_he');
+    expect(perLanguageColumn('gloss', 'he')).toBe('gloss_he');
     expect(perLanguageColumnOf('literal_he')).toEqual({ kind: 'literal', lang: 'he' });
     expect(perLanguageColumnOf('literal_')).toBeUndefined();
     expect(perLanguageColumnOf('translation_meaning_he')).toBeUndefined();
@@ -107,14 +107,14 @@ describe('parseImportCsv', () => {
       lang: 'en',
       text: 'Once in a blue moon',
       topics: ['idioms'],
-      explanations: { en: 'Very rarely', he: 'לעיתים רחוקות מאוד' },
+      glosses: { en: 'Very rarely', he: 'לעיתים רחוקות מאוד' },
       literal: { he: ['פעם בירח כחול'] },
       hints: ['We only eat out once in a blue moon.'],
     });
     expect(he).toMatchObject({
       lang: 'he',
       literal: { en: ['Once in a jubilee'] },
-      explanations: {},
+      glosses: {},
     });
   });
 
@@ -145,9 +145,9 @@ describe('parseImportCsv', () => {
     expect(parse('meaning,lang,text,literal_xx\nm,en,a,something').errors[0]?.message).toMatch(
       /Unknown language/,
     );
-    const empty = parse('meaning,lang,text,literal_xx,explanation_xx\nm,en,a,,');
+    const empty = parse('meaning,lang,text,literal_xx,gloss_xx\nm,en,a,,');
     expect(empty.errors).toEqual([]);
-    expect(empty.warnings.map((w) => w.column)).toEqual(['literal_xx', 'explanation_xx']);
+    expect(empty.warnings.map((w) => w.column)).toEqual(['literal_xx', 'gloss_xx']);
     expect(empty.rows).toHaveLength(1);
     expect(parse('meaning,lang,text,text').errors[0]?.message).toMatch(/Duplicate column/);
     expect(parse('lang,text').errors[0]?.message).toMatch(/Missing required column "meaning"/);
@@ -161,7 +161,7 @@ describe('parseImportCsv', () => {
   it('reports row errors with the column name', () => {
     const r = parse(
       [
-        'meaning,lang,text,card,topics,position_in_meaning,literal_en,explanation_he',
+        'meaning,lang,text,card,topics,position_in_meaning,literal_en,gloss_he',
         `${'x'.repeat(101)},en,a,maybe,Bad Slug,two,self,${'y'.repeat(501)}`,
       ].join('\n'),
     );
@@ -171,8 +171,8 @@ describe('parseImportCsv', () => {
       'position_in_meaning',
       'topics',
       'literal_en',
-      'explanation_he',
-      'meaning', // the explanation needs a meaning (the label was refused)
+      'gloss_he',
+      'meaning', // the gloss needs a meaning (the label was refused)
     ]);
     expect(r.rows).toEqual([]);
   });
@@ -196,7 +196,7 @@ describe('planImport', () => {
       {
         ref: 'label:blue-moon',
         id: null,
-        explanations: { en: 'Very rarely', he: 'לעיתים רחוקות מאוד' },
+        glosses: { en: 'Very rarely', he: 'לעיתים רחוקות מאוד' },
         rows: [2, 3],
       },
     ]);
@@ -212,17 +212,17 @@ describe('planImport', () => {
       newTerms: 2,
       newMeanings: 1,
       newLinks: 2,
-      newExplanations: 2,
+      newGlosses: 2,
       newHints: 1,
       newLiteralEntries: 2,
     });
   });
 
-  it('merges rows of the same term and meaning, and refuses differing explanations', () => {
+  it('merges rows of the same term and meaning, and refuses differing glosses', () => {
     const plan = planImport(
       rowsOf(
         [
-          'meaning,lang,text,explanation_en,hints',
+          'meaning,lang,text,gloss_en,hints',
           'm,en,swift,Fast,a',
           'm,en,Swift,Fast,b|a',
           'm,en,quick,Quick,',
@@ -236,8 +236,8 @@ describe('planImport', () => {
     expect(plan.errors).toEqual([
       {
         row: 4,
-        column: 'explanation_en',
-        message: 'Differs from the explanation on row 2 for the same meaning',
+        column: 'gloss_en',
+        message: 'Differs from the gloss (definition) on row 2 for the same meaning',
       },
     ]);
   });
@@ -256,15 +256,13 @@ describe('planImport', () => {
     const plan = planImport(
       rowsOf(
         [
-          'meaning,lang,text,sample,topics,explanation_en,explanation_he,hints',
+          'meaning,lang,text,sample,topics,gloss_en,gloss_he,hints',
           `${MEANING_ID},en,fork,true,idioms,Different,כלי,old hint|new hint`,
         ].join('\n'),
       ),
       ctxWith({
         existingTerms: new Map([[termIdentityKey('en', 'fork'), existingTerm]]),
-        existingMeanings: new Map([
-          [MEANING_ID, { id: MEANING_ID, explanations: { en: 'A tool' } }],
-        ]),
+        existingMeanings: new Map([[MEANING_ID, { id: MEANING_ID, glosses: { en: 'A tool' } }]]),
       }),
     );
     expect(plan.termUpdates).toEqual([
@@ -276,7 +274,7 @@ describe('planImport', () => {
       }),
     ]);
     expect(plan.meaningUpdates).toEqual([
-      { id: MEANING_ID, explanationsToSet: { he: 'כלי' }, rows: [2] },
+      { id: MEANING_ID, glossesToSet: { he: 'כלי' }, rows: [2] },
     ]);
     expect(plan.links).toEqual([
       expect.objectContaining({
@@ -287,7 +285,7 @@ describe('planImport', () => {
         changed: true,
       }),
     ]);
-    expect(plan.warnings.map((w) => w.column)).toEqual(['explanation_en']);
+    expect(plan.warnings.map((w) => w.column)).toEqual(['gloss_en']);
     expect(plan.totals).toMatchObject({
       mergedTerms: 1,
       sampleSetChanges: 1,
@@ -382,7 +380,7 @@ describe('serializeTermsCsv and the round trip', () => {
         {
           meaningId: MEANING_ID,
           positionInMeaning: 1,
-          explanations: { en: 'Very rarely', he: 'לעיתים רחוקות מאוד' },
+          glosses: { en: 'Very rarely', he: 'לעיתים רחוקות מאוד' },
           hints: ['We only eat out once in a blue moon.'],
           otherSynonyms: [],
         },
@@ -400,7 +398,7 @@ describe('serializeTermsCsv and the round trip', () => {
         {
           meaningId: MEANING_ID,
           positionInMeaning: 1,
-          explanations: { en: 'Very rarely', he: 'לעיתים רחוקות מאוד' },
+          glosses: { en: 'Very rarely', he: 'לעיתים רחוקות מאוד' },
           hints: [],
           otherSynonyms: ['=formula-like'],
         },
@@ -418,7 +416,7 @@ describe('serializeTermsCsv and the round trip', () => {
     },
   ];
 
-  it('writes a header with explanation and literal columns per language', () => {
+  it('writes a header with gloss and literal columns per language', () => {
     expect(csvHeader(['en', 'he'])).toEqual([
       'meaning',
       'lang',
@@ -427,8 +425,8 @@ describe('serializeTermsCsv and the round trip', () => {
       'sample',
       'topics',
       'position_in_meaning',
-      'explanation_en',
-      'explanation_he',
+      'gloss_en',
+      'gloss_he',
       'literal_en',
       'literal_he',
       'hints',
@@ -436,7 +434,7 @@ describe('serializeTermsCsv and the round trip', () => {
     ]);
   });
 
-  it('writes explanations once per meaning, guards formulas, and imports back to the same content', () => {
+  it('writes glosses once per meaning, guards formulas, and imports back to the same content', () => {
     const csv = serializeTermsCsv(terms, ['en']);
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     expect(csv).toContain("'=formula-like");
@@ -461,7 +459,7 @@ describe('serializeTermsCsv and the round trip', () => {
       {
         ref: `id:${MEANING_ID}`,
         id: MEANING_ID,
-        explanations: { en: 'Very rarely', he: 'לעיתים רחוקות מאוד' },
+        glosses: { en: 'Very rarely', he: 'לעיתים רחוקות מאוד' },
         rows: [2, 3],
       },
     ]);

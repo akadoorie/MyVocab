@@ -273,8 +273,8 @@ export function TermPicker({
   );
 }
 
-/** One explanation (a meaning in one language): shown, then ✎ to edit it in place. */
-export function ExplanationField({
+/** One gloss (a meaning in one language): shown, then ✎ to edit it in place. */
+export function GlossField({
   value,
   lang,
   dir,
@@ -310,12 +310,8 @@ export function ExplanationField({
         <button
           type="button"
           className={ghostButton}
-          aria-label={
-            value ? s.editor.editExplanation(languageName) : s.editor.addExplanation(languageName)
-          }
-          title={
-            value ? s.editor.editExplanation(languageName) : s.editor.addExplanation(languageName)
-          }
+          aria-label={value ? s.editor.editGloss(languageName) : s.editor.addGloss(languageName)}
+          title={value ? s.editor.editGloss(languageName) : s.editor.addGloss(languageName)}
           onClick={() => {
             setDraft(value ?? '');
             setEditing(true);
@@ -329,7 +325,7 @@ export function ExplanationField({
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor={id} className="sr-only">
-        {s.editor.editExplanation(languageName)}
+        {s.editor.editGloss(languageName)}
       </label>
       <textarea
         id={id}
@@ -338,8 +334,8 @@ export function ExplanationField({
         ref={area}
         rows={2}
         value={draft}
-        maxLength={TERM_LIMITS.explanationMax}
-        placeholder={s.editor.explanationPlaceholder}
+        maxLength={TERM_LIMITS.glossMax}
+        placeholder={s.editor.glossPlaceholder}
         onChange={(e) => setDraft(e.target.value)}
         className={`${inputClass} py-2`}
       />
@@ -368,15 +364,15 @@ export function ExplanationField({
 
 export type GuardMeaning = {
   meaningId: string;
-  explanations: Record<string, string>;
+  glosses: Record<string, string>;
   terms: { lang: string; text: string }[];
 };
 
-/** One line describing a meaning: its explanations and terms (for the guard). */
+/** One line describing a meaning: its glosses and terms (for the guard). */
 export function meaningSummary(m: GuardMeaning): string {
-  const explanation = Object.values(m.explanations)[0];
+  const gloss = Object.values(m.glosses)[0];
   const terms = m.terms.map((t) => t.text).join(', ');
-  return [explanation, terms].filter(Boolean).join(' · ') || '—';
+  return [gloss, terms].filter(Boolean).join(' · ') || '—';
 }
 
 /**

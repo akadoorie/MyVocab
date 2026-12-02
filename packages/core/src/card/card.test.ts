@@ -4,7 +4,7 @@ import { CardBuildError, buildCard } from './build-card';
 import { isPlayable, playableTargets, strategyFor } from './strategies';
 
 describe('buildCard: translation cards', () => {
-  it('shows a plain word with one translation and no explanation (fork)', () => {
+  it('shows a plain word with one translation and no gloss (fork)', () => {
     const fork = makeTerm({
       id: 't-fork',
       text: 'fork',
@@ -17,7 +17,7 @@ describe('buildCard: translation cards', () => {
       front: { text: 'fork' },
       back: {
         kind: 'translation',
-        meanings: [{ translations: ['מזלג'], explanation: null }],
+        meanings: [{ translations: ['מזלג'], gloss: null }],
         literal: [],
         literalSameAsTranslation: false,
       },
@@ -25,10 +25,10 @@ describe('buildCard: translation cards', () => {
     });
   });
 
-  it('shows an idiom with its translation, explanation and literal translation', () => {
+  it('shows an idiom with its translation, gloss and literal translation', () => {
     const card = buildCard(makeIdiom(), 'he');
     expect(card.back.meanings).toEqual([
-      { translations: ['אחת ליובל'], explanation: 'לעיתים רחוקות מאוד' },
+      { translations: ['אחת ליובל'], gloss: 'לעיתים רחוקות מאוד' },
     ]);
     expect(card.back.literal).toEqual(['פעם בירח כחול']);
     expect(card.extras).toEqual([
@@ -48,20 +48,20 @@ describe('buildCard: translation cards', () => {
     ]);
   });
 
-  it('uses the explanation as the main line when a meaning has no translation', () => {
+  it('uses the gloss as the main line when a meaning has no translation', () => {
     const term = makeTerm({
-      meanings: [meaning({ explanations: { he: 'בהצלחה' } })],
+      meanings: [meaning({ glosses: { he: 'בהצלחה' } })],
       literal: { he: ['תשבור רגל'] },
     });
     const card = buildCard(term, 'he');
-    expect(card.back.meanings).toEqual([{ translations: [], explanation: 'בהצלחה' }]);
+    expect(card.back.meanings).toEqual([{ translations: [], gloss: 'בהצלחה' }]);
     expect(card.back.literal).toEqual(['תשבור רגל']);
   });
 
   it('skips meanings with nothing to show in the target language', () => {
     const term = makeTerm({
       meanings: [
-        meaning({ meaningId: 'a', explanations: { en: 'only English' } }),
+        meaning({ meaningId: 'a', glosses: { en: 'only English' } }),
         meaning({ meaningId: 'b', terms: [{ termId: 'x', lang: 'he', text: 'עברית' }] }),
       ],
     });
@@ -110,13 +110,13 @@ describe('buildCard: translation cards', () => {
   });
 });
 
-describe('buildCard: explanation cards', () => {
-  it('shows the explanations in the term language, numbered by meaning', () => {
+describe('buildCard: gloss cards', () => {
+  it('shows the glosses in the term language, numbered by meaning', () => {
     const card = buildCard(makeTerm(), 'en');
-    expect(card.back.kind).toBe('explanation');
+    expect(card.back.kind).toBe('gloss');
     expect(card.back.meanings).toEqual([
-      { translations: [], explanation: 'A particular day of the month or year' },
-      { translations: [], explanation: 'The sweet brown fruit of the date palm' },
+      { translations: [], gloss: 'A particular day of the month or year' },
+      { translations: [], gloss: 'The sweet brown fruit of the date palm' },
     ]);
     expect(card.back.literal).toEqual([]);
   });
@@ -141,6 +141,6 @@ describe('playability', () => {
 
   it('chooses the strategy by whether the languages differ', () => {
     expect(strategyFor('en', 'he').kind).toBe('translation');
-    expect(strategyFor('he', 'he').kind).toBe('explanation');
+    expect(strategyFor('he', 'he').kind).toBe('gloss');
   });
 });

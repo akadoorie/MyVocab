@@ -15,7 +15,7 @@ export type TermNode = {
 const ids = (list: readonly string[]) => JSON.stringify(list);
 
 /**
- * Loads terms with their meanings (explanations, the other terms on each meaning, and the term's
+ * Loads terms with their meanings (glosses, the other terms on each meaning, and the term's
  * hints and other synonyms there), in a fixed number of queries whatever the count.
  */
 export class D1TermGraph {
@@ -53,12 +53,12 @@ export class D1TermGraph {
         FROM json_each(${ids(termIds)}) AS j JOIN term_topics AS tt ON tt.term_id = j.value`),
     ]);
     const meaningIds = [...new Set(links.map((l) => l.meaning_id))];
-    const [explanations, members] = meaningIds.length
+    const [glosses, members] = meaningIds.length
       ? await Promise.all([
           this.db.all<{ meaning_id: string; lang: string; text: string }>(sql`
             SELECT e.meaning_id, e.lang, e.text
             FROM json_each(${ids(meaningIds)}) AS j
-            JOIN meaning_explanations AS e ON e.meaning_id = j.value`),
+            JOIN meaning_glosses AS e ON e.meaning_id = j.value`),
           // The terms on each meaning (not in Trash), in their order per language.
           this.db.all<{ meaning_id: string; id: string; lang: string; text: string }>(sql`
             SELECT tm.meaning_id, t.id, t.lang, t.text
@@ -69,11 +69,11 @@ export class D1TermGraph {
         ])
       : [[], []];
 
-    const explanationsOf = new Map<string, Record<string, string>>();
-    for (const e of explanations) {
-      const map = explanationsOf.get(e.meaning_id) ?? {};
+    const glossesOf = new Map<string, Record<string, string>>();
+    for (const e of glosses) {
+      const map = glossesOf.get(e.meaning_id) ?? {};
       map[e.lang] = e.text;
-      explanationsOf.set(e.meaning_id, map);
+      glossesOf.set(e.meaning_id, map);
     }
     const membersOf = new Map<string, { termId: string; lang: string; text: string }[]>();
     for (const m of members) {
@@ -86,7 +86,7 @@ export class D1TermGraph {
       const list = linksOf.get(l.term_id) ?? [];
       list.push({
         meaningId: l.meaning_id,
-        explanations: explanationsOf.get(l.meaning_id) ?? {},
+        glosses: glossesOf.get(l.meaning_id) ?? {},
         terms: (membersOf.get(l.meaning_id) ?? []).filter((m) => m.termId !== l.term_id),
         hints: JSON.parse(l.hints) as string[],
         otherSynonyms: JSON.parse(l.other_synonyms) as string[],

@@ -156,7 +156,7 @@ describe("topics that can't be combined (D-046)", () => {
     expect(created.status).toBe(400);
     expect(await created.text()).toMatch(/can.t be in both/);
     const report = await createContainer(env.DB).csvImport.run({
-      csvText: 'meaning,lang,text,topics,explanation_en\nm,en,fx-both,home|expressions,x',
+      csvText: 'meaning,lang,text,topics,gloss_en\nm,en,fx-both,home|expressions,x',
       fileName: 'both.csv',
       dryRun: true,
       createMissingTopics: false,
@@ -264,7 +264,7 @@ describe('languages (FR-A35)', () => {
     });
     expect(created.status).toBe(201);
     const csv = [
-      'meaning,lang,text,explanation_ar',
+      'meaning,lang,text,gloss_ar',
       'm,en,ar-import-word,شرح',
       'm,ar,كلمة-مستوردة,',
     ].join('\n');
@@ -277,7 +277,7 @@ describe('languages (FR-A35)', () => {
     expect(report.totals.newTerms).toBe(2);
 
     const template = await (await req('/admin/import/template')).text();
-    expect(template.split(/\r?\n/)[0]).toContain('explanation_ar');
+    expect(template.split(/\r?\n/)[0]).toContain('gloss_ar');
 
     expect(await metaCodes()).toEqual(['en', 'he']);
   });
@@ -556,7 +556,7 @@ describe('audit log (FR-A70–71) and dashboard (FR-A1)', () => {
         notCards: number;
         awaitingApproval: number;
         missingTranslation: Record<string, number>;
-        noExplanation: number;
+        noGloss: number;
         noHints: number;
         multipleMeanings: number;
         byLang: { lang: string; count: number }[];
@@ -576,8 +576,8 @@ describe('audit log (FR-A70–71) and dashboard (FR-A1)', () => {
     });
     // Only fx-word-4 has no Hebrew translation; every Hebrew term has an English one.
     expect(stats.terms.missingTranslation).toEqual({ en: 0, he: 1 });
-    // fx-word-3 has no explanation in its own language.
-    expect(stats.terms.noExplanation).toBeGreaterThanOrEqual(1);
+    // fx-word-3 has no gloss in its own language.
+    expect(stats.terms.noGloss).toBeGreaterThanOrEqual(1);
     expect(stats.users).toEqual({ total: 1, admins: 1 });
     expect(stats.trash).toBe(0);
   });

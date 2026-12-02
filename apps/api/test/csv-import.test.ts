@@ -6,7 +6,7 @@ import type { ImportInput } from '../src/services/csv-import-service';
 
 // Synthetic content only (PRD §14.2). One row per term in one meaning.
 const HEADER =
-  'meaning,lang,text,card,sample,topics,explanation_en,explanation_he,literal_he,hints,other_synonyms';
+  'meaning,lang,text,card,sample,topics,gloss_en,gloss_he,literal_he,hints,other_synonyms';
 const ROWS = [
   'w1a,en,sample-word-1,true,,home,First meaning,,,Example one.,alpha|beta',
   'w1a,he,מילה-א,false,,,,,,,',
@@ -14,7 +14,7 @@ const ROWS = [
   'w1b,he,מילה-ב,false,,,,,,,',
   'e1,en,sample-expression-1,false,,,,,,,',
   'e1,he,ביטוי-א,,,,,,,,',
-  'h1,he,מילה-לדוגמה,true,,food,,הסבר,,,',
+  'h1,he,מילה-לדוגמה,true,,food,,הגדרה,,,',
   'h1,en,sample,false,,,,,,,',
   'h1,en,example,false,,,,,,,',
 ];
@@ -76,13 +76,13 @@ describe('CsvImportService', () => {
 
     const word = await termRow('sample-word-1');
     expect(word).toMatchObject({ is_card: 1, meaning_count: 2, version: 1 });
-    const explanations = await env.DB.prepare(
-      `SELECT e.text FROM term_meanings tm JOIN meaning_explanations e ON e.meaning_id = tm.meaning_id
+    const glosses = await env.DB.prepare(
+      `SELECT e.text FROM term_meanings tm JOIN meaning_glosses e ON e.meaning_id = tm.meaning_id
        WHERE tm.term_id = ? ORDER BY tm.position_in_term`,
     )
       .bind(word?.id)
       .all<{ text: string }>();
-    expect(explanations.results.map((r) => r.text)).toEqual(['First meaning', 'Second meaning']);
+    expect(glosses.results.map((r) => r.text)).toEqual(['First meaning', 'Second meaning']);
     const lists = await env.DB.prepare(
       'SELECT hints, other_synonyms FROM term_meanings WHERE term_id = ? ORDER BY position_in_term',
     )
@@ -144,7 +144,7 @@ describe('CsvImportService', () => {
     )?.id;
     const report = await run({
       csvText: csv(
-        `${meaningId},en,sample-word-1,,,food|travel,Changed text is ignored,הסבר חדש,,Example three.,gamma`,
+        `${meaningId},en,sample-word-1,,,food|travel,Changed text is ignored,הגדרה חדשה,,Example three.,gamma`,
         `${meaningId},he,מילה-ג,false,,,,,,,`,
       ),
     });
@@ -153,20 +153,20 @@ describe('CsvImportService', () => {
       newTerms: 1,
       newMeanings: 0,
       newLinks: 1,
-      newExplanations: 1,
+      newGlosses: 1,
       newHints: 1,
       newOtherSynonyms: 1,
       newTopics: 1,
     });
-    const explanations = await env.DB.prepare(
-      'SELECT lang, text FROM meaning_explanations WHERE meaning_id = ? ORDER BY lang',
+    const glosses = await env.DB.prepare(
+      'SELECT lang, text FROM meaning_glosses WHERE meaning_id = ? ORDER BY lang',
     )
       .bind(meaningId)
       .all();
-    // Existing explanations are never overwritten; the missing Hebrew one is added.
-    expect(explanations.results).toEqual([
+    // Existing glosses are never overwritten; the missing Hebrew one is added.
+    expect(glosses.results).toEqual([
       { lang: 'en', text: 'First meaning' },
-      { lang: 'he', text: 'הסבר חדש' },
+      { lang: 'he', text: 'הגדרה חדשה' },
     ]);
     const word = await termRow('sample-word-1');
     const link = await env.DB.prepare(
@@ -287,7 +287,7 @@ describe('the sample column (D-038)', () => {
   const sampleOf = async (text: string) => (await termRow(text))?.in_sample_set;
   const importRows = (rows: string) =>
     createContainer(env.DB).csvImport.run({
-      csvText: `meaning,lang,text,card,explanation_en,sample\n${rows}`,
+      csvText: `meaning,lang,text,card,gloss_en,sample\n${rows}`,
       fileName: 'sample.csv',
       dryRun: false,
       createMissingTopics: false,

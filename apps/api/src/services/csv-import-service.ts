@@ -114,10 +114,10 @@ export class CsvImportService {
     }>(sql`
       SELECT m.id, e.lang, e.text FROM json_each(${JSON.stringify(ids)}) AS j
       JOIN meanings AS m ON m.id = j.value
-      LEFT JOIN meaning_explanations AS e ON e.meaning_id = m.id`);
+      LEFT JOIN meaning_glosses AS e ON e.meaning_id = m.id`);
     for (const r of rows) {
-      const m = out.get(r.id) ?? { id: r.id, explanations: {} };
-      if (r.lang && r.text !== null) m.explanations[r.lang] = r.text;
+      const m = out.get(r.id) ?? { id: r.id, glosses: {} };
+      if (r.lang && r.text !== null) m.glosses[r.lang] = r.text;
       out.set(r.id, m);
     }
     return out;

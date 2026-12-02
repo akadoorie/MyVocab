@@ -21,7 +21,7 @@ const ITEMS: KnownTerm[] = [
       front: { text: 'sample-one' },
       back: {
         kind: 'translation',
-        meanings: [{ translations: ['מילה-1', 'מילה-2'], explanation: null }],
+        meanings: [{ translations: ['מילה-1', 'מילה-2'], gloss: null }],
         literal: [],
         literalSameAsTranslation: false,
       },
@@ -43,10 +43,10 @@ const ITEMS: KnownTerm[] = [
       multipleMeanings: true,
       front: { text: 'sample-two' },
       back: {
-        kind: 'explanation',
+        kind: 'gloss',
         meanings: [
-          { translations: [], explanation: 'First meaning' },
-          { translations: [], explanation: 'Second meaning' },
+          { translations: [], gloss: 'First meaning' },
+          { translations: [], gloss: 'Second meaning' },
         ],
         literal: [],
         literalSameAsTranslation: false,
@@ -143,7 +143,7 @@ describe('KnownPage', () => {
     });
   });
 
-  it('filters by direction, including the explanation direction (D-028)', async () => {
+  it('filters by direction, including the gloss direction (D-028)', async () => {
     const fetchSpy = setup({ 'GET /api/me/known': () => page() });
     const select = await screen.findByLabelText('Direction');
     // The directions come from the languages in the home data.
@@ -153,10 +153,10 @@ describe('KnownPage', () => {
       .map((o) => o.textContent);
     expect(options).toEqual([
       'All',
-      'English → English (explanation)',
+      'English → English (gloss (definition))',
       'English → Hebrew',
       'Hebrew → English',
-      'Hebrew → Hebrew (explanation)',
+      'Hebrew → Hebrew (gloss (definition))',
     ]);
     fireEvent.change(select, { target: { value: 'en:he' } });
     await waitFor(() =>

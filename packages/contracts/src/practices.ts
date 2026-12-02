@@ -87,9 +87,9 @@ export const readyCardSchema = z.object({
   multipleMeanings: z.boolean(),
   front: z.object({ text: z.string() }),
   back: z.object({
-    kind: z.enum(['translation', 'explanation']),
+    kind: z.enum(['translation', 'gloss']),
     meanings: z
-      .array(z.object({ translations: z.array(z.string()), explanation: z.string().nullable() }))
+      .array(z.object({ translations: z.array(z.string()), gloss: z.string().nullable() }))
       .min(1),
     literal: z.array(z.string()),
     literalSameAsTranslation: z.boolean(),

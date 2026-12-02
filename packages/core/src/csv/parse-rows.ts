@@ -1,7 +1,7 @@
 import type { LangCode, LanguageMap } from '../lang/languages';
 import { isUuid } from '../term/identity';
 import {
-  validateExplanations,
+  validateGlosses,
   validateTermFields,
   validateTermMeaningLists,
   type TermIssue,
@@ -38,7 +38,7 @@ export type ParsedRow = {
   topics: string[];
   /** Only set when the cell had a value (the export writes it). */
   positionInMeaning?: number;
-  explanations: Record<LangCode, string>;
+  glosses: Record<LangCode, string>;
   literal: Record<LangCode, string[]>;
   literalSameAsTranslation: LangCode[];
   hints: string[];
@@ -70,7 +70,7 @@ function columnOf(path: string): string {
   const [name, lang] = field.split('.');
   if (name === 'literal' || name === 'literalSameAsTranslation')
     return perLanguageColumn('literal', lang ?? '');
-  if (name === 'explanations') return perLanguageColumn('explanation', lang ?? '');
+  if (name === 'glosses') return perLanguageColumn('gloss', lang ?? '');
   if (name === 'otherSynonyms') return CSV_COLUMNS.otherSynonyms;
   return name ?? field;
 }
@@ -212,11 +212,11 @@ export function parseImportCsv(text: string, opts: ParseRowsOptions): ParseRowsR
 
     const literalCells: Record<string, string[]> = {};
     const sameAs: string[] = [];
-    const explanationCells: Record<string, string> = {};
+    const glossCells: Record<string, string> = {};
     for (const [i, { kind, lang }] of perLanguage) {
       const value = cells[i] ?? '';
       if (value === '') continue;
-      if (kind === 'explanation') explanationCells[lang] = value;
+      if (kind === 'gloss') glossCells[lang] = value;
       else if (value.toLowerCase() === LITERAL_SAME_MARKER) sameAs.push(lang);
       else literalCells[lang] = splitList(value);
     }
@@ -230,26 +230,26 @@ export function parseImportCsv(text: string, opts: ParseRowsOptions): ParseRowsR
       },
       { languages: opts.languages },
     );
-    const explanations = validateExplanations(explanationCells, { languages: opts.languages });
+    const glosses = validateGlosses(glossCells, { languages: opts.languages });
     const lists = validateTermMeaningLists({
       hints: splitList(cell(CSV_COLUMNS.hints)),
       otherSynonyms: splitList(cell(CSV_COLUMNS.otherSynonyms)),
     });
     errors.push(
-      ...[...fields.errors, ...explanations.errors, ...lists.errors].map((issue) =>
+      ...[...fields.errors, ...glosses.errors, ...lists.errors].map((issue) =>
         toCsvIssue(row, issue),
       ),
     );
     if (
       meaning === null &&
-      (Object.keys(explanations.set).length > 0 ||
+      (Object.keys(glosses.set).length > 0 ||
         lists.value.hints.length > 0 ||
         lists.value.otherSynonyms.length > 0)
     ) {
       errors.push({
         row,
         column: CSV_COLUMNS.meaning,
-        message: 'Explanations, hints and other synonyms need a meaning',
+        message: 'Glosses (definitions), hints and other synonyms need a meaning',
       });
     }
     if (errors.length > 0) {
@@ -265,7 +265,7 @@ export function parseImportCsv(text: string, opts: ParseRowsOptions): ParseRowsR
       ...(sample === undefined ? {} : { sample }),
       topics,
       ...(positionInMeaning === undefined ? {} : { positionInMeaning }),
-      explanations: explanations.set,
+      glosses: glosses.set,
       literal: fields.value.literal,
       literalSameAsTranslation: fields.value.literalSameAsTranslation,
       hints: lists.value.hints,

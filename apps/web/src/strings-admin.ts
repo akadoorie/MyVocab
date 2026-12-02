@@ -59,7 +59,7 @@ export const adminStrings = {
     notCards: 'Not cards (Card: No)',
     awaitingApproval: 'Awaiting approval',
     missingTranslation: (lang: string) => `No ${lang} translation`,
-    noExplanation: 'No explanation in their own language',
+    noGloss: 'No gloss (definition) in their own language',
     noHints: 'Without hints',
     multipleMeanings: 'Multiple meanings',
     sampleSet: 'In the Sample set',
@@ -104,11 +104,11 @@ export const adminStrings = {
     gaps: 'Gaps',
     gapNone: 'Any',
     gapTranslation: (lang: string) => `No ${lang} translation`,
-    gapExplanation: (lang: string) => `No ${lang} explanation`,
+    gapGloss: (lang: string) => `No ${lang} gloss (definition)`,
     gapNotPlayable: (lang: string) => `Not playable into ${lang}`,
     gapHints: 'No hints',
     translations: (lang: string, n: number) => `${lang} ${n}`,
-    explanations: 'Explanations',
+    glosses: 'Glosses (definitions)',
     hints: (n: number) => `${n} ${n === 1 ? 'hint' : 'hints'}`,
     savedBy: (n: number) => `Saved by ${n}`,
     empty: 'No terms match.',
@@ -152,7 +152,7 @@ export const adminStrings = {
     meanings: 'Meanings',
     meaning: (n: number) => `Meaning ${n}`,
     addMeaning: 'Add a meaning',
-    noMeanings: 'No meanings yet. Add one to give this term translations or explanations.',
+    noMeanings: 'No meanings yet. Add one to give this term translations or glosses (definitions).',
     alsoUsedBy: 'Also used by:',
     alsoUsedByHelp: 'An edit to this meaning changes it for these terms too.',
     sameMeaning: 'Same meaning',
@@ -163,9 +163,9 @@ export const adminStrings = {
     removeMeaning: 'Remove from this term',
     removeMeaningTitle: (n: number) => `Remove meaning ${n} from this term?`,
     removeMeaningBody:
-      'Terms that still use it keep it. A meaning no term uses any more is deleted with its explanations.',
+      'Terms that still use it keep it. A meaning no term uses any more is deleted with its glosses (definitions).',
     /** The card wording (PRD §9.3), used in the editor too. */
-    explanation: 'Explanation',
+    gloss: 'Gloss (definition)',
     translations: 'Translations',
     synonyms: 'Synonyms',
     otherSynonyms: 'Other synonyms',
@@ -177,9 +177,9 @@ export const adminStrings = {
     literalSameNote: 'The card shows “Translation (also literally)”.',
     /** The Literally section is a draft until Save (D-140). */
     literalUnsaved: 'Unsaved changes: Save, or Cancel to keep what was there.',
-    editExplanation: (lang: string) => `Edit the ${lang} explanation`,
-    addExplanation: (lang: string) => `Add a ${lang} explanation`,
-    explanationPlaceholder: 'An explanation, if it helps',
+    editGloss: (lang: string) => `Edit the ${lang} gloss (definition)`,
+    addGloss: (lang: string) => `Add the ${lang} gloss (definition)`,
+    glossPlaceholder: 'A gloss (definition), if it helps',
     addTermPlaceholder: 'Type and press Enter',
     addTermLabel: (kind: string, lang: string) => `Add to ${lang} ${kind.toLowerCase()}`,
     openTerm: (text: string) => `Open “${text}”`,
@@ -207,13 +207,13 @@ export const adminStrings = {
     previewReady: 'ready',
     previewNotReady: 'not shown yet',
     previewTranslation: 'Translation',
-    previewExplanation: 'Explanation',
+    previewGloss: 'Gloss (definition)',
     previewBackTranslation: (name: string) =>
-      `The back shows each meaning’s ${name} translations and explanation, then the literal translation.`,
-    previewBackExplanation: (name: string) => `The back shows the ${name} explanations.`,
+      `The back shows each meaning’s ${name} translations and gloss (definition), then the literal translation.`,
+    previewBackGloss: (name: string) => `The back shows the ${name} glosses (definitions).`,
     previewMissingTranslation: (name: string) =>
-      `Not shown to learners yet: add a translation or explanation in ${name} to a meaning.`,
-    previewMissingExplanation: 'Not shown to learners yet: add an explanation in its own language.',
+      `Not shown to learners yet: add a translation or gloss (definition) in ${name} to a meaning.`,
+    previewMissingGloss: 'Not shown to learners yet: add a gloss (definition) in its own language.',
     previewNotCard: 'Card: No, so learners don’t get it in practices. Its cards still show here.',
     previewInactive: 'inactive',
     previewInactiveNote: (name: string) =>
@@ -308,7 +308,7 @@ export const adminStrings = {
     activeLabel: (name: string) => `${name} active`,
     addTitle: 'Add a language',
     addHelp:
-      'A new language starts inactive. Add its terms and explanations, check them in the preview, then tick Active.',
+      'A new language starts inactive. Add its terms and glosses (definitions), check them in the preview, then tick Active.',
     preset: 'Language',
     presetChoose: 'Choose a language…',
     presetOther: 'Other (type the details)',
@@ -354,7 +354,7 @@ export const adminStrings = {
   settings: {
     title: 'Settings',
     saved: 'Settings saved',
-    /** Short explanations under some fields. */
+    /** Short help texts under some fields. */
     hints: {
       'practice.continueSeconds':
         'On the break between rounds, Continue counts down and moves on by itself. 0 turns it off.',
@@ -431,7 +431,7 @@ export const adminStrings = {
       mergedTerms: 'Merged into existing terms',
       newMeanings: 'New meanings',
       newLinks: 'New term–meaning links',
-      newExplanations: 'New explanations',
+      newGlosses: 'New glosses (definitions)',
       newHints: 'New hints',
       newOtherSynonyms: 'New other synonyms',
       newLiteralEntries: 'New literal translations',

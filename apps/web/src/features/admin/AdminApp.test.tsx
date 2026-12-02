@@ -25,7 +25,7 @@ const TERM: AdminTerm = {
     {
       meaningId: MEANING_ID,
       version: 1,
-      explanations: { en: 'A synthetic explanation' },
+      glosses: { en: 'A synthetic gloss' },
       terms: [{ termId: HE_ID, lang: 'he', text: 'מילה', isCard: false, awaitingApproval: false }],
       hints: ['First hint.'],
       otherSynonyms: [],
@@ -149,7 +149,7 @@ describe('AdminApp', () => {
               multipleMeanings: false,
               topics: [],
               translationCounts: { en: 1 },
-              explanationLangs: [],
+              glossLangs: [],
               hintCount: 0,
               savedCount: 3,
               updatedAt: 1,
@@ -227,7 +227,7 @@ describe('AdminApp', () => {
     expect(screen.queryByRole('navigation', { name: 'Same meaning' })).toBeNull();
   });
 
-  it('editor: the term box, the id, a meaning with its explanation, chips and "also used by"', async () => {
+  it('editor: the term box, the id, a meaning with its gloss, chips and "also used by"', async () => {
     render(`/admin/terms/${TERM_ID}`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
@@ -237,7 +237,7 @@ describe('AdminApp', () => {
     expect(screen.getByText(/language is fixed after creation/)).toBeVisible();
     expect(screen.getByText('A synthetic warning')).toBeVisible();
     const meaning = screen.getByTestId('meaning-1');
-    expect(within(meaning).getByText('A synthetic explanation')).toBeVisible();
+    expect(within(meaning).getByText('A synthetic gloss')).toBeVisible();
     expect(within(meaning).getByText(/Also used by:/)).toBeVisible();
     // The Hebrew translation is a term of its own (Card: No), opened with ↗.
     expect(within(meaning).getByRole('link', { name: 'Open “מילה”' })).toHaveAttribute(
@@ -305,7 +305,7 @@ describe('AdminApp', () => {
   it('the guard: a term with meanings typed into an empty meaning offers to join one', async () => {
     const empty: AdminTerm = {
       ...TERM,
-      meanings: [{ ...TERM.meanings[0]!, terms: [], explanations: {} }],
+      meanings: [{ ...TERM.meanings[0]!, terms: [], glosses: {} }],
     };
     const calls: string[] = [];
     const OTHER = '44444444-4444-4444-8444-444444444444';
@@ -315,7 +315,7 @@ describe('AdminApp', () => {
         Response.json({
           term: {
             termId: HE_ID,
-            meanings: [{ meaningId: OTHER, explanations: { en: 'The fruit' }, terms: [] }],
+            meanings: [{ meaningId: OTHER, glosses: { en: 'The fruit' }, terms: [] }],
           },
         }),
       [`POST /api/admin/terms/${TERM_ID}/meanings`]: (init) => {
@@ -415,23 +415,23 @@ describe('AdminApp', () => {
     expect(screen.queryByRole('status', { name: /unsaved/i })).toBeNull();
   });
 
-  it('preview: an explanation being typed shows on the card, with the unsaved note (D-141)', async () => {
+  it('preview: a gloss being typed shows on the card, with the unsaved note (D-141)', async () => {
     render(`/admin/terms/${TERM_ID}`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     fireEvent.click(await screen.findByRole('button', { name: 'English, ready' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Edit the English explanation' }));
-    const box = screen.getByRole('textbox', { name: 'Edit the English explanation' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit the English gloss (definition)' }));
+    const box = screen.getByRole('textbox', { name: 'Edit the English gloss (definition)' });
     fireEvent.change(box, { target: { value: 'Typed, not saved' } });
     const back = await side('Back');
     expect(await back.findByText('Typed, not saved')).toBeVisible();
-    expect(back.queryByText('A synthetic explanation')).toBeNull();
+    expect(back.queryByText('A synthetic gloss')).toBeNull();
     expect(
       screen.getByText('Includes unsaved changes: save them for learners to see this card.'),
     ).toBeVisible();
     // Cancel: back to what is saved, and the note goes.
     fireEvent.click(within(box.parentElement!).getByRole('button', { name: 'Cancel' }));
-    expect(await back.findByText('A synthetic explanation')).toBeVisible();
+    expect(await back.findByText('A synthetic gloss')).toBeVisible();
     expect(
       screen.queryByText('Includes unsaved changes: save them for learners to see this card.'),
     ).toBeNull();
@@ -465,7 +465,7 @@ describe('AdminApp', () => {
     );
     expect(
       screen.getByText(
-        'Not shown to learners yet: add a translation or explanation in Arabic to a meaning.',
+        'Not shown to learners yet: add a translation or gloss (definition) in Arabic to a meaning.',
       ),
     ).toBeVisible();
   });
@@ -494,7 +494,7 @@ describe('AdminApp', () => {
           isCard: true,
           inSampleSet: false,
           topicIds: [],
-          firstMeaning: { explanations: {}, translations: { he: ['מזלג-לדוגמה'] } },
+          firstMeaning: { glosses: {}, translations: { he: ['מזלג-לדוגמה'] } },
         },
       ]),
     );

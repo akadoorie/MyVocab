@@ -439,8 +439,8 @@ describe('known terms (FR-L54, FR-L60–63)', () => {
       topics: [{ name: 'Home' }],
       card: {
         back: {
-          kind: 'explanation',
-          meanings: [{ translations: [], explanation: 'Explanation one' }],
+          kind: 'gloss',
+          meanings: [{ translations: [], gloss: 'Gloss one' }],
         },
       },
     });

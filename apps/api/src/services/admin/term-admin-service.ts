@@ -15,7 +15,7 @@ import {
   termIssues,
   toLanguageMap,
   translationCount,
-  validateExplanations,
+  validateGlosses,
   validateTermFields,
   validateTermMeaningLists,
   type LanguageMap,
@@ -34,7 +34,7 @@ import {
   insertMeaning,
   insertTerm,
   linkTopics,
-  setExplanations,
+  setGlosses,
   type D1TermRepository,
   type TermListCursor,
   type TermMeaningRow,
@@ -99,7 +99,7 @@ export function termSnapshot(rec: TermRecord, meanings: readonly TermMeaningRow[
     literalSameAsTranslation: rec.literalSameAsTranslation,
     meanings: meanings.map((m) => ({
       meaningId: m.meaningId,
-      explanations: m.explanations,
+      glosses: m.glosses,
       terms: m.terms.map((t) => ({ lang: t.lang, text: t.text })),
       hints: m.hints,
       otherSynonyms: m.otherSynonyms,
@@ -210,7 +210,7 @@ export class TermAdminService {
       meanings: meanings.map((m): AdminMeaning => ({
         meaningId: m.meaningId,
         version: m.version,
-        explanations: m.explanations,
+        glosses: m.glosses,
         terms: m.terms,
         hints: m.hints,
         otherSynonyms: m.otherSynonyms,
@@ -248,7 +248,7 @@ export class TermAdminService {
         multipleMeanings: r.meaningCount > 1,
         topics: r.topics,
         translationCounts: r.translationCounts,
-        explanationLangs: r.explanationLangs,
+        glossLangs: r.glossLangs,
         hintCount: r.hintCount,
         savedCount: r.savedCount,
         updatedAt: r.updatedAt,
@@ -271,7 +271,7 @@ export class TermAdminService {
       termId: id,
       meanings: meanings.map((m) => ({
         meaningId: m.meaningId,
-        explanations: m.explanations,
+        glosses: m.glosses,
         terms: m.terms.map((t) => ({ lang: t.lang, text: t.text })),
       })),
     };
@@ -350,13 +350,13 @@ export class TermAdminService {
     let meaningId: string | null = null;
     const first = input.firstMeaning;
     if (first) {
-      const explanations = validateExplanations(first.explanations ?? {}, { languages: ctx.map });
+      const glosses = validateGlosses(first.glosses ?? {}, { languages: ctx.map });
       const lists = validateTermMeaningLists(first);
-      const issues = [...explanations.errors, ...lists.errors];
+      const issues = [...glosses.errors, ...lists.errors];
       if (issues.length > 0) throw issuesError(issues);
       meaningId = this.newId();
       statements.push(insertMeaning(meaningId, now));
-      statements.push(...setExplanations(meaningId, explanations.set, []));
+      statements.push(...setGlosses(meaningId, glosses.set, []));
       statements.push(insertLink(id, meaningId, lists.value, { inTerm: 1, inMeaning: 1 }));
       for (const [lang, texts] of Object.entries(first.translations ?? {})) {
         for (const text of texts) {
@@ -750,10 +750,10 @@ export class TermAdminService {
     return this.get(termId);
   }
 
-  /** A meaning's explanations (with the meaning's version). Returns the terms on it. */
+  /** A meaning's glosses (with the meaning's version). Returns the terms on it. */
   async patchMeaning(
     meaningId: string,
-    input: { version: number; explanations: Record<string, string | null> },
+    input: { version: number; glosses: Record<string, string | null> },
     actor: Actor,
   ): Promise<{ termIds: string[] }> {
     const meaning = await this.deps.terms.meaning(meaningId);
@@ -767,7 +767,7 @@ export class TermAdminService {
       );
     }
     const ctx = await this.ctx();
-    const { set, remove, errors } = validateExplanations(input.explanations, {
+    const { set, remove, errors } = validateGlosses(input.glosses, {
       languages: ctx.map,
     });
     if (errors.length > 0) throw issuesError(errors);
@@ -776,7 +776,7 @@ export class TermAdminService {
     const current = sql`EXISTS (SELECT 1 FROM meanings WHERE id = ${meaningId} AND version = ${input.version})`;
     await this.commit(
       [
-        ...setExplanations(meaningId, set, remove, current),
+        ...setGlosses(meaningId, set, remove, current),
         bumpMeaning(meaningId, now, input.version),
         auditInsert(
           {
@@ -784,7 +784,7 @@ export class TermAdminService {
             action: 'meaning.update',
             entityType: 'meaning',
             entityId: meaningId,
-            details: { explanations: input.explanations },
+            details: { glosses: input.glosses },
           },
           now,
           AFTER_ONE_CHANGE,

@@ -78,6 +78,13 @@
       "when": 1795954144192,
       "tag": "0010_terms_and_meanings",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796198326524,
+      "tag": "0011_gloss",
+      "breakpoints": true
     }
   ]
 }

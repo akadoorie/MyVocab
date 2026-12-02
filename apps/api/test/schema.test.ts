@@ -32,7 +32,7 @@ const count = async (table: string) =>
 describe('schema', () => {
   it('keeps the link and derived tables with small rows WITHOUT ROWID (D-010)', async () => {
     const tables = [
-      'meaning_explanations',
+      'meaning_glosses',
       'term_meanings',
       'term_topics',
       'user_known_terms',
@@ -98,7 +98,7 @@ describe('schema', () => {
     expect(await count('user_saved_cards')).toBe(0);
   });
 
-  it('cascades a purged term to its links and derived rows, and a meaning to its explanations', async () => {
+  it('cascades a purged term to its links and derived rows, and a meaning to its glosses', async () => {
     await insertTerm('t-1', 'en', 'Once in a blue moon');
     await env.DB.batch([
       env.DB.prepare(`INSERT INTO meanings (id, created_at, updated_at) VALUES ('m-1', ?, ?)`).bind(
@@ -106,7 +106,7 @@ describe('schema', () => {
         now,
       ),
       env.DB.prepare(
-        `INSERT INTO meaning_explanations (meaning_id, lang, text) VALUES ('m-1', 'en', 'Very rarely')`,
+        `INSERT INTO meaning_glosses (meaning_id, lang, text) VALUES ('m-1', 'en', 'Very rarely')`,
       ),
       env.DB.prepare(
         `INSERT INTO term_meanings (term_id, meaning_id, position_in_term, position_in_meaning) VALUES ('t-1', 'm-1', 1, 1)`,
@@ -134,7 +134,7 @@ describe('schema', () => {
     }
     expect(await count('meanings')).toBe(1); // removed by the service with its last term
     await env.DB.prepare(`DELETE FROM meanings WHERE id = 'm-1'`).run();
-    expect(await count('meaning_explanations')).toBe(0);
+    expect(await count('meaning_glosses')).toBe(0);
   });
 
   it('seeds English and Hebrew', async () => {
@@ -190,7 +190,7 @@ describe('schema', () => {
     await expect(insertTerm('t-1', 'fr', 'Bonjour')).rejects.toThrow(/FOREIGN KEY/);
     await expect(
       env.DB.prepare(
-        `INSERT INTO meaning_explanations (meaning_id, lang, text) VALUES ('missing', 'en', 'x')`,
+        `INSERT INTO meaning_glosses (meaning_id, lang, text) VALUES ('missing', 'en', 'x')`,
       ).run(),
     ).rejects.toThrow(/FOREIGN KEY/);
   });

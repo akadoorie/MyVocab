@@ -58,18 +58,18 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
   await page.getByRole('button', { name: 'Create and open the editor' }).click();
   await expect(page.getByRole('heading', { name: text, level: 1 })).toBeVisible();
 
-  // The editor: an explanation and a hint in the meaning box.
+  // The editor: a gloss and a hint in the meaning box.
   const meaning = page.getByTestId('meaning-1');
-  await meaning.getByRole('button', { name: 'Add a English explanation' }).click();
+  await meaning.getByRole('button', { name: 'Add the English gloss (definition)' }).click();
   await meaning
-    .getByRole('textbox', { name: 'Edit the English explanation' })
-    .fill('A synthetic explanation');
+    .getByRole('textbox', { name: 'Edit the English gloss (definition)' })
+    .fill('A synthetic gloss');
   await meaning.getByRole('button', { name: 'Save' }).click();
-  await expect(meaning.getByText('A synthetic explanation')).toBeVisible();
+  await expect(meaning.getByText('A synthetic gloss')).toBeVisible();
   await addEntries(page, 'Hints', ['A synthetic hint.']);
 
   // Preview as learner (D-141): both sides at once, each in a phone-sized frame; EN → HE
-  // (translation), then EN → EN (explanation).
+  // (translation), then EN → EN (gloss).
   const front = page.frameLocator('iframe[title="Front"]');
   const back = page.frameLocator('iframe[title="Back"]');
   await expect(page.getByRole('heading', { name: 'English → Hebrew · Translation' })).toBeVisible();
@@ -78,9 +78,9 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
   await expect(back.locator('.flip-card__back').getByText(translation)).toBeVisible();
   await page.getByRole('button', { name: 'English, ready' }).click();
   await expect(
-    page.getByRole('heading', { name: 'English → English · Explanation' }),
+    page.getByRole('heading', { name: 'English → English · Gloss (definition)' }),
   ).toBeVisible();
-  await expect(back.locator('.flip-card__back').getByText('A synthetic explanation')).toBeVisible();
+  await expect(back.locator('.flip-card__back').getByText('A synthetic gloss')).toBeVisible();
 
   // The translation is a term of its own, created with Card: No; switched on, it plays HE → EN.
   expect(await count(page, 'he', 'en')).toBe(heEn);
@@ -166,7 +166,7 @@ test('CSV import: a dry run with errors and warnings, then a commit', async ({
     headers: { Origin: baseURL! },
   });
   const suffix = `${testInfo.project.name}-${Date.now()}`;
-  const header = 'meaning,lang,text,card,explanation_en';
+  const header = 'meaning,lang,text,card,gloss_en';
   // Synthetic rows: one error (a card cell that isn't true or false), and a good term.
   const okRows = [
     `m1,en,csv-ok-${suffix},true,One synthetic meaning`,

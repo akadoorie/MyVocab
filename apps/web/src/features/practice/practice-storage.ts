@@ -90,8 +90,38 @@ const isStoredPractice = (v: unknown): v is StoredPractice => {
   return parsed.data.state.order.every((id) => cardIds.has(id));
 };
 
+/**
+ * A practice saved before "explanation" became "gloss" (D-142) has `back.kind: 'explanation'` and
+ * an `explanation` on each meaning: converted when read, so a practice running during that deploy
+ * carries on. A one-off converter: the practice lives in sessionStorage, so it can go later.
+ */
+function fromBeforeGloss(value: unknown): unknown {
+  const cards = (value as { cards?: unknown } | null)?.cards;
+  if (!Array.isArray(cards)) return value;
+  return {
+    ...(value as object),
+    cards: cards.map((card: unknown) => {
+      const back = (card as { back?: { kind?: unknown; meanings?: unknown } } | null)?.back;
+      if (!back || !Array.isArray(back.meanings)) return card;
+      return {
+        ...(card as object),
+        back: {
+          ...back,
+          kind: back.kind === 'explanation' ? 'gloss' : back.kind,
+          meanings: back.meanings.map((m: unknown) => {
+            if (!m || typeof m !== 'object' || !('explanation' in m)) return m;
+            const { explanation, ...rest } = m as { explanation: unknown };
+            return { ...rest, gloss: explanation };
+          }),
+        },
+      };
+    }),
+  };
+}
+
 export function loadPractice(): StoredPractice | null {
-  return readJson('session', KEY, isStoredPractice);
+  const value = fromBeforeGloss(readJson('session', KEY, (v): v is unknown => v !== null));
+  return isStoredPractice(value) ? value : null;
 }
 
 export function savePractice(practice: StoredPractice): void {

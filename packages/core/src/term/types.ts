@@ -17,7 +17,7 @@ export type MeaningTerm = {
 export type TermMeaning = {
   meaningId: string;
   /** The meaning described in a language (optional, one per language). */
-  explanations: Record<LangCode, string>;
+  glosses: Record<LangCode, string>;
   /**
    * The other terms on this meaning (never the term itself, never terms in Trash), in their order
    * within the meaning per language (`position_in_meaning`).

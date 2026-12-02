@@ -21,7 +21,7 @@ export type ExportTerm = {
     meaningId: string;
     /** This term's position among the meaning's terms in its language. */
     positionInMeaning: number;
-    explanations: Record<LangCode, string>;
+    glosses: Record<LangCode, string>;
     hints: readonly string[];
     otherSynonyms: readonly string[];
   }[];
@@ -36,7 +36,7 @@ function headerLanguages(terms: readonly ExportTerm[], order: readonly LangCode[
   for (const t of terms) {
     for (const lang of Object.keys(t.literal)) present.add(lang);
     for (const lang of t.literalSameAsTranslation) present.add(lang);
-    for (const m of t.meanings) for (const lang of Object.keys(m.explanations)) present.add(lang);
+    for (const m of t.meanings) for (const lang of Object.keys(m.glosses)) present.add(lang);
   }
   return [...order, ...[...present].filter((l) => !order.includes(l)).sort()];
 }
@@ -50,7 +50,7 @@ export function csvHeader(langs: readonly LangCode[]): string[] {
     CSV_COLUMNS.sample,
     CSV_COLUMNS.topics,
     CSV_COLUMNS.positionInMeaning,
-    ...langs.map((l) => perLanguageColumn('explanation', l)),
+    ...langs.map((l) => perLanguageColumn('gloss', l)),
     ...langs.map((l) => perLanguageColumn('literal', l)),
     CSV_COLUMNS.hints,
     CSV_COLUMNS.otherSynonyms,
@@ -60,7 +60,7 @@ export function csvHeader(langs: readonly LangCode[]): string[] {
 /**
  * Serializes terms to the import format (PRD §8.3): one row per term in one meaning (a term with no
  * meaning gets one row with an empty `meaning`), UTF-8 with BOM so Excel shows Hebrew, and every
- * cell guarded against formulas. Each meaning's explanations are written on its first row. Importing
+ * cell guarded against formulas. Each meaning's glosses are written on its first row. Importing
  * the result into an empty database reproduces the same content (round-trip guarantee).
  */
 export function serializeTermsCsv(
@@ -106,7 +106,7 @@ export function serializeTermsCsv(
         t.text,
         ...termCells(i === 0),
         String(m.positionInMeaning),
-        ...langs.map((l) => (firstOfMeaning ? (m.explanations[l] ?? '') : '')),
+        ...langs.map((l) => (firstOfMeaning ? (m.glosses[l] ?? '') : '')),
         ...literalCells(i === 0),
         joinList(m.hints),
         joinList(m.otherSynonyms),

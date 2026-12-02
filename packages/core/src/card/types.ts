@@ -1,14 +1,14 @@
 import type { LangCode, TextDir } from '../lang/languages';
 
-/** What the card back shows: a translation (different languages) or an explanation (same language). */
-export type CardBackKind = 'translation' | 'explanation';
+/** What the card back shows: a translation (different languages) or a gloss (same language). */
+export type CardBackKind = 'translation' | 'gloss';
 
 /** One meaning on the card back, in the target language. */
 export type CardBackMeaning = {
   /** The target-language terms on this meaning (translation cards only). */
   translations: string[];
-  /** The meaning's explanation in the target language, when written. */
-  explanation: string | null;
+  /** The meaning's gloss in the target language, when written. */
+  gloss: string | null;
 };
 
 /** The hints area for one meaning, in the term's language. */

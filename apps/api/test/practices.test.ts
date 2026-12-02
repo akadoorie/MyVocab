@@ -97,11 +97,11 @@ describe('GET /api/home', () => {
 describe('GET /api/practices/counts', () => {
   it('counts playable cards per direction, topic and sample set', async () => {
     const enHe = await counts('langSource=en&langTarget=he');
-    // Not the term that isn't a card, not fx-word-4 (explanation only), not the translations.
+    // Not the term that isn't a card, not fx-word-4 (gloss only), not the translations.
     expect(enHe).toMatchObject({ all: 7, sample: 7, saved: null });
     expect(enHe.topics[String(await topicId('home'))]).toBe(3);
     expect(enHe.topics[String(await topicId('nature'))]).toBe(2);
-    expect((await counts('langSource=en&langTarget=en')).all).toBe(7); // explanation: not fx-word-3
+    expect((await counts('langSource=en&langTarget=en')).all).toBe(7); // gloss: not fx-word-3
     expect((await counts('langSource=he&langTarget=en')).all).toBe(1);
     expect((await counts('langSource=he&langTarget=he')).all).toBe(1);
   });
@@ -177,20 +177,20 @@ describe('POST /api/practices (guest)', () => {
     expect(res.headers.get('Cache-Control')).toBe('no-store');
   });
 
-  it('builds explanation cards for the same language, numbered meanings included', async () => {
+  it('builds gloss cards for the same language, numbered meanings included', async () => {
     mockTurnstile(true);
     await setSetting('guests.practiceSize', 10);
     const body = startPracticeResponseSchema.parse(
       await (await postJson('/practices', { ...guestBody, langTarget: 'en' })).json(),
     );
-    expect(body.cards.every((c) => c.back.kind === 'explanation')).toBe(true);
+    expect(body.cards.every((c) => c.back.kind === 'gloss')).toBe(true);
     const multi = body.cards.find((c) => c.front.text === 'fx-word-2');
     expect(multi).toMatchObject({
       multipleMeanings: true,
       back: {
         meanings: [
-          { translations: [], explanation: 'First meaning' },
-          { translations: [], explanation: 'Second meaning' },
+          { translations: [], gloss: 'First meaning' },
+          { translations: [], gloss: 'Second meaning' },
         ],
       },
     });

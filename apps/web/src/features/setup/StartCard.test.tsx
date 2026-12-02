@@ -198,12 +198,12 @@ describe('StartCard', () => {
     expect(screen.getByRole('radio', { name: '10' })).toHaveAttribute('aria-checked', 'true');
   });
 
-  it('notes when the back will show an explanation', () => {
+  it('notes when the back will show a gloss', () => {
     mockApi();
     setup();
     fireEvent.change(screen.getByLabelText('To', { exact: true }), { target: { value: 'en' } });
     expect(screen.getByRole('note')).toHaveTextContent(
-      'Same language: the back shows an explanation',
+      'Same language: the back shows a gloss (definition)',
     );
   });
 

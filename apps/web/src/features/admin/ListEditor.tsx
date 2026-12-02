@@ -7,7 +7,7 @@ import { useReportDraft } from './preview-drafts';
 const focusOnMount = (el: HTMLInputElement | null) => el?.focus();
 
 /**
- * The inline list editor (PRD FR-A12), used for translations, explanation, synonyms and hints.
+ * The inline list editor (PRD FR-A12), used for translations, gloss, synonyms and hints.
  * Every change saves the whole list right away through `onSave` (PATCH with the item version);
  * it resolves to false when the save failed, and the list then stays as it was.
  */

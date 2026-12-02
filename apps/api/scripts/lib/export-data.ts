@@ -253,7 +253,7 @@ export async function describeTable(d1: D1Database, table: string) {
 
 /** The live vocabulary (no Trash) in the import format, round-trip safe (PRD §8.3). */
 export async function vocabularyCsv(d1: D1Database): Promise<{ csv: string; terms: number }> {
-  const [langs, termRows, linkRows, explanationRows] = await Promise.all([
+  const [langs, termRows, linkRows, glossRows] = await Promise.all([
     d1.prepare('SELECT code FROM languages ORDER BY sort_order, code').all<{ code: string }>(),
     d1
       .prepare(
@@ -287,14 +287,14 @@ export async function vocabularyCsv(d1: D1Database): Promise<{ csv: string; term
         other_synonyms: string;
       }>(),
     d1
-      .prepare('SELECT meaning_id, lang, text FROM meaning_explanations')
+      .prepare('SELECT meaning_id, lang, text FROM meaning_glosses')
       .all<{ meaning_id: string; lang: string; text: string }>(),
   ]);
-  const explanations = new Map<string, Record<string, string>>();
-  for (const e of explanationRows.results) {
-    const m = explanations.get(e.meaning_id) ?? {};
+  const glosses = new Map<string, Record<string, string>>();
+  for (const e of glossRows.results) {
+    const m = glosses.get(e.meaning_id) ?? {};
     m[e.lang] = e.text;
-    explanations.set(e.meaning_id, m);
+    glosses.set(e.meaning_id, m);
   }
   const links = new Map<string, ExportTerm['meanings'][number][]>();
   for (const l of linkRows.results) {
@@ -302,7 +302,7 @@ export async function vocabularyCsv(d1: D1Database): Promise<{ csv: string; term
     list.push({
       meaningId: l.meaning_id,
       positionInMeaning: l.position_in_meaning,
-      explanations: explanations.get(l.meaning_id) ?? {},
+      glosses: glosses.get(l.meaning_id) ?? {},
       hints: JSON.parse(l.hints) as string[],
       otherSynonyms: JSON.parse(l.other_synonyms) as string[],
     });
@@ -355,8 +355,7 @@ const TABLE_NOTES: Record<string, string> = {
     'One row per term (a word, expression or idiom in one language), with a UUID. `literal` is `{ "<lang>": [entries] }` (word for word); `literal_same_as_translation` lists the languages whose translation is also literal. `is_card` = shown in practices; `awaiting_approval` = added by an agent, not yet approved. `deleted_at` set = in Trash.',
   meanings:
     'One row per meaning (UUID). Terms of every language attach to it through `term_meanings`.',
-  meaning_explanations:
-    'A meaning described in one language (optional; one per meaning per language).',
+  meaning_glosses: 'A meaning described in one language (optional; one per meaning per language).',
   term_meanings:
     'Term ↔ meaning links: the order of a term’s meanings (`position_in_term`) and of the terms in a meaning (`position_in_meaning`); `hints` and `other_synonyms` belong to the term in that meaning.',
   term_topics: 'Term ↔ topic links (many-to-many).',
@@ -367,7 +366,7 @@ const TABLE_NOTES: Record<string, string> = {
     'Derived: the ready card of each term per target language (rebuilt from the tables above).',
   practice_pool: 'Derived: playable cards per direction and topic, with random keys for picking.',
   practice_counts: 'Derived: how many playable cards per direction, topic and sample set.',
-  term_gaps: 'Derived: what each term is missing (translation, explanation, hints) per language.',
+  term_gaps: 'Derived: what each term is missing (translation, gloss, hints) per language.',
   term_search_words: 'Derived: the words of each term and its translations, for admin search.',
   term_derived_pending: 'Terms whose derived rows are waiting to be rebuilt.',
   usage_counters: 'Anti-scraping counters (hashed IPs or user ids; never raw IPs). Kept 48 hours.',
@@ -441,7 +440,7 @@ export async function exportReadme(
     '  in_sample_set boolean NOT NULL, literal jsonb NOT NULL, literal_same_as_translation jsonb NOT NULL,',
     '  meaning_count int NOT NULL, version int NOT NULL, created_at bigint, updated_at bigint, deleted_at bigint);',
     'CREATE TABLE meanings (id uuid PRIMARY KEY, version int NOT NULL, created_at bigint, updated_at bigint);',
-    'CREATE TABLE meaning_explanations (meaning_id uuid REFERENCES meanings(id) ON DELETE CASCADE,',
+    'CREATE TABLE meaning_glosses (meaning_id uuid REFERENCES meanings(id) ON DELETE CASCADE,',
     '  lang text NOT NULL, text text NOT NULL, PRIMARY KEY (meaning_id, lang));',
     'CREATE TABLE term_meanings (term_id uuid REFERENCES terms(id) ON DELETE CASCADE,',
     '  meaning_id uuid REFERENCES meanings(id) ON DELETE CASCADE, position_in_term int NOT NULL,',
@@ -471,8 +470,8 @@ export async function exportReadme(
     '    t.created_at, t.updated_at, t.deleted_at]);',
     "for (const m of rows('meanings'))",
     "  await db.query('INSERT INTO meanings VALUES ($1,$2,$3,$4)', [m.id, m.version, m.created_at, m.updated_at]);",
-    "for (const e of rows('meaning_explanations'))",
-    "  await db.query('INSERT INTO meaning_explanations VALUES ($1,$2,$3)', [e.meaning_id, e.lang, e.text]);",
+    "for (const e of rows('meaning_glosses'))",
+    "  await db.query('INSERT INTO meaning_glosses VALUES ($1,$2,$3)', [e.meaning_id, e.lang, e.text]);",
     "for (const l of rows('term_meanings'))",
     "  await db.query('INSERT INTO term_meanings VALUES ($1,$2,$3,$4,$5,$6)', [l.term_id, l.meaning_id,",
     '    l.position_in_term, l.position_in_meaning, JSON.stringify(l.hints), JSON.stringify(l.other_synonyms)]);',

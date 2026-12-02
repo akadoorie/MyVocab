@@ -77,7 +77,7 @@ export const he: Strings = {
     reset: 'חזרה לברירות המחדל',
     start: 'התחלה',
     starting: 'מתחילים…',
-    sameLanguageNote: 'אותה שפה: בצד השני של הכרטיסיה יופיע הסבר',
+    sameLanguageNote: 'אותה שפה: בצד השני של הכרטיסיה תופיע הגדרה',
     availableSuffix: (n: number) => (n === 1 ? 'כרטיסיה זמינה' : 'כרטיסיות זמינות'),
     checking: 'בודקים…',
     guestAmountLocked: 'אורחים מקבלים תמיד 5 כרטיסיות',
@@ -117,7 +117,7 @@ export const he: Strings = {
     direction: 'כיוון',
     // In a right-to-left line the arrow points left, toward the language being learned.
     directionOption: (from: string, to: string) => `${from} ← ${to}`,
-    directionExplanation: (name: string) => `${name} ← ${name} (הסבר)`,
+    directionGloss: (name: string) => `${name} ← ${name} (הגדרה)`,
     topic: 'נושא',
     sort: 'מיון',
     all: 'הכול',
@@ -266,7 +266,7 @@ export const he: Strings = {
   card: {
     translation: 'תרגום',
     translationAlsoLiteral: 'תרגום\n(גם מילולית)',
-    explanation: 'הסבר',
+    gloss: 'הגדרה',
     literal: 'מילולית',
     hints: 'רמזים',
     synonyms: 'מילים נרדפות',

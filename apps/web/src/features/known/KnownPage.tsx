@@ -118,13 +118,13 @@ function KnownList() {
     const lang = languages.find((l) => l.code === code);
     return lang ? languageName(lang) : code.toUpperCase();
   };
-  // Every direction between the active languages; "English → English" is the explanation one.
+  // Every direction between the active languages; "English → English" is the gloss one.
   const directions = languages.flatMap((from) =>
     languages.map((to) => ({
       value: `${from.code}:${to.code}`,
       label:
         from.code === to.code
-          ? strings.known.directionExplanation(languageName(from))
+          ? strings.known.directionGloss(languageName(from))
           : strings.known.directionOption(languageName(from), languageName(to)),
     })),
   );

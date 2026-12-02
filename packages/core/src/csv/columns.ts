@@ -3,7 +3,7 @@ import { LIST_SEPARATOR } from '../term/limits';
 
 /**
  * CSV columns (PRD §8.3): one row per term in one meaning. The per-language columns are
- * `explanation_<code>` (the meaning's explanation) and `literal_<code>` (the term's literal
+ * `gloss_<code>` (the meaning's gloss) and `literal_<code>` (the term's literal
  * translation).
  */
 export const CSV_COLUMNS = {
@@ -21,8 +21,8 @@ export const CSV_COLUMNS = {
 
 export const REQUIRED_COLUMNS = [CSV_COLUMNS.meaning, CSV_COLUMNS.lang, CSV_COLUMNS.text] as const;
 
-export type PerLanguageKind = 'explanation' | 'literal';
-export const PER_LANGUAGE_KINDS: readonly PerLanguageKind[] = ['explanation', 'literal'];
+export type PerLanguageKind = 'gloss' | 'literal';
+export const PER_LANGUAGE_KINDS: readonly PerLanguageKind[] = ['gloss', 'literal'];
 
 export function perLanguageColumn(kind: PerLanguageKind, lang: LangCode): string {
   return `${kind}_${lang}`;

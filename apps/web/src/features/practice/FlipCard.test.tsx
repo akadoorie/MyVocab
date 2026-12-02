@@ -11,7 +11,7 @@ const face = (side: 'front' | 'back') =>
 // Synthetic content only.
 const back = (over: Partial<CardView['back']>): CardView['back'] => ({
   kind: 'translation',
-  meanings: [{ translations: ['מילה'], explanation: null }],
+  meanings: [{ translations: ['מילה'], gloss: null }],
   literal: [],
   literalSameAsTranslation: false,
   ...over,
@@ -81,12 +81,12 @@ describe('FlipCard', () => {
     expect(answer).toHaveAttribute('dir', 'rtl');
   });
 
-  it('a translation card: the translations, the explanation under them, then Literally (muted)', () => {
+  it('a translation card: the translations, the gloss under them, then Literally (muted)', () => {
     render(
       <FlipCard
         card={makeCard(1, {
           back: back({
-            meanings: [{ translations: ['מילה-א', 'מילה-ב'], explanation: 'הסבר' }],
+            meanings: [{ translations: ['מילה-א', 'מילה-ב'], gloss: 'הגדרה' }],
             literal: ['מילולי'],
           }),
         })}
@@ -99,7 +99,7 @@ describe('FlipCard', () => {
     expect(within(answer).getByText('מילה-א, מילה-ב')).toBeVisible();
     // The labels are in the answer's language (D-097): Hebrew here.
     expect(within(answer).getByText('תרגום')).toBeVisible();
-    expect(screen.getByTestId('explanation-1')).toHaveTextContent('הסבר');
+    expect(screen.getByTestId('gloss-1')).toHaveTextContent('הגדרה');
     expect(screen.getByTestId('literal')).toHaveTextContent('מילולית');
     expect(screen.getByTestId('literal')).toHaveTextContent('מילולי');
   });
@@ -124,8 +124,8 @@ describe('FlipCard', () => {
           multipleMeanings: true,
           back: back({
             meanings: [
-              { translations: ['תאריך'], explanation: null },
-              { translations: [], explanation: 'פרי' },
+              { translations: ['תאריך'], gloss: null },
+              { translations: [], gloss: 'פרי' },
             ],
           }),
           extras: [
@@ -139,20 +139,20 @@ describe('FlipCard', () => {
       />,
     );
     expect(screen.getByTestId('back-meaning-1')).toHaveTextContent(/1\.\s*תאריך/);
-    expect(screen.getByTestId('explanation-2')).toHaveTextContent(/2\.\s*פרי/);
+    expect(screen.getByTestId('gloss-2')).toHaveTextContent(/2\.\s*פרי/);
     const hints = screen.getByTestId('back-hints');
     expect(hints).toHaveTextContent(/1\.\s*•?\s*First hint\./);
     expect(hints).toHaveTextContent(/2\.\s*Synonyms: alt\s*•?\s*Second hint\./);
   });
 
-  it('an explanation card (same language) shows the explanations, labelled in that language', () => {
+  it('a gloss card (same language) shows the glosses, labelled in that language', () => {
     render(
       <FlipCard
         card={makeCard(1, {
           direction: { langSource: 'en', langTarget: 'en', sourceDir: 'ltr', targetDir: 'ltr' },
           back: back({
-            kind: 'explanation',
-            meanings: [{ translations: [], explanation: 'A synthetic explanation' }],
+            kind: 'gloss',
+            meanings: [{ translations: [], gloss: 'A synthetic gloss' }],
           }),
         })}
         side="back"
@@ -160,8 +160,8 @@ describe('FlipCard', () => {
         onFlip={vi.fn()}
       />,
     );
-    expect(within(face('back')).getByText('Explanation')).toBeVisible();
-    expect(screen.getByTestId('explanation-1')).toHaveTextContent('A synthetic explanation');
+    expect(within(face('back')).getByText('Gloss (definition)')).toBeVisible();
+    expect(screen.getByTestId('gloss-1')).toHaveTextContent('A synthetic gloss');
   });
 
   it('shows the multiple-meanings badge', () => {

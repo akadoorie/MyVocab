@@ -114,7 +114,7 @@ export class OpsAdminService {
         notCards: s.notCards,
         awaitingApproval: s.awaitingApproval,
         missingTranslation: s.missingTranslation,
-        noExplanation: s.noExplanation,
+        noGloss: s.noGloss,
         noHints: s.noHints,
         multipleMeanings: s.multipleMeanings,
         sampleSet: s.sampleSet,

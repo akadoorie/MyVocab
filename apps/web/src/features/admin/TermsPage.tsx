@@ -1,4 +1,5 @@
 import { BULK_TOPICS_MAX, type AdminTermListQuery } from '@myvocab/contracts';
+import { GAP_KINDS } from '@myvocab/core';
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -58,11 +59,15 @@ function savedList(): ListState {
     (v): v is Partial<ListState> => typeof v === 'object' && v !== null,
   );
   const merged = { ...DEFAULT_LIST, ...saved };
-  return Object.keys(DEFAULT_LIST).every(
+  const valid = Object.keys(DEFAULT_LIST).every(
     (k) => typeof merged[k as keyof ListState] === typeof DEFAULT_LIST[k as keyof ListState],
-  )
-    ? merged
-    : DEFAULT_LIST;
+  );
+  if (!valid) return DEFAULT_LIST;
+  // A gap filter saved by an older version, with a kind since renamed, starts empty.
+  const gapKind = merged.gap.split(':')[0] ?? '';
+  return merged.gap && !(GAP_KINDS as readonly string[]).includes(gapKind)
+    ? { ...merged, gap: '' }
+    : merged;
 }
 
 /** `/admin/terms` (FR-A10): search, filters, sort, 50 at a time with "Load more"; bulk topics. */
@@ -181,22 +186,27 @@ export function TermsPage() {
     value: string,
     onChange: (v: string) => void,
     options: [string, string][],
-  ) => (
-    <Field id={id} label={label}>
-      <select
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={inputClass}
-      >
-        {options.map(([v, text]) => (
-          <option key={v} value={v}>
-            {text}
-          </option>
-        ))}
-      </select>
-    </Field>
-  );
+    /** Two columns wide, for long options ("No English gloss (definition)"). */
+    wide = false,
+  ) => {
+    const field = (
+      <Field id={id} label={label}>
+        <select
+          id={id}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className={inputClass}
+        >
+          {options.map(([v, text]) => (
+            <option key={v} value={v}>
+              {text}
+            </option>
+          ))}
+        </select>
+      </Field>
+    );
+    return wide ? <div className="col-span-2">{field}</div> : field;
+  };
   const yesNo: [string, string][] = [
     ['', s.common.all],
     ['true', s.common.yes],
@@ -255,15 +265,22 @@ export function TermsPage() {
           (v) => set('multiple', v as YesNo),
           yesNo,
         )}
-        {select(ids.gap, s.terms.gaps, state.gap, (v) => set('gap', v), [
-          ['', s.terms.gapNone],
-          ...allLangs.flatMap((l): [string, string][] => [
-            [`no_translation:${l.code}`, s.terms.gapTranslation(l.name)],
-            [`no_explanation:${l.code}`, s.terms.gapExplanation(l.name)],
-            [`not_playable:${l.code}`, s.terms.gapNotPlayable(l.name)],
-          ]),
-          ['no_hints', s.terms.gapHints],
-        ])}
+        {select(
+          ids.gap,
+          s.terms.gaps,
+          state.gap,
+          (v) => set('gap', v),
+          [
+            ['', s.terms.gapNone],
+            ...allLangs.flatMap((l): [string, string][] => [
+              [`no_translation:${l.code}`, s.terms.gapTranslation(l.name)],
+              [`no_gloss:${l.code}`, s.terms.gapGloss(l.name)],
+              [`not_playable:${l.code}`, s.terms.gapNotPlayable(l.name)],
+            ]),
+            ['no_hints', s.terms.gapHints],
+          ],
+          true,
+        )}
         {select(ids.sort, s.terms.sort, state.sort, (v) => set('sort', v as Sort), [
           ['updated', s.terms.sortUpdated],
           ['text', s.terms.sortText],
@@ -393,11 +410,9 @@ export function TermsPage() {
                           )}
                         </Badge>
                       ))}
-                    <Badge tone={t.explanationLangs.length > 0 ? 'know' : 'dontknow'}>
-                      {s.terms.explanations}{' '}
-                      {t.explanationLangs.length > 0
-                        ? t.explanationLangs.join(' ').toUpperCase()
-                        : '✕'}
+                    <Badge tone={t.glossLangs.length > 0 ? 'know' : 'dontknow'}>
+                      {s.terms.glosses}{' '}
+                      {t.glossLangs.length > 0 ? t.glossLangs.join(' ').toUpperCase() : '✕'}
                     </Badge>
                     <Badge>{s.terms.hints(t.hintCount)}</Badge>
                     {t.savedCount > 0 && (

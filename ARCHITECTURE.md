@@ -55,8 +55,8 @@ Hebrew → English, English → Arabic…) comes from the same rows. (PRD §8.1.
 ```mermaid
 flowchart LR
   subgraph M["Meaning B"]
-    X1["Explanation (en): Very rarely"]
-    X2["Explanation (he): le-itim rechokot me'od"]
+    X1["Gloss (en): Very rarely"]
+    X2["Gloss (he): le-itim rechokot me'od"]
   end
   T1["Term (en): Once in a blue moon<br/>Literally → he: pa'am be-yare'ach kachol"] --- M
   T2["Term (he): achat le-yovel<br/>Literally → en: Once in a jubilee"] --- M
@@ -66,18 +66,18 @@ flowchart LR
 
 What the cards show:
 
-| Card                            | Translation                  | Explanation            | Literally                              |
-| ------------------------------- | ---------------------------- | ---------------------- | -------------------------------------- |
-| "Once in a blue moon" → Hebrew  | the Hebrew term on meaning B | B's Hebrew explanation | the English term's literal into Hebrew |
-| the Hebrew idiom → English      | "Once in a blue moon"        | "Very rarely"          | the Hebrew term's literal into English |
-| "Once in a blue moon" → English | —                            | "Very rarely"          | —                                      |
+| Card                            | Translation                  | Gloss            | Literally                              |
+| ------------------------------- | ---------------------------- | ---------------- | -------------------------------------- |
+| "Once in a blue moon" → Hebrew  | the Hebrew term on meaning B | B's Hebrew gloss | the English term's literal into Hebrew |
+| the Hebrew idiom → English      | "Once in a blue moon"        | "Very rarely"    | the Hebrew term's literal into English |
+| "Once in a blue moon" → English | —                            | "Very rarely"    | —                                      |
 
 **Where each part lives:**
 
 | Part                      | Stored on                                             | Why there                                                           |
 | ------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------- |
 | **Translation**           | nothing: the other-language terms on the same meaning | it is a relation, not a text                                        |
-| **Explanation**           | the meaning, one per language (optional)              | it describes the meaning, shared by every term on it                |
+| **Gloss**                 | the meaning, one per language (optional)              | it describes the meaning, shared by every term on it                |
 | **Literally**             | the term, per target language                         | word for word depends on the term's own words, not on the meaning   |
 | **Hints, other synonyms** | the term **in** a meaning (`term_meanings`)           | "What is the date today?" is true for Date as a day, not as a fruit |
 | **Exact synonyms**        | nothing: same-language terms on the same meaning      | a relation again                                                    |
@@ -96,8 +96,8 @@ flowchart LR
 - "Date" → Hebrew shows 1. ta'arich 2. pgisha 3. tamar (numbered; "multiple meanings" is counted).
 - "tamar" → English shows only "Date"; "pgisha" → English shows "meeting" / "date".
 
-**A plain word needs no explanation.** "fork" and its Hebrew term share a meaning with no explanation at all: the
-cards are just "Translation". "extraordinary" has an English explanation, so it also gets an English → English card.
+**A plain word needs no gloss.** "fork" and its Hebrew term share a meaning with no gloss at all: the
+cards are just "Translation". "extraordinary" has an English gloss, so it also gets an English → English card.
 
 **Card: Yes / No and approval.** A term typed as a new translation exists at once (it shows on other cards' backs)
 but isn't practised as a card of its own until switched on. A term created by an agent waits for the admin's approval.
@@ -107,7 +107,7 @@ but isn't practised as a card of its own until switched on. A term created by an
 Every table, column, index and relationship, with a relationship diagram and example queries, is in
 [`DATABASE.md`](./DATABASE.md). The ideas in short (PRD §11.1):
 
-- **Groups:** content (`languages`, `topics`, `terms`, `meanings`, `meaning_explanations`, `term_meanings`,
+- **Groups:** content (`languages`, `topics`, `terms`, `meanings`, `meaning_glosses`, `term_meanings`,
   `term_topics`), learners (`user_known_terms`, `user_saved_cards`), derived data (§4), operations, and the sign-in
   tables of Better Auth.
 - **Terms ↔ meanings** is many-to-many through `term_meanings` (§2); terms ↔ topics through `term_topics`.
@@ -125,7 +125,7 @@ What learners read is prepared when the admin saves, because admin writes are ra
 
 ```mermaid
 flowchart TD
-  S["Admin saves a term, meaning, explanation,<br/>link, topic, approval, trash/restore, import"] --> R["right after: rebuild the changed terms<br/>+ the terms sharing their meanings"]
+  S["Admin saves a term, meaning, gloss,<br/>link, topic, approval, trash/restore, import"] --> R["right after: rebuild the changed terms<br/>+ the terms sharing their meanings"]
   R --> C["term_cards: the finished card per direction"]
   R --> P["practice_pool: playable rows, new random keys"]
   R --> N["practice_counts: +1 / −1"]
@@ -228,7 +228,7 @@ sequenceDiagram
 
 - **One page per term**, its meanings as boxes. **One way to relate things**: type into a meaning's Translations or
   Synonyms box (autocomplete; Enter creates a term with Card: No). × takes a term off a meaning; the term stays.
-- **Shared meanings say so** ("Also used by: …"): editing a meaning's explanation changes every card that shows it.
+- **Shared meanings say so** ("Also used by: …"): editing a meaning's gloss changes every card that shows it.
 - **The duplicate guard**: adding a term that already has meanings asks "Is it one of these?", so a second "fruit"
   isn't created by mistake.
 - **Quick add** (the New term page) holds the first meaning, so a typical word is one screen. **Bulk topics** work on a
@@ -272,7 +272,8 @@ Kept in the private content repository to avoid abuse.
 ## 12. Naming conventions
 
 - **term**, never "word" (a term can be a word, an expression or an idiom); learner pages say "terms" too.
-- **Translation, Explanation, Literally, Synonyms**: the same names on the card, in the admin and in the code.
+- **Translation, Gloss, Literally, Synonyms**: the same names on the card, in the admin and in the code. Gloss is a
+  rare word, so the English screens add a note, "gloss (definition)"; the Hebrew screens say הגדרה.
 - **card front / card back** (`front` / `back` inside a card object); never "answer" for the card back.
 - **`lang_source` / `lang_target`** for a direction (`langSource` / `langTarget` in the API and code); a single language
   is `lang`.
@@ -285,7 +286,7 @@ Kept in the private content repository to avoid abuse.
 | ----------------------- | -------------------------------------------------------------------------------------- |
 | Term                    | A word, an expression or an idiom in one language                                      |
 | Meaning                 | What terms mean, shared across languages; it ties the terms of every language          |
-| Explanation             | A meaning described in one language (optional)                                         |
+| Gloss                   | A meaning described in one language (optional); shown as "Gloss (definition)"          |
 | Translation             | The terms in the target language on the same meaning                                   |
 | Literally               | A term's word-for-word translation into another language                               |
 | Card                    | One term in one direction; on screen a flip card (card front, card back)               |

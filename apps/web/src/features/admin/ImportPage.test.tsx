@@ -10,7 +10,7 @@ const TOTALS = {
   mergedTerms: 0,
   newMeanings: 1,
   newLinks: 1,
-  newExplanations: 0,
+  newGlosses: 0,
   newHints: 0,
   newOtherSynonyms: 0,
   newLiteralEntries: 0,

@@ -20,7 +20,7 @@ const CARD: SavedCard = {
     front: { text: 'sample-saved' },
     back: {
       kind: 'translation',
-      meanings: [{ translations: ['מילה-שמורה'], explanation: null }],
+      meanings: [{ translations: ['מילה-שמורה'], gloss: null }],
       literal: [],
       literalSameAsTranslation: false,
     },

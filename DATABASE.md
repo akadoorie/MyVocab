@@ -28,7 +28,7 @@ repository contains no real vocabulary.
 | Group                     | Tables                                                                                                     | Who writes them                                     |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | **Sign-in** (Better Auth) | `user`, `session`, `account`, `verification`                                                               | The sign-in library                                 |
-| **Vocabulary**            | `languages`, `topics`, `terms`, `meanings`, `meaning_explanations`, `term_meanings`, `term_topics`         | Admins (editor, import)                             |
+| **Vocabulary**            | `languages`, `topics`, `terms`, `meanings`, `meaning_glosses`, `term_meanings`, `term_topics`              | Admins (editor, import)                             |
 | **Learners**              | `user_known_terms`, `user_saved_cards`                                                                     | Learners, through their practices                   |
 | **Derived**               | `term_cards`, `practice_pool`, `practice_counts`, `term_gaps`, `term_search_words`, `term_derived_pending` | The app, rebuilt from the vocabulary; never by hand |
 | **Operations**            | `app_settings`, `usage_counters`, `audit_log`                                                              | Admins (settings) and the app                       |
@@ -62,7 +62,7 @@ text):
 erDiagram
   languages ||--o{ terms : "is the language of"
   terms }o--o{ meanings : "share (term_meanings)"
-  meanings ||--o{ meaning_explanations : "is explained by"
+  meanings ||--o{ meaning_glosses : "has"
   terms }o--o{ topics : "belong to (term_topics)"
   user }o--o{ terms : "knows (user_known_terms)"
   user }o--o{ terms : "saved (user_saved_cards)"
@@ -82,11 +82,11 @@ erDiagram
   user ||--o{ user_saved_cards : "saved"
 
   languages ||--o{ terms : "lang"
-  languages ||--o{ meaning_explanations : "lang"
+  languages ||--o{ meaning_glosses : "lang"
 
   terms ||--o{ term_meanings : "term_id"
   meanings ||--|{ term_meanings : "meaning_id"
-  meanings ||--o{ meaning_explanations : "meaning_id"
+  meanings ||--o{ meaning_glosses : "meaning_id"
   terms ||--o{ term_topics : "term_id"
   topics ||--o{ term_topics : "topic_id"
   topics |o..o| topics : "excludes_topic_id"
@@ -137,7 +137,7 @@ erDiagram
   meanings {
     text id PK "UUID"
   }
-  meaning_explanations {
+  meaning_glosses {
     text meaning_id PK, FK
     text lang PK, FK
   }
@@ -221,21 +221,21 @@ table allows more.
 
 ### One-to-many (1 : N)
 
-| One               | Many                   | Through (column on the "many" side)                                     | On delete of the "one"                     |
-| ----------------- | ---------------------- | ----------------------------------------------------------------------- | ------------------------------------------ |
-| `user`            | `session`              | `session.user_id`                                                       | Deleted with it                            |
-| `user`            | `account`              | `account.user_id`                                                       | Deleted with it                            |
-| `user`            | `terms` (two links)    | `terms.created_by`, `terms.deleted_by`                                  | The field is emptied; the term stays       |
-| `user`            | `app_settings`         | `app_settings.updated_by`                                               | The field is emptied                       |
-| `languages`       | `terms`                | `terms.lang`                                                            | Blocked while terms use it                 |
-| `languages`       | `meaning_explanations` | `meaning_explanations.lang`                                             | Blocked while explanations use it          |
-| `meanings`        | `meaning_explanations` | `meaning_explanations.meaning_id`                                       | Deleted with it (at most one per language) |
-| `terms`           | `term_cards`           | `term_cards.term_id`                                                    | Deleted with it (one per direction)        |
-| `terms`           | `practice_pool`        | `practice_pool.term_id`                                                 | Deleted with it                            |
-| `terms`           | `term_gaps`            | `term_gaps.term_id`                                                     | Deleted with it                            |
-| `terms`           | `term_search_words`    | `term_search_words.term_id`                                             | Deleted with it                            |
-| `topics`          | `practice_pool`        | `practice_pool.topic_id` (by value; 0 = all topics)                     | Kept by the app                            |
-| `practice_counts` | `practice_pool`        | the same (`lang_source`, `lang_target`, `topic_id`, `sample`), by value | Kept by the app                            |
+| One               | Many                | Through (column on the "many" side)                                     | On delete of the "one"                     |
+| ----------------- | ------------------- | ----------------------------------------------------------------------- | ------------------------------------------ |
+| `user`            | `session`           | `session.user_id`                                                       | Deleted with it                            |
+| `user`            | `account`           | `account.user_id`                                                       | Deleted with it                            |
+| `user`            | `terms` (two links) | `terms.created_by`, `terms.deleted_by`                                  | The field is emptied; the term stays       |
+| `user`            | `app_settings`      | `app_settings.updated_by`                                               | The field is emptied                       |
+| `languages`       | `terms`             | `terms.lang`                                                            | Blocked while terms use it                 |
+| `languages`       | `meaning_glosses`   | `meaning_glosses.lang`                                                  | Blocked while glosses use it               |
+| `meanings`        | `meaning_glosses`   | `meaning_glosses.meaning_id`                                            | Deleted with it (at most one per language) |
+| `terms`           | `term_cards`        | `term_cards.term_id`                                                    | Deleted with it (one per direction)        |
+| `terms`           | `practice_pool`     | `practice_pool.term_id`                                                 | Deleted with it                            |
+| `terms`           | `term_gaps`         | `term_gaps.term_id`                                                     | Deleted with it                            |
+| `terms`           | `term_search_words` | `term_search_words.term_id`                                             | Deleted with it                            |
+| `topics`          | `practice_pool`     | `practice_pool.topic_id` (by value; 0 = all topics)                     | Kept by the app                            |
+| `practice_counts` | `practice_pool`     | the same (`lang_source`, `lang_target`, `topic_id`, `sample`), by value | Kept by the app                            |
 
 ### Many-to-many (N : M), each through a link table
 
@@ -260,11 +260,11 @@ flowchart LR
   H1["Hebrew term (he)"] --> M1
   E1 --> M2(("meaning m2b"))
   H2["another Hebrew term (he)"] --> M2
-  M1 --> X1["explanation (en)"]
-  M2 --> X2["explanation (en)"]
+  M1 --> X1["gloss (en)"]
+  M2 --> X2["gloss (en)"]
 ```
 
-Here `sample-word-2` has two meanings; each has its own Hebrew translation and its own explanation.
+Here `sample-word-2` has two meanings; each has its own Hebrew translation and its own gloss.
 
 ## 4. Conventions
 
@@ -431,17 +431,17 @@ point to it.
 | `version`                  | integer | Goes up on every change to the meaning; protects against overwriting edits |
 | `created_at`, `updated_at` | time    |                                                                            |
 
-### `meaning_explanations`
+### `meaning_glosses`
 
 A meaning explained in one language. Optional; at most one per language. `WITHOUT ROWID`.
 
-| Column       | Type        | Notes                                             |
-| ------------ | ----------- | ------------------------------------------------- |
-| `meaning_id` | text PK, FK | → `meanings.id`, deleted with the meaning         |
-| `lang`       | text PK, FK | → `languages.code`                                |
-| `text`       | text        | The explanation. A missing explanation has no row |
+| Column       | Type        | Notes                                     |
+| ------------ | ----------- | ----------------------------------------- |
+| `meaning_id` | text PK, FK | → `meanings.id`, deleted with the meaning |
+| `lang`       | text PK, FK | → `languages.code`                        |
+| `text`       | text        | The gloss. A missing gloss has no row     |
 
-Every term on the meaning, in any language, shows the same explanation.
+Every term on the meaning, in any language, shows the same gloss.
 
 ### `term_meanings`
 
@@ -559,7 +559,7 @@ What a term lacks, for the admin filters: a row exists when the term lacks it. `
 
 | Column    | Type        | Notes                                                                                                          |
 | --------- | ----------- | -------------------------------------------------------------------------------------------------------------- |
-| `kind`    | text PK     | `no_translation`, `no_explanation`, `not_playable` or `no_hints` (checked)                                     |
+| `kind`    | text PK     | `no_translation`, `no_gloss`, `not_playable` or `no_hints` (checked)                                           |
 | `lang`    | text PK     | The language it lacks (`no_translation`: into that language; `not_playable`: as a target). `''` for `no_hints` |
 | `term_id` | text PK, FK | → `terms.id`. Indexed (`ix_gaps_term`)                                                                         |
 
@@ -646,7 +646,7 @@ Each query reads one table, so the ids that link them are visible:
 SELECT * FROM terms                WHERE id = '<term id>';
 SELECT * FROM term_meanings        WHERE term_id = '<term id>';
 SELECT * FROM meanings             WHERE id = '<meaning id>';
-SELECT * FROM meaning_explanations WHERE meaning_id = '<meaning id>';
+SELECT * FROM meaning_glosses WHERE meaning_id = '<meaning id>';
 SELECT * FROM term_meanings        WHERE meaning_id = '<meaning id>';   -- every term on that meaning
 SELECT * FROM term_topics          WHERE term_id = '<term id>';
 SELECT * FROM topics               WHERE id = <topic id>;
@@ -692,12 +692,12 @@ HAVING COUNT(*) = 2;
 
 No rows: they share no meaning.
 
-### A term's explanations, hints and other synonyms
+### A term's glosses, hints and other synonyms
 
 ```sql
-SELECT tm.position_in_term AS meaning_no, e.lang, e.text AS explanation, tm.hints, tm.other_synonyms
+SELECT tm.position_in_term AS meaning_no, e.lang, e.text AS gloss, tm.hints, tm.other_synonyms
 FROM term_meanings tm
-LEFT JOIN meaning_explanations e ON e.meaning_id = tm.meaning_id
+LEFT JOIN meaning_glosses e ON e.meaning_id = tm.meaning_id
 WHERE tm.term_id = '<term id>'
 ORDER BY meaning_no, e.lang;
 ```

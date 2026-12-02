@@ -62,7 +62,7 @@ describe('derived data consistency', () => {
         inSampleSet: true,
         topicIds: [await topicId('home')],
         firstMeaning: {
-          explanations: { en: 'Derived explanation' },
+          glosses: { en: 'Derived gloss' },
           translations: { he: ['מילה-1', 'מילה-נגזרת'] },
           hints: ['A hint.'],
         },
@@ -77,10 +77,10 @@ describe('derived data consistency', () => {
     const three = await terms.get(await termId('fx-word-3'));
     await terms.patchMeaning(
       three.meanings[0]!.meaningId,
-      { version: three.meanings[0]!.version, explanations: { en: 'Now explained', he: 'הסבר' } },
+      { version: three.meanings[0]!.version, glosses: { en: 'Now explained', he: 'הגדרה' } },
       actor,
     );
-    await expectConsistent('edit explanations');
+    await expectConsistent('edit glosses');
 
     const one = await terms.get(await termId('מילה-1'));
     await terms.update(one.termId, { version: one.version, text: 'מילה-אחת', isCard: true }, actor);
@@ -135,10 +135,10 @@ describe('derived data consistency', () => {
     const meaning = await meaningOf('fx-word-1');
     const report = await c.csvImport.run({
       csvText: [
-        'meaning,lang,text,card,explanation_he,hints',
-        `${meaning},en,fx-word-1,,הסבר מיובא,Imported hint.`,
+        'meaning,lang,text,card,gloss_he,hints',
+        `${meaning},en,fx-word-1,,הגדרה מיובאת,Imported hint.`,
         `${meaning},he,מילה-מיובאת,true,,`,
-        'n1,he,מילה-חדשה-לגמרי,true,הסבר,',
+        'n1,he,מילה-חדשה-לגמרי,true,הגדרה,',
         'n1,en,fx-brand-new,false,,',
       ].join('\n'),
       fileName: 'derived.csv',

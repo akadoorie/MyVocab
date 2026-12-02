@@ -3,18 +3,18 @@ import { makeIdiom, makeTerm, meaning } from '../test-fixtures';
 import { searchWords, termGaps } from './derived';
 
 describe('termGaps', () => {
-  it('lists missing translations, explanations, playability and hints per language', () => {
+  it('lists missing translations, glosses, playability and hints per language', () => {
     const gaps = termGaps(makeTerm(), ['en', 'he', 'ar']);
     expect(gaps).toEqual([
-      { kind: 'no_explanation', lang: 'he' },
+      { kind: 'no_gloss', lang: 'he' },
       { kind: 'no_translation', lang: 'ar' },
-      { kind: 'no_explanation', lang: 'ar' },
+      { kind: 'no_gloss', lang: 'ar' },
       { kind: 'not_playable', lang: 'ar' },
     ]);
   });
 
   it('marks a term with no hints in any meaning', () => {
-    const noHints = makeIdiom({ meanings: [meaning({ explanations: { he: 'x', en: 'y' } })] });
+    const noHints = makeIdiom({ meanings: [meaning({ glosses: { he: 'x', en: 'y' } })] });
     expect(termGaps(noHints, ['en'])).toEqual([{ kind: 'no_hints', lang: '' }]);
   });
 });

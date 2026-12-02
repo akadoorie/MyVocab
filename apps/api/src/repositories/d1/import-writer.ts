@@ -2,7 +2,7 @@ import type { ImportPlan, ImportTotals, MeaningRef, TermRef } from '@myvocab/cor
 import { sql, type SQL } from 'drizzle-orm';
 import { auditInsert, runBatch } from '../../db/batch';
 import type { Actor } from '../interfaces';
-import { insertLink, insertMeaning, insertTerm, setExplanations } from './terms';
+import { insertLink, insertMeaning, insertTerm, setGlosses } from './terms';
 
 /** Statements per D1 batch. A batch is one transaction and one query (D1 limits). */
 export const STATEMENTS_PER_BATCH = 500;
@@ -26,7 +26,7 @@ export type ImportWriteResult = {
 };
 
 /**
- * Writes an import plan (PRD §8.3): new topics, terms, meanings, explanations, links and lists, and
+ * Writes an import plan (PRD §8.3): new topics, terms, meanings, glosses, links and lists, and
  * one `csv.import` audit entry. Batches run in order (terms and meanings before their links).
  */
 export class D1ImportWriter {
@@ -103,13 +103,13 @@ export class D1ImportWriter {
     for (const m of plan.meaningCreates) {
       const id = m.id ?? this.newId();
       meaningIds.set(m.ref, id);
-      statements.push(insertMeaning(id, now), ...setExplanations(id, m.explanations, []));
+      statements.push(insertMeaning(id, now), ...setGlosses(id, m.glosses, []));
     }
     for (const m of plan.meaningUpdates) {
-      // Only explanations the meaning didn't have (the planner never overwrites).
-      statements.push(sql`INSERT OR IGNORE INTO meaning_explanations (meaning_id, lang, text)
+      // Only glosses the meaning didn't have (the planner never overwrites).
+      statements.push(sql`INSERT OR IGNORE INTO meaning_glosses (meaning_id, lang, text)
         SELECT ${m.id}, json_extract(value, '$[0]'), json_extract(value, '$[1]')
-        FROM json_each(${JSON.stringify(Object.entries(m.explanationsToSet))})`);
+        FROM json_each(${JSON.stringify(Object.entries(m.glossesToSet))})`);
       statements.push(
         sql`UPDATE meanings SET version = version + 1, updated_at = ${now} WHERE id = ${m.id}`,
       );

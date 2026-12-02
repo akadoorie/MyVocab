@@ -45,7 +45,7 @@ export function Dashboard() {
         {Object.entries(d.terms.missingTranslation).map(([code, n]) => (
           <Stat key={code} label={s.dashboard.missingTranslation(name(code))} value={n} />
         ))}
-        <Stat label={s.dashboard.noExplanation} value={d.terms.noExplanation} />
+        <Stat label={s.dashboard.noGloss} value={d.terms.noGloss} />
         <Stat label={s.dashboard.noHints} value={d.terms.noHints} />
         <Stat label={s.dashboard.multipleMeanings} value={d.terms.multipleMeanings} />
         <Stat label={s.dashboard.sampleSet} value={d.terms.sampleSet} to="/admin/terms" />

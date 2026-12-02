@@ -6,7 +6,7 @@ import { translationCount, translationsIn } from './types';
 import {
   mixedScriptWarnings,
   termIssues,
-  validateExplanations,
+  validateGlosses,
   validateTermFields,
   validateTermMeaningLists,
 } from './validate';
@@ -95,13 +95,13 @@ describe('validateTermFields', () => {
   });
 });
 
-describe('validateExplanations and lists', () => {
+describe('validateGlosses and lists', () => {
   it('sets texts, removes empty ones, refuses unknown languages and long texts', () => {
-    const r = validateExplanations({ en: ' Very  rarely ', he: null, ar: '', zz: 'x' }, ctx);
+    const r = validateGlosses({ en: ' Very  rarely ', he: null, ar: '', zz: 'x' }, ctx);
     expect(r.set).toEqual({ en: 'Very rarely' });
     expect(r.remove).toEqual(['he', 'ar']);
     expect(codes(r.errors)).toEqual(['UNKNOWN_LANGUAGE']);
-    expect(codes(validateExplanations({ en: 'x'.repeat(501) }, ctx).errors)).toEqual(['TOO_LONG']);
+    expect(codes(validateGlosses({ en: 'x'.repeat(501) }, ctx).errors)).toEqual(['TOO_LONG']);
   });
 
   it('cleans hints and other synonyms', () => {
@@ -121,14 +121,14 @@ describe('termIssues', () => {
         .warnings.filter((w) => w.code === 'NOT_PLAYABLE')
         .map((w) => w.path),
     ).toEqual(['translations.ar']);
-    const noExplanation = makeIdiom({
+    const noGloss = makeIdiom({
       meanings: [meaning({ terms: [{ termId: 'x', lang: 'he', text: 'א' }] })],
     });
-    expect(issues(noExplanation).warnings.map((w) => w.path)).toContain('explanations.en');
+    expect(issues(noGloss).warnings.map((w) => w.path)).toContain('glosses.en');
   });
 
   it('warns about a meaning with nothing in another language', () => {
-    const term = makeTerm({ meanings: [meaning({ explanations: { en: 'only English' } })] });
+    const term = makeTerm({ meanings: [meaning({ glosses: { en: 'only English' } })] });
     expect(codes(issues(term).warnings)).toContain('EMPTY_MEANING');
   });
 
@@ -171,7 +171,7 @@ describe('termIssues', () => {
       literal: { he: ['פעם בירח כחוl'] },
       meanings: [
         meaning({
-          explanations: { he: 'לעיתים רחוקות מאוד x' },
+          glosses: { he: 'לעיתים רחוקות מאוד x' },
           hints: ['We eat out once in a בlue moon'],
           otherSynonyms: ['rareלy'],
         }),
@@ -180,7 +180,7 @@ describe('termIssues', () => {
     expect(mixedScriptWarnings(term, LANGS).map((w) => w.path)).toEqual([
       'text',
       'literal.he[0]',
-      'meanings[0].explanations.he',
+      'meanings[0].glosses.he',
       'meanings[0].hints[0]',
       'meanings[0].otherSynonyms[0]',
     ]);

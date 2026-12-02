@@ -5,7 +5,7 @@ export const TERM_LIMITS = {
   meaningsMax: 10,
   /** Terms of one language on one meaning (its translations or exact synonyms in that language). */
   termsPerLanguageMax: 10,
-  explanationMax: 500,
+  glossMax: 500,
   literal: { entryMax: 200, maxEntries: 5 },
   hints: { entryMax: 500, maxEntries: 20 },
   otherSynonyms: { entryMax: 100, maxEntries: 20 },

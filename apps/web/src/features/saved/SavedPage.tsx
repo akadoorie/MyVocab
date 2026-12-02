@@ -95,7 +95,7 @@ function SavedList() {
       value: `${from.code}:${to.code}`,
       label:
         from.code === to.code
-          ? strings.known.directionExplanation(languageName(from))
+          ? strings.known.directionGloss(languageName(from))
           : strings.known.directionOption(languageName(from), languageName(to)),
     })),
   );

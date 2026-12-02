@@ -65,10 +65,10 @@ async function content(d1: D1Database) {
        FROM terms t WHERE t.deleted_at IS NULL ORDER BY t.lang, t.normalized_text`,
     )
     .all();
-  const explanations = await d1
-    .prepare('SELECT meaning_id, lang, text FROM meaning_explanations ORDER BY meaning_id, lang')
+  const glosses = await d1
+    .prepare('SELECT meaning_id, lang, text FROM meaning_glosses ORDER BY meaning_id, lang')
     .all();
-  return { terms: terms.results, explanations: explanations.results };
+  return { terms: terms.results, glosses: glosses.results };
 }
 
 const source = freshDb('source');
@@ -94,7 +94,7 @@ describe('pnpm db:export', () => {
     // Only the synthetic sample: proves the throw-away databases were used, not apps/api/.wrangler.
     expect(a.terms.length).toBe(19); // 20 rows: sample-word-2 has two meanings
     expect(a.terms.every((row) => /sample|לדוגמה/.test(String(row.text)))).toBe(true);
-    expect(a.explanations.length).toBeGreaterThan(0);
+    expect(a.glosses.length).toBeGreaterThan(0);
     expect(b).toEqual(a);
   });
 
@@ -165,7 +165,7 @@ describe('pnpm db:export', () => {
         'terms',
         'meanings',
         'term_meanings',
-        'meaning_explanations',
+        'meaning_glosses',
         'term_topics',
       ]) {
         const n = (sqlite.prepare(`SELECT COUNT(*) AS n FROM "${table}"`).get() as { n: number }).n;

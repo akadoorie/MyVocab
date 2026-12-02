@@ -41,7 +41,7 @@ export type TermMeaningRow = {
   meaningId: string;
   version: number;
   positionInTerm: number;
-  explanations: Record<string, string>;
+  glosses: Record<string, string>;
   /** The other terms on the meaning (not in Trash), in order per language. */
   terms: MeaningMember[];
   hints: string[];
@@ -72,7 +72,7 @@ export type TermListRow = {
   meaningCount: number;
   updatedAt: number;
   translationCounts: Record<string, number>;
-  explanationLangs: string[];
+  glossLangs: string[];
   hintCount: number;
   savedCount: number;
   topics: TopicRef[];
@@ -252,10 +252,10 @@ export class D1TermRepository {
       WHERE tm.term_id = ${termId} ORDER BY tm.position_in_term`);
     if (links.length === 0) return [];
     const meaningIds = ids(links.map((l) => l.meaning_id));
-    const [explanations, members] = await Promise.all([
+    const [glosses, members] = await Promise.all([
       this.db.all<{ meaning_id: string; lang: string; text: string }>(sql`
         SELECT e.meaning_id, e.lang, e.text FROM json_each(${meaningIds}) AS j
-        JOIN meaning_explanations AS e ON e.meaning_id = j.value`),
+        JOIN meaning_glosses AS e ON e.meaning_id = j.value`),
       this.db.all<{
         meaning_id: string;
         id: string;
@@ -274,8 +274,8 @@ export class D1TermRepository {
       meaningId: l.meaning_id,
       version: l.version,
       positionInTerm: l.position_in_term,
-      explanations: Object.fromEntries(
-        explanations.filter((e) => e.meaning_id === l.meaning_id).map((e) => [e.lang, e.text]),
+      glosses: Object.fromEntries(
+        glosses.filter((e) => e.meaning_id === l.meaning_id).map((e) => [e.lang, e.text]),
       ),
       terms: members
         .filter((m) => m.meaning_id === l.meaning_id)
@@ -423,7 +423,7 @@ export class D1TermRepository {
         : this.db.get<{ n: number }>(sql`SELECT COUNT(*) AS n FROM terms AS t WHERE ${where}`),
     ]);
     const pageIds = rows.map((r) => r.id);
-    const [translations, explanationLangs, hints, saved, topics] = pageIds.length
+    const [translations, glossLangs, hints, saved, topics] = pageIds.length
       ? await Promise.all([
           this.db.all<{ term_id: string; lang: string; n: number }>(sql`
             SELECT mine.term_id, ot.lang, COUNT(*) AS n
@@ -436,7 +436,7 @@ export class D1TermRepository {
           this.db.all<{ term_id: string; lang: string }>(sql`
             SELECT DISTINCT tm.term_id, e.lang FROM json_each(${ids(pageIds)}) AS j
             JOIN term_meanings AS tm ON tm.term_id = j.value
-            JOIN meaning_explanations AS e ON e.meaning_id = tm.meaning_id
+            JOIN meaning_glosses AS e ON e.meaning_id = tm.meaning_id
             ORDER BY e.lang`),
           this.db.all<{ term_id: string; n: number }>(sql`
             SELECT tm.term_id, SUM(json_array_length(tm.hints)) AS n FROM json_each(${ids(pageIds)}) AS j
@@ -460,7 +460,7 @@ export class D1TermRepository {
         translationCounts: Object.fromEntries(
           translations.filter((x) => x.term_id === r.id).map((x) => [x.lang, x.n]),
         ),
-        explanationLangs: explanationLangs.filter((x) => x.term_id === r.id).map((x) => x.lang),
+        glossLangs: glossLangs.filter((x) => x.term_id === r.id).map((x) => x.lang),
         hintCount: hints.find((x) => x.term_id === r.id)?.n ?? 0,
         savedCount: saved.find((x) => x.term_id === r.id)?.n ?? 0,
         topics: topics.get(r.id) ?? [],
@@ -530,7 +530,7 @@ export function insertMeaning(id: string, now: number): SQL {
   return sql`INSERT INTO meanings (id, created_at, updated_at) VALUES (${id}, ${now}, ${now})`;
 }
 
-export function setExplanations(
+export function setGlosses(
   meaningId: string,
   set: Record<string, string>,
   remove: readonly string[],
@@ -539,13 +539,13 @@ export function setExplanations(
   const out: SQL[] = [];
   const guard = when ? sql`AND ${when}` : sql``;
   if (remove.length > 0) {
-    out.push(sql`DELETE FROM meaning_explanations WHERE meaning_id = ${meaningId}
+    out.push(sql`DELETE FROM meaning_glosses WHERE meaning_id = ${meaningId}
       AND lang IN (SELECT value FROM json_each(${JSON.stringify(remove)})) ${guard}`);
   }
   const entries = Object.entries(set);
   if (entries.length > 0) {
     out.push(sql`
-      INSERT INTO meaning_explanations (meaning_id, lang, text)
+      INSERT INTO meaning_glosses (meaning_id, lang, text)
       SELECT ${meaningId}, json_extract(value, '$[0]'), json_extract(value, '$[1]')
       FROM json_each(${JSON.stringify(entries)}) WHERE true ${guard}
       ON CONFLICT (meaning_id, lang) DO UPDATE SET text = excluded.text`);

@@ -57,7 +57,7 @@ describe('POST /api/admin/terms (quick add)', () => {
       isCard: true,
       topicIds: [await topicId('home')],
       firstMeaning: {
-        explanations: { en: 'A new explanation' },
+        glosses: { en: 'A new gloss' },
         translations: { he: ['מילה-חדשה', 'מילה-1'] },
         hints: ['A new hint.'],
       },
@@ -75,7 +75,7 @@ describe('POST /api/admin/terms (quick add)', () => {
     });
     expect(term.meanings).toHaveLength(1);
     expect(term.meanings[0]).toMatchObject({
-      explanations: { en: 'A new explanation' },
+      glosses: { en: 'A new gloss' },
       hints: ['A new hint.'],
       terms: [
         { lang: 'he', text: 'מילה-חדשה', isCard: false },
@@ -202,20 +202,20 @@ describe('meanings', () => {
     const heTerm = await getTerm(he);
     expect(heTerm.meanings[0]).toMatchObject({
       meaningId: meaning,
-      explanations: { en: 'Explanation one' },
+      glosses: { en: 'Gloss one' },
       terms: [expect.objectContaining({ text: 'fx-word-1', isCard: true })],
     });
-    // Unlink מילה-1: fx-word-1 loses its Hebrew translation (but keeps its explanation).
+    // Unlink מילה-1: fx-word-1 loses its Hebrew translation (but keeps its gloss).
     await req(`/admin/meanings/${meaning}/terms/${he}`, { method: 'DELETE' });
     expect(await practiceCount('en', 'he')).toBe(6);
-    // Unlink fx-word-1 too: the meaning has no term left and goes, with its explanation.
+    // Unlink fx-word-1 too: the meaning has no term left and goes, with its gloss.
     const one = await termId('fx-word-1');
     await req(`/admin/terms/${one}/meanings/${meaning}`, { method: 'DELETE' });
     expect(
       await env.DB.prepare('SELECT id FROM meanings WHERE id = ?').bind(meaning).first(),
     ).toBeNull();
     expect(
-      await env.DB.prepare('SELECT * FROM meaning_explanations WHERE meaning_id = ?')
+      await env.DB.prepare('SELECT * FROM meaning_glosses WHERE meaning_id = ?')
         .bind(meaning)
         .first(),
     ).toBeNull();
@@ -245,20 +245,20 @@ describe('meanings', () => {
     expect(bad.status).toBe(400);
   });
 
-  it('edits explanations with the meaning’s version, and the term’s lists in a meaning', async () => {
+  it('edits glosses with the meaning’s version, and the term’s lists in a meaning', async () => {
     const id = await termId('fx-word-3');
     const meaning = await meaningOf('fx-word-3');
     const term = await getTerm(id);
     const version = term.meanings[0]!.version;
     const res = await req(`/admin/meanings/${meaning}`, {
       method: 'PATCH',
-      json: { version, explanations: { en: 'Now explained', he: 'הסבר' } },
+      json: { version, glosses: { en: 'Now explained', he: 'הגדרה' } },
     });
     expect(res.status).toBe(200);
     expect(await practiceCount('en', 'en')).toBe(8); // fx-word-3 now plays EN → EN
     const stale = await req(`/admin/meanings/${meaning}`, {
       method: 'PATCH',
-      json: { version, explanations: { en: null } },
+      json: { version, glosses: { en: null } },
     });
     expect(stale.status).toBe(409);
     const lists = await req(`/admin/terms/${id}/meanings/${meaning}`, {
@@ -375,7 +375,7 @@ describe('GET /api/admin/terms', () => {
     const row = (await list('?q=fx-word-2')).terms[0];
     expect(row).toMatchObject({
       translationCounts: { he: 2 },
-      explanationLangs: ['en'],
+      glossLangs: ['en'],
       multipleMeanings: true,
     });
     expect((await req('/admin/terms?gap=bad')).status).toBe(400);
@@ -462,9 +462,7 @@ describe('Trash (FR-A20–24)', () => {
       termId: id,
       text: 'fx-word-1',
       topics: ['home'],
-      meanings: [
-        { explanations: { en: 'Explanation one' }, terms: [{ lang: 'he', text: 'מילה-1' }] },
-      ],
+      meanings: [{ glosses: { en: 'Gloss one' }, terms: [{ lang: 'he', text: 'מילה-1' }] }],
     });
   });
 

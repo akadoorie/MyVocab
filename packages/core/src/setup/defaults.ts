@@ -70,7 +70,7 @@ export function differsFromDefaults(choices: StartChoices, defaults: StartChoice
   return defaultFields(choices, defaults).size < Object.keys(choices).length;
 }
 
-/** Same language → the back shows the explanation (FR-L5). */
+/** Same language → the back shows the gloss (FR-L5). */
 export function isSameLanguage(choices: Pick<StartChoices, 'sourceLang' | 'targetLang'>): boolean {
   return choices.sourceLang === choices.targetLang;
 }

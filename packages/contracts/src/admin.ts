@@ -33,7 +33,7 @@ export const adminTermCreateSchema = z
     literalSameAsTranslation: rawLangList.optional(),
     firstMeaning: z
       .object({
-        explanations: z.record(langCodeSchema, rawText).optional(),
+        glosses: z.record(langCodeSchema, rawText).optional(),
         /** Terms per other language: existing ones are linked, missing ones created (Card: No). */
         translations: z.record(langCodeSchema, z.array(rawText).max(10)).optional(),
         hints: rawEntries.optional(),
@@ -74,11 +74,11 @@ export const termMeaningPatchSchema = z
     otherSynonyms: rawEntries.optional(),
   })
   .strict();
-/** PATCH /api/admin/meanings/:id: explanations per language (null or empty removes one). */
+/** PATCH /api/admin/meanings/:id: glosses per language (null or empty removes one). */
 export const meaningPatchSchema = z
   .object({
     version: z.number().int().positive(),
-    explanations: z.record(langCodeSchema, rawText.nullable()),
+    glosses: z.record(langCodeSchema, rawText.nullable()),
   })
   .strict();
 /** POST /api/admin/meanings/:id/terms: find the term or create it (Card: No), then link it. */
@@ -123,7 +123,7 @@ const meaningTermSchema = z.object({
 export const adminMeaningSchema = z.object({
   meaningId: uuidSchema,
   version: z.number().int(),
-  explanations: z.record(z.string(), z.string()),
+  glosses: z.record(z.string(), z.string()),
   /** The other terms on the meaning (translations and exact synonyms), in order per language. */
   terms: z.array(meaningTermSchema),
   hints: z.array(z.string()),
@@ -162,15 +162,14 @@ export const termMeaningsBriefSchema = z.object({
   meanings: z.array(
     z.object({
       meaningId: uuidSchema,
-      explanations: z.record(z.string(), z.string()),
+      glosses: z.record(z.string(), z.string()),
       terms: z.array(z.object({ lang: langCodeSchema, text: z.string() })),
     }),
   ),
 });
 
 export const adminTermSortSchema = z.enum(['updated', 'created', 'text', 'saved']);
-const GAP =
-  /^(?:(?:no_translation|no_explanation|not_playable):[a-z]{2,3}(?:-[a-z0-9]{2,8})?|no_hints)$/;
+const GAP = /^(?:(?:no_translation|no_gloss|not_playable):[a-z]{2,3}(?:-[a-z0-9]{2,8})?|no_hints)$/;
 
 /** GET /api/admin/terms (FR-A10). */
 export const adminTermListQuerySchema = z
@@ -182,7 +181,7 @@ export const adminTermListQuerySchema = z
     awaitingApproval: flag.optional(),
     inSampleSet: flag.optional(),
     multipleMeanings: flag.optional(),
-    /** A gap filter: `no_translation:he`, `no_explanation:en`, `not_playable:he` or `no_hints`. */
+    /** A gap filter: `no_translation:he`, `no_gloss:en`, `not_playable:he` or `no_hints`. */
     gap: z.string().regex(GAP).optional(),
     sort: adminTermSortSchema.default('updated'),
     cursor: z.string().min(1).max(600).optional(),
@@ -203,8 +202,8 @@ export const adminTermRowSchema = z.object({
   topics: z.array(topicRefSchema),
   /** Translations per language (terms of that language on its meanings). */
   translationCounts: z.record(z.string(), z.number().int()),
-  /** Languages it has an explanation in. */
-  explanationLangs: z.array(langCodeSchema),
+  /** Languages it has a gloss in. */
+  glossLangs: z.array(langCodeSchema),
   hintCount: z.number().int(),
   savedCount: z.number().int(),
   updatedAt: z.number().int(),
@@ -405,7 +404,7 @@ export const adminStatsSchema = z.object({
     awaitingApproval: z.number().int(),
     /** Terms with no translation into each language. */
     missingTranslation: z.record(z.string(), z.number().int()),
-    noExplanation: z.number().int(),
+    noGloss: z.number().int(),
     noHints: z.number().int(),
     multipleMeanings: z.number().int(),
     /** Terms in the sample set (D-038). */
@@ -446,7 +445,7 @@ export const importReportSchema = z.object({
       mergedTerms: z.number().int(),
       newMeanings: z.number().int(),
       newLinks: z.number().int(),
-      newExplanations: z.number().int(),
+      newGlosses: z.number().int(),
       newHints: z.number().int(),
       newOtherSynonyms: z.number().int(),
       newLiteralEntries: z.number().int(),

@@ -136,7 +136,7 @@ export const topics = sqliteTable('topics', {
 
 /**
  * One row per term: a word, an expression or an idiom in one language (PRD §8.1, D-133). Its
- * meanings, explanations and translations live in `term_meanings` / `meaning_explanations`.
+ * meanings, glosses and translations live in `term_meanings` / `meaning_glosses`.
  */
 export const terms = sqliteTable(
   'terms',
@@ -220,8 +220,8 @@ export const meanings = sqliteTable('meanings', {
 });
 
 /** A meaning described in one language (optional, one per language). WITHOUT ROWID. */
-export const meaningExplanations = sqliteTable(
-  'meaning_explanations',
+export const meaningGlosses = sqliteTable(
+  'meaning_glosses',
   {
     meaningId: text('meaning_id')
       .notNull()
@@ -394,10 +394,7 @@ export const termGaps = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.kind, t.lang, t.termId] }),
     index('ix_gaps_term').on(t.termId),
-    check(
-      'ck_gaps_kind',
-      sql`kind IN ('no_translation','no_explanation','not_playable','no_hints')`,
-    ),
+    check('ck_gaps_kind', sql`kind IN ('no_translation','no_gloss','not_playable','no_hints')`),
   ],
 );
 

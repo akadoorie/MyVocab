@@ -174,14 +174,14 @@ export function validateTermFields(
 }
 
 // ---------------------------------------------------------------------------------------------
-// A meaning's explanations, and a term's lists in a meaning
+// A meaning's glosses, and a term's lists in a meaning
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Explanations per language: a text, or `null` / empty to remove it. Returns the cleaned texts to
+ * Glosses per language: a text, or `null` / empty to remove it. Returns the cleaned texts to
  * set and the languages to remove.
  */
-export function validateExplanations(
+export function validateGlosses(
   input: Record<string, string | null>,
   ctx: TermValidationContext,
 ): { set: Record<LangCode, string>; remove: LangCode[]; errors: TermIssue[] } {
@@ -190,7 +190,7 @@ export function validateExplanations(
   const remove: LangCode[] = [];
   for (const [rawCode, raw] of Object.entries(input)) {
     const code = rawCode.trim().toLowerCase();
-    const path = `explanations.${code}`;
+    const path = `glosses.${code}`;
     if (!isValidLangCode(code) || !ctx.languages[code]) {
       errors.push({ path, code: 'UNKNOWN_LANGUAGE', message: `Unknown language "${code}"` });
       continue;
@@ -200,11 +200,11 @@ export function validateExplanations(
       remove.push(code);
       continue;
     }
-    if (text.length > TERM_LIMITS.explanationMax) {
+    if (text.length > TERM_LIMITS.glossMax) {
       errors.push({
         path,
         code: 'TOO_LONG',
-        message: `Must be at most ${TERM_LIMITS.explanationMax} characters`,
+        message: `Must be at most ${TERM_LIMITS.glossMax} characters`,
       });
     }
     set[code] = text;
@@ -260,7 +260,7 @@ export function termIssues(
     }
     const hasOther =
       m.terms.some((t) => t.lang !== term.lang) ||
-      Object.keys(m.explanations).some((code) => code !== term.lang);
+      Object.keys(m.glosses).some((code) => code !== term.lang);
     if (!hasOther) {
       warnings.push({
         path: `meanings[${i}]`,
@@ -287,12 +287,12 @@ export function termIssues(
   for (const target of ctx.activeCodes) {
     if (!isPlayable(term, target)) {
       warnings.push({
-        path: target === term.lang ? `explanations.${target}` : `translations.${target}`,
+        path: target === term.lang ? `glosses.${target}` : `translations.${target}`,
         code: 'NOT_PLAYABLE',
         message:
           target === term.lang
-            ? `No explanation: not playable ${term.lang.toUpperCase()} → ${target.toUpperCase()}`
-            : `No translation or explanation: not playable ${term.lang.toUpperCase()} → ${target.toUpperCase()}`,
+            ? `No gloss (definition): not playable ${term.lang.toUpperCase()} → ${target.toUpperCase()}`
+            : `No translation or gloss (definition): not playable ${term.lang.toUpperCase()} → ${target.toUpperCase()}`,
       });
     }
   }
@@ -316,7 +316,7 @@ function scriptIssue(path: string, text: string, script: string | undefined): Te
 
 /**
  * Letters from a different script than the language of the text (PRD FR-A12): the term's text,
- * hints and other synonyms against its language; explanations and literal translations against
+ * hints and other synonyms against its language; glosses and literal translations against
  * theirs.
  */
 export function mixedScriptWarnings(term: TermData, languages: LanguageMap): TermIssue[] {
@@ -327,10 +327,8 @@ export function mixedScriptWarnings(term: TermData, languages: LanguageMap): Ter
     entries.forEach((e, i) => issues.push(...scriptIssue(`literal.${code}[${i}]`, e, script)));
   }
   term.meanings.forEach((m, mi) => {
-    for (const [code, text] of Object.entries(m.explanations)) {
-      issues.push(
-        ...scriptIssue(`meanings[${mi}].explanations.${code}`, text, languages[code]?.script),
-      );
+    for (const [code, text] of Object.entries(m.glosses)) {
+      issues.push(...scriptIssue(`meanings[${mi}].glosses.${code}`, text, languages[code]?.script));
     }
     m.hints.forEach((h, i) => issues.push(...scriptIssue(`meanings[${mi}].hints[${i}]`, h, own)));
     m.otherSynonyms.forEach((s, i) =>

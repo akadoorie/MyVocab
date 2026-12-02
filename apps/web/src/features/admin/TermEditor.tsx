@@ -21,7 +21,7 @@ import {
   type PreviewDrafts,
 } from './preview-drafts';
 import {
-  ExplanationField,
+  GlossField,
   languagesFor,
   MeaningGuard,
   TermFields,
@@ -440,7 +440,7 @@ function Editor({
 type Run = (change: (current: AdminTerm) => Promise<unknown>) => Promise<boolean>;
 
 /**
- * One meaning of the term (PRD §7): per language its explanation and its terms (translations, or
+ * One meaning of the term (PRD §7): per language its gloss and its terms (translations, or
  * exact synonyms in the term's own language) as chips; the own-language row also holds this term's
  * hints and other synonyms in this meaning.
  */
@@ -563,18 +563,18 @@ function MeaningBox({
               </p>
               <div className="flex min-w-0 flex-col gap-3">
                 <div>
-                  <p className="text-sm text-muted">{s.editor.explanation}</p>
-                  <ExplanationField
-                    value={meaning.explanations[l.code] ?? null}
+                  <p className="text-sm text-muted">{s.editor.gloss}</p>
+                  <GlossField
+                    value={meaning.glosses[l.code] ?? null}
                     lang={l.code}
                     dir={l.dir}
                     languageName={l.name}
-                    previewKey={`explanation:${meaning.meaningId}:${l.code}`}
+                    previewKey={`gloss:${meaning.meaningId}:${l.code}`}
                     onSave={(next) =>
                       run(() =>
                         adminApi.patchMeaning(meaning.meaningId, {
                           version: meaning.version,
-                          explanations: { [l.code]: next },
+                          glosses: { [l.code]: next },
                         }),
                       )
                     }
@@ -860,7 +860,7 @@ const PICKER_BUTTONS_MAX = 6;
 
 /**
  * "Preview as learner" (FR-A12, D-141): one direction at a time, both sides of the card at once, as on
- * a phone. The picker lists the other languages (translation cards) then the term's own (explanation
+ * a phone. The picker lists the other languages (translation cards) then the term's own (gloss
  * card), each marked ready or not; inactive languages are listed and marked (D-027). Unsaved edits
  * show as you type, with a note.
  */
@@ -891,7 +891,7 @@ function Preview({
   const target = options.find((l) => l.code === chosen) ?? fallback;
   if (!target) return null;
 
-  const isExplanation = target.code === term.lang;
+  const isGloss = target.code === term.lang;
   const card: CardView | null = ready(target.code)
     ? {
         ...buildCard(data, target.code),
@@ -970,15 +970,15 @@ function Preview({
       <div className="flex flex-col gap-1">
         <h3 className="font-semibold">
           {own?.name ?? term.lang} → {target.name} ·{' '}
-          {isExplanation ? s.editor.previewExplanation : s.editor.previewTranslation}
+          {isGloss ? s.editor.previewGloss : s.editor.previewTranslation}
         </h3>
         <p className="text-sm text-muted">
           {ready(target.code)
-            ? isExplanation
-              ? s.editor.previewBackExplanation(target.name)
+            ? isGloss
+              ? s.editor.previewBackGloss(target.name)
               : s.editor.previewBackTranslation(target.name)
-            : isExplanation
-              ? s.editor.previewMissingExplanation
+            : isGloss
+              ? s.editor.previewMissingGloss
               : s.editor.previewMissingTranslation(target.name)}
         </p>
         {!target.isActive && (

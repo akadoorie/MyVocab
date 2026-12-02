@@ -11,7 +11,7 @@ export const LANGS: LanguageMap = toLanguageMap([
 export function meaning(overrides: Partial<TermMeaning> = {}): TermMeaning {
   return {
     meaningId: 'm-1',
-    explanations: {},
+    glosses: {},
     terms: [],
     hints: [],
     otherSynonyms: [],
@@ -19,7 +19,7 @@ export function meaning(overrides: Partial<TermMeaning> = {}): TermMeaning {
   };
 }
 
-/** "Date": three meanings, each with one Hebrew translation; English explanations on two. */
+/** "Date": three meanings, each with one Hebrew translation; English glosses on two. */
 export function makeTerm(overrides: Partial<TermData> = {}): TermData {
   return {
     id: 't-date',
@@ -30,7 +30,7 @@ export function makeTerm(overrides: Partial<TermData> = {}): TermData {
     meanings: [
       meaning({
         meaningId: 'm-day',
-        explanations: { en: 'A particular day of the month or year' },
+        glosses: { en: 'A particular day of the month or year' },
         terms: [{ termId: 't-1', lang: 'he', text: 'תאריך' }],
         hints: ['What is the date today?'],
       }),
@@ -40,7 +40,7 @@ export function makeTerm(overrides: Partial<TermData> = {}): TermData {
       }),
       meaning({
         meaningId: 'm-fruit',
-        explanations: { en: 'The sweet brown fruit of the date palm' },
+        glosses: { en: 'The sweet brown fruit of the date palm' },
         terms: [{ termId: 't-3', lang: 'he', text: 'תמר' }],
         hints: ['Dates grow on palm trees.'],
       }),
@@ -49,7 +49,7 @@ export function makeTerm(overrides: Partial<TermData> = {}): TermData {
   };
 }
 
-/** "Once in a blue moon": one meaning, a Hebrew translation and explanations in both languages. */
+/** "Once in a blue moon": one meaning, a Hebrew translation and glosses in both languages. */
 export function makeIdiom(overrides: Partial<TermData> = {}): TermData {
   return {
     id: 't-blue-moon',
@@ -60,7 +60,7 @@ export function makeIdiom(overrides: Partial<TermData> = {}): TermData {
     meanings: [
       meaning({
         meaningId: 'm-rarely',
-        explanations: { en: 'Very rarely', he: 'לעיתים רחוקות מאוד' },
+        glosses: { en: 'Very rarely', he: 'לעיתים רחוקות מאוד' },
         terms: [{ termId: 't-he-idiom', lang: 'he', text: 'אחת ליובל' }],
         hints: ['We only eat out once in a blue moon.'],
       }),

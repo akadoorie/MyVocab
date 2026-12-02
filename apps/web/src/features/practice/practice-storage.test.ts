@@ -33,6 +33,24 @@ describe('practice storage', () => {
     expect(loadPractice()).toBeNull();
   });
 
+  it('converts a practice saved before "explanation" became "gloss" (D-142)', () => {
+    const old = practice();
+    const raw = JSON.parse(JSON.stringify(old)) as {
+      cards: { back: { kind: string; meanings: Record<string, unknown>[] } }[];
+    };
+    raw.cards[0]!.back.kind = 'explanation';
+    raw.cards[0]!.back.meanings = [{ translations: [], explanation: 'A synthetic gloss' }];
+    raw.cards[1]!.back.meanings = [{ translations: ['מילה-2'], explanation: null }];
+    window.sessionStorage.setItem('myvocab.practice.v2', JSON.stringify(raw));
+    const loaded = loadPractice();
+    expect(loaded?.cards[0]?.back).toMatchObject({
+      kind: 'gloss',
+      meanings: [{ translations: [], gloss: 'A synthetic gloss' }],
+    });
+    expect(loaded?.cards[1]?.back.meanings).toEqual([{ translations: ['מילה-2'], gloss: null }]);
+    expect(loaded?.practiceToken).toBe('test-token');
+  });
+
   it('drops a practice saved by the version before terms and meanings (v1)', () => {
     window.sessionStorage.setItem(
       'myvocab.practice.v1',

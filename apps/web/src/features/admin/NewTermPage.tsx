@@ -21,15 +21,15 @@ import {
 import { ghostButton, inputClass, Loading, PageTitle } from './ui';
 
 type FirstMeaning = {
-  explanations: Record<string, string>;
+  glosses: Record<string, string>;
   translations: Record<string, string[]>;
 };
 
-const emptyMeaning = (): FirstMeaning => ({ explanations: {}, translations: {} });
+const emptyMeaning = (): FirstMeaning => ({ glosses: {}, translations: {} });
 
 /**
  * `/admin/terms/new`: the one-screen quick add (PRD §7). Language, text, topics and Card, then the
- * first meaning: explanations and translations per language (translations that don't exist yet are
+ * first meaning: glosses and translations per language (translations that don't exist yet are
  * created with Card: No). "Create and add another" keeps the language, topics and Card.
  */
 export function NewTermPage() {
@@ -81,17 +81,15 @@ export function NewTermPage() {
   async function create(next: 'list' | 'another' | 'open') {
     setBusy(true);
     setError(null);
-    const explanations = Object.fromEntries(
-      Object.entries(meaning.explanations).filter(([, v]) => v.trim()),
-    );
+    const glosses = Object.fromEntries(Object.entries(meaning.glosses).filter(([, v]) => v.trim()));
     const translations = Object.fromEntries(
       Object.entries(meaning.translations).filter(([, v]) => v.length > 0),
     );
-    const hasFirst = Object.keys(explanations).length > 0 || Object.keys(translations).length > 0;
+    const hasFirst = Object.keys(glosses).length > 0 || Object.keys(translations).length > 0;
     const body: AdminTermCreate = {
       lang: chosenLang,
       ...fields,
-      ...(!join && hasFirst ? { firstMeaning: { explanations, translations } } : {}),
+      ...(!join && hasFirst ? { firstMeaning: { glosses, translations } } : {}),
     };
     try {
       let term = await adminApi.createTerm(body);
@@ -239,18 +237,18 @@ export function NewTermPage() {
                       </div>
                     )}
                     <label className="flex flex-col gap-1">
-                      <span className="text-sm text-muted">{s.editor.explanation}</span>
+                      <span className="text-sm text-muted">{s.editor.gloss}</span>
                       <input
                         lang={l.code}
                         dir={l.dir}
                         autoComplete="off"
-                        maxLength={TERM_LIMITS.explanationMax}
-                        placeholder={s.editor.explanationPlaceholder}
-                        value={meaning.explanations[l.code] ?? ''}
+                        maxLength={TERM_LIMITS.glossMax}
+                        placeholder={s.editor.glossPlaceholder}
+                        value={meaning.glosses[l.code] ?? ''}
                         onChange={(e) =>
                           setMeaning((m) => ({
                             ...m,
-                            explanations: { ...m.explanations, [l.code]: e.target.value },
+                            glosses: { ...m.glosses, [l.code]: e.target.value },
                           }))
                         }
                         className={inputClass}
