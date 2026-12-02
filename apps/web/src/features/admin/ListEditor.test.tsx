@@ -87,6 +87,14 @@ describe('ListEditor (FR-A12)', () => {
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).toHaveValue('An **unclosed hint');
     expect(save).not.toHaveBeenCalled();
+    // Cancel empties the field and clears the problem.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel the new hints entry' }));
+    expect(input).toHaveValue('');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(input).not.toHaveAttribute('aria-invalid');
+    fireEvent.change(input, { target: { value: 'An **unclosed hint' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(screen.getByRole('alert')).toBeVisible();
     // Typing again clears it; a fixed entry saves.
     fireEvent.change(input, { target: { value: 'A **closed** hint' } });
     expect(screen.queryByRole('alert')).toBeNull();

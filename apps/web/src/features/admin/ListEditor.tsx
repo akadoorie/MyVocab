@@ -333,6 +333,7 @@ export function ListEditor({
               disabled={busy || draft.length === 0}
               onClick={() => {
                 setDraft('');
+                if (problem?.where === 'add') setProblem(null);
                 addInput.current?.focus();
               }}
               aria-label={s.list.cancelNew(label)}
