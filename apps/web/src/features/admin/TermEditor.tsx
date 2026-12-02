@@ -1,16 +1,7 @@
 import type { AdminLanguage, AdminMeaning, AdminTerm, AdminTopic } from '@myvocab/contracts';
 import { buildCard, isPlayable, TERM_LIMITS, type CardSide } from '@myvocab/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { Button3D } from '../../components/Button3D';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -223,16 +214,6 @@ function Editor({
   const navigate = useNavigate();
   // Opened from another term's editor: a way straight back to it (the browser's Back does the same).
   const from = (useLocation().state as { from?: FromTerm } | null)?.from;
-  // The pinned header's height, so the preview sits just below it (wide screens).
-  const head = useRef<HTMLDivElement>(null);
-  const [headHeight, setHeadHeight] = useState(0);
-  useEffect(() => {
-    const el = head.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => setHeadHeight(el.offsetHeight));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
   // Each term opens at its top, where its linked terms are (the editor remounts per term).
   useEffect(() => {
     if (window.scrollY > 0) window.scrollTo({ top: 0 });
@@ -276,192 +257,186 @@ function Editor({
   }, [term]);
 
   return (
-    // Wide screens: the header (links, term, "Same meaning") stays at the top while the page
-    // scrolls the sections under it; the preview stays just below it, with its own scrolling.
-    <div className="flex flex-col gap-6" style={{ '--head-h': `${headHeight}px` } as CSSProperties}>
-      <div
-        ref={head}
-        className="page-bg flex flex-col gap-6 xl:sticky xl:top-[var(--admin-top,0px)] xl:z-20 xl:-mt-6 xl:pt-6 xl:pb-2"
-      >
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
-          <Link to="/admin/terms" className="text-accent">
-            ← {s.editor.back}
-          </Link>
-          {from && (
-            <button
-              type="button"
-              className="cursor-pointer text-accent"
-              onClick={() => void navigate(-1)}
-            >
-              <span aria-hidden="true">←</span> {s.editor.backTo}
-              <bdi lang={from.lang}>{from.text}</bdi>
-              {s.editor.backToEnd}
-            </button>
-          )}
-        </div>
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <PageTitle>
-              {/* A visual label: the heading's name stays the term itself. */}
-              <span className="me-2 text-hint" aria-hidden="true">
-                {s.editor.termLabel}
-              </span>
-              <bdi lang={term.lang} dir={dir}>
-                {term.text}
-              </bdi>
-            </PageTitle>
-            <span className="text-sm text-muted">
-              {own?.name ?? term.lang} · {s.editor.version(term.version)}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <IdBadge id={term.termId} />
-            {term.savedCount > 0 && <Badge>{s.editor.savedBy(term.savedCount)}</Badge>}
-          </div>
-        </div>
-
-        <LinkedTerms term={term} languages={languages} />
-      </div>
-
-      {term.awaitingApproval && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-hint p-4">
-          <p className="text-sm text-hint">{s.editor.awaiting}</p>
-          <Button3D
-            onClick={() =>
-              void run((t) => adminApi.approveTerm(t.termId)).then(
-                (ok) => ok && toast.show({ message: s.editor.approved }),
-              )
-            }
-          >
-            {s.editor.approve}
-          </Button3D>
-        </div>
-      )}
-
-      {/* Wide screens: the editing sections on the left, and on the right the preview and the
-          warnings, which stay in view while the left side scrolls (D-141). Narrower: one column. */}
-      <PreviewDraftProvider value={setDraft}>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(25rem,1fr)_minmax(0,41rem)]">
-          <div className="flex min-w-0 flex-col gap-6">
-            <section
-              aria-label={s.editor.termDetails}
-              className="grid gap-4 rounded-[14px] border border-border bg-surface p-5 md:grid-cols-2"
-            >
-              <h2 className="text-lg font-semibold text-hint md:col-span-2">
-                {s.editor.termDetails}
-              </h2>
-              <div className="md:col-span-2">
-                <p className="text-sm text-muted">{s.editor.language}</p>
-                <p className="font-medium">{own?.name ?? term.lang}</p>
-                <p className="text-xs text-muted">{s.editor.languageFixed}</p>
-                {own && !own.isActive && (
-                  <p className="mt-1 text-xs text-dontknow">
-                    {s.editor.inactiveLanguageNote(own.name)}
-                  </p>
-                )}
-              </div>
-              <TermFields
-                value={fields}
-                onChange={setFields}
-                topics={topics}
-                errors={{}}
-                lang={term.lang}
-                dir={dir}
-              />
-              <div className="flex flex-wrap items-center gap-3 md:col-span-2">
-                <Button3D
-                  disabled={!dirty || savingFields || !fields.text.trim()}
-                  onClick={() => void saveFields()}
-                >
-                  {savingFields ? s.common.saving : s.editor.saveTerm}
-                </Button3D>
-                {/* Back to what is saved: the text, Card, Sample set and topics. */}
+    // Wide screens (D-141): two columns from the top. On the left the header (links, term, "Same
+    // meaning"), pinned while the page scrolls the sections under it; on the right the warnings and
+    // the preview, level with the term and pinned too. Narrower: one column, preview after Literally.
+    <PreviewDraftProvider value={setDraft}>
+      <div className="flex flex-col gap-6 xl:grid xl:grid-cols-[minmax(25rem,1fr)_minmax(0,41rem)] xl:items-start xl:gap-x-6">
+        <div className="flex min-w-0 flex-col gap-6">
+          <div className="page-bg flex flex-col gap-6 xl:sticky xl:top-[var(--admin-top,0px)] xl:z-20 xl:-mt-6 xl:pt-6 xl:pb-2">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+              <Link to="/admin/terms" className="text-accent">
+                ← {s.editor.back}
+              </Link>
+              {from && (
                 <button
                   type="button"
-                  onClick={() => setFields(fieldsOf(term))}
-                  disabled={!dirty || savingFields}
-                  className="min-h-11 rounded-[10px] border border-border px-4 disabled:opacity-40"
+                  className="cursor-pointer text-accent"
+                  onClick={() => void navigate(-1)}
                 >
-                  {s.common.cancel}
+                  <span aria-hidden="true">←</span> {s.editor.backTo}
+                  <bdi lang={from.lang}>{from.text}</bdi>
+                  {s.editor.backToEnd}
                 </button>
-              </div>
-            </section>
-
-            <section aria-label={s.editor.meanings} className="flex flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold text-hint">{s.editor.meanings}</h2>
-                <button
-                  type="button"
-                  className={ghostButton}
-                  disabled={term.meanings.length >= TERM_LIMITS.meaningsMax}
-                  onClick={() => void run((t) => adminApi.addMeaning(t.termId))}
-                >
-                  + {s.editor.addMeaning}
-                </button>
-              </div>
-              {term.meanings.length === 0 && (
-                <p className="text-sm text-muted">{s.editor.noMeanings}</p>
               )}
-              {term.meanings.map((m, i) => (
-                <MeaningBox
-                  key={m.meaningId}
-                  term={term}
-                  meaning={m}
-                  index={i}
-                  languages={languages}
-                  run={run}
-                />
-              ))}
-            </section>
+            </div>
+            <div className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <PageTitle>
+                  {/* A visual label: the heading's name stays the term itself. */}
+                  <span className="me-2 text-hint" aria-hidden="true">
+                    {s.editor.termLabel}
+                  </span>
+                  <bdi lang={term.lang} dir={dir}>
+                    {term.text}
+                  </bdi>
+                </PageTitle>
+                <span className="text-sm text-muted">
+                  {own?.name ?? term.lang} · {s.editor.version(term.version)}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <IdBadge id={term.termId} />
+                {term.savedCount > 0 && <Badge>{s.editor.savedBy(term.savedCount)}</Badge>}
+              </div>
+            </div>
 
-            <LiteralSection term={term} languages={languages} run={run} />
+            <LinkedTerms term={term} languages={languages} />
+          </div>
 
-            {/* Wide screens: at the end of the editing column (below, it follows the preview). */}
-            <div className="hidden border-t border-border pt-6 xl:block">
-              <Button3D variant="dontknow" onClick={() => setConfirmDelete(true)}>
-                {s.editor.deleteTerm}
+          {term.awaitingApproval && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-hint p-4">
+              <p className="text-sm text-hint">{s.editor.awaiting}</p>
+              <Button3D
+                onClick={() =>
+                  void run((t) => adminApi.approveTerm(t.termId)).then(
+                    (ok) => ok && toast.show({ message: s.editor.approved }),
+                  )
+                }
+              >
+                {s.editor.approve}
               </Button3D>
             </div>
-          </div>
+          )}
 
-          <aside className="flex flex-col gap-6 xl:sticky xl:top-[calc(var(--admin-top,0px)+var(--head-h)+1.5rem)] xl:col-start-2 xl:row-start-1 xl:max-h-[calc(100dvh-var(--admin-top,0px)-var(--head-h)-2rem)] xl:self-start xl:overflow-y-auto xl:overscroll-contain xl:pr-4 xl:[scrollbar-gutter:stable]">
-            <section
-              aria-label={s.editor.warnings}
-              className="rounded-[14px] border border-border bg-surface p-5 xl:order-last"
-            >
-              <h2 className="mb-2 text-lg font-semibold">{s.editor.warnings}</h2>
-              {term.warnings.length === 0 ? (
-                <p className="text-sm text-muted">{s.editor.noWarnings}</p>
-              ) : (
-                <ul className="flex flex-wrap gap-2">
-                  {term.warnings.map((w, i) => (
-                    <li
-                      key={`${w.path}-${w.code}-${i}`}
-                      className="rounded-full border border-hint px-3 py-1 text-sm text-hint"
-                    >
-                      {w.message}
-                    </li>
-                  ))}
-                </ul>
+          <section
+            aria-label={s.editor.termDetails}
+            className="grid gap-4 rounded-[14px] border border-border bg-surface p-5 md:grid-cols-2"
+          >
+            <h2 className="text-lg font-semibold text-hint md:col-span-2">
+              {s.editor.termDetails}
+            </h2>
+            <div className="md:col-span-2">
+              <p className="text-sm text-muted">{s.editor.language}</p>
+              <p className="font-medium">{own?.name ?? term.lang}</p>
+              <p className="text-xs text-muted">{s.editor.languageFixed}</p>
+              {own && !own.isActive && (
+                <p className="mt-1 text-xs text-dontknow">
+                  {s.editor.inactiveLanguageNote(own.name)}
+                </p>
               )}
-            </section>
-
-            <Preview
-              term={term}
-              languages={languages}
-              drafts={drafts}
-              text={previewText}
-              unsaved={unsaved}
+            </div>
+            <TermFields
+              value={fields}
+              onChange={setFields}
+              topics={topics}
+              errors={{}}
+              lang={term.lang}
+              dir={dir}
             />
-          </aside>
+            <div className="flex flex-wrap items-center gap-3 md:col-span-2">
+              <Button3D
+                disabled={!dirty || savingFields || !fields.text.trim()}
+                onClick={() => void saveFields()}
+              >
+                {savingFields ? s.common.saving : s.editor.saveTerm}
+              </Button3D>
+              {/* Back to what is saved: the text, Card, Sample set and topics. */}
+              <button
+                type="button"
+                onClick={() => setFields(fieldsOf(term))}
+                disabled={!dirty || savingFields}
+                className="min-h-11 rounded-[10px] border border-border px-4 disabled:opacity-40"
+              >
+                {s.common.cancel}
+              </button>
+            </div>
+          </section>
 
-          <div className="self-start border-t border-border pt-6 xl:hidden">
+          <section aria-label={s.editor.meanings} className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold text-hint">{s.editor.meanings}</h2>
+              <button
+                type="button"
+                className={ghostButton}
+                disabled={term.meanings.length >= TERM_LIMITS.meaningsMax}
+                onClick={() => void run((t) => adminApi.addMeaning(t.termId))}
+              >
+                + {s.editor.addMeaning}
+              </button>
+            </div>
+            {term.meanings.length === 0 && (
+              <p className="text-sm text-muted">{s.editor.noMeanings}</p>
+            )}
+            {term.meanings.map((m, i) => (
+              <MeaningBox
+                key={m.meaningId}
+                term={term}
+                meaning={m}
+                index={i}
+                languages={languages}
+                run={run}
+              />
+            ))}
+          </section>
+
+          <LiteralSection term={term} languages={languages} run={run} />
+
+          {/* Wide screens: at the end of the editing column (below, it follows the preview). */}
+          <div className="hidden border-t border-border pt-6 xl:block">
             <Button3D variant="dontknow" onClick={() => setConfirmDelete(true)}>
               {s.editor.deleteTerm}
             </Button3D>
           </div>
         </div>
-      </PreviewDraftProvider>
+
+        <aside className="flex flex-col gap-6 xl:sticky xl:top-[calc(var(--admin-top,0px)+4.25rem)] xl:col-start-2 xl:row-start-1 xl:mt-11 xl:max-h-[calc(100dvh-var(--admin-top,0px)-5.25rem)] xl:self-start xl:overflow-y-auto xl:overscroll-contain xl:pr-4 xl:[scrollbar-gutter:stable]">
+          <section
+            aria-label={s.editor.warnings}
+            className="rounded-[14px] border border-border bg-surface p-5 xl:order-last"
+          >
+            <h2 className="mb-2 text-lg font-semibold">{s.editor.warnings}</h2>
+            {term.warnings.length === 0 ? (
+              <p className="text-sm text-muted">{s.editor.noWarnings}</p>
+            ) : (
+              <ul className="flex flex-wrap gap-2">
+                {term.warnings.map((w, i) => (
+                  <li
+                    key={`${w.path}-${w.code}-${i}`}
+                    className="rounded-full border border-hint px-3 py-1 text-sm text-hint"
+                  >
+                    {w.message}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <Preview
+            term={term}
+            languages={languages}
+            drafts={drafts}
+            text={previewText}
+            unsaved={unsaved}
+          />
+        </aside>
+
+        <div className="self-start border-t border-border pt-6 xl:hidden">
+          <Button3D variant="dontknow" onClick={() => setConfirmDelete(true)}>
+            {s.editor.deleteTerm}
+          </Button3D>
+        </div>
+      </div>
 
       {confirmDelete && (
         <ConfirmDialog
@@ -485,7 +460,7 @@ function Editor({
           }}
         />
       )}
-    </div>
+    </PreviewDraftProvider>
   );
 }
 
