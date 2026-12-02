@@ -253,11 +253,6 @@ describe('languages (FR-A35)', () => {
     // "Not playable" warnings are about what learners see: none for an inactive language.
     expect(term.warnings.map((w) => w.message).join(' ')).not.toMatch(/AR/);
 
-    const preview = await (
-      await req(`/admin/terms/${id}/preview`)
-    ).json<{ cards: { langTarget: string }[] }>();
-    expect(preview.cards.map((c) => c.langTarget)).toContain('ar');
-
     // A new term in the inactive language, and a CSV with its columns.
     const created = await req('/admin/terms', {
       method: 'POST',

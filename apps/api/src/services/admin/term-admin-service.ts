@@ -10,7 +10,6 @@ import {
   type TrashTerm,
 } from '@myvocab/contracts';
 import {
-  buildCard,
   normalize,
   playableTargets,
   termIssues,
@@ -20,7 +19,6 @@ import {
   validateTermFields,
   validateTermMeaningLists,
   type LanguageMap,
-  type ReadyCard,
   type TermIssue,
 } from '@myvocab/core';
 import { sql, type SQL } from 'drizzle-orm';
@@ -277,18 +275,6 @@ export class TermAdminService {
         terms: m.terms.map((t) => ({ lang: t.lang, text: t.text })),
       })),
     };
-  }
-
-  /** Ready cards for every playable direction, from the same builder (FR-A12 preview). */
-  async preview(id: string): Promise<{ langTarget: string; card: ReadyCard }[]> {
-    await this.live(id);
-    const [ctx, graph] = await Promise.all([this.ctx(), this.deps.graph.load([id])]);
-    const node = graph.get(id);
-    if (!node) return [];
-    return playableTargets(node.data, ctx.codes).map((langTarget) => ({
-      langTarget,
-      card: buildCard(node.data, langTarget),
-    }));
   }
 
   // -------------------------------------------------------------------------------------------

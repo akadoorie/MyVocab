@@ -11,7 +11,6 @@ import {
   bulkTopicsResponseSchema,
   errorResponseSchema,
   importReportSchema,
-  readyCardSchema,
   settingsSchema,
   termMeaningsBriefSchema,
   trashListResponseSchema,
@@ -92,11 +91,6 @@ export const adminApi = {
   deleteTerm: (id: string) => adminRequest(`/terms/${id}`, ok, { method: 'DELETE' }),
   approveTerm: (id: string) =>
     adminRequest(`/terms/${id}/approve`, adminTermSchema, json('POST', {})),
-  preview: (id: string) =>
-    adminRequest(
-      `/terms/${id}/preview`,
-      z.object({ cards: z.array(z.object({ langTarget: z.string(), card: readyCardSchema })) }),
-    ),
   /** The "Is it one of these?" guard: a term by text, with its meanings. */
   lookup: (lang: string, text: string) =>
     adminRequest(

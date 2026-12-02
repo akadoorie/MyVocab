@@ -136,7 +136,6 @@ describe('write discipline (PRD §11.2)', () => {
         '/admin/stats',
         '/admin/terms',
         `/admin/terms/${id}`,
-        `/admin/terms/${id}/preview`,
         '/admin/terms/lookup?lang=en&text=fx-word-1',
         '/admin/trash',
         '/admin/topics',

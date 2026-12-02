@@ -69,7 +69,6 @@ function render(path: string, routes: Parameters<typeof mockFetch>[0], user: Ses
     {
       'GET /api/admin/languages': () => Response.json(LANGUAGES),
       'GET /api/admin/topics': () => Response.json({ topics: [] }),
-      [`GET /api/admin/terms/${TERM_ID}/preview`]: () => Response.json({ cards: [] }),
       'GET /api/admin/terms': emptyList,
       ...routes,
     },

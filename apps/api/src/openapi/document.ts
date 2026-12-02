@@ -264,13 +264,6 @@ export const ENDPOINTS: readonly Endpoint[] = [
     response: adminTermSchema,
   },
   {
-    method: 'get',
-    path: '/api/admin/terms/{id}/preview',
-    tag: 'Admin: terms',
-    summary: 'The card of every direction the term plays in',
-    params: uuidParam,
-  },
-  {
     method: 'post',
     path: '/api/admin/terms/{id}/meanings',
     tag: 'Admin: meanings',

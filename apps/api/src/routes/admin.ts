@@ -103,10 +103,6 @@ export const adminRoutes = new Hono<AppEnv>()
     const { id } = parseOrThrow(uuidParam, c.req.param());
     return c.json(await c.get('container').admin.terms.approve(id, c.get('actor')));
   })
-  .get('/terms/:id/preview', async (c) => {
-    const { id } = parseOrThrow(uuidParam, c.req.param());
-    return c.json({ cards: await c.get('container').admin.terms.preview(id) });
-  })
 
   // A term's meanings
   .post('/terms/:id/meanings', async (c) => {

@@ -192,14 +192,7 @@ describe('meanings', () => {
     expect(term.meanings[0]!.terms).toEqual([
       expect.objectContaining({ lang: 'he', text: 'מילה-4', isCard: false }),
     ]);
-    const preview = await (
-      await req(`/admin/terms/${id}/preview`)
-    ).json<{
-      cards: { langTarget: string; card: { back: { meanings: { translations: string[] }[] } } }[];
-    }>();
-    expect(
-      preview.cards.find((c) => c.langTarget === 'he')?.card.back.meanings[0]?.translations,
-    ).toEqual(['מילה-4']);
+    expect(term.playableTargets).toContain('he');
     expect(await auditActions()).toEqual(['meaning.add_term']);
   });
 
