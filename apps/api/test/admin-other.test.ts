@@ -563,7 +563,11 @@ describe('audit log (FR-A70–71) and dashboard (FR-A1)', () => {
       };
       users: { total: number; admins: number };
       trash: number;
+      deployedAt: string | null;
     }>();
+    // When the running version was deployed, from Cloudflare's version metadata (null if unknown).
+    expect(stats).toHaveProperty('deployedAt');
+    expect(stats.deployedAt === null || !Number.isNaN(Date.parse(stats.deployedAt))).toBe(true);
     expect(stats.terms).toMatchObject({
       total: 20,
       notCards: 11,

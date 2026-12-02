@@ -51,7 +51,12 @@ export const adminRoutes = new Hono<AppEnv>()
   .use('*', requireAdmin)
   .use('*', burstLimit('RL_ADMIN', adminKey))
 
-  .get('/stats', async (c) => c.json(await c.get('container').admin.ops.stats()))
+  .get('/stats', async (c) =>
+    c.json({
+      ...(await c.get('container').admin.ops.stats()),
+      deployedAt: c.env.CF_VERSION_METADATA?.timestamp || null,
+    }),
+  )
 
   // Swagger (PRD §12.4): the document and the page, behind both admin locks.
   .get('/openapi.json', (c) => c.json(openApiDocument()))

@@ -40,6 +40,9 @@
   // Hourly: Trash purge + usage counter cleanup (PRD §7.3, §11.1).
   "triggers": { "crons": ["0 * * * *"] },
 
+  // When the running version was uploaded (= deployed): shown on the admin dashboard.
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
+
   // Non-secret configuration for PRODUCTION (the owner fills these in, PRD §19). The defaults fail
   // closed: production refuses to serve until Access, https APP_URL etc. are configured.
   // Local development overrides them in .dev.vars (git-ignored; see .dev.vars.example), tests in

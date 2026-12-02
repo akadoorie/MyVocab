@@ -417,6 +417,8 @@ export const adminStatsSchema = z.object({
   users: z.object({ total: z.number().int(), admins: z.number().int() }),
   trash: z.number().int(),
   limitEvents24h: z.number().int(),
+  /** When the running Worker version was deployed (ISO 8601), from Cloudflare; null if unknown. */
+  deployedAt: z.string().nullable(),
 });
 export type AdminStats = z.infer<typeof adminStatsSchema>;
 

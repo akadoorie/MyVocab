@@ -55,6 +55,7 @@ export const adminStrings = {
   },
   dashboard: {
     title: 'Dashboard',
+    deployed: 'Deployed',
     terms: 'Terms',
     notCards: 'Not cards (Card: No)',
     awaitingApproval: 'Awaiting approval',

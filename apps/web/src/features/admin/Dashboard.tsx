@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
+import { AppVersion } from '../../components/AppVersion';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
 import { ErrorState, ghostButton, Loading, PageTitle } from './ui';
@@ -21,6 +22,10 @@ function Stat({ label, value, to }: { label: string; value: number; to?: string 
   );
 }
 
+/** "2 Dec 2026, 10:52" in the admin's own time zone. */
+const deployedText = (iso: string) =>
+  new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+
 /** `/admin` (FR-A1). */
 export function Dashboard() {
   const stats = useQuery({ queryKey: ['admin', 'stats'], queryFn: adminApi.stats });
@@ -33,7 +38,19 @@ export function Dashboard() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageTitle>{s.dashboard.title}</PageTitle>
+        <div className="flex flex-col gap-1">
+          <PageTitle>{s.dashboard.title}</PageTitle>
+          {/* What is live: the app's version (as on Home) and when it was deployed. */}
+          <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted">
+            <AppVersion className="text-sm" />
+            {d.deployedAt && !Number.isNaN(Date.parse(d.deployedAt)) && (
+              <span>
+                {s.dashboard.deployed}{' '}
+                <time dateTime={d.deployedAt}>{deployedText(d.deployedAt)}</time>
+              </span>
+            )}
+          </p>
+        </div>
         <Link to="/admin/terms/new" className={`${ghostButton} flex items-center`}>
           + {s.dashboard.newTerm}
         </Link>

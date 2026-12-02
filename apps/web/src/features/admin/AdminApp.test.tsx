@@ -88,6 +88,37 @@ describe('AdminApp', () => {
     expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeVisible();
   });
 
+  it('dashboard: when the running version was deployed, under the title', async () => {
+    const stats = (deployedAt: string | null) => ({
+      terms: {
+        total: 3,
+        byLang: [],
+        notCards: 0,
+        awaitingApproval: 0,
+        missingTranslation: {},
+        noGloss: 0,
+        noHints: 0,
+        multipleMeanings: 0,
+        sampleSet: 0,
+        sampleByDirection: [],
+      },
+      users: { total: 1, admins: 1 },
+      trash: 0,
+      limitEvents24h: 0,
+      deployedAt,
+    });
+    render('/admin', {
+      'GET /api/admin/stats': () => Response.json(stats('2026-12-02T08:52:30.000Z')),
+    });
+    expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+    expect(screen.getByText(/^Deployed/)).toBeVisible();
+    expect(document.querySelector('time')).toHaveAttribute('datetime', '2026-12-02T08:52:30.000Z');
+    cleanup();
+    render('/admin', { 'GET /api/admin/stats': () => Response.json(stats(null)) });
+    expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+    expect(screen.queryByText(/^Deployed/)).toBeNull();
+  });
+
   it('terms: the filters combine (multiple meanings, a gap, Card: No)', async () => {
     const urls: string[] = [];
     render('/admin/terms', {
