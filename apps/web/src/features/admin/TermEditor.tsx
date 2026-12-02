@@ -221,7 +221,7 @@ function Editor({
       {/* Wide screens: the editing sections on the left, and on the right the preview and the
           warnings, which stay in view while the left side scrolls (D-141). Narrower: one column. */}
       <PreviewDraftProvider value={setDraft}>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(26rem,1fr)_minmax(0,40rem)] xl:grid-rows-[auto_1fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(25rem,1fr)_minmax(0,41rem)] xl:grid-rows-[auto_1fr]">
           <div className="flex min-w-0 flex-col gap-6">
             <section className="grid gap-4 rounded-[14px] border border-border bg-surface p-5 md:grid-cols-2">
               <div className="md:col-span-2">
@@ -282,7 +282,7 @@ function Editor({
             <LiteralSection term={term} languages={languages} run={run} />
           </div>
 
-          <aside className="flex flex-col gap-6 xl:sticky xl:top-4 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto xl:overscroll-contain">
+          <aside className="flex flex-col gap-6 xl:sticky xl:pr-4 xl:top-4 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto xl:overscroll-contain">
             <section
               aria-label={s.editor.warnings}
               className="rounded-[14px] border border-border bg-surface p-5 xl:order-last"
