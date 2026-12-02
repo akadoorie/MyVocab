@@ -1,5 +1,5 @@
 import type { AdminLanguage, AdminMeaning, AdminTerm, AdminTopic } from '@myvocab/contracts';
-import { buildCard, isPlayable, TERM_LIMITS } from '@myvocab/core';
+import { buildCard, isPlayable, TERM_LIMITS, type CardSide } from '@myvocab/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
@@ -998,11 +998,15 @@ function Preview({
 /** Side by side when both sides fit at least at this scale; otherwise one above the other. */
 const SIDE_BY_SIDE_MIN_SCALE = 0.6;
 const SIDES_GAP = 16;
+/** How long both frames show the card's start (front, hints covered) before the reveal. */
+const REVEAL_DELAY_MS = 350;
 
 /**
  * The card's front and back, both drawn at once (D-141), each in a phone-sized frame exactly as in
- * a practice, scaled to the column: side by side when there is room, else one above the other. The
- * front shows its hints and synonyms as plain text (no cover), so everything on the card is visible.
+ * a practice, scaled to the column: side by side when there is room, else one above the other.
+ * Both start as a new card does; then, together, the back frame flips to the back and the front's
+ * cover dissolves, so everything on the card is visible and each frame shows which side it is. It
+ * plays once per answer language; edits change the card without replaying it.
  */
 function PreviewSides({ card }: { card: CardView }) {
   const [width, setWidth] = useState(0);
@@ -1016,6 +1020,19 @@ function PreviewSides({ card }: { card: CardView }) {
   const sideBySide = width === 0 || pairScale >= SIDE_BY_SIDE_MIN_SCALE;
   const scale = width === 0 ? 1 : Math.min(1, sideBySide ? pairScale : width / PHONE_CARD_WIDTH);
   const noop = () => undefined;
+  // Both frames drawn and styled, then a moment later the reveal; the front's hints can then be
+  // covered and uncovered again with a tap, as in a practice.
+  const [ready, setReady] = useState<ReadonlySet<CardSide>>(new Set());
+  const [revealed, setRevealed] = useState(false);
+  const [hintsOpen, setHintsOpen] = useState(false);
+  useEffect(() => {
+    if (revealed || ready.size < 2) return;
+    const id = window.setTimeout(() => {
+      setRevealed(true);
+      setHintsOpen(true);
+    }, REVEAL_DELAY_MS);
+    return () => window.clearTimeout(id);
+  }, [ready, revealed]);
   return (
     <div ref={box} className={`flex gap-4 ${sideBySide ? 'flex-row items-start' : 'flex-col'}`}>
       {(['front', 'back'] as const).map((side) => (
@@ -1026,20 +1043,30 @@ function PreviewSides({ card }: { card: CardView }) {
           <PhoneFrame
             title={side === 'front' ? s.editor.previewFront : s.editor.previewBack}
             scale={scale}
+            onReady={() => setReady((r) => new Set(r).add(side))}
           >
             <div
               className="preview-side relative flex flex-col"
               style={{ height: PHONE_CARD_HEIGHT }}
               data-testid={`preview-${side}`}
             >
-              <FlipCard
-                card={card}
-                side={side}
-                hintsShown={false}
-                plainHints
-                onFlip={noop}
-                decorative={side === 'back'}
-              />
+              {side === 'front' ? (
+                <FlipCard
+                  card={card}
+                  side="front"
+                  hintsShown={hintsOpen}
+                  onToggleHints={() => setHintsOpen((open) => !open)}
+                  coverLearned
+                  onFlip={noop}
+                />
+              ) : (
+                <FlipCard
+                  card={card}
+                  side={revealed ? 'back' : 'front'}
+                  hintsShown={false}
+                  onFlip={noop}
+                />
+              )}
             </div>
           </PhoneFrame>
         </figure>

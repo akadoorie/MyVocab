@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 /**
@@ -28,6 +28,17 @@ function canScrollWithin(target: EventTarget | null, deltaY: number): boolean {
   return false;
 }
 
+/** A stylesheet that hasn't loaded in this time is given up on, so the frame still shows. */
+const STYLES_TIMEOUT_MS = 2000;
+
+/** Resolves when a copied `<link rel=stylesheet>` has loaded (or failed, or taken too long). */
+const loaded = (link: Element) =>
+  new Promise<void>((resolve) => {
+    link.addEventListener('load', () => resolve(), { once: true });
+    link.addEventListener('error', () => resolve(), { once: true });
+    window.setTimeout(resolve, STYLES_TIMEOUT_MS);
+  });
+
 /** The nearest scrolling container around the frame, or the page. */
 function scrollerOf(frame: HTMLElement): Element {
   for (let el = frame.parentElement; el; el = el.parentElement) if (scrolls(el)) return el;
@@ -38,52 +49,67 @@ function scrollerOf(frame: HTMLElement): Element {
  * Draws its children as they look on a phone (D-141): inside an iframe as wide as the phone, so the
  * styles that depend on the window's width (font sizes in vw, the md: breakpoint) see a phone. The
  * children stay in this React tree (a portal), so their state and events work as usual; the page's
- * stylesheets and `<html>` attributes are copied into the frame.
+ * stylesheets and `<html>` attributes are copied into the frame. The children are drawn once the
+ * stylesheets have loaded, so they start styled and their animations can play.
  */
 export function PhoneFrame({
   title,
   scale = 1,
+  onReady,
   children,
 }: {
   title: string;
   /** Drawn smaller (or larger), as a whole: the phone layout inside doesn't change. */
   scale?: number;
+  /** Called once the children are drawn, styled. */
+  onReady?: () => void;
   children: ReactNode;
 }) {
   const [body, setBody] = useState<HTMLElement | null>(null);
+  const onReadyRef = useRef(onReady);
+  useEffect(() => {
+    onReadyRef.current = onReady;
+  });
+  useEffect(() => {
+    if (body) onReadyRef.current?.();
+  }, [body]);
   const attach = useCallback((frame: HTMLIFrameElement | null) => {
     const doc = frame?.contentDocument;
-    if (!doc?.body) return;
-    if (!doc.body.dataset['phoneFrame']) {
-      for (const attr of Array.from(document.documentElement.attributes)) {
-        if (attr.name !== 'class') doc.documentElement.setAttribute(attr.name, attr.value);
-      }
-      for (const node of Array.from(
-        document.head.querySelectorAll('style, link[rel="stylesheet"]'),
-      )) {
-        doc.head.appendChild(node.cloneNode(true));
-      }
-      doc.body.dataset['phoneFrame'] = 'true';
-      Object.assign(doc.body.style, {
-        margin: '0',
-        padding: '0',
-        background: 'transparent',
-        overflow: 'hidden',
-      });
-      doc.documentElement.style.background = 'transparent';
-      // The mouse wheel over the card scrolls the page around the frame (the preview column),
-      // unless it is over a part of the card that scrolls on its own (long hints).
-      doc.addEventListener(
-        'wheel',
-        (e) => {
-          if (canScrollWithin(e.target, e.deltaY) || !frame) return;
-          e.preventDefault();
-          scrollerOf(frame).scrollBy({ top: e.deltaY, left: e.deltaX });
-        },
-        { passive: false },
-      );
+    // Prepared once per document; a second call for the same one waits for the same stylesheets.
+    if (!doc?.body || doc.body.dataset['phoneFrame']) return;
+    for (const attr of Array.from(document.documentElement.attributes)) {
+      if (attr.name !== 'class') doc.documentElement.setAttribute(attr.name, attr.value);
     }
-    setBody(doc.body);
+    const links: Promise<void>[] = [];
+    for (const node of Array.from(
+      document.head.querySelectorAll('style, link[rel="stylesheet"]'),
+    )) {
+      const copy = doc.head.appendChild(node.cloneNode(true)) as Element;
+      if (copy.tagName === 'LINK') links.push(loaded(copy));
+    }
+    doc.body.dataset['phoneFrame'] = 'true';
+    Object.assign(doc.body.style, {
+      margin: '0',
+      padding: '0',
+      background: 'transparent',
+      overflow: 'hidden',
+    });
+    doc.documentElement.style.background = 'transparent';
+    // The mouse wheel over the card scrolls the page around the frame (the preview column),
+    // unless it is over a part of the card that scrolls on its own (long hints).
+    doc.addEventListener(
+      'wheel',
+      (e) => {
+        if (canScrollWithin(e.target, e.deltaY) || !frame) return;
+        e.preventDefault();
+        scrollerOf(frame).scrollBy({ top: e.deltaY, left: e.deltaX });
+      },
+      { passive: false },
+    );
+    // Draw only into the frame's current document (some browsers replace the first one).
+    void Promise.all(links).then(() => {
+      if (frame?.contentDocument === doc) setBody(doc.body);
+    });
   }, []);
   return (
     <div

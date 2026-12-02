@@ -326,7 +326,6 @@ export function FlipCard({
   coverLearned = false,
   onCoverLearned = () => undefined,
   bookmark = null,
-  plainHints = false,
 }: {
   card: CardView;
   side: CardSide;
@@ -351,8 +350,6 @@ export function FlipCard({
   onCoverLearned?: () => void;
   /** Saved cards (FR-L80): absent in previews and the decorative copies. */
   bookmark?: BookmarkProps | null;
-  /** The admin preview (D-141): the front's hints and synonyms as plain text, without the cover. */
-  plainHints?: boolean;
 }) {
   const tid = (id: string) => (decorative ? undefined : id);
   const frontTop = useRef<HTMLDivElement>(null);
@@ -460,10 +457,6 @@ export function FlipCard({
           >
             {!hasExtras(card) ? (
               <Extras card={card} />
-            ) : plainHints ? (
-              <HintsArea>
-                <Extras card={card} />
-              </HintsArea>
             ) : (
               <HintsCover
                 open={hintsShown}
@@ -476,7 +469,7 @@ export function FlipCard({
               </HintsCover>
             )}
           </div>
-          {hintsShown && hasExtras(card) && !plainHints && (
+          {hintsShown && hasExtras(card) && (
             // A tap on the hints covers them again (D-078); this button stays for the keyboard and
             // screen readers, out of sight until it has keyboard focus.
             <button

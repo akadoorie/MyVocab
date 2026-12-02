@@ -396,22 +396,29 @@ describe('AdminApp', () => {
     return within(frame.contentDocument!.body);
   };
 
-  it('preview: both sides at once, labelled, with the hints as plain text (D-141)', async () => {
+  it('preview: both sides start as a new card; then the back flips and the hints uncover together (D-141)', async () => {
     render(`/admin/terms/${TERM_ID}`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     expect(await screen.findByText('Front', { selector: 'figcaption' })).toBeVisible();
     expect(screen.getByText('Back', { selector: 'figcaption' })).toBeVisible();
     const front = await side('Front');
+    const back = await side('Back');
     expect(await front.findByTestId('front-text')).toHaveTextContent('sample-term');
-    // No cover over the hints: the text itself is on the front face.
+    // The start: the hints under their cover, and the back frame still on the front.
+    expect(front.getByRole('button', { name: 'Tap to see hints' })).toBeVisible();
+    expect(await back.findByTestId('flip-card')).toHaveAttribute('data-side', 'front');
+    // Then both at once: the back frame turns, and the cover over the front's hints goes.
+    await waitFor(() => expect(back.getByTestId('flip-card')).toHaveAttribute('data-side', 'back'));
+    expect(front.queryByRole('button', { name: 'Tap to see hints' })).toBeNull();
     const frontFace = (
       await screen.findByTitle<HTMLIFrameElement>('Front')
     ).contentDocument!.querySelector<HTMLElement>('.flip-card__front')!;
     expect(within(frontFace).getByText('First hint.')).toBeVisible();
-    expect(front.queryByRole('button', { name: /hints/i })).toBeNull();
-    const back = await side('Back');
     expect(await back.findByText('מילה')).toBeVisible();
+    // As in a practice, the hints can be covered again.
+    fireEvent.click(front.getByRole('button', { name: 'Hide hints' }));
+    expect(front.getByRole('button', { name: 'Tap to see hints' })).toBeVisible();
     expect(screen.queryByRole('status', { name: /unsaved/i })).toBeNull();
   });
 
