@@ -1018,11 +1018,20 @@ function Preview({
           <p className="text-sm text-dontknow">{s.editor.previewInactiveNote(target.name)}</p>
         )}
       </div>
-      {unsaved && (
-        <p role="status" className="text-sm text-hint">
+      {/* The note's room is always kept (an invisible copy), so the cards don't move when it comes
+          and goes; the live region gets the text when there are unsaved changes. */}
+      <div className="grid text-sm">
+        <p aria-hidden="true" className="invisible col-start-1 row-start-1">
           {s.editor.previewUnsaved}
         </p>
-      )}
+        <p
+          role="status"
+          className="col-start-1 row-start-1 text-again"
+          data-testid="preview-unsaved"
+        >
+          {unsaved ? s.editor.previewUnsaved : ''}
+        </p>
+      </div>
       {card && <PreviewSides key={target.code} card={card} />}
     </section>
   );

@@ -467,7 +467,7 @@ describe('AdminApp', () => {
     // As in a practice, the hints can be covered again.
     fireEvent.click(front.getByRole('button', { name: 'Hide hints' }));
     expect(front.getByRole('button', { name: 'Tap to see hints' })).toBeVisible();
-    expect(screen.queryByRole('status', { name: /unsaved/i })).toBeNull();
+    expect(screen.getByTestId('preview-unsaved')).toBeEmptyDOMElement();
   });
 
   it('preview: a gloss being typed shows on the card, with the unsaved note (D-141)', async () => {
@@ -481,15 +481,13 @@ describe('AdminApp', () => {
     const back = await side('Back');
     expect(await back.findByText('Typed, not saved')).toBeVisible();
     expect(back.queryByText('A synthetic gloss')).toBeNull();
-    expect(
-      screen.getByText('Includes unsaved changes: save them for learners to see this card.'),
-    ).toBeVisible();
-    // Cancel: back to what is saved, and the note goes.
+    expect(screen.getByTestId('preview-unsaved')).toHaveTextContent(
+      'Includes unsaved changes: save them for learners to see this card.',
+    );
+    // Cancel: back to what is saved, and the note goes (its room stays, so nothing moves).
     fireEvent.click(within(box.parentElement!).getByRole('button', { name: 'Cancel' }));
     expect(await back.findByText('A synthetic gloss')).toBeVisible();
-    expect(
-      screen.queryByText('Includes unsaved changes: save them for learners to see this card.'),
-    ).toBeNull();
+    expect(screen.getByTestId('preview-unsaved')).toBeEmptyDOMElement();
   });
 
   it('an inactive language gets a marked row and a marked preview button (D-027)', async () => {
