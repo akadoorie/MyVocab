@@ -1,7 +1,16 @@
 import type { AdminLanguage, AdminMeaning, AdminTerm, AdminTopic } from '@myvocab/contracts';
 import { buildCard, isPlayable, TERM_LIMITS, type CardSide } from '@myvocab/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { Button3D } from '../../components/Button3D';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -214,6 +223,16 @@ function Editor({
   const navigate = useNavigate();
   // Opened from another term's editor: a way straight back to it (the browser's Back does the same).
   const from = (useLocation().state as { from?: FromTerm } | null)?.from;
+  // The pinned header's height, so the preview sits just below it (wide screens).
+  const head = useRef<HTMLDivElement>(null);
+  const [headHeight, setHeadHeight] = useState(0);
+  useEffect(() => {
+    const el = head.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setHeadHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   // Each term opens at its top, where its linked terms are (the editor remounts per term).
   useEffect(() => {
     if (window.scrollY > 0) window.scrollTo({ top: 0 });
@@ -257,47 +276,52 @@ function Editor({
   }, [term]);
 
   return (
-    // Wide screens: the page doesn't scroll; the header (links, term, "Same meaning") stays put and
-    // the editing column and the preview column scroll on their own.
-    <div className="flex flex-col gap-6 xl:min-h-0 xl:flex-1">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
-        <Link to="/admin/terms" className="text-accent">
-          ← {s.editor.back}
-        </Link>
-        {from && (
-          <button
-            type="button"
-            className="cursor-pointer text-accent"
-            onClick={() => void navigate(-1)}
-          >
-            <span aria-hidden="true">←</span> {s.editor.backTo}
-            <bdi lang={from.lang}>{from.text}</bdi>
-            {s.editor.backToEnd}
-          </button>
-        )}
-      </div>
-      <div className="flex flex-col gap-1">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <PageTitle>
-            {/* A visual label: the heading's name stays the term itself. */}
-            <span className="me-2 text-hint" aria-hidden="true">
-              {s.editor.termLabel}
+    // Wide screens: the header (links, term, "Same meaning") stays at the top while the page
+    // scrolls the sections under it; the preview stays just below it, with its own scrolling.
+    <div className="flex flex-col gap-6" style={{ '--head-h': `${headHeight}px` } as CSSProperties}>
+      <div
+        ref={head}
+        className="page-bg flex flex-col gap-6 xl:sticky xl:top-[var(--admin-top,0px)] xl:z-20 xl:-mt-6 xl:pt-6 xl:pb-2"
+      >
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+          <Link to="/admin/terms" className="text-accent">
+            ← {s.editor.back}
+          </Link>
+          {from && (
+            <button
+              type="button"
+              className="cursor-pointer text-accent"
+              onClick={() => void navigate(-1)}
+            >
+              <span aria-hidden="true">←</span> {s.editor.backTo}
+              <bdi lang={from.lang}>{from.text}</bdi>
+              {s.editor.backToEnd}
+            </button>
+          )}
+        </div>
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <PageTitle>
+              {/* A visual label: the heading's name stays the term itself. */}
+              <span className="me-2 text-hint" aria-hidden="true">
+                {s.editor.termLabel}
+              </span>
+              <bdi lang={term.lang} dir={dir}>
+                {term.text}
+              </bdi>
+            </PageTitle>
+            <span className="text-sm text-muted">
+              {own?.name ?? term.lang} · {s.editor.version(term.version)}
             </span>
-            <bdi lang={term.lang} dir={dir}>
-              {term.text}
-            </bdi>
-          </PageTitle>
-          <span className="text-sm text-muted">
-            {own?.name ?? term.lang} · {s.editor.version(term.version)}
-          </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <IdBadge id={term.termId} />
+            {term.savedCount > 0 && <Badge>{s.editor.savedBy(term.savedCount)}</Badge>}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <IdBadge id={term.termId} />
-          {term.savedCount > 0 && <Badge>{s.editor.savedBy(term.savedCount)}</Badge>}
-        </div>
-      </div>
 
-      <LinkedTerms term={term} languages={languages} />
+        <LinkedTerms term={term} languages={languages} />
+      </div>
 
       {term.awaitingApproval && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-hint p-4">
@@ -317,8 +341,8 @@ function Editor({
       {/* Wide screens: the editing sections on the left, and on the right the preview and the
           warnings, which stay in view while the left side scrolls (D-141). Narrower: one column. */}
       <PreviewDraftProvider value={setDraft}>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(25rem,1fr)_minmax(0,41rem)] xl:grid-rows-[minmax(0,1fr)]">
-          <div className="flex min-w-0 flex-col gap-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:pb-6 xl:[scrollbar-gutter:stable]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(25rem,1fr)_minmax(0,41rem)]">
+          <div className="flex min-w-0 flex-col gap-6">
             <section
               aria-label={s.editor.termDetails}
               className="grid gap-4 rounded-[14px] border border-border bg-surface p-5 md:grid-cols-2"
@@ -400,7 +424,7 @@ function Editor({
             </div>
           </div>
 
-          <aside className="flex flex-col gap-6 xl:col-start-2 xl:row-start-1 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:pr-4 xl:pb-6 xl:[scrollbar-gutter:stable]">
+          <aside className="flex flex-col gap-6 xl:sticky xl:top-[calc(var(--admin-top,0px)+var(--head-h)+1.5rem)] xl:col-start-2 xl:row-start-1 xl:max-h-[calc(100dvh-var(--admin-top,0px)-var(--head-h)-2rem)] xl:self-start xl:overflow-y-auto xl:overscroll-contain xl:pr-4 xl:[scrollbar-gutter:stable]">
             <section
               aria-label={s.editor.warnings}
               className="rounded-[14px] border border-border bg-surface p-5 xl:order-last"
@@ -533,7 +557,7 @@ function MeaningBox({
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="font-semibold">{s.editor.meaning(n)}</h3>
+          <h3 className="font-semibold text-hint">{s.editor.meaning(n)}</h3>
           <IdBadge id={meaning.meaningId} />
         </div>
         <div className="flex items-center gap-1">

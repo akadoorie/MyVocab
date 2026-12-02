@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState, type CSSProperties } from 'react';
 import { NavLink, Route, Routes, useMatch } from 'react-router';
 import { useSession } from '../../lib/session';
 import { adminStrings as s } from '../../strings-admin';
@@ -34,6 +34,15 @@ const NAV = [
 export function AdminApp() {
   const session = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
+  // The top bar stays at the top while the page scrolls (md and up); its height places what
+  // stays below it (the menu, the term editor's header).
+  const [topBarHeight, setTopBarHeight] = useState(0);
+  const topBar = useCallback((el: HTMLElement | null) => {
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setTopBarHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   // The term editor uses more of a wide screen: editing on the left, the preview on the right (D-141).
   const editorMatch = useMatch('/admin/terms/:id');
   const wide = editorMatch !== null && editorMatch.params.id !== 'new';
@@ -82,8 +91,8 @@ export function AdminApp() {
 
   return (
     <div
-      // The term editor on wide screens: exactly the window's height, so only its columns scroll.
-      className={`mx-auto flex min-h-dvh w-full max-w-[1100px] flex-col md:px-4 ${wide ? 'xl:h-dvh xl:max-w-[1800px] xl:overflow-hidden' : ''}`}
+      className={`mx-auto flex min-h-dvh w-full max-w-[1100px] flex-col md:px-4 ${wide ? 'xl:max-w-[1800px]' : ''}`}
+      style={{ '--admin-top': `${topBarHeight}px` } as CSSProperties}
     >
       <a
         href="#main"
@@ -92,7 +101,10 @@ export function AdminApp() {
         Skip to content
       </a>
       {/* One top bar on every screen (D-077): the title, and "← Home" top right as in a practice. */}
-      <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 md:border-b-0 md:pt-6 md:pr-0 md:pb-2 md:pl-3">
+      <header
+        ref={topBar}
+        className="page-bg flex items-center justify-between gap-3 border-b border-border px-4 py-3 md:sticky md:top-0 md:z-30 md:border-b-0 md:pt-6 md:pr-0 md:pb-2 md:pl-3"
+      >
         <span className="font-semibold whitespace-nowrap md:text-lg">
           My<span className="text-accent">Vocab</span> · {s.title}
         </span>
@@ -120,12 +132,12 @@ export function AdminApp() {
           {nav}
         </div>
       )}
-      <div className={`flex flex-1 flex-col md:flex-row md:gap-6 ${wide ? 'xl:min-h-0' : ''}`}>
-        <aside className="hidden w-56 shrink-0 py-4 md:block">{nav}</aside>
-        <main
-          id="main"
-          className={`min-w-0 flex-1 px-4 py-6 md:px-0 ${wide ? 'xl:flex xl:min-h-0 xl:flex-col xl:pb-0' : ''}`}
-        >
+      <div className="flex flex-1 flex-col md:flex-row md:gap-6">
+        {/* The menu stays in place while the page scrolls. */}
+        <aside className="hidden w-56 shrink-0 py-4 md:sticky md:top-[var(--admin-top)] md:block md:max-h-[calc(100dvh-var(--admin-top))] md:self-start md:overflow-y-auto">
+          {nav}
+        </aside>
+        <main id="main" className="min-w-0 flex-1 px-4 py-6 md:px-0">
           <Routes>
             <Route index element={<Dashboard />} />
             <Route path="terms" element={<TermsPage />} />
