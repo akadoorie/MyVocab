@@ -385,7 +385,7 @@ function Editor({
             <LiteralSection term={term} languages={languages} run={run} />
           </div>
 
-          <aside className="flex flex-col gap-6 xl:sticky xl:pr-4 xl:top-4 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto xl:overscroll-contain">
+          <aside className="flex flex-col gap-6 xl:sticky xl:pr-4 xl:[scrollbar-gutter:stable] xl:top-4 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto xl:overscroll-contain">
             <section
               aria-label={s.editor.warnings}
               className="rounded-[14px] border border-border bg-surface p-5 xl:order-last"
@@ -1017,6 +1017,8 @@ function Preview({
 /** Side by side when both sides fit at least at this scale; otherwise one above the other. */
 const SIDE_BY_SIDE_MIN_SCALE = 0.6;
 const SIDES_GAP = 16;
+/** More than a scrollbar's width (about 17 px on Windows): see PreviewSides. */
+const GROW_SLACK_PX = 24;
 /** How long both frames show the card's start (front, hints covered) before the reveal. */
 const REVEAL_DELAY_MS = 350;
 
@@ -1031,7 +1033,14 @@ function PreviewSides({ card }: { card: CardView }) {
   const [width, setWidth] = useState(0);
   const box = useCallback((el: HTMLDivElement | null) => {
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
+    // Shrink at once; grow only by more than a scrollbar's width. Otherwise a scrollbar that
+    // comes when the cards grow and goes when they shrink makes them shake (D-141).
+    const observer = new ResizeObserver(() =>
+      setWidth((prev) => {
+        const next = el.clientWidth;
+        return prev === 0 || next < prev || next > prev + GROW_SLACK_PX ? next : prev;
+      }),
+    );
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
