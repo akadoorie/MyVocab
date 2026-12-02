@@ -119,6 +119,23 @@ describe('AdminApp', () => {
     expect(screen.queryByText(/^Deployed/)).toBeNull();
   });
 
+  it('editor: Cancel next to Save puts the term box back to what is saved', async () => {
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+    });
+    const text = await screen.findByLabelText('Text (front of the card)');
+    const box = text.closest('section')!;
+    const cancel = within(box).getByRole('button', { name: 'Cancel' });
+    expect(cancel).toBeDisabled();
+    fireEvent.change(text, { target: { value: 'sample-term-edited' } });
+    fireEvent.click(within(box).getByRole('radio', { name: 'Card: No' }));
+    expect(cancel).toBeEnabled();
+    fireEvent.click(cancel);
+    expect(text).toHaveValue('sample-term');
+    expect(within(box).getByRole('radio', { name: 'Card: Yes' })).toBeChecked();
+    expect(cancel).toBeDisabled();
+  });
+
   it('terms: the filters combine (multiple meanings, a gap, Card: No)', async () => {
     const urls: string[] = [];
     render('/admin/terms', {

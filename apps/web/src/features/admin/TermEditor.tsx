@@ -336,13 +336,22 @@ function Editor({
                 lang={term.lang}
                 dir={dir}
               />
-              <div className="md:col-span-2">
+              <div className="flex flex-wrap items-center gap-3 md:col-span-2">
                 <Button3D
                   disabled={!dirty || savingFields || !fields.text.trim()}
                   onClick={() => void saveFields()}
                 >
                   {savingFields ? s.common.saving : s.editor.saveTerm}
                 </Button3D>
+                {/* Back to what is saved: the text, Card, Sample set and topics. */}
+                <button
+                  type="button"
+                  onClick={() => setFields(fieldsOf(term))}
+                  disabled={!dirty || savingFields}
+                  className="min-h-11 rounded-[10px] border border-border px-4 disabled:opacity-40"
+                >
+                  {s.common.cancel}
+                </button>
               </div>
             </section>
 
