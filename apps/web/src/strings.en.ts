@@ -91,7 +91,7 @@ export const en = {
     reset: 'Reset to defaults',
     start: 'Start',
     starting: 'Starting…',
-    sameLanguageNote: 'Same language: the back shows a gloss (definition)',
+    sameLanguageNote: 'Same language: the back shows a gloss (explanation)',
     /** After the count, which is shown in yellow: "8 cards available". */
     availableSuffix: (n: number) => `${n === 1 ? 'card' : 'cards'} available`,
     checking: 'Checking…',
@@ -135,7 +135,7 @@ export const en = {
     searchPlaceholder: 'Term or translation',
     direction: 'Direction',
     directionOption: (from: string, to: string) => `${from} → ${to}`,
-    directionGloss: (name: string) => `${name} → ${name} (gloss (definition))`,
+    directionGloss: (name: string) => `${name} → ${name} (gloss (explanation))`,
     topic: 'Topic',
     sort: 'Sort',
     all: 'All',
@@ -297,7 +297,7 @@ export const en = {
     /** The translation is also the word-for-word one (D-133); the label breaks before the brackets. */
     translationAlsoLiteral: 'Translation\n(also literally)',
     /** On two lines too, so the label column stays narrow and the answer gets the width. */
-    gloss: 'Gloss\n(definition)',
+    gloss: 'Gloss\n(explanation)',
     literal: 'Literally',
     hints: 'Hints',
     /** Shown with a colon after it, outside the label, so it lands right in either direction. */

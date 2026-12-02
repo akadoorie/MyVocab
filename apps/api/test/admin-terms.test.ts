@@ -252,7 +252,7 @@ describe('meanings', () => {
     const version = term.meanings[0]!.version;
     const res = await req(`/admin/meanings/${meaning}`, {
       method: 'PATCH',
-      json: { version, glosses: { en: 'Now explained', he: 'הגדרה' } },
+      json: { version, glosses: { en: 'Now explained', he: 'פירוש' } },
     });
     expect(res.status).toBe(200);
     expect(await practiceCount('en', 'en')).toBe(8); // fx-word-3 now plays EN → EN

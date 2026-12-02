@@ -299,8 +299,8 @@ export function termIssues(
         code: 'NOT_PLAYABLE',
         message:
           target === term.lang
-            ? `No gloss (definition): not playable ${term.lang.toUpperCase()} → ${target.toUpperCase()}`
-            : `No translation or gloss (definition): not playable ${term.lang.toUpperCase()} → ${target.toUpperCase()}`,
+            ? `No gloss (explanation): not playable ${term.lang.toUpperCase()} → ${target.toUpperCase()}`
+            : `No translation or gloss (explanation): not playable ${term.lang.toUpperCase()} → ${target.toUpperCase()}`,
       });
     }
   }

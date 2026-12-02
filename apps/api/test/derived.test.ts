@@ -77,7 +77,7 @@ describe('derived data consistency', () => {
     const three = await terms.get(await termId('fx-word-3'));
     await terms.patchMeaning(
       three.meanings[0]!.meaningId,
-      { version: three.meanings[0]!.version, glosses: { en: 'Now explained', he: 'הגדרה' } },
+      { version: three.meanings[0]!.version, glosses: { en: 'Now explained', he: 'פירוש' } },
       actor,
     );
     await expectConsistent('edit glosses');
@@ -136,9 +136,9 @@ describe('derived data consistency', () => {
     const report = await c.csvImport.run({
       csvText: [
         'meaning,lang,text,card,gloss_he,hints',
-        `${meaning},en,fx-word-1,,הגדרה מיובאת,Imported hint.`,
+        `${meaning},en,fx-word-1,,פירוש מיובא,Imported hint.`,
         `${meaning},he,מילה-מיובאת,true,,`,
-        'n1,he,מילה-חדשה-לגמרי,true,הגדרה,',
+        'n1,he,מילה-חדשה-לגמרי,true,פירוש,',
         'n1,en,fx-brand-new,false,,',
       ].join('\n'),
       fileName: 'derived.csv',

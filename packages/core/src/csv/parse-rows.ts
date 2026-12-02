@@ -249,7 +249,7 @@ export function parseImportCsv(text: string, opts: ParseRowsOptions): ParseRowsR
       errors.push({
         row,
         column: CSV_COLUMNS.meaning,
-        message: 'Glosses (definitions), hints and other synonyms need a meaning',
+        message: 'Glosses (explanations), hints and other synonyms need a meaning',
       });
     }
     if (errors.length > 0) {

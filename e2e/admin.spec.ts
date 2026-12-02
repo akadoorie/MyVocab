@@ -60,9 +60,9 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
 
   // The editor: a gloss and a hint in the meaning box.
   const meaning = page.getByTestId('meaning-1');
-  await meaning.getByRole('button', { name: 'Add the English gloss (definition)' }).click();
+  await meaning.getByRole('button', { name: 'Add the English gloss (explanation)' }).click();
   await meaning
-    .getByRole('textbox', { name: 'Edit the English gloss (definition)' })
+    .getByRole('textbox', { name: 'Edit the English gloss (explanation)' })
     .fill('A synthetic gloss');
   await meaning.getByRole('button', { name: 'Save' }).click();
   await expect(meaning.getByText('A synthetic gloss')).toBeVisible();
@@ -80,7 +80,7 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
   await expect(back.locator('.flip-card__back').getByText(translation)).toBeVisible();
   await page.getByRole('button', { name: 'English, ready' }).click();
   await expect(
-    page.getByRole('heading', { name: 'English → English · Gloss (definition)' }),
+    page.getByRole('heading', { name: 'English → English · Gloss (explanation)' }),
   ).toBeVisible();
   await expect(back.locator('.flip-card__back').getByText('A synthetic gloss')).toBeVisible();
 

@@ -273,7 +273,7 @@ Kept in the private content repository to avoid abuse.
 
 - **term**, never "word" (a term can be a word, an expression or an idiom); learner pages say "terms" too.
 - **Translation, Gloss, Literally, Synonyms**: the same names on the card, in the admin and in the code. Gloss is a
-  rare word, so the English screens add a note, "gloss (definition)"; the Hebrew screens say הגדרה.
+  rare word, so the English screens add a note, "gloss (explanation)"; the Hebrew screens say פירוש.
 - **card front / card back** (`front` / `back` inside a card object); never "answer" for the card back.
 - **`lang_source` / `lang_target`** for a direction (`langSource` / `langTarget` in the API and code); a single language
   is `lang`.
@@ -286,7 +286,7 @@ Kept in the private content repository to avoid abuse.
 | ----------------------- | -------------------------------------------------------------------------------------- |
 | Term                    | A word, an expression or an idiom in one language                                      |
 | Meaning                 | What terms mean, shared across languages; it ties the terms of every language          |
-| Gloss                   | A meaning described in one language (optional); shown as "Gloss (definition)"          |
+| Gloss                   | A meaning described in one language (optional); shown as "Gloss (explanation)"         |
 | Translation             | The terms in the target language on the same meaning                                   |
 | Literally               | A term's word-for-word translation into another language                               |
 | Card                    | One term in one direction; on screen a flip card (card front, card back)               |

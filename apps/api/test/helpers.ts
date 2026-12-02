@@ -30,7 +30,7 @@ export const FIXTURE_CSV = [
   'm8,he,מילה-טיוטה,false,,,,,,,',
   'm9,en,fx-expr-1,true,true,,Expression gloss,,מילולי-1,,',
   'm9,he,ביטוי-1,false,,,,,,,',
-  'm10,he,מילה-א,true,true,home,,הגדרה א,,,',
+  'm10,he,מילה-א,true,true,home,,פירוש א,,,',
   'm10,en,fx-he-a,false,,,,,,,',
 ].join('\n');
 

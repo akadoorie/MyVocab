@@ -513,8 +513,8 @@ describe('AdminApp', () => {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     fireEvent.click(await screen.findByRole('button', { name: 'English, ready' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Edit the English gloss (definition)' }));
-    const box = screen.getByRole('textbox', { name: 'Edit the English gloss (definition)' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit the English gloss (explanation)' }));
+    const box = screen.getByRole('textbox', { name: 'Edit the English gloss (explanation)' });
     fireEvent.change(box, { target: { value: 'Typed, not saved' } });
     const back = await side('Back');
     expect(await back.findByText('Typed, not saved')).toBeVisible();
@@ -556,7 +556,7 @@ describe('AdminApp', () => {
     );
     expect(
       screen.getByText(
-        'Not shown to learners yet: add a translation or gloss (definition) in Arabic to a meaning.',
+        'Not shown to learners yet: add a translation or gloss (explanation) in Arabic to a meaning.',
       ),
     ).toBeVisible();
   });

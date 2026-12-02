@@ -272,7 +272,7 @@ export function planImport(rows: readonly ParsedRow[], ctx: PlanContext): Import
         plan.errors.push({
           row: row.row,
           column: perLanguageColumn('gloss', lang),
-          message: `Differs from the gloss (definition) on row ${earlier.row} for the same meaning`,
+          message: `Differs from the gloss (explanation) on row ${earlier.row} for the same meaning`,
         });
       } else if (!earlier) {
         meaning.glosses[lang] = { text, row: row.row };
@@ -404,7 +404,7 @@ export function planImport(rows: readonly ParsedRow[], ctx: PlanContext): Import
           plan.warnings.push({
             row: meaning.glosses[lang]?.row ?? 0,
             column: perLanguageColumn('gloss', lang),
-            message: 'The meaning already has a different gloss (definition); it is kept',
+            message: 'The meaning already has a different gloss (explanation); it is kept',
           });
         }
       }

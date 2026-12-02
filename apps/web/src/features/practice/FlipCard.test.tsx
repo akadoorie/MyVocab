@@ -104,7 +104,7 @@ describe('FlipCard', () => {
       <FlipCard
         card={makeCard(1, {
           back: back({
-            meanings: [{ translations: ['מילה-א', 'מילה-ב'], gloss: 'הגדרה' }],
+            meanings: [{ translations: ['מילה-א', 'מילה-ב'], gloss: 'פירוש' }],
             literal: ['מילולי'],
           }),
         })}
@@ -117,7 +117,7 @@ describe('FlipCard', () => {
     expect(within(answer).getByText('מילה-א, מילה-ב')).toBeVisible();
     // The labels are in the answer's language (D-097): Hebrew here.
     expect(within(answer).getByText('תרגום')).toBeVisible();
-    expect(screen.getByTestId('gloss-1')).toHaveTextContent('הגדרה');
+    expect(screen.getByTestId('gloss-1')).toHaveTextContent('פירוש');
     expect(screen.getByTestId('literal')).toHaveTextContent('מילולית');
     expect(screen.getByTestId('literal')).toHaveTextContent('מילולי');
   });
@@ -178,7 +178,7 @@ describe('FlipCard', () => {
         onFlip={vi.fn()}
       />,
     );
-    expect(within(face('back')).getByText('Gloss (definition)')).toBeVisible();
+    expect(within(face('back')).getByText('Gloss (explanation)')).toBeVisible();
     expect(screen.getByTestId('gloss-1')).toHaveTextContent('A synthetic gloss');
   });
 

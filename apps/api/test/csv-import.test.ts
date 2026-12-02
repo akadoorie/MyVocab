@@ -14,7 +14,7 @@ const ROWS = [
   'w1b,he,מילה-ב,false,,,,,,,',
   'e1,en,sample-expression-1,false,,,,,,,',
   'e1,he,ביטוי-א,,,,,,,,',
-  'h1,he,מילה-לדוגמה,true,,food,,הגדרה,,,',
+  'h1,he,מילה-לדוגמה,true,,food,,פירוש,,,',
   'h1,en,sample,false,,,,,,,',
   'h1,en,example,false,,,,,,,',
 ];
@@ -144,7 +144,7 @@ describe('CsvImportService', () => {
     )?.id;
     const report = await run({
       csvText: csv(
-        `${meaningId},en,sample-word-1,,,food|travel,Changed text is ignored,הגדרה חדשה,,Example three.,gamma`,
+        `${meaningId},en,sample-word-1,,,food|travel,Changed text is ignored,פירוש חדש,,Example three.,gamma`,
         `${meaningId},he,מילה-ג,false,,,,,,,`,
       ),
     });
@@ -166,7 +166,7 @@ describe('CsvImportService', () => {
     // Existing glosses are never overwritten; the missing Hebrew one is added.
     expect(glosses.results).toEqual([
       { lang: 'en', text: 'First meaning' },
-      { lang: 'he', text: 'הגדרה חדשה' },
+      { lang: 'he', text: 'פירוש חדש' },
     ]);
     const word = await termRow('sample-word-1');
     const link = await env.DB.prepare(

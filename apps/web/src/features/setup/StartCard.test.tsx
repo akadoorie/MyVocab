@@ -203,7 +203,7 @@ describe('StartCard', () => {
     setup();
     fireEvent.change(screen.getByLabelText('To', { exact: true }), { target: { value: 'en' } });
     expect(screen.getByRole('note')).toHaveTextContent(
-      'Same language: the back shows a gloss (definition)',
+      'Same language: the back shows a gloss (explanation)',
     );
   });
 

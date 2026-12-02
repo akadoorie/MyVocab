@@ -303,7 +303,7 @@ export const ENDPOINTS: readonly Endpoint[] = [
     method: 'patch',
     path: '/api/admin/meanings/{id}',
     tag: 'Admin: meanings',
-    summary: "A meaning's glosses (definitions), with its version",
+    summary: "A meaning's glosses (explanations), with its version",
     params: uuidParam,
     body: meaningPatchSchema,
     response: z.object({ termIds: z.array(uuidSchema) }),

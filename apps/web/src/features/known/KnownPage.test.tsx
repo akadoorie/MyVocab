@@ -153,10 +153,10 @@ describe('KnownPage', () => {
       .map((o) => o.textContent);
     expect(options).toEqual([
       'All',
-      'English → English (gloss (definition))',
+      'English → English (gloss (explanation))',
       'English → Hebrew',
       'Hebrew → English',
-      'Hebrew → Hebrew (gloss (definition))',
+      'Hebrew → Hebrew (gloss (explanation))',
     ]);
     fireEvent.change(select, { target: { value: 'en:he' } });
     await waitFor(() =>
