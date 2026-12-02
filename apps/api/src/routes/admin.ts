@@ -55,6 +55,8 @@ export const adminRoutes = new Hono<AppEnv>()
     c.json({
       ...(await c.get('container').admin.ops.stats()),
       deployedAt: c.env.CF_VERSION_METADATA?.timestamp || null,
+      // Typed as "" (its value in wrangler.jsonc); the deploy sets the real one.
+      version: (c.env.APP_VERSION as string) || null,
     }),
   )
 

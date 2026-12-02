@@ -419,6 +419,8 @@ export const adminStatsSchema = z.object({
   limitEvents24h: z.number().int(),
   /** When the running Worker version was deployed (ISO 8601), from Cloudflare; null if unknown. */
   deployedAt: z.string().nullable(),
+  /** The deployed app version ("1.<commit count>", D-032); null if unknown (local). */
+  version: z.string().nullable(),
 });
 export type AdminStats = z.infer<typeof adminStatsSchema>;
 

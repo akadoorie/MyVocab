@@ -106,17 +106,49 @@ describe('AdminApp', () => {
       trash: 0,
       limitEvents24h: 0,
       deployedAt,
+      version: deployedAt ? '1.250' : null,
     });
     render('/admin', {
       'GET /api/admin/stats': () => Response.json(stats('2026-12-02T08:52:30.000Z')),
     });
     expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
     expect(screen.getByText(/^Deployed/)).toBeVisible();
+    // Both from the server: the deployed version next to the time.
+    expect(screen.getByTestId('live-version')).toHaveTextContent('v1.250');
     expect(document.querySelector('time')).toHaveAttribute('datetime', '2026-12-02T08:52:30.000Z');
     cleanup();
     render('/admin', { 'GET /api/admin/stats': () => Response.json(stats(null)) });
     expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
     expect(screen.queryByText(/^Deployed/)).toBeNull();
+  });
+
+  it('dashboard: a page of another version than the live one says so, with Refresh', async () => {
+    vi.stubEnv('VITE_APP_VERSION', '1.249');
+    render('/admin', {
+      'GET /api/admin/stats': () =>
+        Response.json({
+          terms: {
+            total: 0,
+            byLang: [],
+            notCards: 0,
+            awaitingApproval: 0,
+            missingTranslation: {},
+            noGloss: 0,
+            noHints: 0,
+            multipleMeanings: 0,
+            sampleSet: 0,
+            sampleByDirection: [],
+          },
+          users: { total: 1, admins: 1 },
+          trash: 0,
+          limitEvents24h: 0,
+          deployedAt: '2026-12-02T08:52:30.000Z',
+          version: '1.250',
+        }),
+    });
+    expect(await screen.findByText('This page is v1.249, but v1.250 is live.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeVisible();
+    vi.unstubAllEnvs();
   });
 
   it('editor: Cancel next to Save puts the term box back to what is saved', async () => {

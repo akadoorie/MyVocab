@@ -33,6 +33,8 @@ export function Dashboard() {
   if (stats.isError) return <ErrorState onRetry={() => void stats.refetch()} />;
   if (!stats.data) return <Loading />;
   const d = stats.data;
+  // The version this page was built with (D-032); absent in unit tests and without git.
+  const pageVersion = import.meta.env.VITE_APP_VERSION;
   const name = (code: string) =>
     languages.data?.languages.find((l) => l.code === code)?.name ?? code;
   return (
@@ -40,9 +42,18 @@ export function Dashboard() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
           <PageTitle>{s.dashboard.title}</PageTitle>
-          {/* What is live: the app's version (as on Home) and when it was deployed. */}
+          {/* What is live, both from the server: the deployed version and when it was deployed.
+              Without a server version (local), the page's own version, as on Home. */}
           <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted">
-            <AppVersion className="text-sm" />
+            {d.version ? (
+              <span className="text-hint" data-testid="live-version">
+                <span className="sr-only">{s.dashboard.liveVersion} </span>
+                <span aria-hidden="true">v</span>
+                {d.version}
+              </span>
+            ) : (
+              <AppVersion className="text-sm" />
+            )}
             {d.deployedAt && !Number.isNaN(Date.parse(d.deployedAt)) && (
               <span>
                 {s.dashboard.deployed}{' '}
@@ -50,6 +61,19 @@ export function Dashboard() {
               </span>
             )}
           </p>
+          {/* This page was loaded before (or after) the version that is live: say so. */}
+          {d.version && pageVersion && d.version !== pageVersion && (
+            <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm text-again">
+              {s.dashboard.otherVersion(pageVersion, d.version)}
+              <button
+                type="button"
+                className="cursor-pointer underline"
+                onClick={() => window.location.reload()}
+              >
+                {s.dashboard.refresh}
+              </button>
+            </p>
+          )}
         </div>
         <Link to="/admin/terms/new" className={`${ghostButton} flex items-center`}>
           + {s.dashboard.newTerm}

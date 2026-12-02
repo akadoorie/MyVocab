@@ -568,6 +568,8 @@ describe('audit log (FR-A70–71) and dashboard (FR-A1)', () => {
     // When the running version was deployed, from Cloudflare's version metadata (null if unknown).
     expect(stats).toHaveProperty('deployedAt');
     expect(stats.deployedAt === null || !Number.isNaN(Date.parse(stats.deployedAt))).toBe(true);
+    // The deployed app version: set by the deploy, empty (null) in tests.
+    expect(stats).toHaveProperty('version', null);
     expect(stats.terms).toMatchObject({
       total: 20,
       notCards: 11,
