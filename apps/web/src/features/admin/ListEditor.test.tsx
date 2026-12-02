@@ -2,10 +2,19 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/Toast';
+import { emphasisIssue } from '@myvocab/core';
 import { ListEditor } from './ListEditor';
 
 // Synthetic entries only.
-function Harness({ initial, save }: { initial: string[]; save?: (next: string[]) => boolean }) {
+function Harness({
+  initial,
+  save,
+  validate,
+}: {
+  initial: string[];
+  save?: (next: string[]) => boolean;
+  validate?: (entry: string) => string | null;
+}) {
   const [entries, setEntries] = useState(initial);
   return (
     <ListEditor
@@ -15,6 +24,7 @@ function Harness({ initial, save }: { initial: string[]; save?: (next: string[])
       dir="ltr"
       maxEntries={3}
       maxLength={50}
+      {...(validate ? { validate } : {})}
       onSave={async (next) => {
         const ok = save ? save(next) : true;
         if (ok) setEntries(next);
@@ -24,11 +34,15 @@ function Harness({ initial, save }: { initial: string[]; save?: (next: string[])
   );
 }
 
-function setup(initial: string[], save?: (next: string[]) => boolean) {
+function setup(
+  initial: string[],
+  save?: (next: string[]) => boolean,
+  validate?: (entry: string) => string | null,
+) {
   const spy = vi.fn(save ?? (() => true));
   render(
     <ToastProvider>
-      <Harness initial={initial} save={spy} />
+      <Harness initial={initial} save={spy} {...(validate ? { validate } : {})} />
     </ToastProvider>,
   );
   return spy;
@@ -61,6 +75,23 @@ describe('ListEditor (FR-A12)', () => {
     expect(input).toHaveFocus();
     expect(cancel).toBeDisabled();
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it('a problem with an entry shows in red under its field, keeps the text and saves nothing', () => {
+    const save = setup(['alpha'], undefined, emphasisIssue);
+    const input = screen.getByLabelText('Add to hints and press Enter');
+    fireEvent.change(input, { target: { value: 'An **unclosed hint' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/pairs/);
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveValue('An **unclosed hint');
+    expect(save).not.toHaveBeenCalled();
+    // Typing again clears it; a fixed entry saves.
+    fireEvent.change(input, { target: { value: 'A **closed** hint' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(save).toHaveBeenCalledWith(['alpha', 'A **closed** hint']);
   });
 
   it('edits in place: Enter saves, Escape cancels', async () => {

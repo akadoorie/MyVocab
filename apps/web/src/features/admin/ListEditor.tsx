@@ -25,6 +25,7 @@ export function ListEditor({
   replacement,
   previewKey,
   addLabel = s.list.add,
+  validate,
 }: {
   label: string;
   entries: readonly string[];
@@ -43,6 +44,8 @@ export function ListEditor({
   previewKey?: string;
   /** The add button's text: "Add to draft" where the list is part of a draft (Literally, D-140). */
   addLabel?: string;
+  /** Checks an entry before saving (e.g. a hint's ** marks, D-143): the problem, or null. */
+  validate?: (entry: string) => string | null;
 }) {
   const toast = useToast();
   const headingId = useId();
@@ -50,6 +53,9 @@ export function ListEditor({
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<{ index: number; value: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // A problem with the entry being added or edited, shown in red right under its field.
+  const [problem, setProblem] = useState<{ where: 'add' | number; message: string } | null>(null);
+  const problemId = useId();
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const current = useRef(entries);
   const addInput = useRef<HTMLInputElement>(null);
@@ -76,6 +82,11 @@ export function ListEditor({
   async function add() {
     const value = draft.trim();
     if (!value || entries.length >= maxEntries) return;
+    const issue = validate?.(value);
+    if (issue) {
+      setProblem({ where: 'add', message: issue });
+      return;
+    }
     if (await save([...entries, value])) setDraft('');
   }
 
@@ -84,6 +95,11 @@ export function ListEditor({
     const value = editing.value.trim();
     if (!value || value === entries[editing.index]) {
       setEditing(null);
+      return;
+    }
+    const issue = validate?.(value);
+    if (issue) {
+      setProblem({ where: editing.index, message: issue });
       return;
     }
     const next = [...entries];
@@ -160,7 +176,7 @@ export function ListEditor({
                 if (dragFrom !== null) void move(dragFrom, index);
                 setDragFrom(null);
               }}
-              className={`flex items-center gap-1 rounded-[10px] border bg-surface-2 px-2 py-1 ${dragFrom === index ? 'border-accent' : 'border-border'}`}
+              className={`flex flex-wrap items-center gap-1 rounded-[10px] border bg-surface-2 px-2 py-1 ${dragFrom === index ? 'border-accent' : problem?.where === index ? 'border-dontknow' : 'border-border'}`}
             >
               <button
                 type="button"
@@ -179,7 +195,12 @@ export function ListEditor({
                   <input
                     autoComplete="off"
                     value={editing.value}
-                    onChange={(e) => setEditing({ index, value: e.target.value })}
+                    onChange={(e) => {
+                      setEditing({ index, value: e.target.value });
+                      if (problem?.where === index) setProblem(null);
+                    }}
+                    aria-invalid={problem?.where === index || undefined}
+                    aria-describedby={problem?.where === index ? problemId : undefined}
                     onKeyDown={onEditKey}
                     maxLength={maxLength}
                     lang={lang}
@@ -199,11 +220,23 @@ export function ListEditor({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => setEditing(null)}
+                    onClick={() => {
+                      setEditing(null);
+                      setProblem(null);
+                    }}
                     className="min-h-10 rounded-[8px] border border-border px-3 text-sm hover:border-accent disabled:opacity-40"
                   >
                     {s.list.cancel}
                   </button>
+                  {problem?.where === index && (
+                    <p
+                      id={problemId}
+                      role="alert"
+                      className="basis-full px-1 pb-1 text-sm text-dontknow"
+                    >
+                      {problem.message}
+                    </p>
+                  )}
                 </>
               ) : (
                 <button
@@ -265,7 +298,12 @@ export function ListEditor({
             autoComplete="off"
             id={addId}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              if (problem?.where === 'add') setProblem(null);
+            }}
+            aria-invalid={problem?.where === 'add' || undefined}
+            aria-describedby={problem?.where === 'add' ? problemId : undefined}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
@@ -277,7 +315,7 @@ export function ListEditor({
             dir="auto"
             placeholder={s.list.newEntry}
             disabled={busy}
-            className="min-h-11 min-w-0 flex-[1_1_12rem] rounded-[10px] border border-border bg-surface-2 px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="min-h-11 min-w-0 flex-[1_1_12rem] rounded-[10px] border border-border bg-surface-2 aria-invalid:border-dontknow px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent"
           />
           {/* The two buttons stay together: beside the field, or under it as a pair. */}
           <div className="flex shrink-0 gap-2">
@@ -303,6 +341,11 @@ export function ListEditor({
               {s.list.cancel}
             </button>
           </div>
+          {problem?.where === 'add' && (
+            <p id={problemId} role="alert" className="basis-full text-sm text-dontknow">
+              {problem.message}
+            </p>
+          )}
         </div>
       ) : (
         <p className="text-sm text-muted">{s.list.full(maxEntries)}</p>

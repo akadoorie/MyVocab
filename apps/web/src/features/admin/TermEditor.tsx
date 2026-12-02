@@ -1,5 +1,12 @@
 import type { AdminLanguage, AdminMeaning, AdminTerm, AdminTopic } from '@myvocab/contracts';
-import { buildCard, isPlayable, parseEmphasis, TERM_LIMITS, type CardSide } from '@myvocab/core';
+import {
+  buildCard,
+  emphasisIssue,
+  isPlayable,
+  parseEmphasis,
+  TERM_LIMITS,
+  type CardSide,
+} from '@myvocab/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
@@ -680,6 +687,7 @@ function MeaningBox({
                     <ListEditor
                       label={s.editor.hints}
                       help={s.editor.hintsHelp}
+                      validate={emphasisIssue}
                       entries={meaning.hints}
                       lang={l.code}
                       dir={l.dir}
