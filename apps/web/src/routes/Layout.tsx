@@ -44,7 +44,7 @@ export function Layout() {
           >
             <LogoMark className={onHome ? 'h-7 w-7 min-[360px]:h-8 min-[360px]:w-8' : 'h-8 w-8'} />
             <span>
-              My<span className="text-accent">Vocab</span>
+              Flip<span className="text-accent">Gloss</span>
             </span>
           </Link>
           {onHome && <AppVersion />}

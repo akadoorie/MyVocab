@@ -106,7 +106,7 @@ export function AdminApp() {
         className="page-bg flex items-center justify-between gap-3 border-b border-border px-4 py-3 md:sticky md:top-0 md:z-30 md:border-b-0 md:pt-6 md:pr-0 md:pb-2 md:pl-3"
       >
         <span className="font-semibold whitespace-nowrap md:text-lg">
-          My<span className="text-accent">Vocab</span> · {s.title}
+          Flip<span className="text-accent">Gloss</span> · {s.title}
         </span>
         <div className="flex items-center gap-2">
           <a

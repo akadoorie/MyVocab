@@ -10,7 +10,7 @@ export function docsPage(isProduction: boolean): string {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>MyVocab API</title>
+    <title>FlipGloss API</title>
     <link rel="stylesheet" href="/swagger-ui/swagger-ui.css" />
   </head>
   <body>

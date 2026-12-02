@@ -27,9 +27,9 @@ export function renderLicenses(packages: LicensedPackage[]): string {
     (a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version),
   );
   const lines = [
-    'MyVocab: third-party licenses',
+    'FlipGloss: third-party licenses',
     '',
-    'MyVocab is built with the open-source packages below. Each is used under its own licence,',
+    'FlipGloss is built with the open-source packages below. Each is used under its own licence,',
     'reproduced here as its authors ship it.',
     '',
     `${sorted.length} packages:`,

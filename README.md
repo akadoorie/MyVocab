@@ -1,4 +1,6 @@
-# MyVocab
+# FlipGloss
+
+(The repository keeps its first name, `MyVocab`.)
 
 Learn words and expressions in a **shrinking loop** of flip cards. English and Hebrew first.
 Each round shows only the cards you still don't know, until nothing is left. The full
@@ -360,7 +362,7 @@ The restore prints a bookmark of the state you replaced, so you can undo it with
 
 ## Free-tier limits to watch
 
-| Service             | Free limit (re-check Cloudflare's pricing pages)    | How MyVocab stays inside it                                                                         |
+| Service             | Free limit (re-check Cloudflare's pricing pages)    | How FlipGloss stays inside it                                                                       |
 | ------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | Workers             | 100,000 requests/day, 10 ms CPU per request         | Static files are free; the practice runs in the browser                                             |
 | D1                  | 5 M rows read/day, 100,000 rows written/day, 500 MB | Ready cards and a practice pool; one progress request per practice; no writes from blocked requests |

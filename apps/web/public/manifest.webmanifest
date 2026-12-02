@@ -1,6 +1,6 @@
 {
-  "name": "MyVocab",
-  "short_name": "MyVocab",
+  "name": "FlipGloss",
+  "short_name": "FlipGloss",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

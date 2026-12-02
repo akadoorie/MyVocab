@@ -134,7 +134,7 @@ export class PracticeService {
     const settings = await this.deps.settings.get();
     const isAdmin = requester.kind === 'learner' && requester.isAdmin;
     if (settings['maintenance.enabled'] && !isAdmin) {
-      throw new ForbiddenError(settings['maintenance.message'] || 'MyVocab is under maintenance');
+      throw new ForbiddenError(settings['maintenance.message'] || 'FlipGloss is under maintenance');
     }
 
     let size: number;

@@ -251,7 +251,7 @@ export const adminRoutes = new Hono<AppEnv>()
     const languages = (await c.get('container').languages.listAll()).map((l) => l.code);
     return c.body(importTemplateCsv(languages), 200, {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': 'attachment; filename="myvocab-import-template.csv"',
+      'Content-Disposition': 'attachment; filename="flipgloss-import-template.csv"',
     });
   })
   .post('/import', burstLimit('RL_IMPORT', adminKey), async (c) => {

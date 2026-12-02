@@ -16,7 +16,7 @@ export const he: Strings = {
   },
   languageNames: { en: 'אנגלית', he: 'עברית' },
   app: {
-    name: 'MyVocab',
+    name: 'FlipGloss',
     tagline: 'ללמוד מילים וביטויים לפסיכומטרי ביעילות ובחינם',
   },
   nav: {
@@ -36,7 +36,7 @@ export const he: Strings = {
     licenses: 'רישיונות',
     github: 'GitHub',
     skipToContent: 'דילוג לתוכן',
-    maintenance: 'MyVocab בתחזוקה כרגע.',
+    maintenance: 'FlipGloss בתחזוקה כרגע.',
   },
   landing: {
     heroTitle: 'ללמוד מילים וביטויים לפסיכומטרי ביעילות ובחינם',
@@ -186,7 +186,7 @@ export const he: Strings = {
   },
   privacy: {
     title: 'פרטיות',
-    intro: 'MyVocab שומרת כמה שפחות מידע. אין עוגיות מעקב.',
+    intro: 'FlipGloss שומרת כמה שפחות מידע. אין עוגיות מעקב.',
     storedTitle: 'מה אנחנו שומרים',
     stored: [
       'מזהה חשבון Google, כתובת האימייל, השם והקישור לתמונת הפרופיל, כשמתחברים עם Google.',

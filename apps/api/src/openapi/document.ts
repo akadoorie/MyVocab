@@ -568,7 +568,7 @@ export function openApiDocument() {
   return {
     openapi: '3.1.0',
     info: {
-      title: 'MyVocab API',
+      title: 'FlipGloss API',
       version: APP_VERSION,
       description:
         'Every endpoint of the app. Admin endpoints need an admin session (and Cloudflare Access in production). Changes need the site Origin header and a JSON body.',

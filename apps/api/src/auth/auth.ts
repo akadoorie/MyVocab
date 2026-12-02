@@ -52,7 +52,7 @@ export function isOwnerEmail(
 export function createAuth(config: AuthConfig, db: Db) {
   const owners = config.ownerEmails;
   return betterAuth({
-    appName: 'MyVocab',
+    appName: 'FlipGloss',
     baseURL: config.APP_URL,
     basePath: '/api/auth',
     secret: config.BETTER_AUTH_SECRET,

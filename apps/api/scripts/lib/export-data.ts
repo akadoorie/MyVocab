@@ -389,7 +389,7 @@ export async function exportReadme(
   },
 ): Promise<string> {
   const lines: string[] = [
-    '# MyVocab database export',
+    '# FlipGloss database export',
     '',
     `Exported ${meta.exportedAt} from the **${meta.source}** database (schema ${meta.schemaVersion ?? 'unknown'}).`,
     '',
@@ -413,7 +413,7 @@ export async function exportReadme(
     '| `sqlite/data.sql` | `INSERT` statements for every row |',
     '| `sqlite/myvocab.sqlite` | A ready SQLite database with the schema and every row: open it in any SQLite tool |',
     '| `json/<table>.json` | One file per table: an array of row objects. JSON columns are real JSON; every epoch-ms timestamp `x_at` has an ISO-8601 copy `x_at_iso` |',
-    '| `csv/vocabulary.csv` | The live vocabulary (no Trash) in the MyVocab import format (UTF-8 with BOM) |',
+    '| `csv/vocabulary.csv` | The live vocabulary (no Trash) in the FlipGloss import format (UTF-8 with BOM) |',
     '',
     '## Load into SQLite or D1',
     '',

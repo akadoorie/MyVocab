@@ -1,4 +1,4 @@
-# MyVocab — Database guide
+# FlipGloss — Database guide
 
 The database is **Cloudflare D1** (SQLite). The schema in code is [`apps/api/src/db/schema.ts`](./apps/api/src/db/schema.ts), and
 the SQL that creates it is in [`apps/api/migrations/`](./apps/api/migrations/). The design ideas behind it are in
@@ -326,8 +326,8 @@ One row per signed-in browser or device. Deleted with the user.
 | `expires_at`      | time    |                                                                 |
 | `created_at`      | time    |                                                                 |
 | `updated_at`      | time    |                                                                 |
-| `ip_address`      | text    | Always null: MyVocab doesn't keep it                            |
-| `user_agent`      | text    | Always null: MyVocab doesn't keep it                            |
+| `ip_address`      | text    | Always null: FlipGloss doesn't keep it                          |
+| `user_agent`      | text    | Always null: FlipGloss doesn't keep it                          |
 | `impersonated_by` | text    | Unused (a Better Auth admin feature)                            |
 
 ### `account`
@@ -340,8 +340,8 @@ The link between a user and their Google login. Deleted with the user.
 | `account_id`                                          | text    | The id Google gives the person                                  |
 | `provider_id`                                         | text    | `google`                                                        |
 | `user_id`                                             | text FK | → `user.id`, deleted with the user. Indexed (`ix_account_user`) |
-| `access_token`, `refresh_token`, `id_token`           | text    | Not kept by MyVocab (null)                                      |
-| `access_token_expires_at`, `refresh_token_expires_at` | time    | Not kept by MyVocab (null)                                      |
+| `access_token`, `refresh_token`, `id_token`           | text    | Not kept by FlipGloss (null)                                    |
+| `access_token_expires_at`, `refresh_token_expires_at` | time    | Not kept by FlipGloss (null)                                    |
 | `scope`                                               | text    | The permissions granted at sign-in                              |
 | `password`                                            | text    | Unused (no password sign-in)                                    |
 | `created_at`, `updated_at`                            | time    |                                                                 |

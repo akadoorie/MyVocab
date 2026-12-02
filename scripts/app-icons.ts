@@ -1,5 +1,5 @@
 /**
- * Writes the app's icons into apps/web/public from the logo next to "MyVocab" on the home page
+ * Writes the app's icons into apps/web/public from the logo next to "FlipGloss" on the home page
  * (LogoMark in apps/web/src/components/Icons.tsx; keep the two in step) (D-134):
  *
  *   favicon.svg            the browser tab

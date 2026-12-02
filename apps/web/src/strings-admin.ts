@@ -17,7 +17,7 @@ export const adminStrings = {
     import: 'Import',
     /** Swagger, opened in a new tab (PRD §12.4). */
     docs: 'API docs',
-    backToApp: 'Back to MyVocab',
+    backToApp: 'Back to FlipGloss',
     /** The admin area's way back to the app, top right as in a practice (D-077). */
     home: 'Home',
     menu: 'Admin menu',
@@ -51,7 +51,7 @@ export const adminStrings = {
   },
   denied: {
     title: 'Admins only',
-    body: 'This area is only for MyVocab admins.',
+    body: 'This area is only for FlipGloss admins.',
   },
   dashboard: {
     title: 'Dashboard',
@@ -423,7 +423,7 @@ export const adminStrings = {
   },
   import: {
     title: 'CSV import',
-    help: 'Upload a CSV in the MyVocab format (one row per term in one meaning). In Excel, save as “CSV UTF-8 (Comma delimited)”. Imports only add: they never delete or overwrite.',
+    help: 'Upload a CSV in the FlipGloss format (one row per term in one meaning). In Excel, save as “CSV UTF-8 (Comma delimited)”. Imports only add: they never delete or overwrite.',
     template: 'Download the template',
     file: 'CSV file (a large file is sent in parts)',
     part: (n: number, total: number) => `Part ${n} of ${total}`,

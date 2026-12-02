@@ -121,7 +121,7 @@ export const BookmarkIcon = ({ filled = false }: { filled?: boolean }) => (
   </Svg>
 );
 
-/** The MyVocab mark: two stacked cards. */
+/** The FlipGloss mark: two stacked cards. */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" className={className}>

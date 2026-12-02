@@ -16,7 +16,7 @@ export const en = {
   /** Language names by code, in this UI language; other codes use the name from the server. */
   languageNames: { en: 'English', he: 'Hebrew' } as Record<string, string>,
   app: {
-    name: 'MyVocab',
+    name: 'FlipGloss',
     tagline: 'Learn words until they stick',
   },
   nav: {
@@ -40,7 +40,7 @@ export const en = {
     licenses: 'Licenses',
     github: 'GitHub',
     skipToContent: 'Skip to content',
-    maintenance: 'MyVocab is under maintenance.',
+    maintenance: 'FlipGloss is under maintenance.',
   },
   landing: {
     heroTitle: 'Learn words until they stick',
@@ -204,7 +204,7 @@ export const en = {
   },
   privacy: {
     title: 'Privacy',
-    intro: 'MyVocab stores as little as it can. There are no tracking cookies.',
+    intro: 'FlipGloss stores as little as it can. There are no tracking cookies.',
     storedTitle: 'What we store',
     stored: [
       'Your Google account id, email address, name and profile picture link, when you sign-in with Google.',

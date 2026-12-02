@@ -1,4 +1,4 @@
-# MyVocab — Architecture concepts
+# FlipGloss — Architecture concepts
 
 The ideas behind the design, with diagrams. The exact specification (the PRD) is kept in the private content
 repository; this guide explains the concepts, and the "PRD §…" references point to its sections. Diagrams are [Mermaid](https://mermaid.js.org/): GitHub and VS
