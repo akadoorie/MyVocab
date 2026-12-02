@@ -296,7 +296,8 @@ export const en = {
     translation: 'Translation',
     /** The translation is also the word-for-word one (D-133); the label breaks before the brackets. */
     translationAlsoLiteral: 'Translation\n(also literally)',
-    gloss: 'Gloss (definition)',
+    /** On two lines too, so the label column stays narrow and the answer gets the width. */
+    gloss: 'Gloss\n(definition)',
     literal: 'Literally',
     hints: 'Hints',
     /** Shown with a colon after it, outside the label, so it lands right in either direction. */
