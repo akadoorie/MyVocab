@@ -9,8 +9,12 @@ allowBuilds:
   # Install analytics that swagger-ui-dist depends on: never run.
   '@scarf/scarf': false
 
-# Security pins for transitive deps whose parents haven't caught up (Dependabot alerts #1, #2).
-# Remove once eslint-plugin-jsx-a11y-x and drizzle-kit ship fixed versions.
+# Security pins for transitive deps whose parents haven't caught up (Dependabot alerts #1–#4).
+# Remove each once its parent ships a fixed version: eslint-plugin-jsx-a11y-x (#1), drizzle-kit
+# (#2), eslint (#3, cross-spawn: command injection on Windows), miniflare via wrangler (#4, ws:
+# memory exhaustion). All are development tools; none reaches the deployed app.
 overrides:
   eslint-plugin-jsx-a11y-x>minimatch: ^11.0.1
   '@esbuild-kit/core-utils>esbuild': ^0.25.12
+  cross-spawn: ^7.1.0
+  miniflare>ws: 8.23.0
