@@ -1,5 +1,5 @@
 import type { AdminLanguage, AdminMeaning, AdminTerm, AdminTopic } from '@myvocab/contracts';
-import { buildCard, isPlayable, TERM_LIMITS, type CardSide } from '@myvocab/core';
+import { buildCard, isPlayable, parseEmphasis, TERM_LIMITS, type CardSide } from '@myvocab/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
@@ -807,7 +807,18 @@ function LiteralSection({
       <h2 className="text-lg font-semibold text-hint">{s.editor.literal}</h2>
       <p className="text-sm text-muted">{s.editor.literalHelp}</p>
       {/* Unlike the rest of the editor, this section saves only with its Save button (D-140). */}
-      <p className="mb-4 text-sm text-muted">{s.editor.literalDraftNote}</p>
+      <p className="mb-4 text-sm text-muted" data-testid="literal-draft-note">
+        {/* "Save" stands out: bold and white (the same ** marks as hints, D-143). */}
+        {parseEmphasis(s.editor.literalDraftNote).map((part, i) =>
+          part.bold ? (
+            <strong key={i} className="font-semibold text-text">
+              {part.text}
+            </strong>
+          ) : (
+            part.text
+          ),
+        )}
+      </p>
       <div className="flex flex-col gap-5">
         {others.map((l) => {
           const same = draft.same.includes(l.code);

@@ -179,7 +179,7 @@ export const adminStrings = {
     hintsHelp: 'Wrap words in ** to make them bold on the card: I see him **once in a blue moon**.',
     literal: 'Literally',
     literalHelp: 'Word for word, when it differs from the translation. Shown last on the card.',
-    literalDraftNote: 'Changes here are kept as a draft until you click Save below.',
+    literalDraftNote: 'Changes here are kept as a draft until you click **Save** below.',
     addToDraft: 'Add to draft',
     literalSameAsTranslation: 'Same as the translation',
     literalSameAsTranslationHelp: 'Only with exactly one translation in this language.',
