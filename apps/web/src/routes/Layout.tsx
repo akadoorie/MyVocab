@@ -13,7 +13,8 @@ import { he } from '../strings.he';
 /** Header, maintenance banner and footer around the regular pages (PRD §9.7). */
 export function Layout() {
   const session = useSession();
-  const onHome = useLocation().pathname === '/';
+  const location = useLocation();
+  const onHome = location.pathname === '/';
   const meta = useHome();
   const maintenance = meta.data?.maintenance;
 
@@ -43,8 +44,23 @@ export function Layout() {
             className={`flex items-center gap-2.5 self-center font-bold tracking-tight ${onHome ? 'text-lg min-[360px]:text-xl rtl:flex-row-reverse' : 'text-xl'}`}
           >
             <LogoMark className={onHome ? 'h-7 w-7 min-[360px]:h-8 min-[360px]:w-8' : 'h-8 w-8'} />
-            <span>
-              Flip<span className="text-accent">Gloss</span>
+            {/* On Home, the name plays once per visit (D-146): "Flip" turns over like a card while
+                "Gloss" shines like lipgloss and sparkles. Keyed by the visit, so it plays again on
+                each return to Home. The sparkles are decorative. */}
+            <span
+              key={onHome ? location.key : 'logo'}
+              className={onHome ? 'logo-name is-playing' : 'logo-name'}
+            >
+              <span className="logo-flip">Flip</span>
+              <span className="logo-gloss text-accent">
+                Gloss
+                <span className="logo-spark logo-spark--1" aria-hidden="true">
+                  ✦
+                </span>
+                <span className="logo-spark logo-spark--2" aria-hidden="true">
+                  ✦
+                </span>
+              </span>
             </span>
           </Link>
           {onHome && <AppVersion />}

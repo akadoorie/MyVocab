@@ -17,6 +17,23 @@ const routes = [
 afterEach(() => vi.restoreAllMocks());
 
 describe('Layout', () => {
+  it('plays the name animation on each visit to Home only, without changing the name (D-146)', async () => {
+    mockFetch({});
+    const { router } = renderRoutes(routes, ['/']);
+    expect(await screen.findByText('start page')).toBeInTheDocument();
+    const name = () => document.querySelector('.logo-name')!;
+    expect(name()).toHaveClass('is-playing');
+    // The sparkles are decorative: the link still reads "FlipGloss".
+    expect(screen.getByRole('link', { name: /^FlipGloss/ })).toBeInTheDocument();
+    await router.navigate('/known');
+    await waitFor(() => expect(name()).not.toHaveClass('is-playing'));
+    const before = name();
+    await router.navigate('/');
+    await waitFor(() => expect(name()).toHaveClass('is-playing'));
+    // A new element for the new visit, so the animation starts again.
+    expect(name()).not.toBe(before);
+  });
+
   it('offers a Home link on every page except the start page', async () => {
     mockFetch({});
     const { router } = renderRoutes(routes, ['/known']);
