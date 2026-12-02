@@ -1,4 +1,5 @@
 import type { LangCode, LanguageMap } from '../lang/languages';
+import { emphasisIssue } from '../text/emphasis';
 import { isValidLangCode } from '../lang/languages';
 import { cleanText, normalize } from '../text/normalize';
 import { foreignLetters } from '../text/script';
@@ -22,7 +23,9 @@ export type TermIssueCode =
   | 'SAME_AS_TRANSLATION'
   | 'NOT_PLAYABLE'
   | 'EMPTY_MEANING'
-  | 'MIXED_SCRIPT';
+  | 'MIXED_SCRIPT'
+  /** A hint's `**` bold marks aren't in pairs around some text (D-143). */
+  | 'BOLD_UNPAIRED';
 
 export type TermIssue = { path: string; code: TermIssueCode; message: string };
 
@@ -218,6 +221,11 @@ export function validateTermMeaningLists(input: {
 }): { value: { hints: string[]; otherSynonyms: string[] }; errors: TermIssue[] } {
   const errors: TermIssue[] = [];
   const hints = cleanList(input.hints, 'hints', 'hints', errors);
+  // Bold words in hints (D-143): the marks come in pairs.
+  hints.forEach((hint, i) => {
+    const message = emphasisIssue(hint);
+    if (message) errors.push({ path: `hints[${i}]`, code: 'BOLD_UNPAIRED', message });
+  });
   const otherSynonyms = cleanList(input.otherSynonyms, 'otherSynonyms', 'otherSynonyms', errors);
   return { value: { hints, otherSynonyms }, errors };
 }

@@ -109,6 +109,17 @@ describe('validateGlosses and lists', () => {
     expect(r.value.hints).toEqual(['a']);
     expect(codes(r.errors)).toEqual(['DUPLICATE']);
   });
+
+  it('refuses hints whose ** bold marks are not in pairs (D-143)', () => {
+    const ok = validateTermMeaningLists({ hints: ['I see him **once in a blue moon**.'] });
+    expect(ok.errors).toEqual([]);
+    const bad = validateTermMeaningLists({ hints: ['fine', '**unclosed'] });
+    expect(bad.errors).toEqual([
+      expect.objectContaining({ path: 'hints[1]', code: 'BOLD_UNPAIRED' }),
+    ]);
+    // Other synonyms stay plain text: the marks mean nothing there.
+    expect(validateTermMeaningLists({ otherSynonyms: ['a ** b'] }).errors).toEqual([]);
+  });
 });
 
 describe('termIssues', () => {

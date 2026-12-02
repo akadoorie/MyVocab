@@ -266,6 +266,13 @@ describe('meanings', () => {
       json: { version: term.version, hints: ['A hint.'], otherSynonyms: ['alt'] },
     });
     expect(lists.status).toBe(200);
+    // Bold marks in a hint come in pairs (D-143): a lone ** is refused, nothing saved.
+    const unpaired = await req(`/admin/terms/${id}/meanings/${meaning}`, {
+      method: 'PATCH',
+      json: { version: (await getTerm(id)).version, hints: ['An **unclosed hint.'] },
+    });
+    expect(unpaired.status).toBe(400);
+    expect(JSON.stringify(await unpaired.json())).toMatch(/pairs/);
     const after = await getTerm(id);
     expect(after.meanings[0]).toMatchObject({ hints: ['A hint.'], otherSynonyms: ['alt'] });
     expect(await auditActions()).toEqual(['meaning.update', 'term.update']);

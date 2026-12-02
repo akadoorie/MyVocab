@@ -176,6 +176,7 @@ export const adminStrings = {
     synonyms: 'Synonyms',
     otherSynonyms: 'Other synonyms',
     hints: 'Hints',
+    hintsHelp: 'Wrap words in ** to make them bold on the card: I see him **once in a blue moon**.',
     literal: 'Literally',
     literalHelp: 'Word for word, when it differs from the translation. Shown last on the card.',
     literalSameAsTranslation: 'Same as the translation',

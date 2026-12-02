@@ -1,4 +1,4 @@
-import type { CardAnswer, CardSide } from '@myvocab/core';
+import { parseEmphasis, type CardAnswer, type CardSide } from '@myvocab/core';
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { BookmarkIcon, FlipIcon, LockIcon } from '../../components/Icons';
 import { PracticeButton } from './ButtonBar';
@@ -193,7 +193,18 @@ function MeaningExtras({ hints, synonyms }: { hints: string[]; synonyms: string[
           {hints.map((h) => (
             <li key={h} className="flex gap-2">
               <span aria-hidden="true">•</span>
-              <span>{h}</span>
+              <span>
+                {/* `**word**` is bold (D-143); the rest stays plain text. */}
+                {parseEmphasis(h).map((part, i) =>
+                  part.bold ? (
+                    <strong key={i} className="font-semibold text-text">
+                      {part.text}
+                    </strong>
+                  ) : (
+                    part.text
+                  ),
+                )}
+              </span>
             </li>
           ))}
         </ul>

@@ -3,6 +3,7 @@ export * from './lang/languages';
 
 export * from './text/normalize';
 export * from './text/script';
+export * from './text/emphasis';
 
 export * from './term/types';
 export * from './term/limits';

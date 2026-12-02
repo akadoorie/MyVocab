@@ -81,6 +81,24 @@ describe('FlipCard', () => {
     expect(answer).toHaveAttribute('dir', 'rtl');
   });
 
+  it('hints: **word** is bold, without the marks; other text stays plain (D-143)', () => {
+    render(
+      <FlipCard
+        card={makeCard(1, {
+          extras: [{ hints: ['I see him **once in a blue moon**.'], synonyms: [] }],
+        })}
+        side="front"
+        hintsShown
+        onFlip={vi.fn()}
+      />,
+    );
+    const front = face('front');
+    const bold = within(front).getByText('once in a blue moon');
+    expect(bold.tagName).toBe('STRONG');
+    expect(front.textContent).toContain('I see him once in a blue moon.');
+    expect(front.textContent).not.toContain('**');
+  });
+
   it('a translation card: the translations, the gloss under them, then Literally (muted)', () => {
     render(
       <FlipCard

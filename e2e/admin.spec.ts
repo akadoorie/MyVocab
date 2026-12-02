@@ -66,7 +66,7 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
     .fill('A synthetic gloss');
   await meaning.getByRole('button', { name: 'Save' }).click();
   await expect(meaning.getByText('A synthetic gloss')).toBeVisible();
-  await addEntries(page, 'Hints', ['A synthetic hint.']);
+  await addEntries(page, 'Hints', ['A **synthetic** hint.']);
 
   // Preview as learner (D-141): both sides at once, each in a phone-sized frame; EN → HE
   // (translation), then EN → EN (gloss).
@@ -74,7 +74,9 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
   const back = page.frameLocator('iframe[title="Back"]');
   await expect(page.getByRole('heading', { name: 'English → Hebrew · Translation' })).toBeVisible();
   await expect(front.getByTestId('front-text')).toHaveText(text);
-  await expect(front.locator('.flip-card__front').getByText('A synthetic hint.')).toBeVisible();
+  // The hint's **synthetic** is bold on the card, without the marks (D-143).
+  await expect(front.locator('.flip-card__front strong', { hasText: 'synthetic' })).toBeVisible();
+  await expect(front.locator('.flip-card__front')).toContainText('A synthetic hint.');
   await expect(back.locator('.flip-card__back').getByText(translation)).toBeVisible();
   await page.getByRole('button', { name: 'English, ready' }).click();
   await expect(

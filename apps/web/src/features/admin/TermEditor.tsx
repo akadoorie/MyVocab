@@ -679,6 +679,7 @@ function MeaningBox({
                     />
                     <ListEditor
                       label={s.editor.hints}
+                      help={s.editor.hintsHelp}
                       entries={meaning.hints}
                       lang={l.code}
                       dir={l.dir}

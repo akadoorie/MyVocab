@@ -158,6 +158,15 @@ describe('parseImportCsv', () => {
     expect(parse('meaning,lang,text\n"oops,en,a').errors[0]?.message).toMatch(/unclosed quote/);
   });
 
+  it('refuses a hint whose ** bold marks are not in pairs, on its row (D-143)', () => {
+    const r = parse(
+      ['meaning,lang,text,hints', 'm,en,fork,a **bold** hint|an **unclosed hint'].join('\n'),
+    );
+    expect(r.errors).toEqual([
+      expect.objectContaining({ column: 'hints', message: expect.stringMatching(/pairs/) }),
+    ]);
+  });
+
   it('reports row errors with the column name', () => {
     const r = parse(
       [

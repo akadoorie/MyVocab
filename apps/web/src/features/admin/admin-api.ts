@@ -201,6 +201,7 @@ export function fieldErrors(error: unknown): Record<string, string> {
 
 export function errorMessage(error: unknown, fallback: string): string {
   if (!(error instanceof ApiError)) return fallback;
-  const fields = Object.values(fieldErrors(error));
+  // The server's message is often the first field's own: don't say it twice.
+  const fields = Object.values(fieldErrors(error)).filter((m) => m !== error.message);
   return fields.length > 0 ? `${error.message}: ${fields.join('; ')}` : error.message;
 }
