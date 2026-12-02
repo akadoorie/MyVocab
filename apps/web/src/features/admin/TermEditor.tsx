@@ -277,6 +277,10 @@ function Editor({
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <PageTitle>
+            {/* A visual label: the heading's name stays the term itself. */}
+            <span className="me-2 text-hint" aria-hidden="true">
+              {s.editor.termLabel}
+            </span>
             <bdi lang={term.lang} dir={dir}>
               {term.text}
             </bdi>
@@ -319,7 +323,7 @@ function Editor({
                 <p className="font-medium">{own?.name ?? term.lang}</p>
                 <p className="text-xs text-muted">{s.editor.languageFixed}</p>
                 {own && !own.isActive && (
-                  <p className="mt-1 text-xs text-hint">
+                  <p className="mt-1 text-xs text-dontknow">
                     {s.editor.inactiveLanguageNote(own.name)}
                   </p>
                 )}
@@ -344,7 +348,7 @@ function Editor({
 
             <section aria-label={s.editor.meanings} className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold">{s.editor.meanings}</h2>
+                <h2 className="text-lg font-semibold text-hint">{s.editor.meanings}</h2>
                 <button
                   type="button"
                   className={ghostButton}
@@ -559,7 +563,9 @@ function MeaningBox({
             >
               <p className="font-medium">
                 {l.name}{' '}
-                {!l.isActive && <span className="text-xs text-hint">{s.editor.inactiveShort}</span>}
+                {!l.isActive && (
+                  <span className="text-xs text-dontknow">{s.editor.inactiveShort}</span>
+                )}
               </p>
               <div className="flex min-w-0 flex-col gap-3">
                 <div>
@@ -774,7 +780,7 @@ function LiteralSection({
       aria-label={s.editor.literal}
       className="rounded-[14px] border border-border bg-surface p-5"
     >
-      <h2 className="text-lg font-semibold">{s.editor.literal}</h2>
+      <h2 className="text-lg font-semibold text-hint">{s.editor.literal}</h2>
       <p className="mb-4 text-sm text-muted">{s.editor.literalHelp}</p>
       <div className="flex flex-col gap-5">
         {others.map((l) => {
@@ -954,7 +960,11 @@ function Preview({
                   onClick={() => setChosen(l.code)}
                   className={`min-h-10 rounded-full border px-3 text-sm ${on ? 'border-accent bg-accent-strong text-[var(--on-color)]' : 'border-border text-muted hover:text-text'} ${l.isActive ? '' : 'border-dashed'}`}
                 >
-                  {label(l)}{' '}
+                  {l.name}
+                  {!l.isActive && (
+                    // Red, unlike the yellow headings; plain on the chosen chip, for contrast.
+                    <span className={on ? '' : 'text-dontknow'}> ({s.editor.previewInactive})</span>
+                  )}{' '}
                   <span
                     aria-hidden="true"
                     className={on ? '' : ready(l.code) ? 'text-know' : 'text-dontknow'}
@@ -982,7 +992,7 @@ function Preview({
               : s.editor.previewMissingTranslation(target.name)}
         </p>
         {!target.isActive && (
-          <p className="text-sm text-hint">{s.editor.previewInactiveNote(target.name)}</p>
+          <p className="text-sm text-dontknow">{s.editor.previewInactiveNote(target.name)}</p>
         )}
       </div>
       {unsaved && (

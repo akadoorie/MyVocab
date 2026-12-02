@@ -191,7 +191,7 @@ export function NewTermPage() {
                   <p className="font-medium">
                     {l.name}{' '}
                     {!l.isActive && (
-                      <span className="text-xs text-hint">{s.editor.inactiveShort}</span>
+                      <span className="text-xs text-dontknow">{s.editor.inactiveShort}</span>
                     )}
                   </p>
                   <div className="flex min-w-0 flex-col gap-3">
