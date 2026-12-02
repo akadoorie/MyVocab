@@ -263,7 +263,11 @@ function Editor({
           ← {s.editor.back}
         </Link>
         {from && (
-          <button type="button" className="text-accent" onClick={() => void navigate(-1)}>
+          <button
+            type="button"
+            className="cursor-pointer text-accent"
+            onClick={() => void navigate(-1)}
+          >
             <span aria-hidden="true">←</span> {s.editor.backTo}
             <bdi lang={from.lang}>{from.text}</bdi>
             {s.editor.backToEnd}
