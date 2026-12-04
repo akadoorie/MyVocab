@@ -7,7 +7,6 @@ export const adminStrings = {
   nav: {
     dashboard: 'Dashboard',
     terms: 'Terms',
-    newTerm: 'New term',
     trash: 'Trash',
     topics: 'Topics',
     languages: 'Languages',
@@ -75,8 +74,6 @@ export const adminStrings = {
     trash: 'In Trash',
     limitEvents: 'Limit events (24 h)',
     byLanguage: 'Terms by language',
-    quickLinks: 'Quick links',
-    newTerm: 'New term',
   },
   /** The copyable ids (UUIDs) shown small and grey (PRD §7). */
   id: {

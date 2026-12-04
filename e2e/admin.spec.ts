@@ -46,6 +46,9 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
 
   await page.goto('/admin');
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  // "+ New term" is on the Terms page only (D-156).
+  await expect(page.getByRole('link', { name: '+ New term' })).toHaveCount(0);
+  await openNav(page, 'Terms');
   await page.getByRole('link', { name: '+ New term' }).click();
 
   // Quick add (PRD §7): the term and its first meaning on one screen.

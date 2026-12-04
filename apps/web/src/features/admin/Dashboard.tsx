@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { AppVersion } from '../../components/AppVersion';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
-import { ErrorState, ghostButton, Loading, PageTitle } from './ui';
+import { ErrorState, Loading, PageTitle } from './ui';
 
 function Stat({ label, value, to }: { label: string; value: number; to?: string }) {
   const body = (
@@ -75,9 +75,6 @@ export function Dashboard() {
             </p>
           )}
         </div>
-        <Link to="/admin/terms/new" className={`${ghostButton} flex items-center`}>
-          + {s.dashboard.newTerm}
-        </Link>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label={s.dashboard.terms} value={d.terms.total} to="/admin/terms" />
