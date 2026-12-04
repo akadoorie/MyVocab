@@ -33,6 +33,7 @@ import { adminStrings as s } from '../../strings-admin';
 import type { CardView } from '../practice/card-view';
 import { FlipCard } from '../practice/FlipCard';
 import { adminApi, errorMessage } from './admin-api';
+import { CollapsibleSection } from './CollapsibleSection';
 import { ListEditor } from './ListEditor';
 import { PHONE_CARD_HEIGHT, PHONE_CARD_WIDTH, PhoneFrame } from './PhoneFrame';
 import {
@@ -42,6 +43,12 @@ import {
   withDraft,
   type PreviewDrafts,
 } from './preview-drafts';
+import {
+  literalSummary,
+  meaningSummary,
+  termDetailsSummary,
+  warningSection,
+} from './section-summaries';
 import {
   GlossField,
   languagesFor,
@@ -245,9 +252,26 @@ function Editor({
   // translation or gloss, and that meaning then flashes where it landed (D-147).
   const [newMeaning, setNewMeaning] = useState(false);
   const newMeaningRef = useRef<HTMLDivElement>(null);
+  // The sections open on this visit (D-150): all closed when a term opens; keys are "details",
+  // "literal" and each meaning's id.
+  const [openSections, setOpenSections] = useState<ReadonlySet<string>>(() => new Set());
+  const isOpen = (key: string) => openSections.has(key);
+  const toggle = (key: string) =>
+    setOpenSections((o) => {
+      const next = new Set(o);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  const sectionKeys = ['details', ...term.meanings.map((m) => m.meaningId), 'literal'];
+  const mostlyOpen = sectionKeys.filter(isOpen).length > sectionKeys.length / 2;
+  const warningsIn = (section: 'details' | 'literal' | number) =>
+    term.warnings.filter((w) => warningSection(w.path) === section).length;
   const [flashed, setFlashed] = useState<{ id: string; n: number } | null>(null);
+  // A meaning the page scrolls to and flashes opens first.
   const flashMeaning = (id: string | undefined) => {
-    if (id) setFlashed((f) => ({ id, n: (f?.n ?? 0) + 1 }));
+    if (!id) return;
+    setOpenSections((o) => new Set(o).add(id));
+    setFlashed((f) => ({ id, n: (f?.n ?? 0) + 1 }));
   };
   const [fields, setFields] = useState<TermFieldsValue>(() => fieldsOf(term));
   const [savingFields, setSavingFields] = useState(false);
@@ -355,49 +379,63 @@ function Editor({
             </div>
           )}
 
-          <section
-            aria-label={s.editor.termDetails}
-            className="grid gap-4 rounded-[14px] border border-border bg-surface p-5 md:grid-cols-2"
+          <div className="-mb-3 flex justify-end">
+            <button
+              type="button"
+              className={ghostButton}
+              onClick={() => setOpenSections(mostlyOpen ? new Set() : new Set(sectionKeys))}
+            >
+              {mostlyOpen ? s.editor.collapseAll : s.editor.expandAll}
+            </button>
+          </div>
+
+          <CollapsibleSection
+            title={s.editor.termDetails}
+            summary={termDetailsSummary(term, dir)}
+            open={isOpen('details')}
+            onToggle={() => toggle('details')}
+            warnings={warningsIn('details')}
+            unsaved={dirty}
+            testId="section-details"
           >
-            <h2 className="text-lg font-semibold text-hint md:col-span-2">
-              {s.editor.termDetails}
-            </h2>
-            <div className="md:col-span-2">
-              <p className="text-sm text-muted">{s.editor.language}</p>
-              <p className="font-medium">{own?.name ?? term.lang}</p>
-              <p className="text-xs text-muted">{s.editor.languageFixed}</p>
-              {own && !own.isActive && (
-                <p className="mt-1 text-xs text-dontknow">
-                  {s.editor.inactiveLanguageNote(own.name)}
-                </p>
-              )}
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="md:col-span-2">
+                <p className="text-sm text-muted">{s.editor.language}</p>
+                <p className="font-medium">{own?.name ?? term.lang}</p>
+                <p className="text-xs text-muted">{s.editor.languageFixed}</p>
+                {own && !own.isActive && (
+                  <p className="mt-1 text-xs text-dontknow">
+                    {s.editor.inactiveLanguageNote(own.name)}
+                  </p>
+                )}
+              </div>
+              <TermFields
+                value={fields}
+                onChange={setFields}
+                topics={topics}
+                errors={{}}
+                lang={term.lang}
+                dir={dir}
+              />
+              <div className="flex flex-wrap items-center gap-3 md:col-span-2">
+                <Button3D
+                  disabled={!dirty || savingFields || !fields.text.trim()}
+                  onClick={() => void saveFields()}
+                >
+                  {savingFields ? s.common.saving : s.editor.saveTerm}
+                </Button3D>
+                {/* Back to what is saved: the text, Card, Sample set and topics. */}
+                <button
+                  type="button"
+                  onClick={() => setFields(fieldsOf(term))}
+                  disabled={!dirty || savingFields}
+                  className="min-h-11 rounded-[10px] border border-border px-4 disabled:opacity-40"
+                >
+                  {s.common.cancel}
+                </button>
+              </div>
             </div>
-            <TermFields
-              value={fields}
-              onChange={setFields}
-              topics={topics}
-              errors={{}}
-              lang={term.lang}
-              dir={dir}
-            />
-            <div className="flex flex-wrap items-center gap-3 md:col-span-2">
-              <Button3D
-                disabled={!dirty || savingFields || !fields.text.trim()}
-                onClick={() => void saveFields()}
-              >
-                {savingFields ? s.common.saving : s.editor.saveTerm}
-              </Button3D>
-              {/* Back to what is saved: the text, Card, Sample set and topics. */}
-              <button
-                type="button"
-                onClick={() => setFields(fieldsOf(term))}
-                disabled={!dirty || savingFields}
-                className="min-h-11 rounded-[10px] border border-border px-4 disabled:opacity-40"
-              >
-                {s.common.cancel}
-              </button>
-            </div>
-          </section>
+          </CollapsibleSection>
 
           <section aria-label={s.editor.meanings} className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -440,11 +478,27 @@ function Editor({
                 languages={languages}
                 run={run}
                 flash={flashed?.id === m.meaningId ? flashed.n : 0}
+                open={isOpen(m.meaningId)}
+                onToggle={() => toggle(m.meaningId)}
+                warnings={warningsIn(i)}
+                unsaved={Object.keys(drafts).some(
+                  (k) =>
+                    k.startsWith(`gloss:${m.meaningId}:`) ||
+                    k === `hints:${m.meaningId}` ||
+                    k === `otherSynonyms:${m.meaningId}`,
+                )}
               />
             ))}
           </section>
 
-          <LiteralSection term={term} languages={languages} run={run} />
+          <LiteralSection
+            term={term}
+            languages={languages}
+            run={run}
+            open={isOpen('literal')}
+            onToggle={() => toggle('literal')}
+            warnings={warningsIn('literal')}
+          />
 
           {/* Wide screens: at the end of the editing column (below, it follows the preview). */}
           <div className="hidden border-t border-border pt-6 xl:block">
@@ -983,6 +1037,10 @@ function MeaningBox({
   languages,
   run,
   flash = 0,
+  open,
+  onToggle,
+  warnings,
+  unsaved,
 }: {
   term: AdminTerm;
   meaning: AdminMeaning;
@@ -991,6 +1049,11 @@ function MeaningBox({
   run: Run;
   /** Goes up each time this meaning should scroll into view and flash (a new one saved, D-147). */
   flash?: number;
+  /** Collapsible (D-150): open or closed, its warnings, and edits in it not saved yet. */
+  open: boolean;
+  onToggle: () => void;
+  warnings: number;
+  unsaved: boolean;
 }) {
   const toast = useToast();
   const box = useRef<HTMLDivElement>(null);
@@ -1038,184 +1101,195 @@ function MeaningBox({
   }
 
   return (
-    <div
-      ref={box}
-      className="rounded-[14px] border border-border bg-surface p-5"
-      data-testid={`meaning-${n}`}
-    >
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="font-semibold text-hint">{s.editor.meaning(n)}</h3>
+    <div ref={box} className="rounded-[14px]" data-testid={`meaning-${n}`}>
+      <CollapsibleSection
+        title={s.editor.meaning(n)}
+        level={3}
+        summary={meaningSummary(term, meaning, languages)}
+        open={open}
+        onToggle={onToggle}
+        warnings={warnings}
+        unsaved={unsaved}
+        actions={
+          // Reordering works closed too, next to the summaries (D-150).
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              className={ghostButton}
+              disabled={index === 0}
+              aria-label={s.editor.moveUp(n)}
+              onClick={() => void move(-1)}
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              className={ghostButton}
+              disabled={index === count - 1}
+              aria-label={s.editor.moveDown(n)}
+              onClick={() => void move(1)}
+            >
+              ↓
+            </button>
+          </div>
+        }
+      >
+        <div className="mb-4">
           <IdBadge id={meaning.meaningId} />
         </div>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            className={ghostButton}
-            disabled={index === 0}
-            aria-label={s.editor.moveUp(n)}
-            onClick={() => void move(-1)}
-          >
-            ↑
-          </button>
-          <button
-            type="button"
-            className={ghostButton}
-            disabled={index === count - 1}
-            aria-label={s.editor.moveDown(n)}
-            onClick={() => void move(1)}
-          >
-            ↓
-          </button>
+        {meaning.terms.length > 0 && (
+          <p className="mb-4 text-sm text-muted" title={s.editor.alsoUsedByHelp}>
+            {s.editor.alsoUsedBy}{' '}
+            {meaning.terms.map((t, i) => (
+              <span key={t.termId}>
+                {i > 0 && ', '}
+                <TermLink from={term} termId={t.termId} className="text-accent hover:underline">
+                  <bdi lang={t.lang}>{t.text}</bdi>
+                </TermLink>{' '}
+                ({t.lang})
+              </span>
+            ))}
+          </p>
+        )}
+
+        <div className="flex flex-col divide-y divide-border">
+          {ordered.map((l) => {
+            const isOwn = l.code === term.lang;
+            const terms = meaning.terms.filter((t) => t.lang === l.code);
+            const kind = isOwn ? s.editor.synonyms : s.editor.translations;
+            return (
+              <div
+                key={l.code}
+                className="grid gap-3 py-4 first:pt-0 last:pb-0 md:grid-cols-[8rem_1fr]"
+              >
+                <p className="font-medium">
+                  {l.name}{' '}
+                  {!l.isActive && (
+                    <span className="text-xs text-dontknow">{s.editor.inactiveShort}</span>
+                  )}
+                </p>
+                <div className="flex min-w-0 flex-col gap-3">
+                  <div>
+                    <p className="text-sm text-muted">{s.editor.gloss}</p>
+                    <GlossField
+                      value={meaning.glosses[l.code] ?? null}
+                      lang={l.code}
+                      dir={l.dir}
+                      languageName={l.name}
+                      previewKey={`gloss:${meaning.meaningId}:${l.code}`}
+                      onSave={(next) =>
+                        run(() =>
+                          adminApi.patchMeaning(meaning.meaningId, {
+                            version: meaning.version,
+                            glosses: { [l.code]: next },
+                          }),
+                        )
+                      }
+                    />
+                  </div>
+                  <div>
+                    <p className="mb-1 text-sm text-muted">{kind}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isOwn && (
+                        <span className="rounded-full border border-accent px-3 py-1 text-sm text-accent">
+                          <bdi lang={term.lang}>{term.text}</bdi>
+                        </span>
+                      )}
+                      {terms.map((t) => (
+                        <span
+                          key={t.termId}
+                          title={t.termId}
+                          className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm ${t.isCard ? 'border-border' : 'border-dashed border-border text-muted'}`}
+                        >
+                          <TermLink
+                            from={term}
+                            termId={t.termId}
+                            label={s.editor.openTerm(t.text)}
+                            className="hover:text-accent"
+                          >
+                            <bdi lang={t.lang} dir={l.dir}>
+                              {t.text}
+                            </bdi>{' '}
+                            <span aria-hidden="true">↗</span>
+                          </TermLink>
+                          {!t.isCard && <span className="sr-only">{s.editor.termCardNo}</span>}
+                          {t.awaitingApproval && <Badge tone="hint">{s.terms.awaitingBadge}</Badge>}
+                          <button
+                            type="button"
+                            aria-label={s.editor.unlinkTerm(t.text)}
+                            className="ms-1 rounded px-1 text-muted hover:text-dontknow"
+                            onClick={() =>
+                              void run(() =>
+                                adminApi.removeMeaningTerm(meaning.meaningId, t.termId),
+                              )
+                            }
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                      <TermPicker
+                        lang={l.code}
+                        dir={l.dir}
+                        label={s.editor.addTermLabel(kind, l.name)}
+                        exclude={[...terms.map((t) => t.text), ...(isOwn ? [term.text] : [])]}
+                        disabled={terms.length >= TERM_LIMITS.termsPerLanguageMax}
+                        onAdd={(text) => tryAdd(l.code, text)}
+                      />
+                    </div>
+                  </div>
+                  {isOwn && (
+                    <>
+                      <ListEditor
+                        label={s.editor.otherSynonyms}
+                        entries={meaning.otherSynonyms}
+                        lang={l.code}
+                        dir={l.dir}
+                        maxEntries={TERM_LIMITS.otherSynonyms.maxEntries}
+                        maxLength={TERM_LIMITS.otherSynonyms.entryMax}
+                        previewKey={`otherSynonyms:${meaning.meaningId}`}
+                        onSave={(otherSynonyms) =>
+                          run((t) =>
+                            adminApi.patchTermMeaning(t.termId, meaning.meaningId, {
+                              version: t.version,
+                              otherSynonyms,
+                            }),
+                          )
+                        }
+                      />
+                      <ListEditor
+                        label={s.editor.hints}
+                        help={s.editor.hintsHelp}
+                        validate={emphasisIssue}
+                        entries={meaning.hints}
+                        lang={l.code}
+                        dir={l.dir}
+                        maxEntries={TERM_LIMITS.hints.maxEntries}
+                        maxLength={TERM_LIMITS.hints.entryMax}
+                        previewKey={`hints:${meaning.meaningId}`}
+                        onSave={(hints) =>
+                          run((t) =>
+                            adminApi.patchTermMeaning(t.termId, meaning.meaningId, {
+                              version: t.version,
+                              hints,
+                            }),
+                          )
+                        }
+                      />
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {/* Inside the section, so it isn't clicked by mistake in the closed row (D-150). */}
+        <div className="mt-4 border-t border-border pt-4">
           <button type="button" className={ghostButton} onClick={() => setConfirmRemove(true)}>
             {s.editor.removeMeaning}
           </button>
         </div>
-      </div>
-      {meaning.terms.length > 0 && (
-        <p className="mb-4 text-sm text-muted" title={s.editor.alsoUsedByHelp}>
-          {s.editor.alsoUsedBy}{' '}
-          {meaning.terms.map((t, i) => (
-            <span key={t.termId}>
-              {i > 0 && ', '}
-              <TermLink from={term} termId={t.termId} className="text-accent hover:underline">
-                <bdi lang={t.lang}>{t.text}</bdi>
-              </TermLink>{' '}
-              ({t.lang})
-            </span>
-          ))}
-        </p>
-      )}
-
-      <div className="flex flex-col divide-y divide-border">
-        {ordered.map((l) => {
-          const isOwn = l.code === term.lang;
-          const terms = meaning.terms.filter((t) => t.lang === l.code);
-          const kind = isOwn ? s.editor.synonyms : s.editor.translations;
-          return (
-            <div
-              key={l.code}
-              className="grid gap-3 py-4 first:pt-0 last:pb-0 md:grid-cols-[8rem_1fr]"
-            >
-              <p className="font-medium">
-                {l.name}{' '}
-                {!l.isActive && (
-                  <span className="text-xs text-dontknow">{s.editor.inactiveShort}</span>
-                )}
-              </p>
-              <div className="flex min-w-0 flex-col gap-3">
-                <div>
-                  <p className="text-sm text-muted">{s.editor.gloss}</p>
-                  <GlossField
-                    value={meaning.glosses[l.code] ?? null}
-                    lang={l.code}
-                    dir={l.dir}
-                    languageName={l.name}
-                    previewKey={`gloss:${meaning.meaningId}:${l.code}`}
-                    onSave={(next) =>
-                      run(() =>
-                        adminApi.patchMeaning(meaning.meaningId, {
-                          version: meaning.version,
-                          glosses: { [l.code]: next },
-                        }),
-                      )
-                    }
-                  />
-                </div>
-                <div>
-                  <p className="mb-1 text-sm text-muted">{kind}</p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {isOwn && (
-                      <span className="rounded-full border border-accent px-3 py-1 text-sm text-accent">
-                        <bdi lang={term.lang}>{term.text}</bdi>
-                      </span>
-                    )}
-                    {terms.map((t) => (
-                      <span
-                        key={t.termId}
-                        title={t.termId}
-                        className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm ${t.isCard ? 'border-border' : 'border-dashed border-border text-muted'}`}
-                      >
-                        <TermLink
-                          from={term}
-                          termId={t.termId}
-                          label={s.editor.openTerm(t.text)}
-                          className="hover:text-accent"
-                        >
-                          <bdi lang={t.lang} dir={l.dir}>
-                            {t.text}
-                          </bdi>{' '}
-                          <span aria-hidden="true">↗</span>
-                        </TermLink>
-                        {!t.isCard && <span className="sr-only">{s.editor.termCardNo}</span>}
-                        {t.awaitingApproval && <Badge tone="hint">{s.terms.awaitingBadge}</Badge>}
-                        <button
-                          type="button"
-                          aria-label={s.editor.unlinkTerm(t.text)}
-                          className="ms-1 rounded px-1 text-muted hover:text-dontknow"
-                          onClick={() =>
-                            void run(() => adminApi.removeMeaningTerm(meaning.meaningId, t.termId))
-                          }
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                    <TermPicker
-                      lang={l.code}
-                      dir={l.dir}
-                      label={s.editor.addTermLabel(kind, l.name)}
-                      exclude={[...terms.map((t) => t.text), ...(isOwn ? [term.text] : [])]}
-                      disabled={terms.length >= TERM_LIMITS.termsPerLanguageMax}
-                      onAdd={(text) => tryAdd(l.code, text)}
-                    />
-                  </div>
-                </div>
-                {isOwn && (
-                  <>
-                    <ListEditor
-                      label={s.editor.otherSynonyms}
-                      entries={meaning.otherSynonyms}
-                      lang={l.code}
-                      dir={l.dir}
-                      maxEntries={TERM_LIMITS.otherSynonyms.maxEntries}
-                      maxLength={TERM_LIMITS.otherSynonyms.entryMax}
-                      previewKey={`otherSynonyms:${meaning.meaningId}`}
-                      onSave={(otherSynonyms) =>
-                        run((t) =>
-                          adminApi.patchTermMeaning(t.termId, meaning.meaningId, {
-                            version: t.version,
-                            otherSynonyms,
-                          }),
-                        )
-                      }
-                    />
-                    <ListEditor
-                      label={s.editor.hints}
-                      help={s.editor.hintsHelp}
-                      validate={emphasisIssue}
-                      entries={meaning.hints}
-                      lang={l.code}
-                      dir={l.dir}
-                      maxEntries={TERM_LIMITS.hints.maxEntries}
-                      maxLength={TERM_LIMITS.hints.entryMax}
-                      previewKey={`hints:${meaning.meaningId}`}
-                      onSave={(hints) =>
-                        run((t) =>
-                          adminApi.patchTermMeaning(t.termId, meaning.meaningId, {
-                            version: t.version,
-                            hints,
-                          }),
-                        )
-                      }
-                    />
-                  </>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      </CollapsibleSection>
 
       {confirmRemove && (
         <ConfirmDialog
@@ -1279,10 +1353,17 @@ function LiteralSection({
   term,
   languages,
   run,
+  open,
+  onToggle,
+  warnings,
 }: {
   term: AdminTerm;
   languages: AdminLanguage[];
   run: Run;
+  /** Collapsible (D-150). */
+  open: boolean;
+  onToggle: () => void;
+  warnings: number;
 }) {
   const others = languages.filter((l) => l.code !== term.lang);
   const translationsIn = (code: string) =>
@@ -1314,11 +1395,15 @@ function LiteralSection({
   };
 
   return (
-    <section
-      aria-label={s.editor.literal}
-      className="rounded-[14px] border border-border bg-surface p-5"
+    <CollapsibleSection
+      title={s.editor.literal}
+      summary={literalSummary(term, languages)}
+      open={open}
+      onToggle={onToggle}
+      warnings={warnings}
+      unsaved={changed}
+      testId="section-literal"
     >
-      <h2 className="text-lg font-semibold text-hint">{s.editor.literal}</h2>
       <p className="text-sm text-muted">{s.editor.literalHelp}</p>
       {/* Unlike the rest of the editor, this section saves only with its Save button (D-140). */}
       <p className="mb-4 text-sm text-muted" data-testid="literal-draft-note">
@@ -1409,7 +1494,7 @@ function LiteralSection({
           </span>
         )}
       </div>
-    </section>
+    </CollapsibleSection>
   );
 }
 

@@ -77,6 +77,11 @@ function render(path: string, routes: Parameters<typeof mockFetch>[0], user: Ses
   return renderRoutes([{ path: '/admin/*', element: <AdminApp /> }], [path]);
 }
 
+/** The editor's sections start closed (D-150): open them all. */
+async function expandAll() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Expand all' }));
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
   sessionStorage.clear();
@@ -155,6 +160,7 @@ describe('AdminApp', () => {
     render(`/admin/terms/${TERM_ID}`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
+    await expandAll();
     const text = await screen.findByLabelText('Text (front of the card)');
     const box = text.closest('section')!;
     const cancel = within(box).getByRole('button', { name: 'Cancel' });
@@ -311,6 +317,7 @@ describe('AdminApp', () => {
     render(`/admin/terms/${TERM_ID}`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
+    await expandAll();
     expect(await screen.findByRole('heading', { name: 'sample-term', level: 1 })).toBeVisible();
     expect(screen.getAllByText(TERM_ID)[0]).toBeVisible();
     expect(screen.getByText('Saved by 2 learners')).toBeVisible();
@@ -351,6 +358,7 @@ describe('AdminApp', () => {
         );
       },
     });
+    await expandAll();
     const hints = (await screen.findByRole('heading', { name: 'Hints' })).closest('section')!;
     const input = within(hints).getByLabelText('Add to hints and press Enter');
     fireEvent.change(input, { target: { value: 'Second hint.' } });
@@ -375,6 +383,7 @@ describe('AdminApp', () => {
         return Response.json({ termId: HE_ID, created: true }, { status: 201 });
       },
     });
+    await expandAll();
     const box = await screen.findByRole('combobox', { name: 'Add to Hebrew translations' });
     fireEvent.change(box, { target: { value: 'מילה-חדשה' } });
     fireEvent.keyDown(box, { key: 'Enter' });
@@ -407,6 +416,7 @@ describe('AdminApp', () => {
         return Response.json(empty);
       },
     });
+    await expandAll();
     const box = await screen.findByRole('combobox', { name: 'Add to Hebrew translations' });
     fireEvent.change(box, { target: { value: 'מילה' } });
     fireEvent.keyDown(box, { key: 'Enter' });
@@ -522,6 +532,11 @@ describe('AdminApp', () => {
     expect(await screen.findByTestId('meaning-2')).toHaveTextContent('חדש');
     expect(screen.queryByTestId('meaning-new')).toBeNull();
     expect(await screen.findByText('Meaning saved')).toBeVisible();
+    // The new meaning stays open, to keep working on it (D-150).
+    expect(screen.getByRole('button', { name: /^Meaning 2/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
   });
 
   it('the guard in a draft meaning: joining saves only the join, and asks first when the draft has more (D-148)', async () => {
@@ -611,6 +626,7 @@ describe('AdminApp', () => {
     render(`/admin/terms/${TERM_ID}`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
+    await expandAll();
     const back = await screen.findByRole('link', { name: '← All terms' });
     // Nothing unsaved: no question.
     fireEvent.click(back);
@@ -621,6 +637,7 @@ describe('AdminApp', () => {
     render(`/admin/terms/${TERM_ID}`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
+    await expandAll();
     const text = await screen.findByLabelText('Text (front of the card)');
     fireEvent.change(text, { target: { value: 'sample-term-edited' } });
     fireEvent.click(screen.getByRole('link', { name: '← All terms' }));
@@ -649,6 +666,7 @@ describe('AdminApp', () => {
         return Response.json({ ...TERM, version: 2, literalSameAsTranslation: ['he'] });
       },
     });
+    await expandAll();
     const same = await screen.findByRole('checkbox', { name: /Same as the translation/ });
     expect(screen.getByText('מילה-במילה')).toBeVisible();
     const section = screen.getByRole('region', { name: 'Literally' });
@@ -735,6 +753,7 @@ describe('AdminApp', () => {
     render(`/admin/terms/${TERM_ID}`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
+    await expandAll();
     fireEvent.click(await screen.findByRole('button', { name: 'English, ready' }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit the English gloss (explanation)' }));
     const box = screen.getByRole('textbox', { name: 'Edit the English gloss (explanation)' });
@@ -772,6 +791,93 @@ describe('AdminApp', () => {
     expect(screen.getByTestId('preview-unsaved')).toBeEmptyDOMElement();
   });
 
+  it('sections start closed, each row summing up what is inside, with its warnings (D-150)', async () => {
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+    });
+    const details = await screen.findByRole('button', { name: /^Term details/ });
+    expect(details).toHaveAttribute('aria-expanded', 'false');
+    expect(details).toHaveTextContent('sample-term · Card: Yes · Sample set');
+    const meaning = screen.getByRole('button', { name: /^Meaning 1/ });
+    expect(meaning).toHaveAttribute('aria-expanded', 'false');
+    expect(meaning).toHaveTextContent(
+      'English: “A synthetic gloss” · Hebrew: מילה — no gloss · Hints: 1 · Also used by 1',
+    );
+    // The synthetic warning points at meanings[0].
+    expect(meaning).toHaveAccessibleName(/1 warning/);
+    expect(details).not.toHaveAccessibleName(/warning/);
+    expect(screen.getByRole('button', { name: /^Literally/ })).toHaveTextContent('Literally—');
+    // Closed: the fields are hidden.
+    expect(screen.queryByRole('combobox', { name: 'Add to Hebrew translations' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove from this term' })).toBeNull();
+  });
+
+  it('the row opens and closes its section; Expand all / Collapse all (D-150)', async () => {
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+    });
+    const meaning = await screen.findByRole('button', { name: /^Meaning 1/ });
+    fireEvent.click(meaning);
+    expect(meaning).toHaveAttribute('aria-expanded', 'true');
+    expect(meaning).not.toHaveTextContent('no gloss'); // the summary goes while open
+    expect(screen.getByRole('combobox', { name: 'Add to Hebrew translations' })).toBeVisible();
+    // "Remove from this term" is inside the section.
+    expect(screen.getByRole('button', { name: 'Remove from this term' })).toBeVisible();
+    fireEvent.click(meaning);
+    expect(meaning).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('combobox', { name: 'Add to Hebrew translations' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
+    for (const name of [/^Term details/, /^Meaning 1/, /^Literally/])
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+    for (const name of [/^Term details/, /^Meaning 1/, /^Literally/])
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closing a section keeps what was typed, and its row says "unsaved" (D-150)', async () => {
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+    });
+    const details = await screen.findByRole('button', { name: /^Term details/ });
+    fireEvent.click(details);
+    expect(details).not.toHaveTextContent('unsaved');
+    const text = screen.getByLabelText('Text (front of the card)');
+    fireEvent.change(text, { target: { value: 'sample-term-edited' } });
+    fireEvent.click(details);
+    expect(details).toHaveTextContent('unsaved');
+    fireEvent.click(details);
+    expect(screen.getByLabelText('Text (front of the card)')).toHaveValue('sample-term-edited');
+  });
+
+  it('↑ ↓ reorder meanings from the closed rows (D-150)', async () => {
+    const SECOND = '77777777-7777-4777-8777-777777777777';
+    const two: AdminTerm = {
+      ...TERM,
+      meanings: [
+        TERM.meanings[0]!,
+        { ...TERM.meanings[0]!, meaningId: SECOND, terms: [], glosses: { he: 'שני' }, hints: [] },
+      ],
+    };
+    const orders: unknown[] = [];
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(two),
+      [`PUT /api/admin/terms/${TERM_ID}/meanings/order`]: (init) => {
+        orders.push(JSON.parse(String(init?.body)));
+        return Response.json(two);
+      },
+    });
+    expect(await screen.findByRole('button', { name: /^Meaning 2/ })).toHaveTextContent(
+      'Hebrew: “שני”',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Move meaning 1 down' }));
+    await waitFor(() => expect(orders).toEqual([{ meaningIds: [SECOND, MEANING_ID] }]));
+    expect(screen.getByRole('button', { name: /^Meaning 1/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
   it('an inactive language gets a marked row and a marked preview button (D-027)', async () => {
     const withArabic = {
       languages: [
@@ -791,6 +897,7 @@ describe('AdminApp', () => {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
       'GET /api/admin/languages': () => Response.json(withArabic),
     });
+    await expandAll();
     expect(
       await screen.findByRole('combobox', { name: 'Add to Arabic translations' }),
     ).toBeVisible();

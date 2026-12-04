@@ -60,11 +60,13 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
 
   // The editor: a gloss and a hint in the meaning box.
   const meaning = page.getByTestId('meaning-1');
+  // Sections start closed (D-150): open the meaning from its row.
+  await meaning.getByRole('button', { name: /^Meaning 1/ }).click();
   await meaning.getByRole('button', { name: 'Add the English gloss (explanation)' }).click();
   await meaning
     .getByRole('textbox', { name: 'Edit the English gloss (explanation)' })
     .fill('A synthetic gloss');
-  await meaning.getByRole('button', { name: 'Save' }).click();
+  await meaning.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(meaning.getByText('A synthetic gloss')).toBeVisible();
   await addEntries(page, 'Hints', ['A **synthetic** hint.']);
 
@@ -93,6 +95,7 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
     .getByRole('link', { name: new RegExp(translation) })
     .click();
   await expect(page.getByRole('heading', { name: translation, level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: /^Term details/ }).click();
   await page.getByRole('radio', { name: 'Card: Yes' }).check();
   await page.getByRole('button', { name: 'Save', exact: true }).first().click();
   await expect(page.getByText('Changes saved')).toBeVisible();
