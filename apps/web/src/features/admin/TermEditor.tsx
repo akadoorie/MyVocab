@@ -1049,10 +1049,11 @@ function Preview({
         </p>
         <p
           role="status"
-          className="preview-unsaved col-start-1 row-start-1 text-dontknow"
+          className="col-start-1 row-start-1 text-dontknow"
           data-testid="preview-unsaved"
         >
-          {unsaved ? s.editor.previewUnsaved : ''}
+          {/* Its own element, so the blink starts again each time the note appears. */}
+          {unsaved ? <span className="preview-unsaved">{s.editor.previewUnsaved}</span> : ''}
         </p>
       </div>
       {card && <PreviewSides key={target.code} card={card} />}

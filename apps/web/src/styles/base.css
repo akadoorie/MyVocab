@@ -1775,10 +1775,10 @@ body {
   }
 }
 
-/* Admin preview: "Includes unsaved changes" blinks red while there are unsaved changes.
+/* Admin preview: "Includes unsaved changes" blinks red twice when it appears, then stays steady.
    Reduced motion: steady red. */
 .preview-unsaved {
-  animation: preview-unsaved-blink 1s steps(1, end) infinite;
+  animation: preview-unsaved-blink 1s steps(1, end) 2;
 }
 @keyframes preview-unsaved-blink {
   50% {
