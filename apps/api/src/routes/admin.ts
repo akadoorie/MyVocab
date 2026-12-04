@@ -116,7 +116,16 @@ export const adminRoutes = new Hono<AppEnv>()
     const { id } = parseOrThrow(uuidParam, c.req.param());
     const body = parseOrThrow(addMeaningSchema, await readJson(c.req));
     return c.json(
-      await c.get('container').admin.terms.addMeaning(id, body.meaningId, c.get('actor')),
+      await c
+        .get('container')
+        .admin.terms.addMeaning(
+          id,
+          body.meaningId,
+          c.get('actor'),
+          body.gloss
+            ? { kind: 'gloss', ...body.gloss }
+            : body.term && { kind: 'term', ...body.term },
+        ),
       201,
     );
   })

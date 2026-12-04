@@ -1791,6 +1791,24 @@ body {
   }
 }
 
+/* Admin editor (D-147): a meaning box glows twice to show where it is (a new meaning opened, or
+   saved and moved last). Reduced motion: no glow (the box is only scrolled into view). */
+.meaning-flash {
+  animation: meaning-flash 0.6s ease-in-out 2;
+}
+@keyframes meaning-flash {
+  50% {
+    box-shadow:
+      0 0 0 3px var(--color-accent),
+      0 0 24px 4px color-mix(in srgb, var(--color-accent) 55%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meaning-flash {
+    animation: none;
+  }
+}
+
 /* A new round's first card rises in (PRD §9.4); a plain fade with reduced motion. */
 @keyframes card-in {
   from {

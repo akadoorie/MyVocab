@@ -604,17 +604,28 @@ export class TermAdminService {
   // Meanings
   // -------------------------------------------------------------------------------------------
 
-  /** A new empty meaning on the term, or the term joins an existing meaning. */
+  /**
+   * A new meaning on the term, or the term joins an existing meaning. A new meaning can come with
+   * its first gloss or translation, in another language, saved in the same step (D-147).
+   */
   async addMeaning(
     termId: string,
     meaningId: string | undefined,
     actor: Actor,
+    first?: { kind: 'gloss' | 'term'; lang: string; text: string },
   ): Promise<AdminTerm> {
-    await this.live(termId);
+    const rec = await this.live(termId);
+    if (meaningId && first) throw new ValidationError('A joined meaning takes no first item');
+    if (first && first.lang.trim().toLowerCase() === rec.lang) {
+      const message = "A new meaning's first item must be in another language";
+      throw new ValidationError(message, [{ path: `${first.kind}.lang`, message }]);
+    }
     const now = this.now();
     const affected = [termId];
     let id = meaningId;
     const statements: SQL[] = [];
+    const created: { id: string; lang: string; text: string }[] = [];
+    let firstDetails: Record<string, unknown> = {};
     if (id) {
       if (!(await this.deps.terms.meaning(id))) throw new NotFoundError('Meaning not found');
       if (await this.deps.terms.isLinked(termId, id)) return this.get(termId);
@@ -622,6 +633,33 @@ export class TermAdminService {
     } else {
       id = this.newId();
       statements.push(insertMeaning(id, now));
+      if (first?.kind === 'gloss') {
+        const ctx = await this.ctx();
+        const { set, errors } = validateGlosses(
+          { [first.lang]: first.text },
+          { languages: ctx.map },
+        );
+        if (errors.length === 0 && Object.keys(set).length === 0) {
+          errors.push({ path: `glosses.${first.lang}`, code: 'REQUIRED', message: 'Required' });
+        }
+        if (errors.length > 0) throw issuesError(errors);
+        statements.push(...setGlosses(id, set, []));
+        firstDetails = { glosses: set };
+      } else if (first?.kind === 'term') {
+        const ctx = await this.ctx();
+        const other = await this.findOrNew(
+          first.lang,
+          first.text,
+          ctx,
+          actor,
+          now,
+          statements,
+          created,
+        );
+        statements.push(insertLink(other, id));
+        affected.push(other);
+        firstDetails = { termId: other, created: created.length > 0 };
+      }
     }
     statements.push(
       insertLink(termId, id),
@@ -632,7 +670,7 @@ export class TermAdminService {
           action: meaningId ? 'meaning.link' : 'meaning.create',
           entityType: 'term',
           entityId: termId,
-          details: { meaningId: id },
+          details: { meaningId: id, ...firstDetails },
         },
         now,
       ),

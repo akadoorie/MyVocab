@@ -158,6 +158,18 @@ export const adminStrings = {
     meanings: 'Meanings',
     meaning: (n: number) => `Meaning ${n}`,
     addMeaning: 'Add a meaning',
+    /** A new meaning is a draft until its first translation or gloss (D-147). */
+    newMeaning: 'New meaning',
+    newMeaningBadge: 'not saved yet',
+    newMeaningHelp:
+      'Saved when you add its first translation or gloss (explanation) in another language. It then becomes the last meaning.',
+    newMeaningOwnLocked: 'Add a translation or gloss (explanation) first.',
+    cancelNewMeaning: 'Cancel',
+    /** Leaving the editor with unsaved changes (D-147). */
+    leaveTitle: 'Leave without saving?',
+    leaveBody: 'This term has unsaved changes. They will be lost.',
+    leave: 'Leave',
+    stay: 'Stay',
     noMeanings:
       'No meanings yet. Add one to give this term translations or glosses (explanations).',
     alsoUsedBy: 'Also used by:',

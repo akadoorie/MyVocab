@@ -8,8 +8,17 @@ import {
   type CardSide,
 } from '@myvocab/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router';
 import { Button3D } from '../../components/Button3D';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
@@ -225,7 +234,15 @@ function Editor({
   useEffect(() => {
     if (window.scrollY > 0) window.scrollTo({ top: 0 });
   }, []);
-  const { run } = useTermActions(term);
+  const { run, latest } = useTermActions(term);
+  // "+ Add a meaning" opens a draft box under the heading; it is saved (last) with its first
+  // translation or gloss, and that meaning then flashes where it landed (D-147).
+  const [newMeaning, setNewMeaning] = useState(false);
+  const newMeaningRef = useRef<HTMLDivElement>(null);
+  const [flashed, setFlashed] = useState<{ id: string; n: number } | null>(null);
+  const flashMeaning = (id: string | undefined) => {
+    if (id) setFlashed((f) => ({ id, n: (f?.n ?? 0) + 1 }));
+  };
   const [fields, setFields] = useState<TermFieldsValue>(() => fieldsOf(term));
   const [savingFields, setSavingFields] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -240,6 +257,9 @@ function Editor({
   );
   const previewText = fields.text.trim() || term.text;
   const unsaved = Object.keys(drafts).length > 0 || previewText !== term.text;
+  // Leaving with anything unsaved asks first (D-147); deleting the term has its own confirm.
+  const deleting = useRef(false);
+  const blocker = useLeaveGuard(dirty || unsaved || newMeaning, deleting);
 
   async function saveFields() {
     setSavingFields(true);
@@ -270,7 +290,10 @@ function Editor({
     <PreviewDraftProvider value={setDraft}>
       <div className="flex flex-col gap-6 xl:grid xl:grid-cols-[minmax(25rem,1fr)_minmax(0,41rem)] xl:items-start xl:gap-x-6">
         <div className="flex min-w-0 flex-col gap-6">
-          <div className="page-bg flex flex-col gap-6 xl:sticky xl:top-[var(--admin-top,0px)] xl:z-20 xl:-mt-6 xl:pt-6 xl:pb-2">
+          <div
+            data-editor-header
+            className="page-bg flex flex-col gap-6 xl:sticky xl:top-[var(--admin-top,0px)] xl:z-20 xl:-mt-6 xl:pt-6 xl:pb-2"
+          >
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
               <Link to="/admin/terms" className="text-accent">
                 ← {s.editor.back}
@@ -376,13 +399,30 @@ function Editor({
               <button
                 type="button"
                 className={ghostButton}
-                disabled={term.meanings.length >= TERM_LIMITS.meaningsMax}
-                onClick={() => void run((t) => adminApi.addMeaning(t.termId))}
+                disabled={!newMeaning && term.meanings.length >= TERM_LIMITS.meaningsMax}
+                onClick={() => {
+                  // Already open: show it again rather than adding a second one.
+                  if (newMeaning) flashBox(newMeaningRef.current);
+                  else setNewMeaning(true);
+                }}
               >
                 + {s.editor.addMeaning}
               </button>
             </div>
-            {term.meanings.length === 0 && (
+            {newMeaning && (
+              <NewMeaningBox
+                boxRef={newMeaningRef}
+                term={term}
+                languages={languages}
+                run={run}
+                onCancel={() => setNewMeaning(false)}
+                onSaved={() => {
+                  setNewMeaning(false);
+                  flashMeaning(latest.current.meanings.at(-1)?.meaningId);
+                }}
+              />
+            )}
+            {term.meanings.length === 0 && !newMeaning && (
               <p className="text-sm text-muted">{s.editor.noMeanings}</p>
             )}
             {term.meanings.map((m, i) => (
@@ -393,6 +433,7 @@ function Editor({
                 index={i}
                 languages={languages}
                 run={run}
+                flash={flashed?.id === m.meaningId ? flashed.n : 0}
               />
             ))}
           </section>
@@ -458,6 +499,7 @@ function Editor({
               .then(() => {
                 void queryClient.invalidateQueries({ queryKey: ['admin'] });
                 toast.show({ message: s.editor.deleted });
+                deleting.current = true;
                 navigate('/admin/terms');
               })
               .catch((e: unknown) => {
@@ -467,11 +509,222 @@ function Editor({
           }}
         />
       )}
+      {blocker.state === 'blocked' && (
+        <ConfirmDialog
+          title={s.editor.leaveTitle}
+          body={s.editor.leaveBody}
+          confirmLabel={s.editor.leave}
+          cancelLabel={s.editor.stay}
+          danger
+          onCancel={() => blocker.reset()}
+          onConfirm={() => blocker.proceed()}
+        />
+      )}
     </PreviewDraftProvider>
   );
 }
 
+/**
+ * With unsaved changes, a move to another page in the app asks first (our dialog, from the
+ * returned blocker); closing the tab or reloading gets the browser's own question (D-147).
+ */
+function useLeaveGuard(active: boolean, skip: { current: boolean }) {
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      active &&
+      !skip.current &&
+      (currentLocation.pathname !== nextLocation.pathname ||
+        currentLocation.search !== nextLocation.search),
+  );
+  useEffect(() => {
+    if (!active) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, [active]);
+  return blocker;
+}
+
+const prefersReducedMotion = () =>
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+/**
+ * Scrolls a meaning box's top into view just under whatever is pinned above it (the admin bar, and
+ * on wide screens the term header), then flashes it (the flash restarts if it is still running).
+ */
+function flashBox(el: HTMLElement | null) {
+  if (!el) return;
+  const header = document.querySelector<HTMLElement>('[data-editor-header]');
+  const pinned =
+    header && getComputedStyle(header).position === 'sticky'
+      ? header.getBoundingClientRect().bottom
+      : parseFloat(getComputedStyle(el).getPropertyValue('--admin-top')) || 0;
+  const top = el.getBoundingClientRect().top;
+  if (top < pinned + 8 || top > window.innerHeight * 0.6) {
+    window.scrollTo({
+      top: window.scrollY + top - pinned - 16,
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    });
+  }
+  el.classList.remove('meaning-flash');
+  void el.offsetWidth; // a reflow, so the animation starts again
+  el.classList.add('meaning-flash');
+}
+
 type Run = (change: (current: AdminTerm) => Promise<unknown>) => Promise<boolean>;
+
+/**
+ * "+ Add a meaning" (D-147): a draft under the heading, saved with its first translation or gloss
+ * in another language, in one step; it then becomes the last meaning. Until then nothing is saved,
+ * and the term's own-language lists (they belong to a saved meaning) wait.
+ */
+function NewMeaningBox({
+  boxRef,
+  term,
+  languages,
+  run,
+  onCancel,
+  onSaved,
+}: {
+  boxRef: RefObject<HTMLDivElement | null>;
+  term: AdminTerm;
+  languages: AdminLanguage[];
+  run: Run;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const toast = useToast();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [guard, setGuard] = useState<{
+    text: string;
+    lang: string;
+    meanings: GuardMeaning[];
+  } | null>(null);
+  const ordered = languagesFor(term.lang, languages);
+  // Opening it shows where it is and moves focus to it.
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    flashBox(boxRef.current);
+  }, [boxRef]);
+
+  const save = async (first: Parameters<typeof adminApi.addMeaningWith>[1]) => {
+    const ok = await run((t) => adminApi.addMeaningWith(t.termId, first));
+    if (ok) onSaved();
+    return ok;
+  };
+
+  /** A translation that already has meanings offers to join one of them instead (the guard). */
+  async function tryAdd(lang: string, text: string): Promise<boolean> {
+    const found = await adminApi.lookup(lang, text).catch(() => null);
+    const meanings =
+      found?.term?.meanings.filter(
+        (m) => !term.meanings.some((x) => x.meaningId === m.meaningId),
+      ) ?? [];
+    if (found?.term && meanings.length > 0) {
+      setGuard({ text, lang, meanings });
+      return true;
+    }
+    const ok = await save({ term: { lang, text } });
+    if (ok && found && !found.term) toast.show({ message: s.editor.termCreated(text) });
+    return ok;
+  }
+
+  return (
+    <div
+      ref={boxRef}
+      className="rounded-[14px] border-2 border-dashed border-accent bg-surface p-5"
+      data-testid="meaning-new"
+    >
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 ref={heading} tabIndex={-1} className="font-semibold text-accent outline-none">
+            {s.editor.newMeaning}
+          </h3>
+          <Badge tone="hint">{s.editor.newMeaningBadge}</Badge>
+        </div>
+        <button type="button" className={ghostButton} onClick={onCancel}>
+          {s.editor.cancelNewMeaning}
+        </button>
+      </div>
+      <p className="mb-4 text-sm text-muted">{s.editor.newMeaningHelp}</p>
+
+      <div className="flex flex-col divide-y divide-border">
+        {ordered.map((l) => {
+          const isOwn = l.code === term.lang;
+          return (
+            <div
+              key={l.code}
+              className="grid gap-3 py-4 first:pt-0 last:pb-0 md:grid-cols-[8rem_1fr]"
+            >
+              <p className="font-medium">
+                {l.name}{' '}
+                {!l.isActive && (
+                  <span className="text-xs text-dontknow">{s.editor.inactiveShort}</span>
+                )}
+              </p>
+              {isOwn ? (
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="rounded-full border border-accent px-3 py-1 text-sm text-accent">
+                    <bdi lang={term.lang}>{term.text}</bdi>
+                  </span>
+                  <span className="text-sm text-muted">{s.editor.newMeaningOwnLocked}</span>
+                </div>
+              ) : (
+                <div className="flex min-w-0 flex-col gap-3">
+                  <div>
+                    <p className="text-sm text-muted">{s.editor.gloss}</p>
+                    <GlossField
+                      value={null}
+                      lang={l.code}
+                      dir={l.dir}
+                      languageName={l.name}
+                      onSave={(next) =>
+                        next === null
+                          ? Promise.resolve(true)
+                          : save({ gloss: { lang: l.code, text: next } })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <p className="mb-1 text-sm text-muted">{s.editor.translations}</p>
+                    <TermPicker
+                      lang={l.code}
+                      dir={l.dir}
+                      label={s.editor.addTermLabel(s.editor.translations, l.name)}
+                      exclude={[]}
+                      onAdd={(text) => tryAdd(l.code, text)}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {guard && (
+        <MeaningGuard
+          text={guard.text}
+          meanings={guard.meanings}
+          onCancel={() => setGuard(null)}
+          onNew={() => {
+            const { lang, text } = guard;
+            setGuard(null);
+            void save({ term: { lang, text } });
+          }}
+          onJoin={(meaningId) => {
+            setGuard(null);
+            void run((t) => adminApi.addMeaning(t.termId, meaningId)).then((ok) => {
+              if (!ok) return;
+              toast.show({ message: s.editor.guardJoined });
+              onSaved();
+            });
+          }}
+        />
+      )}
+    </div>
+  );
+}
 
 /**
  * One meaning of the term (PRD §7): per language its gloss and its terms (translations, or
@@ -484,14 +737,21 @@ function MeaningBox({
   index,
   languages,
   run,
+  flash = 0,
 }: {
   term: AdminTerm;
   meaning: AdminMeaning;
   index: number;
   languages: AdminLanguage[];
   run: Run;
+  /** Goes up each time this meaning should scroll into view and flash (a new one saved, D-147). */
+  flash?: number;
 }) {
   const toast = useToast();
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (flash > 0) flashBox(box.current);
+  }, [flash]);
   const count = term.meanings.length;
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [guard, setGuard] = useState<{
@@ -534,6 +794,7 @@ function MeaningBox({
 
   return (
     <div
+      ref={box}
       className="rounded-[14px] border border-border bg-surface p-5"
       data-testid={`meaning-${n}`}
     >

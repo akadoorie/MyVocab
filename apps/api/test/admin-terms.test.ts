@@ -245,6 +245,68 @@ describe('meanings', () => {
     expect(bad.status).toBe(400);
   });
 
+  it('a new meaning is saved with its first gloss in one step (D-147)', async () => {
+    const id = await termId('fx-word-3');
+    const before = (await getTerm(id)).meanings.length;
+    const res = await req(`/admin/terms/${id}/meanings`, {
+      method: 'POST',
+      json: { gloss: { lang: 'he', text: 'פירוש חדש' } },
+    });
+    expect(res.status).toBe(201);
+    const term = await res.json<AdminTerm>();
+    expect(term.meanings).toHaveLength(before + 1);
+    expect(term.meanings.at(-1)).toMatchObject({ glosses: { he: 'פירוש חדש' }, terms: [] });
+    expect(await auditActions()).toEqual(['meaning.create']);
+  });
+
+  it('a new meaning is saved with its first translation: an existing term, or a new one (Card: No)', async () => {
+    const id = await termId('fx-word-3');
+    const existing = await req(`/admin/terms/${id}/meanings`, {
+      method: 'POST',
+      json: { term: { lang: 'he', text: 'מילה-1' } },
+    });
+    expect(existing.status).toBe(201);
+    const withExisting = await existing.json<AdminTerm>();
+    expect(withExisting.meanings.at(-1)!.terms).toEqual([
+      expect.objectContaining({ termId: await termId('מילה-1'), lang: 'he' }),
+    ]);
+    const fresh = await req(`/admin/terms/${id}/meanings`, {
+      method: 'POST',
+      json: { term: { lang: 'he', text: 'מילה-חדשה' } },
+    });
+    const withNew = await fresh.json<AdminTerm>();
+    expect(withNew.meanings).toHaveLength(withExisting.meanings.length + 1);
+    expect(withNew.meanings.at(-1)!.terms).toEqual([
+      expect.objectContaining({ lang: 'he', text: 'מילה-חדשה', isCard: false }),
+    ]);
+  });
+
+  it('a new meaning’s first item in the term’s own language, or with a join, is refused', async () => {
+    const id = await termId('fx-word-3');
+    const before = (await getTerm(id)).meanings.length;
+    const own = await req(`/admin/terms/${id}/meanings`, {
+      method: 'POST',
+      json: { gloss: { lang: 'en', text: 'Own language' } },
+    });
+    expect(own.status).toBe(400);
+    const ownTerm = await req(`/admin/terms/${id}/meanings`, {
+      method: 'POST',
+      json: { term: { lang: 'en', text: 'fx-word-4' } },
+    });
+    expect(ownTerm.status).toBe(400);
+    const both = await req(`/admin/terms/${id}/meanings`, {
+      method: 'POST',
+      json: { meaningId: await meaningOf('fx-word-5'), gloss: { lang: 'he', text: 'x' } },
+    });
+    expect(both.status).toBe(400);
+    const empty = await req(`/admin/terms/${id}/meanings`, {
+      method: 'POST',
+      json: { gloss: { lang: 'he', text: '   ' } },
+    });
+    expect(empty.status).toBe(400);
+    expect((await getTerm(id)).meanings).toHaveLength(before);
+  });
+
   it('edits glosses with the meaning’s version, and the term’s lists in a meaning', async () => {
     const id = await termId('fx-word-3');
     const meaning = await meaningOf('fx-word-3');

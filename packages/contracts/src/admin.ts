@@ -59,8 +59,25 @@ export const adminTermPatchSchema = z
   .strict();
 export type AdminTermPatch = z.infer<typeof adminTermPatchSchema>;
 
-/** POST /api/admin/terms/:id/meanings: a new empty meaning, or join an existing one. */
-export const addMeaningSchema = z.object({ meaningId: uuidSchema.optional() }).strict();
+/** The first thing in a new meaning, in a language other than the term's own (D-147). */
+const firstInMeaning = z.object({ lang: langCodeSchema, text: rawText }).strict();
+/**
+ * POST /api/admin/terms/:id/meanings: a new meaning, or join an existing one (`meaningId`). A new
+ * meaning can be saved with its first gloss or its first translation (find or create, Card: No), in
+ * one step (D-147); with neither it is empty.
+ */
+export const addMeaningSchema = z
+  .object({
+    meaningId: uuidSchema.optional(),
+    gloss: firstInMeaning.optional(),
+    term: firstInMeaning.optional(),
+  })
+  .strict()
+  .refine(
+    (v) => [v.meaningId, v.gloss, v.term].filter((x) => x !== undefined).length <= 1,
+    'At most one of meaningId, gloss and term',
+  );
+export type AddMeaning = z.infer<typeof addMeaningSchema>;
 /** PUT /api/admin/terms/:id/meanings/order. */
 export const meaningOrderSchema = z
   .object({ meaningIds: z.array(uuidSchema).min(1).max(20) })
