@@ -416,10 +416,11 @@ describe('AdminApp', () => {
     await waitFor(() => expect(calls).toEqual([`join {"meaningId":"${OTHER}"}`, 'drop empty']));
   });
 
-  it('"+ Add a meaning" opens one draft under the heading and saves nothing; Cancel leaves nothing (D-147)', async () => {
+  it('"+ Add a meaning" opens one draft under the heading; Enter adds chips there and saves nothing; Cancel leaves nothing (D-147, D-148)', async () => {
     const posts: unknown[] = [];
     render(`/admin/terms/${TERM_ID}`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+      'GET /api/admin/terms/lookup': () => Response.json({ term: null }),
       [`POST /api/admin/terms/${TERM_ID}/meanings`]: (init) => {
         posts.push(JSON.parse(String(init?.body)));
         return Response.json(TERM, { status: 201 });
@@ -434,17 +435,29 @@ describe('AdminApp', () => {
       draft.compareDocumentPosition(screen.getByTestId('meaning-1')) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(
-      within(draft).getByText('Add a translation or gloss (explanation) first.'),
-    ).toBeVisible();
+    // Save meaning (top and bottom) is off until there is something in another language.
+    const saves = within(draft).getAllByRole('button', { name: 'Save meaning' });
+    expect(saves).toHaveLength(2);
+    saves.forEach((b) => expect(b).toBeDisabled());
+    // A synonym in the term's own language alone doesn't turn it on.
+    const synonyms = within(draft).getByRole('combobox', { name: 'Add to English synonyms' });
+    fireEvent.change(synonyms, { target: { value: 'sample-synonym' } });
+    fireEvent.keyDown(synonyms, { key: 'Enter' });
+    expect(await within(draft).findByText('sample-synonym')).toBeVisible();
+    saves.forEach((b) => expect(b).toBeDisabled());
+    const box = within(draft).getByRole('combobox', { name: 'Add to Hebrew translations' });
+    fireEvent.change(box, { target: { value: 'חדש' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(await within(draft).findByText('חדש')).toBeVisible();
+    saves.forEach((b) => expect(b).toBeEnabled());
     fireEvent.click(add);
     expect(screen.getAllByTestId('meaning-new')).toHaveLength(1);
-    fireEvent.click(within(draft).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(within(draft).getAllByRole('button', { name: 'Cancel' })[0]!);
     expect(screen.queryByTestId('meaning-new')).toBeNull();
     expect(posts).toEqual([]);
   });
 
-  it('a draft meaning is saved with its first translation, then shows as the last meaning (D-147)', async () => {
+  it('Save meaning sends the whole draft in one step, with text typed but not added; it shows last (D-148)', async () => {
     const NEW_MEANING = '55555555-5555-4555-8555-555555555555';
     const NEW_HE = '66666666-6666-4666-8666-666666666666';
     const saved: AdminTerm = {
@@ -474,36 +487,44 @@ describe('AdminApp', () => {
     });
     fireEvent.click(await screen.findByRole('button', { name: '+ Add a meaning' }));
     const draft = screen.getByTestId('meaning-new');
-    const box = within(draft).getByRole('combobox', { name: 'Add to Hebrew translations' });
-    fireEvent.change(box, { target: { value: 'חדש' } });
-    fireEvent.keyDown(box, { key: 'Enter' });
-    await waitFor(() => expect(posts).toEqual([{ term: { lang: 'he', text: 'חדש' } }]));
+    // Typed only, no Enter: that alone turns Save meaning on, and is saved.
+    fireEvent.change(within(draft).getByRole('combobox', { name: 'Add to Hebrew translations' }), {
+      target: { value: 'חדש' },
+    });
+    fireEvent.change(
+      within(draft).getByRole('textbox', { name: 'Add the Hebrew gloss (explanation)' }),
+      { target: { value: 'פירוש' } },
+    );
+    // The term's own-language lists are in the draft too: one added, one only typed.
+    fireEvent.change(within(draft).getByLabelText('Add to hints and press Enter'), {
+      target: { value: 'A **bold** hint.' },
+    });
+    fireEvent.click(within(draft).getAllByRole('button', { name: 'Add to draft' })[1]!);
+    expect(
+      await within(draft).findByRole('button', { name: 'Edit “A **bold** hint.”' }),
+    ).toBeVisible();
+    fireEvent.change(within(draft).getByLabelText('Add to other synonyms and press Enter'), {
+      target: { value: 'loosely' },
+    });
+    fireEvent.click(within(draft).getAllByRole('button', { name: 'Save meaning' })[1]!);
+    await waitFor(() =>
+      expect(posts).toEqual([
+        {
+          meaning: {
+            glosses: { he: 'פירוש' },
+            translations: { he: ['חדש'] },
+            hints: ['A **bold** hint.'],
+            otherSynonyms: ['loosely'],
+          },
+        },
+      ]),
+    );
     expect(await screen.findByTestId('meaning-2')).toHaveTextContent('חדש');
     expect(screen.queryByTestId('meaning-new')).toBeNull();
-    expect(await screen.findByText('“חדש” created (Card: No)')).toBeVisible();
+    expect(await screen.findByText('Meaning saved')).toBeVisible();
   });
 
-  it('a draft meaning is saved with its first gloss (D-147)', async () => {
-    const posts: unknown[] = [];
-    render(`/admin/terms/${TERM_ID}`, {
-      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
-      [`POST /api/admin/terms/${TERM_ID}/meanings`]: (init) => {
-        posts.push(JSON.parse(String(init?.body)));
-        return Response.json(TERM, { status: 201 });
-      },
-    });
-    fireEvent.click(await screen.findByRole('button', { name: '+ Add a meaning' }));
-    const draft = screen.getByTestId('meaning-new');
-    fireEvent.click(
-      within(draft).getByRole('button', { name: 'Add the Hebrew gloss (explanation)' }),
-    );
-    fireEvent.change(within(draft).getByRole('textbox'), { target: { value: 'פירוש' } });
-    fireEvent.click(within(draft).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(posts).toEqual([{ gloss: { lang: 'he', text: 'פירוש' } }]));
-    await waitFor(() => expect(screen.queryByTestId('meaning-new')).toBeNull());
-  });
-
-  it('the guard in a draft meaning: joining an existing meaning saves no new one (D-147)', async () => {
+  it('the guard in a draft meaning: joining saves only the join, and asks first when the draft has more (D-148)', async () => {
     const OTHER = '44444444-4444-4444-8444-444444444444';
     const posts: string[] = [];
     render(`/admin/terms/${TERM_ID}`, {
@@ -521,15 +542,69 @@ describe('AdminApp', () => {
       },
     });
     fireEvent.click(await screen.findByRole('button', { name: '+ Add a meaning' }));
-    const draft = screen.getByTestId('meaning-new');
-    const box = within(draft).getByRole('combobox', { name: 'Add to Hebrew translations' });
+    let draft = screen.getByTestId('meaning-new');
+    let box = within(draft).getByRole('combobox', { name: 'Add to Hebrew translations' });
     fireEvent.change(box, { target: { value: 'מילה' } });
     fireEvent.keyDown(box, { key: 'Enter' });
-    const dialog = await screen.findByRole('dialog');
+    let dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Use this meaning' }));
     await waitFor(() => expect(posts).toEqual([`{"meaningId":"${OTHER}"}`]));
     await waitFor(() => expect(screen.queryByTestId('meaning-new')).toBeNull());
     expect(screen.getByText('Joined the existing meaning')).toBeVisible();
+
+    // With a gloss in the draft too: joining would drop it, so it asks; Cancel keeps the draft.
+    fireEvent.click(screen.getByRole('button', { name: '+ Add a meaning' }));
+    draft = screen.getByTestId('meaning-new');
+    fireEvent.change(
+      within(draft).getByRole('textbox', { name: 'Add the Hebrew gloss (explanation)' }),
+      { target: { value: 'פירוש' } },
+    );
+    box = within(draft).getByRole('combobox', { name: 'Add to Hebrew translations' });
+    fireEvent.change(box, { target: { value: 'מילה' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use this meaning' }));
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Join that meaning and drop this draft?')).toBeVisible();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByTestId('meaning-new')).toBeVisible();
+    expect(posts).toHaveLength(1);
+  });
+
+  it('the guard on Save meaning: a typed translation with meanings asks first; "a new meaning" keeps it (D-148)', async () => {
+    const OTHER = '44444444-4444-4444-8444-444444444444';
+    const posts: unknown[] = [];
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+      'GET /api/admin/terms/lookup': () =>
+        Response.json({
+          term: {
+            termId: HE_ID,
+            meanings: [{ meaningId: OTHER, glosses: { en: 'The fruit' }, terms: [] }],
+          },
+        }),
+      [`POST /api/admin/terms/${TERM_ID}/meanings`]: (init) => {
+        posts.push(JSON.parse(String(init?.body)));
+        return Response.json(TERM, { status: 201 });
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add a meaning' }));
+    const draft = screen.getByTestId('meaning-new');
+    fireEvent.change(within(draft).getByRole('combobox', { name: 'Add to Hebrew translations' }), {
+      target: { value: 'מילה' },
+    });
+    fireEvent.click(within(draft).getAllByRole('button', { name: 'Save meaning' })[0]!);
+    const dialog = await screen.findByRole('dialog');
+    expect(posts).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'No, a new meaning' }));
+    expect(await within(draft).findByText('מילה')).toBeVisible();
+    fireEvent.click(within(draft).getAllByRole('button', { name: 'Save meaning' })[0]!);
+    await waitFor(() =>
+      expect(posts).toEqual([
+        { meaning: { glosses: {}, translations: { he: ['מילה'] }, hints: [], otherSynonyms: [] } },
+      ]),
+    );
   });
 
   it('leaving with unsaved changes asks first: Stay keeps them, Leave goes (D-147)', async () => {

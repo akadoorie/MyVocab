@@ -26,6 +26,8 @@ export function ListEditor({
   previewKey,
   addLabel = s.list.add,
   validate,
+  typed,
+  onTypedChange,
 }: {
   label: string;
   entries: readonly string[];
@@ -46,11 +48,16 @@ export function ListEditor({
   addLabel?: string;
   /** Checks an entry before saving (e.g. a hint's ** marks, D-143): the problem, or null. */
   validate?: (entry: string) => string | null;
+  /** The new entry being typed, when the owner keeps it (a draft meaning saves it too, D-148). */
+  typed?: string;
+  onTypedChange?: (value: string) => void;
 }) {
   const toast = useToast();
   const headingId = useId();
   const addId = useId();
-  const [draft, setDraft] = useState('');
+  const [ownDraft, setOwnDraft] = useState('');
+  const draft = typed ?? ownDraft;
+  const setDraft = onTypedChange ?? setOwnDraft;
   const [editing, setEditing] = useState<{ index: number; value: string } | null>(null);
   const [busy, setBusy] = useState(false);
   // A problem with the entry being added or edited, shown in red right under its field.

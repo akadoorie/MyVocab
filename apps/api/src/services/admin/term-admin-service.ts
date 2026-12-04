@@ -7,6 +7,7 @@ import {
   type AdminTermListResponse,
   type AdminTermPatch,
   type BulkTopicsResponse,
+  type NewMeaning,
   type TrashTerm,
 } from '@myvocab/contracts';
 import {
@@ -320,6 +321,49 @@ export class TermAdminService {
     return id;
   }
 
+  /**
+   * A new meaning on the term with its content (quick add's first meaning, or one added in the
+   * editor, D-148): the meaning, its glosses, the term's link with its lists, and its terms (found
+   * or created, Card: No; the same text twice is linked once). Pushes the statements; validates
+   * first, so nothing is pushed when something is wrong.
+   */
+  private async newMeaning(
+    termId: string,
+    meaningId: string,
+    content: NewMeaning,
+    positions: { inTerm?: number; inMeaning?: number },
+    ctx: Ctx,
+    actor: Actor,
+    now: number,
+    out: {
+      statements: SQL[];
+      created: { id: string; lang: string; text: string }[];
+      affected: string[];
+    },
+  ): Promise<void> {
+    const glosses = validateGlosses(content.glosses ?? {}, { languages: ctx.map });
+    const lists = validateTermMeaningLists(content);
+    const issues = [...glosses.errors, ...lists.errors];
+    if (issues.length > 0) throw issuesError(issues);
+    const statements: SQL[] = [
+      insertMeaning(meaningId, now),
+      ...setGlosses(meaningId, glosses.set, []),
+      insertLink(termId, meaningId, lists.value, positions),
+    ];
+    const linked = new Set<string>([termId]);
+    for (const [lang, texts] of Object.entries(content.translations ?? {})) {
+      for (const text of texts) {
+        if (!text.trim()) continue;
+        const other = await this.findOrNew(lang, text, ctx, actor, now, statements, out.created);
+        if (linked.has(other)) continue;
+        linked.add(other);
+        statements.push(insertLink(other, meaningId));
+        out.affected.push(other);
+      }
+    }
+    out.statements.push(...statements);
+  }
+
   /** Quick add (FR-A11): the term, its topics and optionally its first meaning. */
   async create(input: AdminTermCreate, actor: Actor): Promise<AdminTerm> {
     const ctx = await this.ctx();
@@ -350,23 +394,12 @@ export class TermAdminService {
     let meaningId: string | null = null;
     const first = input.firstMeaning;
     if (first) {
-      const glosses = validateGlosses(first.glosses ?? {}, { languages: ctx.map });
-      const lists = validateTermMeaningLists(first);
-      const issues = [...glosses.errors, ...lists.errors];
-      if (issues.length > 0) throw issuesError(issues);
       meaningId = this.newId();
-      statements.push(insertMeaning(meaningId, now));
-      statements.push(...setGlosses(meaningId, glosses.set, []));
-      statements.push(insertLink(id, meaningId, lists.value, { inTerm: 1, inMeaning: 1 }));
-      for (const [lang, texts] of Object.entries(first.translations ?? {})) {
-        for (const text of texts) {
-          if (!text.trim()) continue;
-          const other = await this.findOrNew(lang, text, ctx, actor, now, statements, created);
-          if (other === id) continue;
-          statements.push(insertLink(other, meaningId));
-          affected.push(other);
-        }
-      }
+      await this.newMeaning(id, meaningId, first, { inTerm: 1, inMeaning: 1 }, ctx, actor, now, {
+        statements,
+        created,
+        affected,
+      });
     }
     statements.push(
       auditInsert(
@@ -605,64 +638,51 @@ export class TermAdminService {
   // -------------------------------------------------------------------------------------------
 
   /**
-   * A new meaning on the term, or the term joins an existing meaning. A new meaning can come with
-   * its first gloss or translation, in another language, saved in the same step (D-147).
+   * The term joins an existing meaning (`meaningId`), or gets a new meaning with its content, saved
+   * in one step (D-148). A new meaning needs a gloss or a term in another language than the
+   * term's own, so no empty meaning is saved; it goes last.
    */
   async addMeaning(
     termId: string,
     meaningId: string | undefined,
     actor: Actor,
-    first?: { kind: 'gloss' | 'term'; lang: string; text: string },
+    content?: NewMeaning,
   ): Promise<AdminTerm> {
     const rec = await this.live(termId);
-    if (meaningId && first) throw new ValidationError('A joined meaning takes no first item');
-    if (first && first.lang.trim().toLowerCase() === rec.lang) {
-      const message = "A new meaning's first item must be in another language";
-      throw new ValidationError(message, [{ path: `${first.kind}.lang`, message }]);
+    if ((meaningId === undefined) === (content === undefined)) {
+      throw new ValidationError('Either an existing meaning or a new meaning with its content');
     }
     const now = this.now();
     const affected = [termId];
-    let id = meaningId;
     const statements: SQL[] = [];
     const created: { id: string; lang: string; text: string }[] = [];
-    let firstDetails: Record<string, unknown> = {};
-    if (id) {
+    let id: string;
+    if (meaningId) {
+      id = meaningId;
       if (!(await this.deps.terms.meaning(id))) throw new NotFoundError('Meaning not found');
       if (await this.deps.terms.isLinked(termId, id)) return this.get(termId);
       affected.push(...(await this.deps.graph.termsOfMeanings([id])));
+      statements.push(insertLink(termId, id));
     } else {
-      id = this.newId();
-      statements.push(insertMeaning(id, now));
-      if (first?.kind === 'gloss') {
-        const ctx = await this.ctx();
-        const { set, errors } = validateGlosses(
-          { [first.lang]: first.text },
-          { languages: ctx.map },
+      const other = (code: string) => code.trim().toLowerCase() !== rec.lang;
+      const hasOther =
+        Object.entries(content?.glosses ?? {}).some(([code, text]) => other(code) && text.trim()) ||
+        Object.entries(content?.translations ?? {}).some(
+          ([code, texts]) => other(code) && texts.some((t) => t.trim()),
         );
-        if (errors.length === 0 && Object.keys(set).length === 0) {
-          errors.push({ path: `glosses.${first.lang}`, code: 'REQUIRED', message: 'Required' });
-        }
-        if (errors.length > 0) throw issuesError(errors);
-        statements.push(...setGlosses(id, set, []));
-        firstDetails = { glosses: set };
-      } else if (first?.kind === 'term') {
-        const ctx = await this.ctx();
-        const other = await this.findOrNew(
-          first.lang,
-          first.text,
-          ctx,
-          actor,
-          now,
-          statements,
-          created,
-        );
-        statements.push(insertLink(other, id));
-        affected.push(other);
-        firstDetails = { termId: other, created: created.length > 0 };
+      if (!hasOther) {
+        const message =
+          'A new meaning needs a translation or a gloss in another language than the term’s own';
+        throw new ValidationError(message, [{ path: 'meaning', message }]);
       }
+      id = this.newId();
+      await this.newMeaning(termId, id, content!, {}, await this.ctx(), actor, now, {
+        statements,
+        created,
+        affected,
+      });
     }
     statements.push(
-      insertLink(termId, id),
       bumpTerm(termId, now),
       auditInsert(
         {
@@ -670,7 +690,11 @@ export class TermAdminService {
           action: meaningId ? 'meaning.link' : 'meaning.create',
           entityType: 'term',
           entityId: termId,
-          details: { meaningId: id, ...firstDetails },
+          details: {
+            meaningId: id,
+            ...(content ? { meaning: content } : {}),
+            ...(created.length > 0 ? { createdTerms: created } : {}),
+          },
         },
         now,
       ),

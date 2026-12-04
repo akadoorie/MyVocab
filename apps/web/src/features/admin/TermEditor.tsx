@@ -573,10 +573,34 @@ function flashBox(el: HTMLElement | null) {
 
 type Run = (change: (current: AdminTerm) => Promise<unknown>) => Promise<boolean>;
 
+/** What a draft meaning holds until "Save meaning" (D-148), per language where it applies. */
+type MeaningDraft = {
+  glosses: Record<string, string>;
+  /** Translations, and synonyms in the term's own language, added with Enter. */
+  chips: Record<string, string[]>;
+  /** Text typed in a translation or synonym box but not added yet: saved too. */
+  typed: Record<string, string>;
+  hints: string[];
+  otherSynonyms: string[];
+  typedHint: string;
+  typedOtherSynonym: string;
+};
+const emptyMeaningDraft = (): MeaningDraft => ({
+  glosses: {},
+  chips: {},
+  typed: {},
+  hints: [],
+  otherSynonyms: [],
+  typedHint: '',
+  typedOtherSynonym: '',
+});
+const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 /**
- * "+ Add a meaning" (D-147): a draft under the heading, saved with its first translation or gloss
- * in another language, in one step; it then becomes the last meaning. Until then nothing is saved,
- * and the term's own-language lists (they belong to a saved meaning) wait.
+ * "+ Add a meaning" (D-147, D-148): a draft under the heading. Everything in it (glosses,
+ * translations, synonyms, hints, other synonyms, and text typed but not added yet) stays on the
+ * screen until **Save meaning**, which saves it all in one step as the last meaning. Save meaning
+ * needs a translation or gloss in another language than the term's own.
  */
 function NewMeaningBox({
   boxRef,
@@ -595,11 +619,14 @@ function NewMeaningBox({
 }) {
   const toast = useToast();
   const heading = useRef<HTMLHeadingElement>(null);
+  const [draft, setDraft] = useState<MeaningDraft>(emptyMeaningDraft);
+  const [busy, setBusy] = useState(false);
   const [guard, setGuard] = useState<{
     text: string;
     lang: string;
     meanings: GuardMeaning[];
   } | null>(null);
+  const [confirmJoin, setConfirmJoin] = useState<string | null>(null);
   const ordered = languagesFor(term.lang, languages);
   // Opening it shows where it is and moves focus to it.
   useEffect(() => {
@@ -607,50 +634,153 @@ function NewMeaningBox({
     flashBox(boxRef.current);
   }, [boxRef]);
 
-  const save = async (first: Parameters<typeof adminApi.addMeaningWith>[1]) => {
-    const ok = await run((t) => adminApi.addMeaningWith(t.termId, first));
-    if (ok) onSaved();
-    return ok;
-  };
+  const isOther = (code: string) => code !== term.lang;
+  const filled = (text: string | undefined) => (text ?? '').trim().length > 0;
+  const canSave =
+    Object.entries(draft.glosses).some(([code, text]) => isOther(code) && filled(text)) ||
+    Object.entries(draft.chips).some(([code, list]) => isOther(code) && list.length > 0) ||
+    Object.entries(draft.typed).some(([code, text]) => isOther(code) && filled(text));
 
-  /** A translation that already has meanings offers to join one of them instead (the guard). */
-  async function tryAdd(lang: string, text: string): Promise<boolean> {
+  /** The term's other meanings a text already has (the guard), or none. */
+  async function meaningsOf(lang: string, text: string): Promise<GuardMeaning[]> {
     const found = await adminApi.lookup(lang, text).catch(() => null);
-    const meanings =
+    return (
       found?.term?.meanings.filter(
         (m) => !term.meanings.some((x) => x.meaningId === m.meaningId),
-      ) ?? [];
-    if (found?.term && meanings.length > 0) {
-      setGuard({ text, lang, meanings });
-      return true;
-    }
-    const ok = await save({ term: { lang, text } });
-    if (ok && found && !found.term) toast.show({ message: s.editor.termCreated(text) });
-    return ok;
+      ) ?? []
+    );
   }
+
+  const addChip = (lang: string, text: string) =>
+    setDraft((d) => {
+      const list = d.chips[lang] ?? [];
+      if (list.some((t) => sameText(t, text))) return d;
+      return { ...d, chips: { ...d.chips, [lang]: [...list, text.trim()] } };
+    });
+
+  /** Enter in a translation or synonym box: a chip in the draft, unless the guard asks first. */
+  async function onEnter(lang: string, text: string): Promise<boolean> {
+    const meanings = await meaningsOf(lang, text);
+    if (meanings.length > 0) setGuard({ text, lang, meanings });
+    else addChip(lang, text);
+    return true;
+  }
+
+  async function saveMeaning() {
+    if (!canSave || busy) return;
+    setBusy(true);
+    try {
+      // Typed but not added yet: the guard looks at it too; if it asks, nothing is saved yet.
+      for (const [lang, text] of Object.entries(draft.typed)) {
+        if (!filled(text)) continue;
+        const meanings = await meaningsOf(lang, text.trim());
+        if (meanings.length > 0) {
+          setGuard({ text: text.trim(), lang, meanings });
+          return;
+        }
+      }
+      // A list with its typed entry (once: it may have just been added).
+      const withTyped = (list: string[], typed: string) =>
+        filled(typed) && !list.some((e) => sameText(e, typed)) ? [...list, typed.trim()] : list;
+      const hints = withTyped(draft.hints, draft.typedHint);
+      const hintIssue = hints.map((h) => emphasisIssue(h)).find((m) => m !== null);
+      if (hintIssue) {
+        toast.show({ message: hintIssue });
+        return;
+      }
+      const translations: Record<string, string[]> = {};
+      for (const l of ordered) {
+        const list = [...(draft.chips[l.code] ?? [])];
+        const typed = draft.typed[l.code]?.trim();
+        if (typed && !list.some((t) => sameText(t, typed))) list.push(typed);
+        if (list.length > 0) translations[l.code] = list;
+      }
+      const glosses = Object.fromEntries(
+        Object.entries(draft.glosses)
+          .map(([code, text]) => [code, text.trim()] as const)
+          .filter(([, text]) => text.length > 0),
+      );
+      const otherSynonyms = withTyped(draft.otherSynonyms, draft.typedOtherSynonym);
+      const ok = await run((t) =>
+        adminApi.addNewMeaning(t.termId, { glosses, translations, hints, otherSynonyms }),
+      );
+      if (ok) {
+        toast.show({ message: s.editor.meaningSaved });
+        onSaved();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Anything in the draft besides the text the guard asked about. */
+  const hasOtherContent = (lang: string, text: string) =>
+    Object.values(draft.glosses).some(filled) ||
+    Object.values(draft.chips).some((list) => list.length > 0) ||
+    Object.entries(draft.typed).some(
+      ([code, typed]) => filled(typed) && !(code === lang && sameText(typed, text)),
+    ) ||
+    draft.hints.length > 0 ||
+    draft.otherSynonyms.length > 0 ||
+    filled(draft.typedHint) ||
+    filled(draft.typedOtherSynonym);
+
+  const join = (meaningId: string) =>
+    void run((t) => adminApi.addMeaning(t.termId, meaningId)).then((ok) => {
+      if (!ok) return;
+      toast.show({ message: s.editor.guardJoined });
+      onSaved();
+    });
+
+  const actions = (
+    <div className="flex flex-wrap items-center gap-3">
+      <Button3D disabled={!canSave || busy} onClick={() => void saveMeaning()}>
+        {busy ? s.common.saving : s.editor.saveMeaning}
+      </Button3D>
+      <button
+        type="button"
+        onClick={onCancel}
+        disabled={busy}
+        className="min-h-11 rounded-[10px] border border-border px-4 disabled:opacity-40"
+      >
+        {s.editor.cancelNewMeaning}
+      </button>
+      {!canSave && <span className="text-sm text-muted">{s.editor.saveMeaningNeeds}</span>}
+    </div>
+  );
 
   return (
     <div
       ref={boxRef}
-      className="rounded-[14px] border-2 border-dashed border-accent bg-surface p-5"
+      className="flex flex-col gap-4 rounded-[14px] border-2 border-dashed border-accent bg-surface p-5"
       data-testid="meaning-new"
     >
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h3 ref={heading} tabIndex={-1} className="font-semibold text-accent outline-none">
             {s.editor.newMeaning}
           </h3>
           <Badge tone="hint">{s.editor.newMeaningBadge}</Badge>
         </div>
-        <button type="button" className={ghostButton} onClick={onCancel}>
-          {s.editor.cancelNewMeaning}
-        </button>
+        <p className="text-sm text-muted">
+          {parseEmphasis(s.editor.newMeaningHelp).map((part, i) =>
+            part.bold ? (
+              <strong key={i} className="font-semibold text-text">
+                {part.text}
+              </strong>
+            ) : (
+              part.text
+            ),
+          )}
+        </p>
       </div>
-      <p className="mb-4 text-sm text-muted">{s.editor.newMeaningHelp}</p>
+      {actions}
 
       <div className="flex flex-col divide-y divide-border">
         {ordered.map((l) => {
           const isOwn = l.code === term.lang;
+          const kind = isOwn ? s.editor.synonyms : s.editor.translations;
+          const chips = draft.chips[l.code] ?? [];
           return (
             <div
               key={l.code}
@@ -662,45 +792,118 @@ function NewMeaningBox({
                   <span className="text-xs text-dontknow">{s.editor.inactiveShort}</span>
                 )}
               </p>
-              {isOwn ? (
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="rounded-full border border-accent px-3 py-1 text-sm text-accent">
-                    <bdi lang={term.lang}>{term.text}</bdi>
-                  </span>
-                  <span className="text-sm text-muted">{s.editor.newMeaningOwnLocked}</span>
+              <div className="flex min-w-0 flex-col gap-3">
+                <div>
+                  <p className="mb-1 text-sm text-muted">{s.editor.gloss}</p>
+                  <textarea
+                    lang={l.code}
+                    dir={l.dir}
+                    rows={2}
+                    aria-label={s.editor.addGloss(l.name)}
+                    value={draft.glosses[l.code] ?? ''}
+                    maxLength={TERM_LIMITS.glossMax}
+                    placeholder={s.editor.glossPlaceholder}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        glosses: { ...d.glosses, [l.code]: e.target.value },
+                      }))
+                    }
+                    className={`${inputClass} w-full py-2`}
+                  />
                 </div>
-              ) : (
-                <div className="flex min-w-0 flex-col gap-3">
-                  <div>
-                    <p className="text-sm text-muted">{s.editor.gloss}</p>
-                    <GlossField
-                      value={null}
-                      lang={l.code}
-                      dir={l.dir}
-                      languageName={l.name}
-                      onSave={(next) =>
-                        next === null
-                          ? Promise.resolve(true)
-                          : save({ gloss: { lang: l.code, text: next } })
-                      }
-                    />
-                  </div>
-                  <div>
-                    <p className="mb-1 text-sm text-muted">{s.editor.translations}</p>
+                <div>
+                  <p className="mb-1 text-sm text-muted">{kind}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isOwn && (
+                      <span className="rounded-full border border-accent px-3 py-1 text-sm text-accent">
+                        <bdi lang={term.lang}>{term.text}</bdi>
+                      </span>
+                    )}
+                    {chips.map((text) => (
+                      <span
+                        key={text}
+                        className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-sm"
+                      >
+                        <bdi lang={l.code} dir={l.dir}>
+                          {text}
+                        </bdi>
+                        <button
+                          type="button"
+                          aria-label={s.editor.removeChip(text)}
+                          className="ms-1 rounded px-1 text-muted hover:text-dontknow"
+                          onClick={() =>
+                            setDraft((d) => ({
+                              ...d,
+                              chips: {
+                                ...d.chips,
+                                [l.code]: (d.chips[l.code] ?? []).filter((t) => t !== text),
+                              },
+                            }))
+                          }
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
                     <TermPicker
                       lang={l.code}
                       dir={l.dir}
-                      label={s.editor.addTermLabel(s.editor.translations, l.name)}
-                      exclude={[]}
-                      onAdd={(text) => tryAdd(l.code, text)}
+                      label={s.editor.addTermLabel(kind, l.name)}
+                      exclude={[...chips, ...(isOwn ? [term.text] : [])]}
+                      disabled={busy || chips.length >= TERM_LIMITS.termsPerLanguageMax}
+                      onAdd={(text) => onEnter(l.code, text)}
+                      typed={draft.typed[l.code] ?? ''}
+                      onTypedChange={(value) =>
+                        setDraft((d) => ({ ...d, typed: { ...d.typed, [l.code]: value } }))
+                      }
                     />
                   </div>
                 </div>
-              )}
+                {isOwn && (
+                  <>
+                    <ListEditor
+                      label={s.editor.otherSynonyms}
+                      entries={draft.otherSynonyms}
+                      lang={l.code}
+                      dir={l.dir}
+                      maxEntries={TERM_LIMITS.otherSynonyms.maxEntries}
+                      maxLength={TERM_LIMITS.otherSynonyms.entryMax}
+                      addLabel={s.editor.addToDraft}
+                      onSave={(otherSynonyms) => {
+                        setDraft((d) => ({ ...d, otherSynonyms }));
+                        return Promise.resolve(true);
+                      }}
+                      typed={draft.typedOtherSynonym}
+                      onTypedChange={(typedOtherSynonym) =>
+                        setDraft((d) => ({ ...d, typedOtherSynonym }))
+                      }
+                    />
+                    <ListEditor
+                      label={s.editor.hints}
+                      help={s.editor.hintsHelp}
+                      validate={emphasisIssue}
+                      entries={draft.hints}
+                      lang={l.code}
+                      dir={l.dir}
+                      maxEntries={TERM_LIMITS.hints.maxEntries}
+                      maxLength={TERM_LIMITS.hints.entryMax}
+                      addLabel={s.editor.addToDraft}
+                      onSave={(hints) => {
+                        setDraft((d) => ({ ...d, hints }));
+                        return Promise.resolve(true);
+                      }}
+                      typed={draft.typedHint}
+                      onTypedChange={(typedHint) => setDraft((d) => ({ ...d, typedHint }))}
+                    />
+                  </>
+                )}
+              </div>
             </div>
           );
         })}
       </div>
+      {actions}
 
       {guard && (
         <MeaningGuard
@@ -708,17 +911,35 @@ function NewMeaningBox({
           meanings={guard.meanings}
           onCancel={() => setGuard(null)}
           onNew={() => {
+            // A new meaning after all: the text becomes a chip; Save meaning saves it.
             const { lang, text } = guard;
             setGuard(null);
-            void save({ term: { lang, text } });
+            addChip(lang, text);
+            setDraft((d) =>
+              sameText(d.typed[lang] ?? '', text) ? { ...d, typed: { ...d.typed, [lang]: '' } } : d,
+            );
           }}
           onJoin={(meaningId) => {
+            const { lang, text } = guard;
             setGuard(null);
-            void run((t) => adminApi.addMeaning(t.termId, meaningId)).then((ok) => {
-              if (!ok) return;
-              toast.show({ message: s.editor.guardJoined });
-              onSaved();
-            });
+            // Joining saves only the join: the rest of the draft would be lost, so ask first.
+            if (hasOtherContent(lang, text)) setConfirmJoin(meaningId);
+            else join(meaningId);
+          }}
+        />
+      )}
+      {confirmJoin && (
+        <ConfirmDialog
+          title={s.editor.joinDropTitle}
+          body={s.editor.joinDropBody}
+          confirmLabel={s.editor.joinDropConfirm}
+          cancelLabel={s.common.cancel}
+          danger
+          onCancel={() => setConfirmJoin(null)}
+          onConfirm={() => {
+            const meaningId = confirmJoin;
+            setConfirmJoin(null);
+            join(meaningId);
           }}
         />
       )}

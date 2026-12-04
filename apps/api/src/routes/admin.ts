@@ -118,14 +118,7 @@ export const adminRoutes = new Hono<AppEnv>()
     return c.json(
       await c
         .get('container')
-        .admin.terms.addMeaning(
-          id,
-          body.meaningId,
-          c.get('actor'),
-          body.gloss
-            ? { kind: 'gloss', ...body.gloss }
-            : body.term && { kind: 'term', ...body.term },
-        ),
+        .admin.terms.addMeaning(id, body.meaningId, c.get('actor'), body.meaning),
       201,
     );
   })

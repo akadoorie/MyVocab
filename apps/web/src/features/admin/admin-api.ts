@@ -21,6 +21,7 @@ import {
   type AdminUserPatch,
   type AuditQuery,
   type LanguageCreate,
+  type NewMeaning,
   type SettingsUpdate,
 } from '@myvocab/contracts';
 import { z } from 'zod';
@@ -31,8 +32,6 @@ import { ApiError } from '../../lib/api';
  * when its session expires, requests come back as a redirect or a non-JSON 401/403. The client then
  * reloads /admin with a full navigation so Access can ask for the one-time code again.
  */
-type FirstItem = { lang: string; text: string };
-
 export function onAccessExpired(): void {
   window.location.assign('/admin');
 }
@@ -109,9 +108,9 @@ export const adminApi = {
       adminTermSchema,
       json('POST', meaningId ? { meaningId } : {}),
     ),
-  /** A new meaning saved with its first gloss or translation, in one step (D-147). */
-  addMeaningWith: (termId: string, first: { gloss: FirstItem } | { term: FirstItem }) =>
-    adminRequest(`/terms/${termId}/meanings`, adminTermSchema, json('POST', first)),
+  /** A new meaning with all its content, saved in one step (D-148). */
+  addNewMeaning: (termId: string, meaning: NewMeaning) =>
+    adminRequest(`/terms/${termId}/meanings`, adminTermSchema, json('POST', { meaning })),
   orderMeanings: (termId: string, meaningIds: string[]) =>
     adminRequest(`/terms/${termId}/meanings/order`, adminTermSchema, json('PUT', { meaningIds })),
   patchTermMeaning: (

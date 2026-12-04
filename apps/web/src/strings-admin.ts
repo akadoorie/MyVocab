@@ -158,13 +158,19 @@ export const adminStrings = {
     meanings: 'Meanings',
     meaning: (n: number) => `Meaning ${n}`,
     addMeaning: 'Add a meaning',
-    /** A new meaning is a draft until its first translation or gloss (D-147). */
+    /** A new meaning is a draft until "Save meaning" (D-147, D-148). */
     newMeaning: 'New meaning',
     newMeaningBadge: 'not saved yet',
     newMeaningHelp:
-      'Saved when you add its first translation or gloss (explanation) in another language. It then becomes the last meaning.',
-    newMeaningOwnLocked: 'Add a translation or gloss (explanation) first.',
+      'Add translations or glosses (explanations), then **Save meaning**. It becomes the last meaning.',
+    saveMeaning: 'Save meaning',
+    saveMeaningNeeds: 'Add a translation or gloss (explanation) in another language first.',
+    meaningSaved: 'Meaning saved',
     cancelNewMeaning: 'Cancel',
+    removeChip: (text: string) => `Take “${text}” off the new meaning`,
+    joinDropTitle: 'Join that meaning and drop this draft?',
+    joinDropBody: 'The rest of the new meaning isn’t saved; it will be lost.',
+    joinDropConfirm: 'Join and drop',
     /** Leaving the editor with unsaved changes (D-147). */
     leaveTitle: 'Leave without saving?',
     leaveBody: 'This term has unsaved changes. They will be lost.',

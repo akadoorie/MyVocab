@@ -160,6 +160,8 @@ export function TermPicker({
   exclude,
   onAdd,
   disabled = false,
+  typed,
+  onTypedChange,
 }: {
   lang: string;
   dir: 'ltr' | 'rtl';
@@ -168,8 +170,13 @@ export function TermPicker({
   exclude: readonly string[];
   onAdd: (text: string) => Promise<boolean>;
   disabled?: boolean;
+  /** The text being typed, when the owner keeps it (a draft meaning saves it too, D-148). */
+  typed?: string;
+  onTypedChange?: (value: string) => void;
 }) {
-  const [value, setValue] = useState('');
+  const [own, setOwn] = useState('');
+  const value = typed ?? own;
+  const setValue = onTypedChange ?? setOwn;
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [busy, setBusy] = useState(false);
