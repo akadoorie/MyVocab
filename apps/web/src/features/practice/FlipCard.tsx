@@ -31,7 +31,8 @@ const MIN_FIT_PX = 12;
  * Shrinks the text of a card's upper part until it fits above the line, which sits at the card's
  * middle (D-095): sets `--fit` (1 = full size) on the part, which every size in it is multiplied
  * by. The element marked `data-fit-main` must not go below MIN_FIT_PX. Runs again when the card
- * changes size or the fonts arrive.
+ * changes size, the fonts arrive, or its text changes (the admin preview changes a card in place
+ * as it is typed, D-155).
  */
 function useFitText(part: RefObject<HTMLDivElement | null>) {
   useLayoutEffect(() => {
@@ -58,10 +59,16 @@ function useFitText(part: RefObject<HTMLDivElement | null>) {
     fit();
     // The card's own document: the admin preview draws it inside a phone-sized frame (D-141).
     void el.ownerDocument.fonts?.ready.then(fit);
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(fit);
-    observer.observe(el);
-    return () => observer.disconnect();
+    // New or changed text keeps the part's size (it is fixed), so watch the text itself too; only
+    // the content, not attributes: fitting sets --fit on the part's style.
+    const changed = typeof MutationObserver === 'undefined' ? null : new MutationObserver(fit);
+    changed?.observe(el, { childList: true, subtree: true, characterData: true });
+    const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    resized?.observe(el);
+    return () => {
+      changed?.disconnect();
+      resized?.disconnect();
+    };
   }, [part]);
 }
 

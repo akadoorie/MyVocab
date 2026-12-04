@@ -1112,6 +1112,39 @@ describe('AdminApp', () => {
     expect(row).toHaveTextContent('English: “A synthetic gloss” · Hints: 1');
   });
 
+  it('another language’s row has its translations first, then its gloss; the own row keeps its gloss first (D-155)', async () => {
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+    });
+    await expandAll();
+    const before = (a: HTMLElement, b: HTMLElement) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    // A saved meaning, Hebrew chosen.
+    const meaning = screen.getByTestId('meaning-1');
+    expect(
+      before(
+        within(meaning).getByRole('combobox', { name: 'Add to Hebrew translations' }),
+        within(meaning).getByRole('button', { name: 'Add the Hebrew gloss (explanation)' }),
+      ),
+    ).toBe(true);
+    // The New meaning box, Hebrew chosen, then English (the gloss card).
+    fireEvent.click(screen.getByRole('button', { name: '+ Add a meaning' }));
+    const draft = screen.getByTestId('meaning-new');
+    expect(
+      before(
+        within(draft).getByRole('combobox', { name: 'Add to Hebrew translations' }),
+        within(draft).getByRole('textbox', { name: 'Add the Hebrew gloss (explanation)' }),
+      ),
+    ).toBe(true);
+    fireEvent.click(answerIn('English'));
+    expect(
+      before(
+        within(draft).getByRole('textbox', { name: 'Add the English gloss (explanation)' }),
+        within(draft).getByRole('combobox', { name: 'Add to English synonyms', hidden: true }),
+      ),
+    ).toBe(true);
+  });
+
   it('an inactive language gets a marked row and a marked preview button (D-027)', async () => {
     const withArabic = {
       languages: [

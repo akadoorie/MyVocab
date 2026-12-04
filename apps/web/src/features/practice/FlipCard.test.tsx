@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { activateLocale } from '../../strings';
 import { makeCard } from '../../test/fixtures';
@@ -259,8 +259,11 @@ describe('FlipCard', () => {
 });
 
 describe('the line at the middle: the upper part shrinks to fit (D-095)', () => {
-  /** jsdom has no layout: the upper part is 100px tall and its content `need`px at full size. */
-  function fakeLayout(need: number, mainPx = 0) {
+  /**
+   * jsdom has no layout: the upper part is 100px tall and its content `need`px at full size (or
+   * what `need` says for it, as it is now).
+   */
+  function fakeLayout(need: number | ((top: HTMLElement) => number), mainPx = 0) {
     const fit = (el: HTMLElement) => Number(el.style.getPropertyValue('--fit') || 1);
     const isTop = (el: HTMLElement) => el.classList.contains('flip-card__top');
     const spies: { mockRestore: () => void }[] = [
@@ -272,7 +275,7 @@ describe('the line at the middle: the upper part shrinks to fit (D-095)', () => 
       vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
         this: HTMLElement,
       ) {
-        return isTop(this) ? need * fit(this) : 0;
+        return isTop(this) ? (typeof need === 'number' ? need : need(this)) * fit(this) : 0;
       }),
     ];
     const real = window.getComputedStyle;
@@ -306,6 +309,34 @@ describe('the line at the middle: the upper part shrinks to fit (D-095)', () => 
     expect(fit).toBeLessThanOrEqual(0.505); // 200px × fit must fit in 100px
     expect(fit).toBeGreaterThan(0.48);
     restore();
+  });
+
+  it('fits again when its text changes while the card stays (the admin preview, D-155)', async () => {
+    // 40px per meaning on the back: one fits in 100px, three don't.
+    const restore = fakeLayout(
+      (top) => 40 * Math.max(1, top.querySelectorAll('.flip-card__answer > .contents').length),
+    );
+    try {
+      const one = makeCard(1);
+      const { rerender } = render(
+        <FlipCard card={one} side="back" hintsShown={false} onFlip={vi.fn()} />,
+      );
+      expect(fitOf('back')).toBe(1);
+      const three: CardView = {
+        ...one,
+        multipleMeanings: true,
+        back: {
+          ...one.back,
+          meanings: [1, 2, 3].map((n) => ({ translations: [`מילה-${n}`], gloss: null })),
+        },
+      };
+      rerender(<FlipCard card={three} side="back" hintsShown={false} onFlip={vi.fn()} />);
+      // 120px × fit within the 100px part (fitting allows 1px).
+      await waitFor(() => expect(fitOf('back')).toBeLessThanOrEqual(101 / 120));
+      expect(fitOf('back')).toBeGreaterThan(0.8);
+    } finally {
+      restore();
+    }
   });
 
   it('never makes the main text smaller than 12px', () => {

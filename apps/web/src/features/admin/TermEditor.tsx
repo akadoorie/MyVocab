@@ -979,6 +979,29 @@ function NewMeaningBox({
           const isOwn = l.code === term.lang;
           const kind = isOwn ? s.editor.synonyms : s.editor.translations;
           const chips = draft.chips[l.code] ?? [];
+          // Another language: its translations first, then its gloss (D-155); the term's own
+          // language keeps its gloss first (the gloss card needs it).
+          const gloss = (
+            <div hidden={!glossShown(l.code, view)}>
+              <p className="mb-1 text-sm text-muted">{s.editor.gloss}</p>
+              <textarea
+                lang={l.code}
+                dir={l.dir}
+                rows={2}
+                aria-label={s.editor.addGloss(l.name)}
+                value={draft.glosses[l.code] ?? ''}
+                maxLength={TERM_LIMITS.glossMax}
+                placeholder={s.editor.glossPlaceholder}
+                onChange={(e) =>
+                  setDraft((d) => ({
+                    ...d,
+                    glosses: { ...d.glosses, [l.code]: e.target.value },
+                  }))
+                }
+                className={`${inputClass} w-full py-2`}
+              />
+            </div>
+          );
           return (
             <div key={l.code} hidden={!rowShown(l.code, view, onCard)} className={languageRow}>
               <p className="font-medium">
@@ -988,25 +1011,7 @@ function NewMeaningBox({
                 )}
               </p>
               <div className="flex min-w-0 flex-col gap-3">
-                <div hidden={!glossShown(l.code, view)}>
-                  <p className="mb-1 text-sm text-muted">{s.editor.gloss}</p>
-                  <textarea
-                    lang={l.code}
-                    dir={l.dir}
-                    rows={2}
-                    aria-label={s.editor.addGloss(l.name)}
-                    value={draft.glosses[l.code] ?? ''}
-                    maxLength={TERM_LIMITS.glossMax}
-                    placeholder={s.editor.glossPlaceholder}
-                    onChange={(e) =>
-                      setDraft((d) => ({
-                        ...d,
-                        glosses: { ...d.glosses, [l.code]: e.target.value },
-                      }))
-                    }
-                    className={`${inputClass} w-full py-2`}
-                  />
-                </div>
+                {isOwn && gloss}
                 <div hidden={!termShown(l.code, view, onCard)}>
                   <p className="mb-1 text-sm text-muted">{kind}</p>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1055,6 +1060,7 @@ function NewMeaningBox({
                     />
                   </div>
                 </div>
+                {!isOwn && gloss}
                 {isOwn && (
                   <div hidden={!listsShown(onCard)} className="flex flex-col gap-3">
                     <ListEditor
@@ -1277,6 +1283,28 @@ function MeaningBox({
             const isOwn = l.code === term.lang;
             const terms = meaning.terms.filter((t) => t.lang === l.code);
             const kind = isOwn ? s.editor.synonyms : s.editor.translations;
+            // Another language: its translations first, then its gloss (D-155); the term's own
+            // language keeps its gloss first (the gloss card needs it).
+            const gloss = (
+              <div hidden={!glossShown(l.code, view)}>
+                <p className="text-sm text-muted">{s.editor.gloss}</p>
+                <GlossField
+                  value={meaning.glosses[l.code] ?? null}
+                  lang={l.code}
+                  dir={l.dir}
+                  languageName={l.name}
+                  previewKey={`gloss:${meaning.meaningId}:${l.code}`}
+                  onSave={(next) =>
+                    run(() =>
+                      adminApi.patchMeaning(meaning.meaningId, {
+                        version: meaning.version,
+                        glosses: { [l.code]: next },
+                      }),
+                    )
+                  }
+                />
+              </div>
+            );
             return (
               // Rows and glosses the chosen card doesn't show are hidden, not removed: what is
               // typed in them stays (D-153).
@@ -1288,24 +1316,7 @@ function MeaningBox({
                   )}
                 </p>
                 <div className="flex min-w-0 flex-col gap-3">
-                  <div hidden={!glossShown(l.code, view)}>
-                    <p className="text-sm text-muted">{s.editor.gloss}</p>
-                    <GlossField
-                      value={meaning.glosses[l.code] ?? null}
-                      lang={l.code}
-                      dir={l.dir}
-                      languageName={l.name}
-                      previewKey={`gloss:${meaning.meaningId}:${l.code}`}
-                      onSave={(next) =>
-                        run(() =>
-                          adminApi.patchMeaning(meaning.meaningId, {
-                            version: meaning.version,
-                            glosses: { [l.code]: next },
-                          }),
-                        )
-                      }
-                    />
-                  </div>
+                  {isOwn && gloss}
                   <div hidden={!termShown(l.code, view, onCard)}>
                     <p className="mb-1 text-sm text-muted">{kind}</p>
                     <div className="flex flex-wrap items-center gap-2">
@@ -1358,6 +1369,7 @@ function MeaningBox({
                       />
                     </div>
                   </div>
+                  {!isOwn && gloss}
                   {isOwn && (
                     <div hidden={!listsShown(onCard)} className="flex flex-col gap-3">
                       <ListEditor
