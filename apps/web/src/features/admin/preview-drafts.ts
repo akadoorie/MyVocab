@@ -10,6 +10,8 @@ import { createContext, useContext, useEffect } from 'react';
  * - `literal:<lang>`: an entry being typed or edited in that language's Literally list;
  * - `gloss:<meaningId>:<lang>`: a gloss being edited (`null` = emptied);
  * - `hints:<meaningId>`, `otherSynonyms:<meaningId>`: this term's lists, with the entry being typed;
+ * - `terms:<meaningId>:<lang>`: a translation or synonym being typed, not yet added (D-152); shown
+ *   last in that language, where it goes once added;
  * - `newMeaning`: the New meaning box (D-148), as Save meaning would send it; shown as the last
  *   meaning, where it goes once saved.
  * The term's text comes from the term box directly.
@@ -90,10 +92,17 @@ export function previewTermData(term: AdminTerm, drafts: PreviewDrafts, text: st
           if (typeof value === 'string') glosses[lang] = value;
           else delete glosses[lang];
         }
+        const terms = m.terms.map((t) => ({ termId: t.termId, lang: t.lang, text: t.text }));
+        for (const [key, value] of Object.entries(drafts)) {
+          const prefix = `terms:${m.meaningId}:`;
+          if (!key.startsWith(prefix) || typeof value !== 'string') continue;
+          const lang = key.slice(prefix.length);
+          terms.push({ termId: `new:${lang}:${value}`, lang, text: value });
+        }
         return {
           meaningId: m.meaningId,
           glosses,
-          terms: m.terms.map((t) => ({ termId: t.termId, lang: t.lang, text: t.text })),
+          terms,
           hints: (drafts[`hints:${m.meaningId}`] as string[] | undefined) ?? m.hints,
           otherSynonyms:
             (drafts[`otherSynonyms:${m.meaningId}`] as string[] | undefined) ?? m.otherSynonyms,

@@ -485,6 +485,7 @@ function Editor({
                 unsaved={Object.keys(drafts).some(
                   (k) =>
                     k.startsWith(`gloss:${m.meaningId}:`) ||
+                    k.startsWith(`terms:${m.meaningId}:`) ||
                     k === `hints:${m.meaningId}` ||
                     k === `otherSynonyms:${m.meaningId}`,
                 )}
@@ -1230,6 +1231,7 @@ function MeaningBox({
                         label={s.editor.addTermLabel(kind, l.name)}
                         exclude={[...terms.map((t) => t.text), ...(isOwn ? [term.text] : [])]}
                         disabled={terms.length >= TERM_LIMITS.termsPerLanguageMax}
+                        previewKey={`terms:${meaning.meaningId}:${l.code}`}
                         onAdd={(text) => tryAdd(l.code, text)}
                       />
                     </div>

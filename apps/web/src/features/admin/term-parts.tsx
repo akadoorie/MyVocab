@@ -162,6 +162,7 @@ export function TermPicker({
   disabled = false,
   typed,
   onTypedChange,
+  previewKey,
 }: {
   lang: string;
   dir: 'ltr' | 'rtl';
@@ -173,10 +174,19 @@ export function TermPicker({
   /** The text being typed, when the owner keeps it (a draft meaning saves it too, D-148). */
   typed?: string;
   onTypedChange?: (value: string) => void;
+  /** In the term editor: the key the text being typed is shown under in the preview (D-152). */
+  previewKey?: string;
 }) {
   const [own, setOwn] = useState('');
   const value = typed ?? own;
   const setValue = onTypedChange ?? setOwn;
+  const pending = value.trim();
+  useReportDraft(
+    previewKey,
+    pending && !disabled && !exclude.some((t) => t.toLowerCase() === pending.toLowerCase())
+      ? pending
+      : undefined,
+  );
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [busy, setBusy] = useState(false);

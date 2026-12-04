@@ -802,6 +802,31 @@ describe('AdminApp', () => {
     expect(screen.getByTestId('preview-unsaved')).toBeEmptyDOMElement();
   });
 
+  it('preview: a translation being typed in a saved meaning shows on the card before it is added (D-152)', async () => {
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+    });
+    await expandAll();
+    const box = within(screen.getByTestId('meaning-1')).getByRole('combobox', {
+      name: 'Add to Hebrew translations',
+    });
+    fireEvent.change(box, { target: { value: 'מילה-נוספת' } });
+    const back = await side('Back');
+    expect(await back.findByText(/מילה-נוספת/)).toBeVisible();
+    expect(back.getByText(/מילה(?!-)/)).toBeVisible();
+    expect(screen.getByTestId('preview-unsaved')).toHaveTextContent('Includes unsaved changes');
+    // Text already on the row isn't new: nothing unsaved.
+    fireEvent.change(box, { target: { value: 'מילה' } });
+    await waitFor(() => expect(back.queryByText(/מילה-נוספת/)).toBeNull());
+    expect(screen.getByTestId('preview-unsaved')).toBeEmptyDOMElement();
+    // Emptied: the card is back to what is saved.
+    fireEvent.change(box, { target: { value: 'עוד' } });
+    expect(await back.findByText(/עוד/)).toBeVisible();
+    fireEvent.change(box, { target: { value: '' } });
+    await waitFor(() => expect(back.queryByText(/עוד/)).toBeNull());
+    expect(screen.getByTestId('preview-unsaved')).toBeEmptyDOMElement();
+  });
+
   it('sections start closed, each row summing up what is inside, with its warnings (D-150)', async () => {
     render(`/admin/terms/${TERM_ID}`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
