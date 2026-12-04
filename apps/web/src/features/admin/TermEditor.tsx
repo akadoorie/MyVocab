@@ -1,4 +1,10 @@
-import type { AdminLanguage, AdminMeaning, AdminTerm, AdminTopic } from '@myvocab/contracts';
+import type {
+  AdminLanguage,
+  AdminMeaning,
+  AdminTerm,
+  AdminTopic,
+  NewMeaning,
+} from '@myvocab/contracts';
 import {
   buildCard,
   emphasisIssue,
@@ -595,6 +601,33 @@ const emptyMeaningDraft = (): MeaningDraft => ({
   typedOtherSynonym: '',
 });
 const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const filled = (text: string | undefined) => (text ?? '').trim().length > 0;
+/** A list with its typed entry (once: it may have just been added). */
+const withTyped = (list: string[], typed: string) =>
+  filled(typed) && !list.some((e) => sameText(e, typed)) ? [...list, typed.trim()] : list;
+
+/**
+ * What the draft holds, as Save meaning sends it (and the preview shows it): typed text included,
+ * empty fields left out, languages in the editor's order.
+ */
+function meaningContentOf(draft: MeaningDraft, codes: readonly string[]): Required<NewMeaning> {
+  const translations: Record<string, string[]> = {};
+  for (const code of codes) {
+    const list = withTyped(draft.chips[code] ?? [], draft.typed[code] ?? '');
+    if (list.length > 0) translations[code] = list;
+  }
+  const glosses = Object.fromEntries(
+    Object.entries(draft.glosses)
+      .map(([code, text]) => [code, text.trim()] as const)
+      .filter(([, text]) => text.length > 0),
+  );
+  return {
+    glosses,
+    translations,
+    hints: withTyped(draft.hints, draft.typedHint),
+    otherSynonyms: withTyped(draft.otherSynonyms, draft.typedOtherSynonym),
+  };
+}
 
 /**
  * "+ Add a meaning" (D-147, D-148): a draft under the heading. Everything in it (glosses,
@@ -635,7 +668,17 @@ function NewMeaningBox({
   }, [boxRef]);
 
   const isOther = (code: string) => code !== term.lang;
-  const filled = (text: string | undefined) => (text ?? '').trim().length > 0;
+  const content = meaningContentOf(
+    draft,
+    ordered.map((l) => l.code),
+  );
+  // The preview shows the draft as the last meaning, as it will be once saved (D-148).
+  const empty =
+    Object.keys(content.glosses).length === 0 &&
+    Object.keys(content.translations).length === 0 &&
+    content.hints.length === 0 &&
+    content.otherSynonyms.length === 0;
+  useReportDraft('newMeaning', empty ? undefined : content);
   const canSave =
     Object.entries(draft.glosses).some(([code, text]) => isOther(code) && filled(text)) ||
     Object.entries(draft.chips).some(([code, list]) => isOther(code) && list.length > 0) ||
@@ -679,31 +722,12 @@ function NewMeaningBox({
           return;
         }
       }
-      // A list with its typed entry (once: it may have just been added).
-      const withTyped = (list: string[], typed: string) =>
-        filled(typed) && !list.some((e) => sameText(e, typed)) ? [...list, typed.trim()] : list;
-      const hints = withTyped(draft.hints, draft.typedHint);
-      const hintIssue = hints.map((h) => emphasisIssue(h)).find((m) => m !== null);
+      const hintIssue = content.hints.map((h) => emphasisIssue(h)).find((m) => m !== null);
       if (hintIssue) {
         toast.show({ message: hintIssue });
         return;
       }
-      const translations: Record<string, string[]> = {};
-      for (const l of ordered) {
-        const list = [...(draft.chips[l.code] ?? [])];
-        const typed = draft.typed[l.code]?.trim();
-        if (typed && !list.some((t) => sameText(t, typed))) list.push(typed);
-        if (list.length > 0) translations[l.code] = list;
-      }
-      const glosses = Object.fromEntries(
-        Object.entries(draft.glosses)
-          .map(([code, text]) => [code, text.trim()] as const)
-          .filter(([, text]) => text.length > 0),
-      );
-      const otherSynonyms = withTyped(draft.otherSynonyms, draft.typedOtherSynonym);
-      const ok = await run((t) =>
-        adminApi.addNewMeaning(t.termId, { glosses, translations, hints, otherSynonyms }),
-      );
+      const ok = await run((t) => adminApi.addNewMeaning(t.termId, content));
       if (ok) {
         toast.show({ message: s.editor.meaningSaved });
         onSaved();

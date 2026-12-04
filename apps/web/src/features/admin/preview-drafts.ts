@@ -1,4 +1,4 @@
-import type { AdminTerm } from '@myvocab/contracts';
+import type { AdminTerm, NewMeaning } from '@myvocab/contracts';
 import type { TermData } from '@myvocab/core';
 import { createContext, useContext, useEffect } from 'react';
 
@@ -9,7 +9,9 @@ import { createContext, useContext, useEffect } from 'react';
  * - `literal`: the Literally section's draft (`{ literal, literalSameAsTranslation }`);
  * - `literal:<lang>`: an entry being typed or edited in that language's Literally list;
  * - `gloss:<meaningId>:<lang>`: a gloss being edited (`null` = emptied);
- * - `hints:<meaningId>`, `otherSynonyms:<meaningId>`: this term's lists, with the entry being typed.
+ * - `hints:<meaningId>`, `otherSynonyms:<meaningId>`: this term's lists, with the entry being typed;
+ * - `newMeaning`: the New meaning box (D-148), as Save meaning would send it; shown as the last
+ *   meaning, where it goes once saved.
  * The term's text comes from the term box directly.
  */
 export type PreviewDrafts = Readonly<Record<string, unknown>>;
@@ -58,29 +60,46 @@ export function previewTermData(term: AdminTerm, drafts: PreviewDrafts, text: st
     if (entries.length > 0) literal[lang] = entries;
     else delete literal[lang];
   }
+  const draft = drafts['newMeaning'] as Required<NewMeaning> | undefined;
+  const newMeaning: TermData['meanings'] = draft
+    ? [
+        {
+          meaningId: 'new-meaning',
+          glosses: draft.glosses,
+          terms: Object.entries(draft.translations).flatMap(([lang, texts]) =>
+            texts.map((t) => ({ termId: `new:${lang}:${t}`, lang, text: t })),
+          ),
+          hints: draft.hints,
+          otherSynonyms: draft.otherSynonyms,
+        },
+      ]
+    : [];
   return {
     id: term.termId,
     lang: term.lang,
     text,
     literal,
     literalSameAsTranslation: same,
-    meanings: term.meanings.map((m) => {
-      const glosses: Record<string, string> = { ...m.glosses };
-      for (const [key, value] of Object.entries(drafts)) {
-        const prefix = `gloss:${m.meaningId}:`;
-        if (!key.startsWith(prefix)) continue;
-        const lang = key.slice(prefix.length);
-        if (typeof value === 'string') glosses[lang] = value;
-        else delete glosses[lang];
-      }
-      return {
-        meaningId: m.meaningId,
-        glosses,
-        terms: m.terms.map((t) => ({ termId: t.termId, lang: t.lang, text: t.text })),
-        hints: (drafts[`hints:${m.meaningId}`] as string[] | undefined) ?? m.hints,
-        otherSynonyms:
-          (drafts[`otherSynonyms:${m.meaningId}`] as string[] | undefined) ?? m.otherSynonyms,
-      };
-    }),
+    meanings: [
+      ...term.meanings.map((m) => {
+        const glosses: Record<string, string> = { ...m.glosses };
+        for (const [key, value] of Object.entries(drafts)) {
+          const prefix = `gloss:${m.meaningId}:`;
+          if (!key.startsWith(prefix)) continue;
+          const lang = key.slice(prefix.length);
+          if (typeof value === 'string') glosses[lang] = value;
+          else delete glosses[lang];
+        }
+        return {
+          meaningId: m.meaningId,
+          glosses,
+          terms: m.terms.map((t) => ({ termId: t.termId, lang: t.lang, text: t.text })),
+          hints: (drafts[`hints:${m.meaningId}`] as string[] | undefined) ?? m.hints,
+          otherSynonyms:
+            (drafts[`otherSynonyms:${m.meaningId}`] as string[] | undefined) ?? m.otherSynonyms,
+        };
+      }),
+      ...newMeaning,
+    ],
   };
 }

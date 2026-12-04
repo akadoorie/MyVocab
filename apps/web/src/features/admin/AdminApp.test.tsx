@@ -751,6 +751,27 @@ describe('AdminApp', () => {
     expect(screen.getByTestId('preview-unsaved')).toBeEmptyDOMElement();
   });
 
+  it('preview: the New meaning draft shows on the card as the last meaning, typed text included (D-148)', async () => {
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add a meaning' }));
+    expect(screen.getByTestId('preview-unsaved')).toBeEmptyDOMElement();
+    const draft = screen.getByTestId('meaning-new');
+    // Typed only, not added: on the card as it will be once saved.
+    fireEvent.change(within(draft).getByRole('combobox', { name: 'Add to Hebrew translations' }), {
+      target: { value: 'מילה-נוספת' },
+    });
+    const back = await side('Back');
+    expect(await back.findByText(/מילה-נוספת/)).toBeVisible();
+    expect(back.getByText(/מילה(?!-)/)).toBeVisible();
+    expect(screen.getByTestId('preview-unsaved')).toHaveTextContent('Includes unsaved changes');
+    // Cancel: the card is back to what is saved.
+    fireEvent.click(within(draft).getAllByRole('button', { name: 'Cancel' })[0]!);
+    await waitFor(() => expect(back.queryByText(/מילה-נוספת/)).toBeNull());
+    expect(screen.getByTestId('preview-unsaved')).toBeEmptyDOMElement();
+  });
+
   it('an inactive language gets a marked row and a marked preview button (D-027)', async () => {
     const withArabic = {
       languages: [
