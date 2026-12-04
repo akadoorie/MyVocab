@@ -62,7 +62,10 @@ export function meaningSummary(
   meaning: AdminMeaning,
   languages: AdminLanguage[],
   view: EditorView,
+  onCard: boolean,
 ): ReactNode {
+  // Not on the chosen card yet (nothing in its language, D-154): nothing of it shows there.
+  if (!onCard) return s.editor.summaryNotOnCard;
   const parts: ReactNode[] = [];
   for (const l of languagesFor(term.lang, languages)) {
     if (!glossShown(l.code, view)) continue;

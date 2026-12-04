@@ -184,6 +184,8 @@ export const adminStrings = {
     summaryNoGloss: 'no gloss',
     summaryHints: (n: number) => `Hints: ${n}`,
     summaryOtherSynonyms: (n: number) => `Other synonyms: ${n}`,
+    /** A meaning's closed row when the preview's card doesn't show it yet (D-154). */
+    summaryNotOnCard: 'Not on this card',
     summaryEmptyMeaning: 'Nothing in it yet',
     summarySameAsTranslation: 'same as the translation',
     summaryNoLiteral: '—',

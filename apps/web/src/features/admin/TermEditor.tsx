@@ -9,6 +9,7 @@ import {
   buildCard,
   emphasisIssue,
   isPlayable,
+  strategyFor,
   parseEmphasis,
   TERM_LIMITS,
   type CardSide,
@@ -36,9 +37,11 @@ import { adminApi, errorMessage } from './admin-api';
 import { CollapsibleSection } from './CollapsibleSection';
 import {
   glossShown,
+  listsShown,
   literalLanguageShown,
   literalShown,
   rowShown,
+  termShown,
   warningShown,
   type EditorView,
 } from './editor-view';
@@ -146,15 +149,17 @@ function MeaningLinks({
   n,
   languages,
   view,
+  onCard,
 }: {
   term: AdminTerm;
   meaning: AdminMeaning;
   n: number;
   languages: AdminLanguage[];
   view: EditorView;
+  onCard: boolean;
 }) {
-  // The chosen card's languages only (D-153): its translations, and the synonyms.
-  const terms = meaning.terms.filter((t) => rowShown(t.lang, view));
+  // The chosen card's terms only (D-153): its translations, and the synonyms once on the card.
+  const terms = meaning.terms.filter((t) => termShown(t.lang, view, onCard));
   if (terms.length === 0) return null;
   const dirOf = (lang: string) => languages.find((l) => l.code === lang)?.dir ?? 'ltr';
   return (
@@ -320,16 +325,28 @@ function Editor({
     answerOptions[0];
   const view: EditorView = { own: term.lang, view: target?.code ?? term.lang };
   const ready = (code: string) => isPlayable(previewData, code);
+  // A meaning is on the chosen card once it has something in its language, unsaved edits
+  // included (the New meaning draft is "new-meaning"); until then it shows only what can put it
+  // there (D-154).
+  const strategy = strategyFor(term.lang, view.view);
+  const onCard = (meaningId: string) => {
+    const m = previewData.meanings.find((x) => x.meaningId === meaningId);
+    return m !== undefined && strategy.meaning(previewData, m, view.view) !== null;
+  };
+  const cardReady = ready(view.view);
   const sectionKeys = [
     'details',
     ...term.meanings.map((m) => m.meaningId),
-    ...(literalShown(view) ? ['literal'] : []),
+    ...(literalShown(view, cardReady) ? ['literal'] : []),
   ];
   const mostlyOpen = sectionKeys.filter(isOpen).length > sectionKeys.length / 2;
   // ⚠ N counts the warnings about fields this card shows; the Warnings list has them all.
   const warningsIn = (section: 'details' | 'literal' | number) =>
-    term.warnings.filter((w) => warningSection(w.path) === section && warningShown(w.path, view))
-      .length;
+    term.warnings.filter(
+      (w) =>
+        warningSection(w.path) === section &&
+        warningShown(w.path, view, (i) => onCard(term.meanings[i]?.meaningId ?? ''), cardReady),
+    ).length;
 
   async function saveFields() {
     setSavingFields(true);
@@ -507,6 +524,7 @@ function Editor({
                 term={term}
                 languages={languages}
                 view={view}
+                onCard={onCard('new-meaning')}
                 run={run}
                 onCancel={() => setNewMeaning(false)}
                 onSaved={() => {
@@ -526,6 +544,7 @@ function Editor({
                 index={i}
                 languages={languages}
                 view={view}
+                onCard={onCard(m.meaningId)}
                 run={run}
                 flash={flashed?.id === m.meaningId ? flashed.n : 0}
                 open={isOpen(m.meaningId)}
@@ -543,7 +562,7 @@ function Editor({
           </section>
 
           {/* Only translation cards show Literally (D-153); hidden, its draft stays. */}
-          <div hidden={!literalShown(view)}>
+          <div hidden={!literalShown(view, cardReady)}>
             <LiteralSection
               term={term}
               languages={languages}
@@ -716,6 +735,18 @@ const languageRows =
   'flex flex-col -my-4 [&>:not([hidden])~:not([hidden])]:border-t [&>:not([hidden])~:not([hidden])]:border-border';
 const languageRow = 'grid gap-3 py-4 md:grid-cols-[8rem_1fr]';
 
+/**
+ * A meaning's rows: the chosen card's language first (D-154), so the rows that appear once the
+ * meaning is on the card come below the field being typed in, not above it; then the editor's order.
+ */
+function rowsInOrder(own: string, languages: AdminLanguage[], view: EditorView) {
+  const ordered = languagesFor(own, languages);
+  return [
+    ...ordered.filter((l) => l.code === view.view),
+    ...ordered.filter((l) => l.code !== view.view),
+  ];
+}
+
 /** What a draft meaning holds until "Save meaning" (D-148), per language where it applies. */
 type MeaningDraft = {
   glosses: Record<string, string>;
@@ -778,6 +809,7 @@ function NewMeaningBox({
   term,
   languages,
   view,
+  onCard,
   run,
   onCancel,
   onSaved,
@@ -786,6 +818,8 @@ function NewMeaningBox({
   term: AdminTerm;
   languages: AdminLanguage[];
   view: EditorView;
+  /** The draft is on the preview's card (D-154). */
+  onCard: boolean;
   run: Run;
   onCancel: () => void;
   onSaved: () => void;
@@ -800,7 +834,7 @@ function NewMeaningBox({
     meanings: GuardMeaning[];
   } | null>(null);
   const [confirmJoin, setConfirmJoin] = useState<string | null>(null);
-  const ordered = languagesFor(term.lang, languages);
+  const ordered = rowsInOrder(term.lang, languages, view);
   // Opening it shows where it is and moves focus to it.
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -946,7 +980,7 @@ function NewMeaningBox({
           const kind = isOwn ? s.editor.synonyms : s.editor.translations;
           const chips = draft.chips[l.code] ?? [];
           return (
-            <div key={l.code} hidden={!rowShown(l.code, view)} className={languageRow}>
+            <div key={l.code} hidden={!rowShown(l.code, view, onCard)} className={languageRow}>
               <p className="font-medium">
                 {l.name}{' '}
                 {!l.isActive && (
@@ -973,7 +1007,7 @@ function NewMeaningBox({
                     className={`${inputClass} w-full py-2`}
                   />
                 </div>
-                <div>
+                <div hidden={!termShown(l.code, view, onCard)}>
                   <p className="mb-1 text-sm text-muted">{kind}</p>
                   <div className="flex flex-wrap items-center gap-2">
                     {isOwn && (
@@ -1022,7 +1056,7 @@ function NewMeaningBox({
                   </div>
                 </div>
                 {isOwn && (
-                  <>
+                  <div hidden={!listsShown(onCard)} className="flex flex-col gap-3">
                     <ListEditor
                       label={s.editor.otherSynonyms}
                       entries={draft.otherSynonyms}
@@ -1057,7 +1091,7 @@ function NewMeaningBox({
                       typed={draft.typedHint}
                       onTypedChange={(typedHint) => setDraft((d) => ({ ...d, typedHint }))}
                     />
-                  </>
+                  </div>
                 )}
               </div>
             </div>
@@ -1119,6 +1153,7 @@ function MeaningBox({
   index,
   languages,
   view,
+  onCard,
   run,
   flash = 0,
   open,
@@ -1132,6 +1167,8 @@ function MeaningBox({
   languages: AdminLanguage[];
   /** The preview's card: only its fields are shown (D-153). */
   view: EditorView;
+  /** On the preview's card (D-154): until then, only what can put it there shows. */
+  onCard: boolean;
   run: Run;
   /** Goes up each time this meaning should scroll into view and flash (a new one saved, D-147). */
   flash?: number;
@@ -1153,7 +1190,7 @@ function MeaningBox({
     lang: string;
     meanings: GuardMeaning[];
   } | null>(null);
-  const ordered = languagesFor(term.lang, languages);
+  const ordered = rowsInOrder(term.lang, languages, view);
   const n = index + 1;
 
   const move = (delta: number) =>
@@ -1191,7 +1228,7 @@ function MeaningBox({
       <CollapsibleSection
         title={s.editor.meaning(n)}
         level={3}
-        summary={meaningSummary(term, meaning, languages, view)}
+        summary={meaningSummary(term, meaning, languages, view, onCard)}
         open={open}
         onToggle={onToggle}
         warnings={warnings}
@@ -1199,7 +1236,14 @@ function MeaningBox({
         // Edits here change the card of every term on it (its chips link to them, D-151).
         titleHint={meaning.terms.length > 0 ? s.editor.alsoUsedByHelp : undefined}
         below={
-          <MeaningLinks term={term} meaning={meaning} n={n} languages={languages} view={view} />
+          <MeaningLinks
+            term={term}
+            meaning={meaning}
+            n={n}
+            languages={languages}
+            view={view}
+            onCard={onCard}
+          />
         }
         actions={
           // Reordering works closed too, next to the summaries (D-150).
@@ -1236,7 +1280,7 @@ function MeaningBox({
             return (
               // Rows and glosses the chosen card doesn't show are hidden, not removed: what is
               // typed in them stays (D-153).
-              <div key={l.code} hidden={!rowShown(l.code, view)} className={languageRow}>
+              <div key={l.code} hidden={!rowShown(l.code, view, onCard)} className={languageRow}>
                 <p className="font-medium">
                   {l.name}{' '}
                   {!l.isActive && (
@@ -1262,7 +1306,7 @@ function MeaningBox({
                       }
                     />
                   </div>
-                  <div>
+                  <div hidden={!termShown(l.code, view, onCard)}>
                     <p className="mb-1 text-sm text-muted">{kind}</p>
                     <div className="flex flex-wrap items-center gap-2">
                       {isOwn && (
@@ -1315,7 +1359,7 @@ function MeaningBox({
                     </div>
                   </div>
                   {isOwn && (
-                    <>
+                    <div hidden={!listsShown(onCard)} className="flex flex-col gap-3">
                       <ListEditor
                         label={s.editor.otherSynonyms}
                         entries={meaning.otherSynonyms}
@@ -1352,7 +1396,7 @@ function MeaningBox({
                           )
                         }
                       />
-                    </>
+                    </div>
                   )}
                 </div>
               </div>
