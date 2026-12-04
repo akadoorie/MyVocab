@@ -164,7 +164,7 @@ export const adminStrings = {
     newMeaningHelp:
       'Add translations or glosses (explanations), then **Save meaning**. It becomes the last meaning.',
     saveMeaning: 'Save meaning',
-    saveMeaningNeeds: 'Add a translation or gloss (explanation) in another language first.',
+    saveMeaningNeeds: 'Add a gloss (explanation) or a translation first.',
     meaningSaved: 'Meaning saved',
     cancelNewMeaning: 'Cancel',
     removeChip: (text: string) => `Take “${text}” off the new meaning`,

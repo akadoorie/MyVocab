@@ -639,8 +639,8 @@ export class TermAdminService {
 
   /**
    * The term joins an existing meaning (`meaningId`), or gets a new meaning with its content, saved
-   * in one step (D-148). A new meaning needs a gloss or a term in another language than the
-   * term's own, so no empty meaning is saved; it goes last.
+   * in one step (D-148). A new meaning needs a gloss (any language, D-153) or a translation into
+   * another language, so no meaning that no card can show is saved; it goes last.
    */
   async addMeaning(
     termId: string,
@@ -664,15 +664,16 @@ export class TermAdminService {
       affected.push(...(await this.deps.graph.termsOfMeanings([id])));
       statements.push(insertLink(termId, id));
     } else {
+      // Something a card can show: a gloss in any language (the own one makes a gloss card,
+      // D-153), or a translation in another language.
       const other = (code: string) => code.trim().toLowerCase() !== rec.lang;
-      const hasOther =
-        Object.entries(content?.glosses ?? {}).some(([code, text]) => other(code) && text.trim()) ||
+      const playable =
+        Object.values(content?.glosses ?? {}).some((text) => text.trim()) ||
         Object.entries(content?.translations ?? {}).some(
           ([code, texts]) => other(code) && texts.some((t) => t.trim()),
         );
-      if (!hasOther) {
-        const message =
-          'A new meaning needs a translation or a gloss in another language than the term’s own';
+      if (!playable) {
+        const message = 'A new meaning needs a gloss, or a translation into another language';
         throw new ValidationError(message, [{ path: 'meaning', message }]);
       }
       id = this.newId();

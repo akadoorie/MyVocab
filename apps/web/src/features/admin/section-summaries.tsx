@@ -1,6 +1,7 @@
 import type { AdminLanguage, AdminMeaning, AdminTerm } from '@myvocab/contracts';
 import { Fragment, type ReactNode } from 'react';
 import { adminStrings as s } from '../../strings-admin';
+import { glossShown, literalLanguageShown, type EditorView } from './editor-view';
 import { languagesFor } from './term-parts';
 
 /** What a collapsed section's row says about its content (D-150), from what is saved. */
@@ -52,21 +53,24 @@ export function termDetailsSummary(term: AdminTerm, dir: 'ltr' | 'rtl'): ReactNo
 }
 
 /**
- * A meaning: its glosses (the term's own language first, then each other language that has a
- * translation or a gloss, "no gloss" when it has none), and how many hints and other synonyms.
- * Its terms aren't listed: they are links under the row (D-151).
+ * A meaning, for the chosen card (D-153): the gloss it shows ("no gloss" on the gloss card, or for
+ * a translation language that has terms but no gloss), and how many hints and other synonyms. Its terms aren't
+ * listed: they are links under the row (D-151).
  */
 export function meaningSummary(
   term: AdminTerm,
   meaning: AdminMeaning,
   languages: AdminLanguage[],
+  view: EditorView,
 ): ReactNode {
   const parts: ReactNode[] = [];
   for (const l of languagesFor(term.lang, languages)) {
+    if (!glossShown(l.code, view)) continue;
     const isOwn = l.code === term.lang;
     const hasTerms = meaning.terms.some((t) => t.lang === l.code);
     const gloss = meaning.glosses[l.code];
-    if (!gloss && (isOwn || !hasTerms)) continue;
+    // The gloss card needs its gloss: "no gloss" says so; a translation language only once it has terms.
+    if (!gloss && !isOwn && !hasTerms) continue;
     parts.push(
       <Fragment key={l.code}>
         {l.name}:{' '}
@@ -91,11 +95,15 @@ export function meaningSummary(
   return parts.length > 0 ? joined(parts) : s.editor.summaryEmptyMeaning;
 }
 
-/** Literally: per other language its entries, or "same as the translation"; "—" when empty. */
-export function literalSummary(term: AdminTerm, languages: AdminLanguage[]): ReactNode {
+/** Literally, in the chosen language: its entries, or "same as the translation"; "—" when empty. */
+export function literalSummary(
+  term: AdminTerm,
+  languages: AdminLanguage[],
+  view: EditorView,
+): ReactNode {
   const parts: ReactNode[] = [];
   for (const l of languages) {
-    if (l.code === term.lang) continue;
+    if (l.code === term.lang || !literalLanguageShown(l.code, view)) continue;
     if (term.literalSameAsTranslation.includes(l.code)) {
       parts.push(`${l.name}: ${s.editor.summarySameAsTranslation}`);
       continue;

@@ -283,18 +283,38 @@ describe('meanings', () => {
     expect(await auditActions()).toEqual(['meaning.create']);
   });
 
-  it('a new meaning without anything in another language, or breaking a rule, is refused; nothing is saved', async () => {
+  it('a new meaning with only a gloss in the term’s own language is saved: a gloss card (D-153)', async () => {
+    const id = await termId('fx-word-3');
+    const before = (await getTerm(id)).meanings.length;
+    const res = await req(`/admin/terms/${id}/meanings`, {
+      method: 'POST',
+      json: { meaning: { glosses: { en: 'Only an English explanation' } } },
+    });
+    expect(res.status).toBe(201);
+    const term = await res.json<AdminTerm>();
+    expect(term.meanings).toHaveLength(before + 1);
+    expect(term.meanings.at(-1)).toMatchObject({
+      glosses: { en: 'Only an English explanation' },
+      terms: [],
+    });
+    // Nothing in any other language: the warning still says so.
+    expect(term.warnings).toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: `meanings[${before}]` })]),
+    );
+  });
+
+  it('a new meaning no card can show, or breaking a rule, is refused; nothing is saved', async () => {
     const id = await termId('fx-word-3');
     const before = (await getTerm(id)).meanings.length;
     const add = (json: unknown) => req(`/admin/terms/${id}/meanings`, { method: 'POST', json });
-    // Empty, or only the term's own language: no empty meaning.
+    // Empty, a blank gloss, or only synonyms and hints: no card can show it.
     expect((await add({})).status).toBe(400);
     expect((await add({ meaning: {} })).status).toBe(400);
     expect((await add({ meaning: { glosses: { he: '   ' } } })).status).toBe(400);
     expect(
       (
         await add({
-          meaning: { glosses: { en: 'Own' }, translations: { en: ['fx-word-4'] }, hints: ['h'] },
+          meaning: { translations: { en: ['fx-word-4'] }, hints: ['h'], otherSynonyms: ['o'] },
         })
       ).status,
     ).toBe(400);

@@ -34,6 +34,14 @@ import type { CardView } from '../practice/card-view';
 import { FlipCard } from '../practice/FlipCard';
 import { adminApi, errorMessage } from './admin-api';
 import { CollapsibleSection } from './CollapsibleSection';
+import {
+  glossShown,
+  literalLanguageShown,
+  literalShown,
+  rowShown,
+  warningShown,
+  type EditorView,
+} from './editor-view';
 import { ListEditor } from './ListEditor';
 import { PHONE_CARD_HEIGHT, PHONE_CARD_WIDTH, PhoneFrame } from './PhoneFrame';
 import {
@@ -137,13 +145,17 @@ function MeaningLinks({
   meaning,
   n,
   languages,
+  view,
 }: {
   term: AdminTerm;
   meaning: AdminMeaning;
   n: number;
   languages: AdminLanguage[];
+  view: EditorView;
 }) {
-  if (meaning.terms.length === 0) return null;
+  // The chosen card's languages only (D-153): its translations, and the synonyms.
+  const terms = meaning.terms.filter((t) => rowShown(t.lang, view));
+  if (terms.length === 0) return null;
   const dirOf = (lang: string) => languages.find((l) => l.code === lang)?.dir ?? 'ltr';
   return (
     <nav
@@ -151,7 +163,7 @@ function MeaningLinks({
       title={s.editor.alsoUsedByHelp}
       className="flex flex-wrap items-center gap-2"
     >
-      {meaning.terms.map((t) => (
+      {terms.map((t) => (
         <TermLink
           key={t.termId}
           from={term}
@@ -264,10 +276,6 @@ function Editor({
       if (!next.delete(key)) next.add(key);
       return next;
     });
-  const sectionKeys = ['details', ...term.meanings.map((m) => m.meaningId), 'literal'];
-  const mostlyOpen = sectionKeys.filter(isOpen).length > sectionKeys.length / 2;
-  const warningsIn = (section: 'details' | 'literal' | number) =>
-    term.warnings.filter((w) => warningSection(w.path) === section).length;
   const [flashed, setFlashed] = useState<{ id: string; n: number } | null>(null);
   // A meaning the page scrolls to and flashes opens first.
   const flashMeaning = (id: string | undefined) => {
@@ -293,6 +301,35 @@ function Editor({
   // Leaving with anything unsaved asks first (D-147); deleting the term has its own confirm.
   const deleting = useRef(false);
   const blocker = useLeaveGuard(dirty || unsaved || newMeaning, deleting);
+  // The card as it will be once saved: built here by the same card builder the server uses.
+  const previewData = useMemo(
+    () => previewTermData(term, drafts, previewText),
+    [term, drafts, previewText],
+  );
+  // The answer language the preview shows; the editor shows only the fields of that card (D-153).
+  const answerOptions = [...languages.filter((l) => l.code !== term.lang), ...(own ? [own] : [])];
+  // Opens on the first ready translation language (as saved, so it doesn't jump while typing).
+  const savedTranslations = answerOptions.filter(
+    (l) => l.code !== term.lang && term.playableTargets.includes(l.code),
+  );
+  const [chosen, setChosen] = useState<string | null>(null);
+  const target =
+    answerOptions.find((l) => l.code === chosen) ??
+    savedTranslations.find((l) => l.isActive) ??
+    savedTranslations[0] ??
+    answerOptions[0];
+  const view: EditorView = { own: term.lang, view: target?.code ?? term.lang };
+  const ready = (code: string) => isPlayable(previewData, code);
+  const sectionKeys = [
+    'details',
+    ...term.meanings.map((m) => m.meaningId),
+    ...(literalShown(view) ? ['literal'] : []),
+  ];
+  const mostlyOpen = sectionKeys.filter(isOpen).length > sectionKeys.length / 2;
+  // ⚠ N counts the warnings about fields this card shows; the Warnings list has them all.
+  const warningsIn = (section: 'details' | 'literal' | number) =>
+    term.warnings.filter((w) => warningSection(w.path) === section && warningShown(w.path, view))
+      .length;
 
   async function saveFields() {
     setSavingFields(true);
@@ -323,9 +360,11 @@ function Editor({
     <PreviewDraftProvider value={setDraft}>
       <div className="flex flex-col gap-6 xl:grid xl:grid-cols-[minmax(25rem,1fr)_minmax(0,41rem)] xl:items-start xl:gap-x-6">
         <div className="flex min-w-0 flex-col gap-6">
+          {/* Narrower screens: only its last row (the answer language) is pinned, so the box itself
+              steps aside (display: contents) and that row sticks within the column. */}
           <div
-            data-editor-header
-            className="page-bg flex flex-col gap-6 xl:sticky xl:top-[var(--admin-top,0px)] xl:z-20 xl:-mt-6 xl:pt-6 xl:pb-2"
+            data-editor-pinned
+            className="page-bg contents xl:sticky xl:top-[var(--admin-top,0px)] xl:z-20 xl:-mt-6 xl:flex xl:flex-col xl:gap-6 xl:pt-6 xl:pb-2"
           >
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
               <Link to="/admin/terms" className="text-accent">
@@ -363,6 +402,14 @@ function Editor({
                 {term.savedCount > 0 && <Badge>{s.editor.savedBy(term.savedCount)}</Badge>}
               </div>
             </div>
+            {target && (
+              <AnswerLanguagePicker
+                options={answerOptions}
+                target={target}
+                ready={ready}
+                onChoose={setChosen}
+              />
+            )}
           </div>
 
           {term.awaitingApproval && (
@@ -459,6 +506,7 @@ function Editor({
                 boxRef={newMeaningRef}
                 term={term}
                 languages={languages}
+                view={view}
                 run={run}
                 onCancel={() => setNewMeaning(false)}
                 onSaved={() => {
@@ -477,6 +525,7 @@ function Editor({
                 meaning={m}
                 index={i}
                 languages={languages}
+                view={view}
                 run={run}
                 flash={flashed?.id === m.meaningId ? flashed.n : 0}
                 open={isOpen(m.meaningId)}
@@ -493,14 +542,18 @@ function Editor({
             ))}
           </section>
 
-          <LiteralSection
-            term={term}
-            languages={languages}
-            run={run}
-            open={isOpen('literal')}
-            onToggle={() => toggle('literal')}
-            warnings={warningsIn('literal')}
-          />
+          {/* Only translation cards show Literally (D-153); hidden, its draft stays. */}
+          <div hidden={!literalShown(view)}>
+            <LiteralSection
+              term={term}
+              languages={languages}
+              view={view}
+              run={run}
+              open={isOpen('literal')}
+              onToggle={() => toggle('literal')}
+              warnings={warningsIn('literal')}
+            />
+          </div>
 
           {/* Wide screens: at the end of the editing column (below, it follows the preview). */}
           <div className="hidden border-t border-border pt-6 xl:block">
@@ -510,7 +563,15 @@ function Editor({
           </div>
         </div>
 
-        <aside className="flex flex-col gap-6 xl:sticky xl:top-[calc(var(--admin-top,0px)+4.25rem)] xl:col-start-2 xl:row-start-1 xl:mt-11 xl:max-h-[calc(100dvh-var(--admin-top,0px)-5.25rem)] xl:self-start xl:overflow-y-auto xl:overscroll-contain xl:pr-4 xl:[scrollbar-gutter:stable]">
+        {/* Wide screens: it scrolls on its own; focusable, so the keyboard can scroll it too (the
+            answer-language buttons, once in it, are in the term header now, D-153). */}
+        <aside
+          // A scrollable region with nothing focusable in it needs its own tab stop (axe:
+          // scrollable-region-focusable, WCAG 2.1.1).
+          // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
+          tabIndex={0}
+          className="flex flex-col gap-6 rounded-[14px] outline-offset-4 focus-visible:outline-2 focus-visible:outline-accent xl:sticky xl:top-[calc(var(--admin-top,0px)+4.25rem)] xl:col-start-2 xl:row-start-1 xl:mt-11 xl:max-h-[calc(100dvh-var(--admin-top,0px)-5.25rem)] xl:self-start xl:overflow-y-auto xl:overscroll-contain xl:pr-4 xl:[scrollbar-gutter:stable]"
+        >
           <section
             aria-label={s.editor.warnings}
             className="rounded-[14px] border border-border bg-surface p-5 xl:order-last"
@@ -532,20 +593,23 @@ function Editor({
             )}
           </section>
 
-          <Preview
-            term={term}
-            languages={languages}
-            drafts={drafts}
-            text={previewText}
-            unsaved={unsaved}
-            play={{
-              isCard: fields.isCard,
-              inSampleSet: fields.inSampleSet,
-              topicNames: fields.topicIds
-                .map((id) => topics.find((t) => t.id === id)?.name)
-                .filter((name): name is string => name !== undefined),
-            }}
-          />
+          {target && (
+            <Preview
+              term={term}
+              languages={languages}
+              data={previewData}
+              target={target}
+              ready={ready(target.code)}
+              unsaved={unsaved}
+              play={{
+                isCard: fields.isCard,
+                inSampleSet: fields.inSampleSet,
+                topicNames: fields.topicIds
+                  .map((id) => topics.find((t) => t.id === id)?.name)
+                  .filter((name): name is string => name !== undefined),
+              }}
+            />
+          )}
         </aside>
 
         <div className="self-start border-t border-border pt-6 xl:hidden">
@@ -619,15 +683,17 @@ const prefersReducedMotion = () =>
 
 /**
  * Scrolls a meaning box's top into view just under whatever is pinned above it (the admin bar, and
- * on wide screens the term header), then flashes it (the flash restarts if it is still running).
+ * the term header on wide screens or its answer-language row below), then flashes it (the flash
+ * restarts if it is still running).
  */
 function flashBox(el: HTMLElement | null) {
   if (!el) return;
-  const header = document.querySelector<HTMLElement>('[data-editor-header]');
-  const pinned =
-    header && getComputedStyle(header).position === 'sticky'
-      ? header.getBoundingClientRect().bottom
-      : parseFloat(getComputedStyle(el).getPropertyValue('--admin-top')) || 0;
+  const pinned = Math.max(
+    parseFloat(getComputedStyle(el).getPropertyValue('--admin-top')) || 0,
+    ...[...document.querySelectorAll<HTMLElement>('[data-editor-pinned]')]
+      .filter((p) => getComputedStyle(p).position === 'sticky')
+      .map((p) => p.getBoundingClientRect().bottom),
+  );
   const top = el.getBoundingClientRect().top;
   if (top < pinned + 8 || top > window.innerHeight * 0.6) {
     window.scrollTo({
@@ -641,6 +707,14 @@ function flashBox(el: HTMLElement | null) {
 }
 
 type Run = (change: (current: AdminTerm) => Promise<unknown>) => Promise<boolean>;
+
+/**
+ * A meaning's language rows, a line between each two shown: rows the chosen card doesn't show are
+ * hidden (D-153), so the line can't simply go under every row but the last.
+ */
+const languageRows =
+  'flex flex-col -my-4 [&>:not([hidden])~:not([hidden])]:border-t [&>:not([hidden])~:not([hidden])]:border-border';
+const languageRow = 'grid gap-3 py-4 md:grid-cols-[8rem_1fr]';
 
 /** What a draft meaning holds until "Save meaning" (D-148), per language where it applies. */
 type MeaningDraft = {
@@ -696,12 +770,14 @@ function meaningContentOf(draft: MeaningDraft, codes: readonly string[]): Requir
  * "+ Add a meaning" (D-147, D-148): a draft under the heading. Everything in it (glosses,
  * translations, synonyms, hints, other synonyms, and text typed but not added yet) stays on the
  * screen until **Save meaning**, which saves it all in one step as the last meaning. Save meaning
- * needs a translation or gloss in another language than the term's own.
+ * needs something a card can show: a gloss in any language (D-153), or a translation.
+ * Like a saved meaning, it shows only the preview card's fields; hidden ones keep their text.
  */
 function NewMeaningBox({
   boxRef,
   term,
   languages,
+  view,
   run,
   onCancel,
   onSaved,
@@ -709,6 +785,7 @@ function NewMeaningBox({
   boxRef: RefObject<HTMLDivElement | null>;
   term: AdminTerm;
   languages: AdminLanguage[];
+  view: EditorView;
   run: Run;
   onCancel: () => void;
   onSaved: () => void;
@@ -743,7 +820,7 @@ function NewMeaningBox({
     content.otherSynonyms.length === 0;
   useReportDraft('newMeaning', empty ? undefined : content);
   const canSave =
-    Object.entries(draft.glosses).some(([code, text]) => isOther(code) && filled(text)) ||
+    Object.values(draft.glosses).some(filled) ||
     Object.entries(draft.chips).some(([code, list]) => isOther(code) && list.length > 0) ||
     Object.entries(draft.typed).some(([code, text]) => isOther(code) && filled(text));
 
@@ -863,16 +940,13 @@ function NewMeaningBox({
       </div>
       {actions}
 
-      <div className="flex flex-col divide-y divide-border">
+      <div className={languageRows}>
         {ordered.map((l) => {
           const isOwn = l.code === term.lang;
           const kind = isOwn ? s.editor.synonyms : s.editor.translations;
           const chips = draft.chips[l.code] ?? [];
           return (
-            <div
-              key={l.code}
-              className="grid gap-3 py-4 first:pt-0 last:pb-0 md:grid-cols-[8rem_1fr]"
-            >
+            <div key={l.code} hidden={!rowShown(l.code, view)} className={languageRow}>
               <p className="font-medium">
                 {l.name}{' '}
                 {!l.isActive && (
@@ -880,7 +954,7 @@ function NewMeaningBox({
                 )}
               </p>
               <div className="flex min-w-0 flex-col gap-3">
-                <div>
+                <div hidden={!glossShown(l.code, view)}>
                   <p className="mb-1 text-sm text-muted">{s.editor.gloss}</p>
                   <textarea
                     lang={l.code}
@@ -1044,6 +1118,7 @@ function MeaningBox({
   meaning,
   index,
   languages,
+  view,
   run,
   flash = 0,
   open,
@@ -1055,6 +1130,8 @@ function MeaningBox({
   meaning: AdminMeaning;
   index: number;
   languages: AdminLanguage[];
+  /** The preview's card: only its fields are shown (D-153). */
+  view: EditorView;
   run: Run;
   /** Goes up each time this meaning should scroll into view and flash (a new one saved, D-147). */
   flash?: number;
@@ -1114,14 +1191,16 @@ function MeaningBox({
       <CollapsibleSection
         title={s.editor.meaning(n)}
         level={3}
-        summary={meaningSummary(term, meaning, languages)}
+        summary={meaningSummary(term, meaning, languages, view)}
         open={open}
         onToggle={onToggle}
         warnings={warnings}
         unsaved={unsaved}
         // Edits here change the card of every term on it (its chips link to them, D-151).
         titleHint={meaning.terms.length > 0 ? s.editor.alsoUsedByHelp : undefined}
-        below={<MeaningLinks term={term} meaning={meaning} n={n} languages={languages} />}
+        below={
+          <MeaningLinks term={term} meaning={meaning} n={n} languages={languages} view={view} />
+        }
         actions={
           // Reordering works closed too, next to the summaries (D-150).
           <div className="flex items-center gap-1">
@@ -1149,16 +1228,15 @@ function MeaningBox({
         <div className="mb-4">
           <IdBadge id={meaning.meaningId} />
         </div>
-        <div className="flex flex-col divide-y divide-border">
+        <div className={languageRows}>
           {ordered.map((l) => {
             const isOwn = l.code === term.lang;
             const terms = meaning.terms.filter((t) => t.lang === l.code);
             const kind = isOwn ? s.editor.synonyms : s.editor.translations;
             return (
-              <div
-                key={l.code}
-                className="grid gap-3 py-4 first:pt-0 last:pb-0 md:grid-cols-[8rem_1fr]"
-              >
+              // Rows and glosses the chosen card doesn't show are hidden, not removed: what is
+              // typed in them stays (D-153).
+              <div key={l.code} hidden={!rowShown(l.code, view)} className={languageRow}>
                 <p className="font-medium">
                   {l.name}{' '}
                   {!l.isActive && (
@@ -1166,7 +1244,7 @@ function MeaningBox({
                   )}
                 </p>
                 <div className="flex min-w-0 flex-col gap-3">
-                  <div>
+                  <div hidden={!glossShown(l.code, view)}>
                     <p className="text-sm text-muted">{s.editor.gloss}</p>
                     <GlossField
                       value={meaning.glosses[l.code] ?? null}
@@ -1350,6 +1428,7 @@ const literalPatchOf = (d: LiteralDraft) => ({
 function LiteralSection({
   term,
   languages,
+  view,
   run,
   open,
   onToggle,
@@ -1357,6 +1436,8 @@ function LiteralSection({
 }: {
   term: AdminTerm;
   languages: AdminLanguage[];
+  /** The preview's card: only its language's list is shown (D-153). */
+  view: EditorView;
   run: Run;
   /** Collapsible (D-150). */
   open: boolean;
@@ -1395,7 +1476,7 @@ function LiteralSection({
   return (
     <CollapsibleSection
       title={s.editor.literal}
-      summary={literalSummary(term, languages)}
+      summary={literalSummary(term, languages, view)}
       open={open}
       onToggle={onToggle}
       warnings={warnings}
@@ -1446,26 +1527,30 @@ function LiteralSection({
             </label>
           );
           return (
-            <ListEditor
-              key={l.code}
-              label={`${s.editor.literal} · ${l.name}`}
-              help={canSame || same ? undefined : s.editor.literalSameAsTranslationHelp}
-              control={control}
-              {...(same
-                ? { replacement: <p className="text-sm text-muted">{s.editor.literalSameNote}</p> }
-                : {})}
-              entries={draft.literal[l.code] ?? []}
-              lang={l.code}
-              dir={l.dir}
-              maxEntries={TERM_LIMITS.literal.maxEntries}
-              maxLength={TERM_LIMITS.literal.entryMax}
-              previewKey={`literal:${l.code}`}
-              addLabel={s.editor.addToDraft}
-              onSave={(next) => {
-                setDraft((d) => ({ ...d, literal: { ...d.literal, [l.code]: next } }));
-                return Promise.resolve(true);
-              }}
-            />
+            // Another language's list is hidden, not removed: its draft stays (D-153).
+            <div key={l.code} hidden={!literalLanguageShown(l.code, view)}>
+              <ListEditor
+                label={`${s.editor.literal} · ${l.name}`}
+                help={canSame || same ? undefined : s.editor.literalSameAsTranslationHelp}
+                control={control}
+                {...(same
+                  ? {
+                      replacement: <p className="text-sm text-muted">{s.editor.literalSameNote}</p>,
+                    }
+                  : {})}
+                entries={draft.literal[l.code] ?? []}
+                lang={l.code}
+                dir={l.dir}
+                maxEntries={TERM_LIMITS.literal.maxEntries}
+                maxLength={TERM_LIMITS.literal.entryMax}
+                previewKey={`literal:${l.code}`}
+                addLabel={s.editor.addToDraft}
+                onSave={(next) => {
+                  setDraft((d) => ({ ...d, literal: { ...d.literal, [l.code]: next } }));
+                  return Promise.resolve(true);
+                }}
+              />
+            </div>
           );
         })}
       </div>
@@ -1500,43 +1585,119 @@ function LiteralSection({
 const PICKER_BUTTONS_MAX = 6;
 
 /**
- * "Preview as learner" (FR-A12, D-141): one direction at a time, both sides of the card at once, as on
- * a phone. The picker lists the other languages (translation cards) then the term's own (gloss
- * card), each marked ready or not; inactive languages are listed and marked (D-027). Unsaved edits
- * show as you type, with a note.
+ * "Show the answer in", in the term header (D-153): the other languages (translation cards) then
+ * the term's own (gloss card), each marked ready or not; inactive languages are listed and marked
+ * (D-027). It picks the preview's card, and the editor shows only the fields of that card.
+ */
+function AnswerLanguagePicker({
+  options,
+  target,
+  ready,
+  onChoose,
+}: {
+  options: AdminLanguage[];
+  target: AdminLanguage;
+  ready: (code: string) => boolean;
+  onChoose: (code: string) => void;
+}) {
+  const pickerId = useId();
+  const mark = (code: string) => (ready(code) ? '✓' : '✗');
+  const status = (l: AdminLanguage) =>
+    [
+      ready(l.code) ? s.editor.previewReady : s.editor.previewNotReady,
+      ...(l.isActive ? [] : [s.editor.previewInactive]),
+    ].join(', ');
+  const label = (l: AdminLanguage) =>
+    l.isActive ? l.name : `${l.name} (${s.editor.previewInactive})`;
+  return (
+    <div
+      data-editor-pinned
+      className="page-bg sticky top-0 z-20 -my-3 md:top-[var(--admin-top,0px)] flex flex-wrap items-center gap-x-3 gap-y-2 py-3 xl:static xl:my-0 xl:py-0"
+    >
+      {options.length > PICKER_BUTTONS_MAX ? (
+        <>
+          <label htmlFor={pickerId} className="text-sm text-muted">
+            {s.editor.previewAnswerIn}
+          </label>
+          <select
+            id={pickerId}
+            value={target.code}
+            onChange={(e) => onChoose(e.target.value)}
+            className={`${inputClass} w-auto`}
+          >
+            {options.map((l) => (
+              <option key={l.code} value={l.code}>
+                {`${label(l)} ${mark(l.code)}`}
+              </option>
+            ))}
+          </select>
+        </>
+      ) : (
+        <div
+          role="group"
+          aria-label={s.editor.previewAnswerIn}
+          className="flex flex-wrap items-center gap-2"
+        >
+          <span aria-hidden="true" className="me-1 text-sm text-muted">
+            {s.editor.previewAnswerIn}
+          </span>
+          {options.map((l) => {
+            const on = l.code === target.code;
+            return (
+              <button
+                key={l.code}
+                type="button"
+                aria-pressed={on}
+                aria-label={`${l.name}, ${status(l)}`}
+                onClick={() => onChoose(l.code)}
+                className={`min-h-10 rounded-full border px-3 text-sm ${on ? 'border-accent bg-accent-strong text-[var(--on-color)]' : 'border-border text-muted hover:text-text'} ${l.isActive ? '' : 'border-dashed'}`}
+              >
+                {l.name}
+                {!l.isActive && (
+                  // Red, unlike the yellow headings; plain on the chosen chip, for contrast.
+                  <span className={on ? '' : 'text-dontknow'}> ({s.editor.previewInactive})</span>
+                )}{' '}
+                <span
+                  aria-hidden="true"
+                  className={on ? '' : ready(l.code) ? 'text-know' : 'text-dontknow'}
+                >
+                  {mark(l.code)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * "Preview as learner" (FR-A12, D-141): the card into the answer language chosen in the header,
+ * both sides at once, as on a phone. Unsaved edits show as you type, with a note.
  */
 function Preview({
   term,
   languages,
-  drafts,
-  text,
+  data,
+  target,
+  ready,
   unsaved,
   play,
 }: {
   term: AdminTerm;
   languages: AdminLanguage[];
-  drafts: PreviewDrafts;
-  text: string;
+  /** The term with its unsaved edits (previewTermData). */
+  data: ReturnType<typeof previewTermData>;
+  target: AdminLanguage;
+  ready: boolean;
   unsaved: boolean;
   /** Card, Sample set and the topics' names, from the term box (unsaved edits included). */
   play: { isCard: boolean; inSampleSet: boolean; topicNames: string[] };
 }) {
-  const pickerId = useId();
   const own = languages.find((l) => l.code === term.lang);
-  const options = [...languages.filter((l) => l.code !== term.lang), ...(own ? [own] : [])];
-  // The card as it will be once saved: built here by the same card builder the server uses.
-  const data = useMemo(() => previewTermData(term, drafts, text), [term, drafts, text]);
-  const ready = (code: string) => isPlayable(data, code);
-  // Opens on the first ready translation language (as saved, so it doesn't jump while typing).
-  const savedReady = (code: string) => term.playableTargets.includes(code);
-  const translations = options.filter((l) => l.code !== term.lang && savedReady(l.code));
-  const fallback = translations.find((l) => l.isActive) ?? translations[0] ?? options[0];
-  const [chosen, setChosen] = useState<string | null>(null);
-  const target = options.find((l) => l.code === chosen) ?? fallback;
-  if (!target) return null;
-
   const isGloss = target.code === term.lang;
-  const card: CardView | null = ready(target.code)
+  const card: CardView | null = ready
     ? {
         ...buildCard(data, target.code),
         direction: {
@@ -1547,14 +1708,6 @@ function Preview({
         },
       }
     : null;
-  const mark = (code: string) => (ready(code) ? '✓' : '✗');
-  const status = (l: AdminLanguage) =>
-    [
-      ready(l.code) ? s.editor.previewReady : s.editor.previewNotReady,
-      ...(l.isActive ? [] : [s.editor.previewInactive]),
-    ].join(', ');
-  const label = (l: AdminLanguage) =>
-    l.isActive ? l.name : `${l.name} (${s.editor.previewInactive})`;
 
   return (
     <section aria-label={s.editor.preview} className="flex flex-col gap-4">
@@ -1576,65 +1729,13 @@ function Preview({
           </span>
         </p>
       </div>
-      {options.length > PICKER_BUTTONS_MAX ? (
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={pickerId} className="text-sm text-muted">
-            {s.editor.previewAnswerIn}
-          </label>
-          <select
-            id={pickerId}
-            value={target.code}
-            onChange={(e) => setChosen(e.target.value)}
-            className={inputClass}
-          >
-            {options.map((l) => (
-              <option key={l.code} value={l.code}>
-                {`${label(l)} ${mark(l.code)}`}
-              </option>
-            ))}
-          </select>
-        </div>
-      ) : (
-        <div role="group" aria-label={s.editor.previewAnswerIn} className="flex flex-col gap-2">
-          <p aria-hidden="true" className="text-sm text-muted">
-            {s.editor.previewAnswerIn}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {options.map((l) => {
-              const on = l.code === target.code;
-              return (
-                <button
-                  key={l.code}
-                  type="button"
-                  aria-pressed={on}
-                  aria-label={`${l.name}, ${status(l)}`}
-                  onClick={() => setChosen(l.code)}
-                  className={`min-h-10 rounded-full border px-3 text-sm ${on ? 'border-accent bg-accent-strong text-[var(--on-color)]' : 'border-border text-muted hover:text-text'} ${l.isActive ? '' : 'border-dashed'}`}
-                >
-                  {l.name}
-                  {!l.isActive && (
-                    // Red, unlike the yellow headings; plain on the chosen chip, for contrast.
-                    <span className={on ? '' : 'text-dontknow'}> ({s.editor.previewInactive})</span>
-                  )}{' '}
-                  <span
-                    aria-hidden="true"
-                    className={on ? '' : ready(l.code) ? 'text-know' : 'text-dontknow'}
-                  >
-                    {mark(l.code)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
       <div className="flex flex-col gap-1">
         <h3 className="font-semibold text-hint">
           {own?.name ?? term.lang} → {target.name} ·{' '}
           {isGloss ? s.editor.previewGloss : s.editor.previewTranslation}
         </h3>
         {/* A ready card speaks for itself; one that isn't says what to add. */}
-        {!ready(target.code) && (
+        {!ready && (
           <p className="text-sm text-muted">
             {isGloss
               ? s.editor.previewMissingGloss

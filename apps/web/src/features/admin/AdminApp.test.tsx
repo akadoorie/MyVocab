@@ -82,6 +82,12 @@ async function expandAll() {
   fireEvent.click(await screen.findByRole('button', { name: 'Expand all' }));
 }
 
+/** A language button of "Show the answer in", in the term header (D-153). */
+const answerIn = (name: string) =>
+  within(screen.getByRole('group', { name: 'Show the answer in' })).getByRole('button', {
+    name: new RegExp(`^${name},`),
+  });
+
 afterEach(() => {
   vi.restoreAllMocks();
   sessionStorage.clear();
@@ -336,7 +342,11 @@ describe('AdminApp', () => {
     expect(screen.getByText(/language is fixed after creation/)).toBeVisible();
     expect(screen.getByText('A synthetic warning')).toBeVisible();
     const meaning = screen.getByTestId('meaning-1');
+    // The preview opens on Hebrew: the English gloss is on the English card only (D-153).
+    expect(within(meaning).getByText('A synthetic gloss')).not.toBeVisible();
+    fireEvent.click(answerIn('English'));
     expect(within(meaning).getByText('A synthetic gloss')).toBeVisible();
+    fireEvent.click(answerIn('Hebrew'));
     // The Hebrew translation is a term of its own (Card: No), opened with ↗.
     expect(within(meaning).getByRole('link', { name: 'Open “מילה”' })).toHaveAttribute(
       'href',
@@ -456,7 +466,7 @@ describe('AdminApp', () => {
       draft.compareDocumentPosition(screen.getByTestId('meaning-1')) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    // Save meaning (top and bottom) is off until there is something in another language.
+    // Save meaning (top and bottom) is off until there is a gloss or a translation.
     const saves = within(draft).getAllByRole('button', { name: 'Save meaning' });
     expect(saves).toHaveLength(2);
     saves.forEach((b) => expect(b).toBeDisabled());
@@ -836,7 +846,9 @@ describe('AdminApp', () => {
     expect(details).toHaveTextContent('sample-term · Card: Yes · Sample set');
     const meaning = screen.getByRole('button', { name: /^Meaning 1/ });
     expect(meaning).toHaveAttribute('aria-expanded', 'false');
-    expect(meaning).toHaveTextContent('English: “A synthetic gloss” · Hebrew: no gloss · Hints: 1');
+    // The row follows the preview's card (D-153): Hebrew first, then English.
+    expect(meaning).toHaveTextContent('Hebrew: no gloss · Hints: 1');
+    expect(meaning).not.toHaveTextContent('English');
     // The synthetic warning points at meanings[0].
     expect(meaning).toHaveAccessibleName(/1 warning/);
     expect(details).not.toHaveAccessibleName(/warning/);
@@ -844,6 +856,9 @@ describe('AdminApp', () => {
     // Closed: the fields are hidden.
     expect(screen.queryByRole('combobox', { name: 'Add to Hebrew translations' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Remove from this term' })).toBeNull();
+    fireEvent.click(answerIn('English'));
+    expect(meaning).toHaveTextContent('English: “A synthetic gloss” · Hints: 1');
+    expect(meaning).not.toHaveTextContent('Hebrew');
   });
 
   it('the row opens and closes its section; Expand all / Collapse all (D-150)', async () => {
@@ -928,6 +943,114 @@ describe('AdminApp', () => {
     expect(screen.getByTestId('preview-unsaved')).toHaveTextContent('Includes unsaved changes');
   });
 
+  it('the editor shows only the fields of the card chosen in the header; hidden ones keep their text (D-153)', async () => {
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json({ ...TERM, warnings: [] }),
+    });
+    await expandAll();
+    const meaning = screen.getByTestId('meaning-1');
+    const glossOf = (lang: string) =>
+      within(meaning).getByRole('button', {
+        name: new RegExp(`^(Edit|Add) the ${lang} gloss`),
+        hidden: true,
+      });
+    // Hebrew (the translation card): its gloss and translations, the synonyms and lists, Literally.
+    expect(answerIn('Hebrew')).toHaveAttribute('aria-pressed', 'true');
+    expect(glossOf('Hebrew')).toBeVisible();
+    expect(glossOf('English')).not.toBeVisible();
+    expect(
+      within(meaning).getByRole('combobox', { name: 'Add to Hebrew translations', hidden: true }),
+    ).toBeVisible();
+    expect(
+      within(meaning).getByRole('combobox', { name: 'Add to English synonyms' }),
+    ).toBeVisible();
+    expect(within(meaning).getByRole('heading', { name: 'Hints' })).toBeVisible();
+    expect(screen.getByTestId('section-literal')).toBeVisible();
+    // English (the gloss card): its gloss, the synonyms and lists; no translations, no Literally.
+    fireEvent.click(answerIn('English'));
+    expect(screen.getByRole('heading', { name: /English → English · Gloss/ })).toBeVisible();
+    expect(glossOf('English')).toBeVisible();
+    expect(glossOf('Hebrew')).not.toBeVisible();
+    expect(
+      within(meaning).getByRole('combobox', { name: 'Add to Hebrew translations', hidden: true }),
+    ).not.toBeVisible();
+    expect(
+      within(meaning).getByRole('combobox', { name: 'Add to English synonyms' }),
+    ).toBeVisible();
+    expect(within(meaning).getByRole('heading', { name: 'Hints' })).toBeVisible();
+    expect(screen.getByTestId('section-literal')).not.toBeVisible();
+    // Typed in the English gloss, then Hebrew chosen: hidden, still unsaved, kept.
+    fireEvent.click(glossOf('English'));
+    const box = within(meaning).getByRole('textbox', {
+      name: 'Edit the English gloss (explanation)',
+    });
+    fireEvent.change(box, { target: { value: 'Typed, not saved' } });
+    fireEvent.click(answerIn('Hebrew'));
+    expect(box).not.toBeVisible();
+    expect(screen.getByTestId('preview-unsaved')).toHaveTextContent('Includes unsaved changes');
+    fireEvent.click(answerIn('English'));
+    expect(box).toBeVisible();
+    expect(box).toHaveValue('Typed, not saved');
+  });
+
+  it('⚠ N counts the warnings about the chosen card’s fields; the Warnings list has them all (D-153)', async () => {
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+    });
+    // "Nothing in any other language" (meanings[0]) is about translation cards.
+    const meaning = await screen.findByRole('button', { name: /^Meaning 1/ });
+    expect(meaning).toHaveAccessibleName(/1 warning/);
+    fireEvent.click(answerIn('English'));
+    expect(meaning).not.toHaveAccessibleName(/warning/);
+    expect(screen.getByText('A synthetic warning')).toBeVisible();
+  });
+
+  it('a new meaning with only an English gloss is saved from the English card (D-153)', async () => {
+    const posts: unknown[] = [];
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+      [`POST /api/admin/terms/${TERM_ID}/meanings`]: (init) => {
+        posts.push(JSON.parse(String(init?.body)));
+        return Response.json(TERM, { status: 201 });
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add a meaning' }));
+    const draft = screen.getByTestId('meaning-new');
+    const english = within(draft).getByRole('textbox', {
+      name: 'Add the English gloss (explanation)',
+      hidden: true,
+    });
+    expect(english).not.toBeVisible();
+    expect(
+      within(draft).getByRole('combobox', { name: 'Add to Hebrew translations', hidden: true }),
+    ).toBeVisible();
+    fireEvent.click(answerIn('English'));
+    expect(english).toBeVisible();
+    expect(
+      within(draft).getByRole('combobox', { name: 'Add to Hebrew translations', hidden: true }),
+    ).not.toBeVisible();
+    const save = within(draft).getAllByRole('button', { name: 'Save meaning' })[0]!;
+    expect(save).toBeDisabled();
+    expect(
+      within(draft).getAllByText('Add a gloss (explanation) or a translation first.')[0],
+    ).toBeVisible();
+    fireEvent.change(english, { target: { value: 'Only an English explanation' } });
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(posts).toEqual([
+        {
+          meaning: {
+            glosses: { en: 'Only an English explanation' },
+            translations: {},
+            hints: [],
+            otherSynonyms: [],
+          },
+        },
+      ]),
+    );
+  });
+
   it('an inactive language gets a marked row and a marked preview button (D-027)', async () => {
     const withArabic = {
       languages: [
@@ -947,14 +1070,14 @@ describe('AdminApp', () => {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
       'GET /api/admin/languages': () => Response.json(withArabic),
     });
+    const picker = await screen.findByRole('group', { name: 'Show the answer in' });
+    fireEvent.click(
+      within(picker).getByRole('button', { name: 'Arabic, not shown yet, inactive' }),
+    );
     await expandAll();
     expect(
       await screen.findByRole('combobox', { name: 'Add to Arabic translations' }),
     ).toBeVisible();
-    const picker = screen.getByRole('group', { name: 'Show the answer in' });
-    fireEvent.click(
-      within(picker).getByRole('button', { name: 'Arabic, not shown yet, inactive' }),
-    );
     expect(
       screen.getByText(
         'Not shown to learners yet: add a translation or gloss (explanation) in Arabic to a meaning.',

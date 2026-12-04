@@ -58,16 +58,9 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
   await page.getByRole('button', { name: 'Create and open the editor' }).click();
   await expect(page.getByRole('heading', { name: text, level: 1 })).toBeVisible();
 
-  // The editor: a gloss and a hint in the meaning box.
+  // The editor: a hint in the meaning box. Sections start closed (D-150): open it from its row.
   const meaning = page.getByTestId('meaning-1');
-  // Sections start closed (D-150): open the meaning from its row.
   await meaning.getByRole('button', { name: /^Meaning 1/ }).click();
-  await meaning.getByRole('button', { name: 'Add the English gloss (explanation)' }).click();
-  await meaning
-    .getByRole('textbox', { name: 'Edit the English gloss (explanation)' })
-    .fill('A synthetic gloss');
-  await meaning.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(meaning.getByText('A synthetic gloss')).toBeVisible();
   await addEntries(page, 'Hints', ['A **synthetic** hint.']);
 
   // Preview as learner (D-141): both sides at once, each in a phone-sized frame; EN → HE
@@ -80,11 +73,23 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
   await expect(front.locator('.flip-card__front strong', { hasText: 'synthetic' })).toBeVisible();
   await expect(front.locator('.flip-card__front')).toContainText('A synthetic hint.');
   await expect(back.locator('.flip-card__back').getByText(translation)).toBeVisible();
-  await page.getByRole('button', { name: 'English, ready' }).click();
+  // The English gloss is on the English card only: the editor shows it once that card is chosen
+  // in the header (D-153).
+  const glossButton = meaning.getByRole('button', { name: 'Add the English gloss (explanation)' });
+  await expect(glossButton).toBeHidden();
+  await page.getByRole('button', { name: 'English, not shown yet' }).click();
   await expect(
     page.getByRole('heading', { name: 'English → English · Gloss (explanation)' }),
   ).toBeVisible();
+  await glossButton.click();
+  await meaning
+    .getByRole('textbox', { name: 'Edit the English gloss (explanation)' })
+    .fill('A synthetic gloss');
+  await meaning.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(meaning.getByText('A synthetic gloss')).toBeVisible();
   await expect(back.locator('.flip-card__back').getByText('A synthetic gloss')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'English, ready' })).toBeVisible();
+  await page.getByRole('button', { name: 'Hebrew, ready' }).click();
 
   // The translation is a term of its own, created with Card: No; switched on, it plays HE → EN.
   expect(await count(page, 'he', 'en')).toBe(heEn);
