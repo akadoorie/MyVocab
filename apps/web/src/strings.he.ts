@@ -22,6 +22,7 @@ export const he: Strings = {
   nav: {
     version: 'גרסה',
     home: 'דף הבית',
+    backTo: (page: string) => `חזרה ל${page}`,
     sound: 'צליל',
     signIn: 'התחברות עם Google',
     signInShort: 'התחברות',

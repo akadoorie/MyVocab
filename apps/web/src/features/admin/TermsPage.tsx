@@ -9,6 +9,7 @@ import {
 import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router';
 import { readJson, writeJson } from '../../lib/storage';
+import { BackLink, backState, useBackFrom } from '../../components/BackLink';
 import { adminStrings as s } from '../../strings-admin';
 import { useDebounced } from '../setup/useDebounced';
 import { adminApi, errorMessage } from './admin-api';
@@ -215,11 +216,20 @@ export function TermsPage() {
   const langName = (code: string) =>
     allLangs.find((l) => l.code === code)?.name ?? code.toUpperCase();
 
+  // Opened from the Dashboard: the way back; what it opens comes back here (D-157).
+  const back = useBackFrom();
+  const fromTerms = backState(s.terms.title, '/admin/terms');
+
   return (
     <div className="flex flex-col gap-4">
+      {back && <BackLink text={s.nav.backTo(back.label)} className="text-sm" />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle>{s.terms.title}</PageTitle>
-        <Link to="/admin/terms/new" className={`${ghostButton} flex items-center`}>
+        <Link
+          to="/admin/terms/new"
+          state={fromTerms}
+          className={`${ghostButton} flex items-center`}
+        >
           + {s.terms.newTerm}
         </Link>
       </div>
@@ -373,6 +383,7 @@ export function TermsPage() {
                     <p className="flex flex-wrap items-baseline gap-2">
                       <Link
                         to={`/admin/terms/${t.termId}`}
+                        state={fromTerms}
                         className="font-semibold break-words hover:text-accent"
                       >
                         <bdi lang={t.lang} dir={t.dir}>

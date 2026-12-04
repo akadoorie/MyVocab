@@ -1,5 +1,6 @@
-import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { AppVersion } from '../components/AppVersion';
+import { backState } from '../components/BackLink';
 import { LanguageSwitch } from '../components/LanguageSwitch';
 import { SoundSwitch } from '../components/SoundSwitch';
 import { SameWidth } from '../components/SameWidth';
@@ -17,6 +18,14 @@ export function Layout() {
   const onHome = location.pathname === '/';
   const meta = useHome();
   const maintenance = meta.data?.maintenance;
+  // The footer's Privacy link says which page it was opened from, for "← Back to …" (D-157).
+  const pageNames: Record<string, string> = {
+    '/': strings.nav.home,
+    '/known': strings.nav.knownTerms,
+    '/saved': strings.nav.savedCards,
+    '/account': strings.nav.account,
+  };
+  const here = pageNames[location.pathname];
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -142,8 +151,15 @@ export function Layout() {
         </nav>
       </header>
       <Outlet />
+      {/* A new page opens at its top (where "← Back to …" is, D-157); Back returns to where the
+          page was left. */}
+      <ScrollRestoration />
       <footer className="mx-auto mt-auto flex w-full max-w-6xl gap-4 px-4 py-6 text-sm text-muted">
-        <Link to="/privacy" className="hover:text-text">
+        <Link
+          to="/privacy"
+          state={here ? backState(here, location.pathname) : undefined}
+          className="hover:text-text"
+        >
           {strings.nav.privacy}
         </Link>
         {/* A plain file served with the site, not an app page, so a full link in a new tab (D-099). */}

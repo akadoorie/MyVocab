@@ -22,6 +22,8 @@ export const en = {
   nav: {
     version: 'Version',
     home: 'Home',
+    /** On a page opened by a link on another page: the way back to it (D-157). */
+    backTo: (page: string) => `Back to ${page}`,
     /** The sound switch's name (its tooltip says on or off). */
     sound: 'Sound',
     signIn: 'Sign-in with Google',

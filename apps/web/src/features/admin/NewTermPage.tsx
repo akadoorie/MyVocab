@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router';
 import { Button3D } from '../../components/Button3D';
 import { useToast } from '../../components/Toast';
 import { ApiError } from '../../lib/api';
+import { BackLink, backState, useBackFrom } from '../../components/BackLink';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi, errorMessage, fieldErrors } from './admin-api';
 import {
@@ -34,6 +35,7 @@ const emptyMeaning = (): FirstMeaning => ({ glosses: {}, translations: {} });
  */
 export function NewTermPage() {
   const navigate = useNavigate();
+  const back = useBackFrom();
   const toast = useToast();
   const queryClient = useQueryClient();
   const { languages, topics, ready } = useCatalog();
@@ -122,9 +124,14 @@ export function NewTermPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link to="/admin/terms" className="text-sm text-accent">
-        ← {s.editor.back}
-      </Link>
+      {/* From the Terms list: back to it as it was left; otherwise "All terms" (D-157). */}
+      {back?.path === '/admin/terms' ? (
+        <BackLink text={s.nav.backTo(back.label)} className="text-sm" />
+      ) : (
+        <Link to="/admin/terms" className="text-sm text-accent">
+          ← {s.editor.back}
+        </Link>
+      )}
       <PageTitle>{s.editor.newTitle}</PageTitle>
       <div className="grid gap-4 rounded-[14px] border border-border bg-surface p-5 md:grid-cols-2">
         <div className="flex flex-col gap-1.5 md:col-span-2">
@@ -266,7 +273,11 @@ export function NewTermPage() {
         <p role="alert" className="text-sm text-dontknow">
           {errorMessage(error, s.common.genericError)}{' '}
           {duplicateId && (
-            <Link to={`/admin/terms/${duplicateId}`} className="text-accent underline">
+            <Link
+              to={`/admin/terms/${duplicateId}`}
+              state={backState(s.editor.newTitle, '/admin/terms/new')}
+              className="text-accent underline"
+            >
               {s.editor.duplicate}
             </Link>
           )}

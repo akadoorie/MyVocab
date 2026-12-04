@@ -5,6 +5,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
 import { Avatar } from '../../components/UserMenu';
 import { useSession } from '../../lib/session';
+import { BackLink, useBackFrom } from '../../components/BackLink';
 import { adminStrings as s } from '../../strings-admin';
 import { useDebounced } from '../setup/useDebounced';
 import { adminApi, errorMessage } from './admin-api';
@@ -108,8 +109,12 @@ export function UsersPage() {
   const settings = useQuery({ queryKey: ['admin', 'settings'], queryFn: adminApi.settings });
   const defaultLimit = settings.data?.['saved.limitDefault'] ?? null;
 
+  // Opened from the Dashboard: the way back (D-157).
+  const back = useBackFrom();
+
   return (
     <div className="flex flex-col gap-4">
+      {back && <BackLink text={s.nav.backTo(back.label)} className="text-sm" />}
       <PageTitle>{s.users.title}</PageTitle>
       <Field id={searchId} label={s.common.search} className="max-w-md">
         <input

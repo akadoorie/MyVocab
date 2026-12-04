@@ -7,6 +7,7 @@ import type {
 } from '@myvocab/contracts';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useState } from 'react';
+import { BackLink, useBackFrom } from '../../components/BackLink';
 import { Button3D } from '../../components/Button3D';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { SignInPrompt } from '../../components/SignInPrompt';
@@ -21,8 +22,10 @@ import { useProgress } from '../practice/ProgressProvider';
 /** "My known terms" (PRD §6.5, `/known`). */
 export function KnownPage() {
   const session = useSession();
+  const back = useBackFrom();
   return (
     <main id="main" className="mx-auto w-full max-w-4xl flex-1 px-4 pb-12">
+      {back && <BackLink text={strings.nav.backTo(back.label)} className="text-sm" />}
       {session.loading ? (
         <div className="h-64 animate-pulse rounded-[14px] bg-surface" aria-busy="true" />
       ) : session.user ? (

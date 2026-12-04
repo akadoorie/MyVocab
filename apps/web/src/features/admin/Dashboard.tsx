@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { AppVersion } from '../../components/AppVersion';
+import { backState } from '../../components/BackLink';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
 import { ErrorState, Loading, PageTitle } from './ui';
@@ -14,7 +15,12 @@ function Stat({ label, value, to }: { label: string; value: number; to?: string 
   );
   const className = 'flex flex-col gap-1 rounded-[14px] border border-border bg-surface p-4';
   return to ? (
-    <Link to={to} className={`${className} hover:border-accent`}>
+    // The page it opens offers "← Back to Dashboard" (D-157).
+    <Link
+      to={to}
+      state={backState(s.nav.dashboard, '/admin')}
+      className={`${className} hover:border-accent`}
+    >
       {body}
     </Link>
   ) : (

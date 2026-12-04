@@ -1,5 +1,5 @@
 import { useCallback, useState, type CSSProperties } from 'react';
-import { NavLink, Route, Routes, useMatch } from 'react-router';
+import { NavLink, Route, Routes, ScrollRestoration, useMatch } from 'react-router';
 import { useSession } from '../../lib/session';
 import { adminStrings as s } from '../../strings-admin';
 import { AuditPage } from './AuditPage';
@@ -138,6 +138,9 @@ export function AdminApp() {
           {nav}
         </aside>
         <main id="main" className="min-w-0 flex-1 px-4 py-6 md:px-0">
+          {/* A new page opens at its top (where "← Back to …" is, D-157); Back returns to where
+              the page was left. */}
+          <ScrollRestoration />
           <Routes>
             <Route index element={<Dashboard />} />
             <Route path="terms" element={<TermsPage />} />

@@ -5,6 +5,8 @@
 export const adminStrings = {
   title: 'Admin',
   nav: {
+    /** On a page opened by a link on another page: the way back to it (D-157). */
+    backTo: (page: string) => `Back to ${page}`,
     dashboard: 'Dashboard',
     terms: 'Terms',
     trash: 'Trash',

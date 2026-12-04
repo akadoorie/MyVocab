@@ -133,6 +133,77 @@ describe('AdminApp', () => {
     expect(screen.queryByText(/^Deployed/)).toBeNull();
   });
 
+  it('a page opened by a link offers "← Back to" the page it came from; Back returns there (D-157)', async () => {
+    const row = {
+      termId: HE_ID,
+      text: 'מילה',
+      lang: 'he',
+      dir: 'rtl',
+      isCard: false,
+      awaitingApproval: false,
+      inSampleSet: false,
+      multipleMeanings: false,
+      topics: [],
+      translationCounts: { en: 1 },
+      glossLangs: [],
+      hintCount: 0,
+      savedCount: 0,
+      updatedAt: 1,
+    };
+    render('/admin', {
+      'GET /api/admin/stats': () =>
+        Response.json({
+          terms: {
+            total: 1,
+            byLang: [],
+            notCards: 0,
+            awaitingApproval: 0,
+            missingTranslation: {},
+            noGloss: 0,
+            noHints: 0,
+            multipleMeanings: 0,
+            sampleSet: 0,
+            sampleByDirection: [],
+          },
+          users: { total: 1, admins: 1 },
+          trash: 0,
+          limitEvents24h: 0,
+          deployedAt: null,
+          version: null,
+        }),
+      'GET /api/admin/terms': () =>
+        Response.json({ terms: [row], nextCursor: null, total: 1, pageSize: 50 }),
+      [`GET /api/admin/terms/${HE_ID}`]: () =>
+        Response.json({ ...TERM, termId: HE_ID, text: 'מילה', lang: 'he' }),
+    });
+    // The Dashboard has no back link of its own; its Terms tile opens Terms with one.
+    expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: /^1\s*Terms$/ }));
+    expect(await screen.findByRole('heading', { name: 'Terms', level: 1 })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Back to Dashboard' })).toBeVisible();
+    // A term from the list: "← Back to Terms" instead of "All terms".
+    fireEvent.click(await screen.findByRole('link', { name: 'מילה' }));
+    const back = await screen.findByRole('button', { name: 'Back to Terms' });
+    expect(screen.queryByRole('link', { name: 'All terms' })).toBeNull();
+    // Back: Terms, still offering the way back to the Dashboard; then the Dashboard.
+    fireEvent.click(back);
+    expect(await screen.findByRole('button', { name: 'Back to Dashboard' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Dashboard' }));
+    expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+  });
+
+  it('a page opened directly (or from the menu) has no "← Back to"; the editor keeps "All terms" (D-157)', async () => {
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+    });
+    expect(await screen.findByRole('link', { name: '← All terms' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Users' }));
+    expect(await screen.findByRole('heading', { name: 'Users', level: 1 })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
+  });
+
   it('dashboard: a page of another version than the live one says so, with Refresh', async () => {
     vi.stubEnv('VITE_APP_VERSION', '1.249');
     render('/admin', {

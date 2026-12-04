@@ -27,6 +27,7 @@ import {
 } from 'react';
 import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router';
 import { Button3D } from '../../components/Button3D';
+import { BackLink, useBackFrom } from '../../components/BackLink';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
 import { ApiError } from '../../lib/api';
@@ -262,6 +263,7 @@ function Editor({
   const navigate = useNavigate();
   // Opened from another term's editor: a way straight back to it (the browser's Back does the same).
   const from = (useLocation().state as { from?: FromTerm } | null)?.from;
+  const back = useBackFrom();
   // Each term opens at its top, where its linked terms are (the editor remounts per term).
   useEffect(() => {
     if (window.scrollY > 0) window.scrollTo({ top: 0 });
@@ -384,9 +386,16 @@ function Editor({
             className="page-bg contents xl:sticky xl:top-[var(--admin-top,0px)] xl:z-20 xl:-mt-6 xl:flex xl:flex-col xl:gap-6 xl:pt-6 xl:pb-2"
           >
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
-              <Link to="/admin/terms" className="text-accent">
-                ← {s.editor.back}
-              </Link>
+              {/* Opened from the Terms list: back to it as it was left (its filters, its page),
+                  instead of "All terms"; from another page (Quick add): both (D-157). */}
+              {back?.path === '/admin/terms' ? (
+                <BackLink text={s.nav.backTo(back.label)} />
+              ) : (
+                <Link to="/admin/terms" className="text-accent">
+                  ← {s.editor.back}
+                </Link>
+              )}
+              {back && back.path !== '/admin/terms' && <BackLink text={s.nav.backTo(back.label)} />}
               {from && (
                 <button
                   type="button"
