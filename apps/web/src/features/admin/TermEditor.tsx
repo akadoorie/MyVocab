@@ -129,42 +129,44 @@ function TermLink({
 }
 
 /**
- * Under the title: every other term that shares a meaning with this one, one row per meaning when
- * there are several, so moving between parallel terms needs no scrolling.
+ * In a closed meaning's row (D-151): the other terms on this meaning, as links, so moving between
+ * parallel terms takes one click. (They replace the "Same meaning" strip under the title.)
  */
-function LinkedTerms({ term, languages }: { term: AdminTerm; languages: AdminLanguage[] }) {
-  const rows = term.meanings
-    .map((m, i) => ({ n: i + 1, terms: m.terms }))
-    .filter((r) => r.terms.length > 0);
-  if (rows.length === 0) return null;
-  const several = term.meanings.length > 1;
+function MeaningLinks({
+  term,
+  meaning,
+  n,
+  languages,
+}: {
+  term: AdminTerm;
+  meaning: AdminMeaning;
+  n: number;
+  languages: AdminLanguage[];
+}) {
+  if (meaning.terms.length === 0) return null;
   const dirOf = (lang: string) => languages.find((l) => l.code === lang)?.dir ?? 'ltr';
   return (
-    <nav aria-label={s.editor.sameMeaning} className="flex flex-col gap-2">
-      {several && <p className="text-sm text-muted">{s.editor.sameMeaning}</p>}
-      {rows.map((r) => (
-        <div key={r.n} className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-muted">
-            {several ? `${s.editor.meaning(r.n)}:` : `${s.editor.sameMeaning}:`}
+    <nav
+      aria-label={`${s.editor.sameMeaning} · ${s.editor.meaning(n)}`}
+      title={s.editor.alsoUsedByHelp}
+      className="flex flex-wrap items-center gap-2"
+    >
+      {meaning.terms.map((t) => (
+        <TermLink
+          key={t.termId}
+          from={term}
+          termId={t.termId}
+          className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors hover:border-accent hover:text-accent ${t.isCard ? 'border-border' : 'border-dashed border-border text-muted'}`}
+        >
+          <bdi lang={t.lang} dir={dirOf(t.lang)}>
+            {t.text}
+          </bdi>
+          <span className="text-xs text-muted" translate="no">
+            {t.lang}
           </span>
-          {r.terms.map((t) => (
-            <TermLink
-              key={t.termId}
-              from={term}
-              termId={t.termId}
-              className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors hover:border-accent hover:text-accent ${t.isCard ? 'border-border' : 'border-dashed border-border text-muted'}`}
-            >
-              <bdi lang={t.lang} dir={dirOf(t.lang)}>
-                {t.text}
-              </bdi>
-              <span className="text-xs text-muted" translate="no">
-                {t.lang}
-              </span>
-              {t.awaitingApproval && <Badge tone="hint">{s.terms.awaitingBadge}</Badge>}
-              <span aria-hidden="true">↗</span>
-            </TermLink>
-          ))}
-        </div>
+          {t.awaitingApproval && <Badge tone="hint">{s.terms.awaitingBadge}</Badge>}
+          <span aria-hidden="true">↗</span>
+        </TermLink>
       ))}
     </nav>
   );
@@ -286,7 +288,8 @@ function Editor({
     [],
   );
   const previewText = fields.text.trim() || term.text;
-  const unsaved = Object.keys(drafts).length > 0 || previewText !== term.text;
+  // Card, Sample set and topics count too: the preview's "who plays it" line shows them (D-151).
+  const unsaved = Object.keys(drafts).length > 0 || previewText !== term.text || dirty;
   // Leaving with anything unsaved asks first (D-147); deleting the term has its own confirm.
   const deleting = useRef(false);
   const blocker = useLeaveGuard(dirty || unsaved || newMeaning, deleting);
@@ -360,8 +363,6 @@ function Editor({
                 {term.savedCount > 0 && <Badge>{s.editor.savedBy(term.savedCount)}</Badge>}
               </div>
             </div>
-
-            <LinkedTerms term={term} languages={languages} />
           </div>
 
           {term.awaitingApproval && (
@@ -536,6 +537,13 @@ function Editor({
             drafts={drafts}
             text={previewText}
             unsaved={unsaved}
+            play={{
+              isCard: fields.isCard,
+              inSampleSet: fields.inSampleSet,
+              topicNames: fields.topicIds
+                .map((id) => topics.find((t) => t.id === id)?.name)
+                .filter((name): name is string => name !== undefined),
+            }}
           />
         </aside>
 
@@ -1110,6 +1118,9 @@ function MeaningBox({
         onToggle={onToggle}
         warnings={warnings}
         unsaved={unsaved}
+        // Edits here change the card of every term on it (its chips link to them, D-151).
+        titleHint={meaning.terms.length > 0 ? s.editor.alsoUsedByHelp : undefined}
+        below={<MeaningLinks term={term} meaning={meaning} n={n} languages={languages} />}
         actions={
           // Reordering works closed too, next to the summaries (D-150).
           <div className="flex items-center gap-1">
@@ -1137,21 +1148,6 @@ function MeaningBox({
         <div className="mb-4">
           <IdBadge id={meaning.meaningId} />
         </div>
-        {meaning.terms.length > 0 && (
-          <p className="mb-4 text-sm text-muted" title={s.editor.alsoUsedByHelp}>
-            {s.editor.alsoUsedBy}{' '}
-            {meaning.terms.map((t, i) => (
-              <span key={t.termId}>
-                {i > 0 && ', '}
-                <TermLink from={term} termId={t.termId} className="text-accent hover:underline">
-                  <bdi lang={t.lang}>{t.text}</bdi>
-                </TermLink>{' '}
-                ({t.lang})
-              </span>
-            ))}
-          </p>
-        )}
-
         <div className="flex flex-col divide-y divide-border">
           {ordered.map((l) => {
             const isOwn = l.code === term.lang;
@@ -1513,12 +1509,15 @@ function Preview({
   drafts,
   text,
   unsaved,
+  play,
 }: {
   term: AdminTerm;
   languages: AdminLanguage[];
   drafts: PreviewDrafts;
   text: string;
   unsaved: boolean;
+  /** Card, Sample set and the topics' names, from the term box (unsaved edits included). */
+  play: { isCard: boolean; inSampleSet: boolean; topicNames: string[] };
 }) {
   const pickerId = useId();
   const own = languages.find((l) => l.code === term.lang);
@@ -1559,8 +1558,21 @@ function Preview({
     <section aria-label={s.editor.preview} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold text-hint">{s.editor.preview}</h2>
-        <p className="text-sm text-muted">{s.editor.previewIntro}</p>
-        {!term.isCard && <p className="text-sm text-hint">{s.editor.previewNotCard}</p>}
+        {/* Who plays it (D-151): the fields that don't change how the card looks, as typed. */}
+        <p className="text-sm text-muted" data-testid="preview-play">
+          {s.editor.playInPractices}{' '}
+          <span className={play.isCard ? 'text-text' : 'text-hint'}>
+            {play.isCard ? s.editor.playYes : s.editor.playNoCard}
+          </span>
+          {' · '}
+          {s.editor.playGuests}{' '}
+          <span className="text-text">{play.inSampleSet ? s.editor.playYes : s.editor.playNo}</span>
+          {' · '}
+          {s.editor.playTopics}{' '}
+          <span className="text-text">
+            {play.topicNames.length > 0 ? play.topicNames.join(', ') : s.editor.playNoTopics}
+          </span>
+        </p>
       </div>
       {options.length > PICKER_BUTTONS_MAX ? (
         <div className="flex flex-col gap-1.5">
@@ -1619,15 +1631,14 @@ function Preview({
           {own?.name ?? term.lang} → {target.name} ·{' '}
           {isGloss ? s.editor.previewGloss : s.editor.previewTranslation}
         </h3>
-        <p className="text-sm text-muted">
-          {ready(target.code)
-            ? isGloss
-              ? s.editor.previewBackGloss(target.name)
-              : s.editor.previewBackTranslation(target.name)
-            : isGloss
+        {/* A ready card speaks for itself; one that isn't says what to add. */}
+        {!ready(target.code) && (
+          <p className="text-sm text-muted">
+            {isGloss
               ? s.editor.previewMissingGloss
               : s.editor.previewMissingTranslation(target.name)}
-        </p>
+          </p>
+        )}
         {!target.isActive && (
           <p className="text-sm text-dontknow">{s.editor.previewInactiveNote(target.name)}</p>
         )}

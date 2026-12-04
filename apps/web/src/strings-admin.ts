@@ -182,10 +182,8 @@ export const adminStrings = {
     summaryTopics: 'Topics:',
     summaryMore: (n: number) => `+${n}`,
     summaryNoGloss: 'no gloss',
-    summarySynonyms: (lang: string) => `${lang} synonyms:`,
     summaryHints: (n: number) => `Hints: ${n}`,
     summaryOtherSynonyms: (n: number) => `Other synonyms: ${n}`,
-    summaryAlsoUsedBy: (n: number) => `Also used by ${n}`,
     summaryEmptyMeaning: 'Nothing in it yet',
     summarySameAsTranslation: 'same as the translation',
     summaryNoLiteral: '—',
@@ -244,7 +242,6 @@ export const adminStrings = {
     warnings: 'Warnings',
     noWarnings: 'No warnings',
     preview: 'Preview as learner',
-    previewIntro: 'A learner can see this term with the answer in each language below.',
     previewAnswerIn: 'Show the answer in',
     /** The two sides of the card, both shown at once, as on a phone (D-141). */
     previewFront: 'Front',
@@ -254,14 +251,18 @@ export const adminStrings = {
     previewNotReady: 'not shown yet',
     previewTranslation: 'Translation',
     previewGloss: 'Gloss (explanation)',
-    previewBackTranslation: (name: string) =>
-      `The back shows each meaning’s ${name} translations and gloss (explanation), then the literal translation.`,
-    previewBackGloss: (name: string) => `The back shows the ${name} glosses (explanations).`,
     previewMissingTranslation: (name: string) =>
       `Not shown to learners yet: add a translation or gloss (explanation) in ${name} to a meaning.`,
     previewMissingGloss:
       'Not shown to learners yet: add a gloss (explanation) in its own language.',
-    previewNotCard: 'Card: No, so learners don’t get it in practices. Its cards still show here.',
+    /** Who plays the card (D-151): Card, Sample set and Topics, which don't change how it looks. */
+    playInPractices: 'In practices:',
+    playYes: 'Yes',
+    playNoCard: 'No (Card: No)',
+    playGuests: 'Guests:',
+    playNo: 'No',
+    playTopics: 'Topics:',
+    playNoTopics: 'none',
     previewInactive: 'inactive',
     previewInactiveNote: (name: string) =>
       `${name} is inactive: learners won’t see this card until it is switched on in Languages.`,

@@ -263,7 +263,7 @@ describe('AdminApp', () => {
     expect(await screen.findByText('1 changed, 0 already so')).toBeVisible();
   });
 
-  it('editor: terms sharing a meaning are linked under the title, with a way back', async () => {
+  it('editor: a closed meaning links the terms on it, with a way back; open, the links go (D-151)', async () => {
     const he: AdminTerm = {
       ...TERM,
       termId: HE_ID,
@@ -289,31 +289,43 @@ describe('AdminApp', () => {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
       [`GET /api/admin/terms/${HE_ID}`]: () => Response.json(he),
     });
-    const strip = await screen.findByRole('navigation', { name: 'Same meaning' });
+    const links = await screen.findByRole('navigation', { name: 'Same meaning · Meaning 1' });
+    // No strip under the title any more: the links are in the meaning's row.
+    expect(within(screen.getByTestId('meaning-1')).getByRole('navigation')).toBe(links);
+    // Open, the section's own chips link the terms: the row's links go.
+    fireEvent.click(screen.getByRole('button', { name: /^Meaning 1/ }));
+    expect(screen.queryByRole('navigation', { name: 'Same meaning · Meaning 1' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Meaning 1/ }));
     // Opened directly: only "All terms".
     expect(screen.queryByRole('button', { name: /Back to/ })).toBeNull();
-    fireEvent.click(within(strip).getByRole('link', { name: /מילה/ }));
+    fireEvent.click(
+      within(screen.getByRole('navigation', { name: 'Same meaning · Meaning 1' })).getByRole(
+        'link',
+        { name: /מילה/ },
+      ),
+    );
     expect(await screen.findByRole('heading', { name: 'מילה', level: 1 })).toBeVisible();
     expect(
-      within(screen.getByRole('navigation', { name: 'Same meaning' })).getByRole('link', {
-        name: /sample-term/,
-      }),
+      within(screen.getByRole('navigation', { name: 'Same meaning · Meaning 1' })).getByRole(
+        'link',
+        { name: /sample-term/ },
+      ),
     ).toHaveAttribute('href', `/admin/terms/${TERM_ID}`);
     fireEvent.click(screen.getByRole('button', { name: 'Back to “sample-term”' }));
     expect(await screen.findByRole('heading', { name: 'sample-term', level: 1 })).toBeVisible();
     expect(screen.queryByRole('button', { name: /Back to/ })).toBeNull();
   });
 
-  it('editor: no linked-terms strip when no meaning is shared', async () => {
+  it('editor: no links in the row when no other term shares the meaning', async () => {
     render(`/admin/terms/${TERM_ID}`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () =>
         Response.json({ ...TERM, meanings: [{ ...TERM.meanings[0]!, terms: [] }] }),
     });
     expect(await screen.findByRole('heading', { name: 'sample-term', level: 1 })).toBeVisible();
-    expect(screen.queryByRole('navigation', { name: 'Same meaning' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: /Same meaning/ })).toBeNull();
   });
 
-  it('editor: the term box, the id, a meaning with its gloss, chips and "also used by"', async () => {
+  it('editor: the term box, the id, a meaning with its gloss and chips', async () => {
     render(`/admin/terms/${TERM_ID}`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
@@ -325,7 +337,6 @@ describe('AdminApp', () => {
     expect(screen.getByText('A synthetic warning')).toBeVisible();
     const meaning = screen.getByTestId('meaning-1');
     expect(within(meaning).getByText('A synthetic gloss')).toBeVisible();
-    expect(within(meaning).getByText(/Also used by:/)).toBeVisible();
     // The Hebrew translation is a term of its own (Card: No), opened with ↗.
     expect(within(meaning).getByRole('link', { name: 'Open “מילה”' })).toHaveAttribute(
       'href',
@@ -800,9 +811,7 @@ describe('AdminApp', () => {
     expect(details).toHaveTextContent('sample-term · Card: Yes · Sample set');
     const meaning = screen.getByRole('button', { name: /^Meaning 1/ });
     expect(meaning).toHaveAttribute('aria-expanded', 'false');
-    expect(meaning).toHaveTextContent(
-      'English: “A synthetic gloss” · Hebrew: מילה — no gloss · Hints: 1 · Also used by 1',
-    );
+    expect(meaning).toHaveTextContent('English: “A synthetic gloss” · Hebrew: no gloss · Hints: 1');
     // The synthetic warning points at meanings[0].
     expect(meaning).toHaveAccessibleName(/1 warning/);
     expect(details).not.toHaveAccessibleName(/warning/);
@@ -876,6 +885,22 @@ describe('AdminApp', () => {
       'aria-expanded',
       'false',
     );
+  });
+
+  it('preview: a line says who plays the card, following the term box; no explanatory lines (D-151)', async () => {
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+    });
+    const play = await screen.findByTestId('preview-play');
+    expect(play).toHaveTextContent('In practices: Yes · Guests: Yes · Topics: none');
+    expect(screen.queryByText(/A learner can see this term/)).toBeNull();
+    expect(screen.queryByText(/The back shows/)).toBeNull();
+    expect(screen.getByTestId('preview-unsaved')).toBeEmptyDOMElement();
+    // Card: No, not saved yet: the line follows, with the unsaved note.
+    fireEvent.click(screen.getByRole('button', { name: /^Term details/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Card: No' }));
+    expect(play).toHaveTextContent('In practices: No (Card: No) · Guests: Yes');
+    expect(screen.getByTestId('preview-unsaved')).toHaveTextContent('Includes unsaved changes');
   });
 
   it('an inactive language gets a marked row and a marked preview button (D-027)', async () => {

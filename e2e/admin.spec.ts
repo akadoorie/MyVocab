@@ -88,10 +88,12 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
 
   // The translation is a term of its own, created with Card: No; switched on, it plays HE → EN.
   expect(await count(page, 'he', 'en')).toBe(heEn);
-  // It is linked under the title (terms sharing a meaning); the meaning box links it too.
+  // The open meaning box links it with ↗.
   await expect(meaning.getByRole('link', { name: `Open “${translation}”` })).toBeVisible();
+  // Closed, the meaning's row links the terms on it (D-151).
+  await meaning.getByRole('button', { name: /^Meaning 1/ }).click();
   await page
-    .getByRole('navigation', { name: 'Same meaning' })
+    .getByRole('navigation', { name: 'Same meaning · Meaning 1' })
     .getByRole('link', { name: new RegExp(translation) })
     .click();
   await expect(page.getByRole('heading', { name: translation, level: 1 })).toBeVisible();

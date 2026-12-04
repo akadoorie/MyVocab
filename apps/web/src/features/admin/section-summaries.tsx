@@ -52,8 +52,9 @@ export function termDetailsSummary(term: AdminTerm, dir: 'ltr' | 'rtl'): ReactNo
 }
 
 /**
- * A meaning: per other language its translations and the start of its gloss; the term's own
- * language: its synonyms and gloss, and how many hints and other synonyms; "Also used by N".
+ * A meaning: its glosses (the term's own language first, then each other language that has a
+ * translation or a gloss, "no gloss" when it has none), and how many hints and other synonyms.
+ * Its terms aren't listed: they are links under the row (D-151).
  */
 export function meaningSummary(
   term: AdminTerm,
@@ -63,46 +64,30 @@ export function meaningSummary(
   const parts: ReactNode[] = [];
   for (const l of languagesFor(term.lang, languages)) {
     const isOwn = l.code === term.lang;
-    const list = meaning.terms.filter((t) => t.lang === l.code).map((t) => t.text);
+    const hasTerms = meaning.terms.some((t) => t.lang === l.code);
     const gloss = meaning.glosses[l.code];
-    if (list.length === 0 && !gloss) continue;
-    // The quote marks stay outside the gloss, so a right-to-left gloss doesn't move them.
-    const quoted = gloss ? (
-      <>
-        “
-        <bdi lang={l.code} dir={l.dir}>
-          {clip(gloss, GLOSS_CLIP)}
-        </bdi>
-        ”
-      </>
-    ) : null;
-    if (isOwn) {
-      // The own language: its gloss, then its synonyms (other terms of the same language).
-      if (quoted)
-        parts.push(
-          <Fragment key={`${l.code}-gloss`}>
-            {l.name}: {quoted}
-          </Fragment>,
-        );
-      if (list.length > 0)
-        parts.push(
-          <Fragment key={`${l.code}-synonyms`}>
-            {s.editor.summarySynonyms(l.name)} {texts(list, l.code, l.dir)}
-          </Fragment>,
-        );
-      continue;
-    }
+    if (!gloss && (isOwn || !hasTerms)) continue;
     parts.push(
       <Fragment key={l.code}>
-        {l.name}: {list.length > 0 && <>{texts(list, l.code, l.dir)} — </>}
-        {quoted ?? s.editor.summaryNoGloss}
+        {l.name}:{' '}
+        {gloss ? (
+          // The quote marks stay outside the gloss, so a right-to-left gloss doesn't move them.
+          <>
+            “
+            <bdi lang={l.code} dir={l.dir}>
+              {clip(gloss, GLOSS_CLIP)}
+            </bdi>
+            ”
+          </>
+        ) : (
+          s.editor.summaryNoGloss
+        )}
       </Fragment>,
     );
   }
   if (meaning.hints.length > 0) parts.push(s.editor.summaryHints(meaning.hints.length));
   if (meaning.otherSynonyms.length > 0)
     parts.push(s.editor.summaryOtherSynonyms(meaning.otherSynonyms.length));
-  if (meaning.terms.length > 0) parts.push(s.editor.summaryAlsoUsedBy(meaning.terms.length));
   return parts.length > 0 ? joined(parts) : s.editor.summaryEmptyMeaning;
 }
 

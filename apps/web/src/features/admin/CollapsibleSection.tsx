@@ -15,6 +15,8 @@ export function CollapsibleSection({
   warnings = 0,
   unsaved = false,
   actions,
+  below,
+  titleHint,
   testId,
   children,
 }: {
@@ -31,6 +33,10 @@ export function CollapsibleSection({
   unsaved?: boolean;
   /** Buttons in the row next to the title (a meaning's ↑ ↓); they don't open the section. */
   actions?: ReactNode;
+  /** Shown under the row while closed, outside the toggle (a meaning's links to its terms, D-151). */
+  below?: ReactNode;
+  /** A tooltip on the title. */
+  titleHint?: string;
   testId?: string;
   children: ReactNode;
 }) {
@@ -52,7 +58,10 @@ export function CollapsibleSection({
             className="flex min-h-11 w-full cursor-pointer flex-col items-start gap-1 py-1 text-start md:flex-row md:items-baseline md:gap-3"
           >
             <span className="flex shrink-0 flex-wrap items-center gap-2">
-              <span className={`font-semibold text-hint ${level === 2 ? 'text-lg' : 'text-base'}`}>
+              <span
+                title={titleHint}
+                className={`font-semibold text-hint ${level === 2 ? 'text-lg' : 'text-base'}`}
+              >
                 {title}
               </span>
               {warnings > 0 && (
@@ -84,6 +93,7 @@ export function CollapsibleSection({
           <span className={`text-lg transition-transform ${open ? 'rotate-180' : ''}`}>⌄</span>
         </button>
       </div>
+      {!open && below && <div className="-mt-1 px-5 pb-4">{below}</div>}
       {/* `hidden` keeps the fields (and what is typed in them) while closed. */}
       <div id={contentId} hidden={!open}>
         <div className="px-5 pb-5">{children}</div>
