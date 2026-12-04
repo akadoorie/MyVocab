@@ -1049,7 +1049,7 @@ function Preview({
         </p>
         <p
           role="status"
-          className="col-start-1 row-start-1 text-again"
+          className="preview-unsaved col-start-1 row-start-1 text-dontknow"
           data-testid="preview-unsaved"
         >
           {unsaved ? s.editor.previewUnsaved : ''}

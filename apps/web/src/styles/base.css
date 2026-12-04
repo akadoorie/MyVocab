@@ -1775,6 +1775,22 @@ body {
   }
 }
 
+/* Admin preview: "Includes unsaved changes" blinks red while there are unsaved changes.
+   Reduced motion: steady red. */
+.preview-unsaved {
+  animation: preview-unsaved-blink 1s steps(1, end) infinite;
+}
+@keyframes preview-unsaved-blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .preview-unsaved {
+    animation: none;
+  }
+}
+
 /* A new round's first card rises in (PRD §9.4); a plain fade with reduced motion. */
 @keyframes card-in {
   from {
