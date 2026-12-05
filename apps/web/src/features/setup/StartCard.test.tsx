@@ -202,9 +202,7 @@ describe('StartCard', () => {
     mockApi();
     setup();
     fireEvent.change(screen.getByLabelText('To', { exact: true }), { target: { value: 'en' } });
-    expect(screen.getByRole('note')).toHaveTextContent(
-      'Same language: the back shows a gloss (explanation)',
-    );
+    expect(screen.getByRole('note')).toHaveTextContent('Same language: the back shows a gloss');
   });
 
   it('locks the guest amount at 5 and shows the sign-in message once per session and on tap', async () => {

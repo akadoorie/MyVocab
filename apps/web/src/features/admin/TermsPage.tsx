@@ -187,7 +187,7 @@ export function TermsPage() {
     value: string,
     onChange: (v: string) => void,
     options: [string, string][],
-    /** Two columns wide, for long options ("No English gloss (explanation)"). */
+    /** Two columns wide, for long options ("No English gloss"). */
     wide = false,
   ) => {
     const field = (

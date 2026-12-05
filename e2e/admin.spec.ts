@@ -78,16 +78,12 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
   await expect(back.locator('.flip-card__back').getByText(translation)).toBeVisible();
   // The English gloss is on the English card only: the editor shows it once that card is chosen
   // in the header (D-153).
-  const glossButton = meaning.getByRole('button', { name: 'Add the English gloss (explanation)' });
+  const glossButton = meaning.getByRole('button', { name: 'Add the English gloss' });
   await expect(glossButton).toBeHidden();
   await page.getByRole('button', { name: 'English, not shown yet' }).click();
-  await expect(
-    page.getByRole('heading', { name: 'English → English · Gloss (explanation)' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'English → English · Gloss' })).toBeVisible();
   await glossButton.click();
-  await meaning
-    .getByRole('textbox', { name: 'Edit the English gloss (explanation)' })
-    .fill('A synthetic gloss');
+  await meaning.getByRole('textbox', { name: 'Edit the English gloss' }).fill('A synthetic gloss');
   await meaning.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(meaning.getByText('A synthetic gloss')).toBeVisible();
   await expect(back.locator('.flip-card__back').getByText('A synthetic gloss')).toBeVisible();

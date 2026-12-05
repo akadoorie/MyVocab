@@ -246,7 +246,7 @@ describe('planImport', () => {
       {
         row: 4,
         column: 'gloss_en',
-        message: 'Differs from the gloss (explanation) on row 2 for the same meaning',
+        message: 'Differs from the gloss on row 2 for the same meaning',
       },
     ]);
   });

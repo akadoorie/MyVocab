@@ -594,10 +594,9 @@ describe('AdminApp', () => {
     fireEvent.change(within(draft).getByRole('combobox', { name: 'Add to Hebrew translations' }), {
       target: { value: 'חדש' },
     });
-    fireEvent.change(
-      within(draft).getByRole('textbox', { name: 'Add the Hebrew gloss (explanation)' }),
-      { target: { value: 'פירוש' } },
-    );
+    fireEvent.change(within(draft).getByRole('textbox', { name: 'Add the Hebrew gloss' }), {
+      target: { value: 'פירוש' },
+    });
     // The term's own-language lists are in the draft too: one added, one only typed.
     fireEvent.change(within(draft).getByLabelText('Add to hints and press Enter'), {
       target: { value: 'A **bold** hint.' },
@@ -663,10 +662,9 @@ describe('AdminApp', () => {
     // With a gloss in the draft too: joining would drop it, so it asks; Cancel keeps the draft.
     fireEvent.click(screen.getByRole('button', { name: '+ Add a meaning' }));
     draft = screen.getByTestId('meaning-new');
-    fireEvent.change(
-      within(draft).getByRole('textbox', { name: 'Add the Hebrew gloss (explanation)' }),
-      { target: { value: 'פירוש' } },
-    );
+    fireEvent.change(within(draft).getByRole('textbox', { name: 'Add the Hebrew gloss' }), {
+      target: { value: 'פירוש' },
+    });
     box = within(draft).getByRole('combobox', { name: 'Add to Hebrew translations' });
     fireEvent.change(box, { target: { value: 'מילה' } });
     fireEvent.keyDown(box, { key: 'Enter' });
@@ -848,8 +846,8 @@ describe('AdminApp', () => {
     });
     await expandAll();
     fireEvent.click(await screen.findByRole('button', { name: 'English, ready' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Edit the English gloss (explanation)' }));
-    const box = screen.getByRole('textbox', { name: 'Edit the English gloss (explanation)' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit the English gloss' }));
+    const box = screen.getByRole('textbox', { name: 'Edit the English gloss' });
     fireEvent.change(box, { target: { value: 'Typed, not saved' } });
     const back = await side('Back');
     expect(await back.findByText('Typed, not saved')).toBeVisible();
@@ -887,19 +885,13 @@ describe('AdminApp', () => {
     await expandAll();
     fireEvent.click(await screen.findByRole('button', { name: 'English, ready' }));
     const meaning = screen.getByTestId('meaning-1');
-    fireEvent.click(
-      within(meaning).getByRole('button', { name: 'Delete the English gloss (explanation)' }),
-    );
-    expect(await screen.findByText('Deleted the English gloss (explanation)')).toBeVisible();
+    fireEvent.click(within(meaning).getByRole('button', { name: 'Delete the English gloss' }));
+    expect(await screen.findByText('Deleted the English gloss')).toBeVisible();
     await waitFor(() =>
-      expect(
-        within(meaning).getByRole('button', { name: 'Add the English gloss (explanation)' }),
-      ).toBeVisible(),
+      expect(within(meaning).getByRole('button', { name: 'Add the English gloss' })).toBeVisible(),
     );
     // Nothing to delete any more: no ✕.
-    expect(
-      within(meaning).queryByRole('button', { name: 'Delete the English gloss (explanation)' }),
-    ).toBeNull();
+    expect(within(meaning).queryByRole('button', { name: 'Delete the English gloss' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(await within(meaning).findByText('A synthetic gloss')).toBeVisible();
     // The Undo goes with the version the delete left, so it isn't refused as stale.
@@ -1100,7 +1092,7 @@ describe('AdminApp', () => {
     // Typed in the English gloss, then Hebrew chosen: hidden, still unsaved, kept.
     fireEvent.click(glossOf('English'));
     const box = within(meaning).getByRole('textbox', {
-      name: 'Edit the English gloss (explanation)',
+      name: 'Edit the English gloss',
     });
     fireEvent.change(box, { target: { value: 'Typed, not saved' } });
     fireEvent.click(answerIn('Hebrew'));
@@ -1135,7 +1127,7 @@ describe('AdminApp', () => {
     fireEvent.click(await screen.findByRole('button', { name: '+ Add a meaning' }));
     const draft = screen.getByTestId('meaning-new');
     const english = within(draft).getByRole('textbox', {
-      name: 'Add the English gloss (explanation)',
+      name: 'Add the English gloss',
       hidden: true,
     });
     expect(english).not.toBeVisible();
@@ -1149,9 +1141,7 @@ describe('AdminApp', () => {
     ).not.toBeVisible();
     const save = within(draft).getAllByRole('button', { name: 'Save meaning' })[0]!;
     expect(save).toBeDisabled();
-    expect(
-      within(draft).getAllByText('Add a gloss (explanation) or a translation first.')[0],
-    ).toBeVisible();
+    expect(within(draft).getAllByText('Add a gloss or a translation first.')[0]).toBeVisible();
     fireEvent.change(english, { target: { value: 'Only an English explanation' } });
     expect(save).toBeEnabled();
     fireEvent.click(save);
@@ -1241,7 +1231,7 @@ describe('AdminApp', () => {
     expect(
       before(
         within(meaning).getByRole('combobox', { name: 'Add to Hebrew translations' }),
-        within(meaning).getByRole('button', { name: 'Add the Hebrew gloss (explanation)' }),
+        within(meaning).getByRole('button', { name: 'Add the Hebrew gloss' }),
       ),
     ).toBe(true);
     // The New meaning box, Hebrew chosen, then English (the gloss card).
@@ -1250,13 +1240,13 @@ describe('AdminApp', () => {
     expect(
       before(
         within(draft).getByRole('combobox', { name: 'Add to Hebrew translations' }),
-        within(draft).getByRole('textbox', { name: 'Add the Hebrew gloss (explanation)' }),
+        within(draft).getByRole('textbox', { name: 'Add the Hebrew gloss' }),
       ),
     ).toBe(true);
     fireEvent.click(answerIn('English'));
     expect(
       before(
-        within(draft).getByRole('textbox', { name: 'Add the English gloss (explanation)' }),
+        within(draft).getByRole('textbox', { name: 'Add the English gloss' }),
         within(draft).getByRole('combobox', { name: 'Add to English synonyms', hidden: true }),
       ),
     ).toBe(true);
@@ -1291,7 +1281,7 @@ describe('AdminApp', () => {
     ).toBeVisible();
     expect(
       screen.getByText(
-        'Not shown to learners yet: add a translation or gloss (explanation) in Arabic to a meaning.',
+        'Not shown to learners yet: add a translation or gloss in Arabic to a meaning.',
       ),
     ).toBeVisible();
   });

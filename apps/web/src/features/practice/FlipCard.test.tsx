@@ -178,7 +178,7 @@ describe('FlipCard', () => {
         onFlip={vi.fn()}
       />,
     );
-    expect(within(face('back')).getByText('Gloss (explanation)')).toBeVisible();
+    expect(within(face('back')).getByText('Gloss')).toBeVisible();
     expect(screen.getByTestId('gloss-1')).toHaveTextContent('A synthetic gloss');
   });
 
