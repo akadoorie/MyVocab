@@ -4,7 +4,7 @@ import { useSession } from '../../lib/session';
 import { adminStrings as s } from '../../strings-admin';
 import { AuditPage } from './AuditPage';
 import { TopicsPage, LanguagesPage } from './CatalogPages';
-import { Dashboard } from './Dashboard';
+import { Dashboard, LiveVersion } from './Dashboard';
 import { ImportPage } from './ImportPage';
 import { SettingsPage } from './SettingsPage';
 import { TrashPage } from './TrashPage';
@@ -45,6 +45,7 @@ export function AdminApp() {
   }, []);
   // The term editor uses more of a wide screen: editing on the left, the preview on the right (D-141).
   const editorMatch = useMatch('/admin/terms/:id');
+  const dashboardMatch = useMatch('/admin');
   const wide = editorMatch !== null && editorMatch.params.id !== 'new';
 
   if (session.loading) return <Loading />;
@@ -105,9 +106,13 @@ export function AdminApp() {
         ref={topBar}
         className="page-bg flex items-center justify-between gap-3 border-b border-border px-4 py-3 md:sticky md:top-0 md:z-30 md:border-b-0 md:pt-6 md:pr-0 md:pb-2 md:pl-3"
       >
-        <span className="font-semibold whitespace-nowrap md:text-lg">
-          Flip<span className="text-accent">Gloss</span> · {s.title}
-        </span>
+        <div className="flex flex-col gap-0.5">
+          <span className="font-semibold whitespace-nowrap md:text-lg">
+            Flip<span className="text-accent">Gloss</span> · {s.title}
+          </span>
+          {/* On the Dashboard, the live version and when it was deployed, under the name. */}
+          {dashboardMatch && <LiveVersion />}
+        </div>
         <div className="flex items-center gap-2">
           <a
             href="/"

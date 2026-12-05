@@ -48,8 +48,9 @@ export function Layout() {
       <header
         className={`mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-4 ${onHome ? 'rtl:flex-row-reverse' : ''}`}
       >
-        {/* On Home, logo, name and version read left to right in every language (D-127). */}
-        <div className={`flex items-baseline gap-2 ${onHome ? 'rtl:flex-row-reverse' : ''}`}>
+        {/* On Home, logo, name and version read left to right in every language (D-127); the
+            version sits under the logo, on its left edge (D-169). */}
+        <div className={`flex flex-col items-start gap-0.5 ${onHome ? 'rtl:items-end' : ''}`}>
           <Link
             to="/"
             // One word for screen readers too: the name's two halves are separate pieces of text.
@@ -61,7 +62,7 @@ export function Layout() {
                 void reloadIfNewVersion();
             }}
             // On Home, a little smaller on the smallest phones, to fit the language switch (D-083).
-            className={`flex items-center gap-2.5 self-center font-bold tracking-tight ${onHome ? 'text-lg min-[360px]:text-xl rtl:flex-row-reverse' : 'text-xl'}`}
+            className={`flex items-center gap-2.5 font-bold tracking-tight ${onHome ? 'text-lg min-[360px]:text-xl rtl:flex-row-reverse' : 'text-xl'}`}
           >
             <LogoMark className={onHome ? 'h-7 w-7 min-[360px]:h-8 min-[360px]:w-8' : 'h-8 w-8'} />
             {/* On Home, the name plays once per visit (D-146): "Flip" turns over like a card while

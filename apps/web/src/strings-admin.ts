@@ -56,7 +56,7 @@ export const adminStrings = {
   },
   dashboard: {
     title: 'Dashboard',
-    deployed: 'Deployed',
+    deployed: 'deployed',
     liveVersion: 'Live version',
     otherVersion: (page: string, live: string) => `This page is v${page}, but v${live} is live.`,
     refresh: 'Refresh',

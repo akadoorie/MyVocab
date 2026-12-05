@@ -28,9 +28,42 @@ function Stat({ label, value, to }: { label: string; value: number; to?: string 
   );
 }
 
-/** "2 Dec 2026, 10:52" in the admin's own time zone. */
-const deployedText = (iso: string) =>
-  new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+/** "05/12/2026 17:01" in the admin's own time zone. */
+export function deployedText(iso: string): string {
+  const d = new Date(iso);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+/**
+ * What is live, both from the server: the deployed version and when it was deployed, under the
+ * name in the top bar on the Dashboard: "v1.293 (deployed: 05/12/2026 17:01)". Without a server
+ * version (local), the page's own version, as on Home.
+ */
+export function LiveVersion() {
+  const stats = useQuery({ queryKey: ['admin', 'stats'], queryFn: adminApi.stats });
+  const d = stats.data;
+  if (!d) return null;
+  const deployed = d.deployedAt && !Number.isNaN(Date.parse(d.deployedAt)) ? d.deployedAt : null;
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-1.5 text-xs font-normal text-muted">
+      {d.version ? (
+        <span className="text-hint" data-testid="live-version">
+          <span className="sr-only">{s.dashboard.liveVersion} </span>
+          <span aria-hidden="true">v</span>
+          {d.version}
+        </span>
+      ) : (
+        <AppVersion />
+      )}
+      {deployed && (
+        <span>
+          ({s.dashboard.deployed}: <time dateTime={deployed}>{deployedText(deployed)}</time>)
+        </span>
+      )}
+    </p>
+  );
+}
 
 /** `/admin` (FR-A1). */
 export function Dashboard() {
@@ -48,25 +81,6 @@ export function Dashboard() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
           <PageTitle>{s.dashboard.title}</PageTitle>
-          {/* What is live, both from the server: the deployed version and when it was deployed.
-              Without a server version (local), the page's own version, as on Home. */}
-          <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted">
-            {d.version ? (
-              <span className="text-hint" data-testid="live-version">
-                <span className="sr-only">{s.dashboard.liveVersion} </span>
-                <span aria-hidden="true">v</span>
-                {d.version}
-              </span>
-            ) : (
-              <AppVersion className="text-sm" />
-            )}
-            {d.deployedAt && !Number.isNaN(Date.parse(d.deployedAt)) && (
-              <span>
-                {s.dashboard.deployed}{' '}
-                <time dateTime={d.deployedAt}>{deployedText(d.deployedAt)}</time>
-              </span>
-            )}
-          </p>
           {/* This page was loaded before (or after) the version that is live: say so. */}
           {d.version && pageVersion && d.version !== pageVersion && (
             <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm text-again">

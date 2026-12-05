@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockFetch, renderRoutes, TEST_USER } from '../../test/render';
 import { AdminApp } from './AdminApp';
+import { deployedText } from './Dashboard';
 
 const ADMIN: SessionUser = { ...TEST_USER, role: 'admin' };
 
@@ -99,7 +100,7 @@ describe('AdminApp', () => {
     expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeVisible();
   });
 
-  it('dashboard: when the running version was deployed, under the title', async () => {
+  it('dashboard: the live version and when it was deployed, under the name in the top bar', async () => {
     const stats = (deployedAt: string | null) => ({
       terms: {
         total: 3,
@@ -123,14 +124,20 @@ describe('AdminApp', () => {
       'GET /api/admin/stats': () => Response.json(stats('2026-12-02T08:52:30.000Z')),
     });
     expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
-    expect(screen.getByText(/^Deployed/)).toBeVisible();
-    // Both from the server: the deployed version next to the time.
-    expect(screen.getByTestId('live-version')).toHaveTextContent('v1.250');
-    expect(document.querySelector('time')).toHaveAttribute('datetime', '2026-12-02T08:52:30.000Z');
+    // Both from the server: "v1.250 (deployed: 02/12/2026 10:52)", in the admin's time zone.
+    const live = screen.getByTestId('live-version');
+    expect(live).toHaveTextContent('v1.250');
+    expect(live.closest('header')).not.toBeNull();
+    const time = document.querySelector('time');
+    expect(time).toHaveAttribute('datetime', '2026-12-02T08:52:30.000Z');
+    expect(time?.parentElement).toHaveTextContent(
+      `(deployed: ${deployedText('2026-12-02T08:52:30.000Z')})`,
+    );
+    expect(deployedText('2026-12-02T08:52:30.000Z')).toMatch(/^02\/12\/2026 \d\d:\d\d$/);
     cleanup();
     render('/admin', { 'GET /api/admin/stats': () => Response.json(stats(null)) });
     expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
-    expect(screen.queryByText(/^Deployed/)).toBeNull();
+    expect(screen.queryByText(/deployed:/)).toBeNull();
   });
 
   it('a page opened by a link offers "← Back to" the page it came from; Back returns there (D-157)', async () => {
