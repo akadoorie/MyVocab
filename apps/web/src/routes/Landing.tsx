@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { StartCard } from '../features/setup/StartCard';
 import { useAutoReload } from '../lib/auto-reload';
+import { checkForUpdateDaily } from '../lib/app-update';
 import { DEFAULT_IDLE_EXIT_MINUTES } from '../features/practice/useIdle';
 import { startGoogleSignIn, useHome, useSession } from '../lib/session';
 import { strings } from '../strings';
@@ -21,6 +22,16 @@ export function Landing() {
   // counts change after a practice.
   const meta = useHome({ refetchOnMount: 'always' });
   const retry = useAutoReload(meta.isError ? 'failed' : meta.data ? 'ok' : 'loading');
+  // Once a day, when Home appears (opened, or back from the background): a newer version reloads
+  // Home before anything is pressed (D-171).
+  useEffect(() => {
+    void checkForUpdateDaily();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void checkForUpdateDaily();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
   const initialSelection = (location.state as { selection?: StartChoices } | null)?.selection;
   const [params, setParams] = useSearchParams();
 
