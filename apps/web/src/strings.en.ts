@@ -38,7 +38,7 @@ export const en = {
     account: 'Account',
     admin: 'Admin',
     privacy: 'Privacy',
-    /** The footer link to the third-party licenses file (D-099). */
+    /** The footer link to the third-party licenses page (D-099, D-160). */
     licenses: 'Licenses',
     github: 'GitHub',
     skipToContent: 'Skip to content',
@@ -343,6 +343,11 @@ export const en = {
     guestNote: 'Sign-in to skip terms that no longer need to repeat',
     soundOn: 'Sound on',
     soundOff: 'Sound off',
+  },
+  licenses: {
+    loading: 'Loading…',
+    loadFailed: 'Couldn’t load the licenses.',
+    retry: 'Try again',
   },
   notFound: { title: 'Page not found', back: 'Back to the start' },
 } as const;

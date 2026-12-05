@@ -18,12 +18,14 @@ export function Layout() {
   const onHome = location.pathname === '/';
   const meta = useHome();
   const maintenance = meta.data?.maintenance;
-  // The footer's Privacy link says which page it was opened from, for "← Back to …" (D-157).
+  // The footer's links say which page they were opened from, for "← Back to …" (D-157).
   const pageNames: Record<string, string> = {
     '/': strings.nav.home,
     '/known': strings.nav.knownTerms,
     '/saved': strings.nav.savedCards,
     '/account': strings.nav.account,
+    '/privacy': strings.nav.privacy,
+    '/licenses': strings.nav.licenses,
   };
   const here = pageNames[location.pathname];
 
@@ -162,15 +164,14 @@ export function Layout() {
         >
           {strings.nav.privacy}
         </Link>
-        {/* A plain file served with the site, not an app page, so a full link in a new tab (D-099). */}
-        <a
-          href="/third-party-licenses.txt"
-          target="_blank"
-          rel="noopener"
+        {/* An app page, not the raw file: an installed app has no browser Back (D-160). */}
+        <Link
+          to="/licenses"
+          state={here ? backState(here, location.pathname) : undefined}
           className="hover:text-text"
         >
           {strings.nav.licenses}
-        </a>
+        </Link>
       </footer>
     </div>
   );

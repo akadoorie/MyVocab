@@ -54,6 +54,10 @@ test('guest pages: no accessibility violations and no CSP violations', async ({ 
 
   await page.goto('/privacy');
   await expectNoViolations(page, 'privacy');
+  // Licenses: an app page showing the build's licences file (D-160).
+  await page.goto('/licenses');
+  await expect(page.getByText('third-party licenses').first()).toBeVisible();
+  await expectNoViolations(page, 'licenses');
   expect(csp).toEqual([]);
 });
 

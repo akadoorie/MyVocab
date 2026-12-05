@@ -305,5 +305,10 @@ export const he: Strings = {
     soundOn: 'צליל פועל',
     soundOff: 'צליל כבוי',
   },
+  licenses: {
+    loading: 'טוען…',
+    loadFailed: 'לא הצלחנו לטעון את הרישיונות.',
+    retry: 'ניסיון נוסף',
+  },
   notFound: { title: 'הדף לא נמצא', back: 'חזרה להתחלה' },
 };

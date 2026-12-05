@@ -5,6 +5,7 @@ import { PracticePage } from './features/practice/PracticePage';
 import { SavedPage } from './features/saved/SavedPage';
 import { Landing } from './routes/Landing';
 import { Layout } from './routes/Layout';
+import { Licenses } from './routes/Licenses';
 import { Privacy } from './routes/Privacy';
 import { strings } from './strings';
 
@@ -32,6 +33,7 @@ export const routes = [
       { path: 'saved', Component: SavedPage },
       { path: 'account', Component: AccountPage },
       { path: 'privacy', Component: Privacy },
+      { path: 'licenses', Component: Licenses },
       { path: '*', Component: NotFound },
     ],
   },

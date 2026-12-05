@@ -7,6 +7,7 @@ import { activateLocale } from '../strings';
 import { he } from '../strings.he';
 import { mockFetch } from '../test/render';
 import { Layout } from './Layout';
+import { Licenses } from './Licenses';
 import { Privacy } from './Privacy';
 
 afterEach(() => {
@@ -25,13 +26,16 @@ function renderApp(path: string) {
         children: [
           { index: true, Component: Start },
           { path: 'privacy', Component: Privacy },
+          { path: 'licenses', Component: Licenses },
         ],
       },
     ],
     { initialEntries: [path] },
   );
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <ToastProvider>
         <RouterProvider router={router} />
       </ToastProvider>
@@ -62,5 +66,28 @@ describe('"← Back to" on a page opened by a link (D-157)', () => {
     renderApp('/');
     fireEvent.click(await screen.findByRole('link', { name: he.nav.privacy }));
     expect(await screen.findByRole('button', { name: 'חזרה לדף הבית' })).toBeVisible();
+  });
+});
+
+describe('Licenses: an app page with the way back (D-160)', () => {
+  it('from the footer on Home: the text of the file, and "Back to Home", which returns there', async () => {
+    mockFetch(
+      { 'GET /third-party-licenses.txt': () => new Response('Synthetic licence text') },
+      null,
+    );
+    renderApp('/');
+    fireEvent.click(await screen.findByRole('link', { name: 'Licenses' }));
+    expect(await screen.findByRole('heading', { name: 'Licenses', level: 1 })).toBeVisible();
+    const text = await screen.findByText('Synthetic licence text');
+    expect(text).toHaveAttribute('dir', 'ltr');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Home' }));
+    expect(await screen.findByRole('heading', { name: 'start page' })).toBeVisible();
+  });
+
+  it('the file not loading: says so, with Try again', async () => {
+    mockFetch({ 'GET /third-party-licenses.txt': () => new Response('', { status: 500 }) }, null);
+    renderApp('/licenses');
+    expect(await screen.findByText('Couldn’t load the licenses.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
   });
 });
