@@ -379,6 +379,10 @@ body {
   .lbtn:is(:disabled, [aria-disabled='true']) .lbtn__caption {
     opacity: 0.6;
   }
+  /* Back and Next when off: their text a little darker still, so "not now" reads at a glance. */
+  .lbtn:is(.edge-start, .edge-end):is(:disabled, [aria-disabled='true']) .lbtn__label {
+    opacity: 0.4;
+  }
   /* Shown but not available (the orange Know for guests, D-030): grey instead of its colour. */
   /* Shown but locked (the green Know for guests, D-042): a darker shade of its own colour, not
      grey, with a yellow padlock on its top-left edge. */
