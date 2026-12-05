@@ -75,6 +75,28 @@ test('a guest starts with the defaults and plays a practice to the summary', asy
   await button(page, 'Flip').click();
   await expect(card(page)).toHaveAttribute('data-side', 'back');
   await expect(page.getByTestId('back-hints')).toBeVisible();
+  // The term is on the back too, small, in a chip it flies to as the card turns (D-162); the line
+  // sits at the same height on both faces, at 54% of the card (D-095, D-162).
+  const term = (await page.getByTestId('front-text').textContent()) ?? '';
+  await expect(page.getByTestId('term-chip')).toHaveText(term);
+  await expect(page.locator('.flip-card__term-ghost')).toHaveCount(0); // landed
+  const line = () =>
+    page.evaluate(() => {
+      const at = (side: string) =>
+        (document.querySelector(`.flip-card__${side} .flip-card__hints`) as HTMLElement).offsetTop;
+      const height = (document.querySelector('.flip-card__front') as HTMLElement).offsetHeight;
+      return { front: at('front'), back: at('back'), share: at('front') / height };
+    });
+  const onBack = await line();
+  expect(onBack.back).toBe(onBack.front);
+  expect(onBack.share).toBeGreaterThan(0.5);
+  expect(onBack.share).toBeLessThan(0.6);
+  await button(page, 'Flip').click();
+  await expect(page.locator('.flip-card__term-ghost')).toHaveCount(0);
+  expect(await line()).toEqual(onBack); // turning back moves nothing
+  await expect(card(page)).toHaveAttribute('data-side', 'front');
+  await button(page, 'Flip').click();
+  await expect(card(page)).toHaveAttribute('data-side', 'back');
   await button(page, 'Flip').click();
   await expect(card(page)).toHaveAttribute('data-side', 'front');
   await button(page, 'Flip').click();

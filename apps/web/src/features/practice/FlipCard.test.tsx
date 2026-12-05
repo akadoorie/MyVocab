@@ -75,7 +75,7 @@ describe('FlipCard', () => {
 
   it('renders each face in its language and direction', () => {
     render(<FlipCard card={makeCard(1)} side="back" hintsShown={false} onFlip={vi.fn()} />);
-    expect(screen.getByText('sample-1')).toHaveAttribute('lang', 'en');
+    expect(screen.getByTestId('front-text')).toHaveAttribute('lang', 'en');
     const answer = face('back').querySelector('.flip-card__top') as HTMLElement;
     expect(answer).toHaveAttribute('lang', 'he');
     expect(answer).toHaveAttribute('dir', 'rtl');
@@ -351,5 +351,182 @@ describe('the line at the middle: the upper part shrinks to fit (D-095)', () => 
     const top = face('back').querySelector('.flip-card__top') as HTMLElement;
     expect(top).toHaveAttribute('dir', 'rtl');
     expect(top).toHaveClass('text-start');
+  });
+});
+
+describe('the term on the back, in a small chip (D-162)', () => {
+  const chip = () => screen.getByTestId('term-chip');
+
+  it('shows the term in its own language and direction, with the whole term as its tooltip', () => {
+    const card = makeCard(1);
+    render(<FlipCard card={card} side="back" hintsShown={false} onFlip={vi.fn()} />);
+    expect(face('back')).toContainElement(chip());
+    expect(chip()).toHaveTextContent(card.front.text);
+    expect(chip()).toHaveAttribute('lang', card.direction.langSource);
+    expect(chip()).toHaveAttribute('dir', card.direction.sourceDir);
+    expect(chip()).toHaveAttribute('title', card.front.text);
+  });
+
+  /** jsdom has no layout: the chip is 200px wide and its text needs `need`px at full size (15px). */
+  function fakeChip(need: number) {
+    const isChip = (el: Element) => el.classList.contains('flip-card__term');
+    const fit = (el: HTMLElement) => Number(el.style.getPropertyValue('--term-fit') || 1);
+    const real = window.getComputedStyle;
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return isChip(this) ? 200 : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return isChip(this) ? Math.max(200, need * fit(this)) : 0;
+      }),
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+        const style = real(el, pseudo);
+        return isChip(el) ? ({ ...style, fontSize: '15px' } as CSSStyleDeclaration) : style;
+      }),
+    ];
+    return () => spies.forEach((s) => s.mockRestore());
+  }
+  const termFit = () => Number(chip().style.getPropertyValue('--term-fit'));
+
+  it('keeps full size when the term fits', () => {
+    const restore = fakeChip(150);
+    render(<FlipCard card={makeCard(1)} side="back" hintsShown={false} onFlip={vi.fn()} />);
+    expect(termFit()).toBe(1);
+    restore();
+  });
+
+  it('a long term gets a smaller font, just enough to fit the width', () => {
+    const restore = fakeChip(220);
+    render(<FlipCard card={makeCard(1)} side="back" hintsShown={false} onFlip={vi.fn()} />);
+    expect(termFit()).toBeLessThan(200 / 220);
+    expect(termFit()).toBeGreaterThan(0.85);
+    restore();
+  });
+
+  it('never smaller than 12px: past that, the term is cut with "…"', () => {
+    const restore = fakeChip(1000);
+    render(<FlipCard card={makeCard(1)} side="back" hintsShown={false} onFlip={vi.fn()} />);
+    expect(termFit()).toBeCloseTo(12 / 15, 3);
+    restore();
+  });
+});
+
+describe('the term flies between the front and the chip as the card turns (D-162)', () => {
+  /** Motion allowed, a layout with sizes, and an animation that lands when told to. */
+  function fakeMotion(reduce = false) {
+    const flights: { keyframes: Keyframe[]; land: () => void; cancel: () => void }[] = [];
+    const real = window.getComputedStyle;
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100),
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40),
+      vi
+        .spyOn(window, 'getComputedStyle')
+        .mockImplementation(
+          (el, pseudo) => ({ ...real(el, pseudo), fontSize: '20px' }) as CSSStyleDeclaration,
+        ),
+    ];
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('no-preference') ? !reduce : reduce,
+    }));
+    const animate = vi.fn(function (this: HTMLElement, keyframes: Keyframe[]) {
+      const flight = { onfinish: null as null | (() => void), cancel: vi.fn() };
+      flights.push({ keyframes, land: () => flight.onfinish?.(), cancel: flight.cancel });
+      return flight as unknown as Animation;
+    });
+    HTMLElement.prototype.animate = animate;
+    return {
+      flights,
+      restore: () => {
+        spies.forEach((s) => s.mockRestore());
+        vi.unstubAllGlobals();
+        delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+      },
+    };
+  }
+  const ghost = () => document.querySelector('.flip-card__term-ghost');
+
+  it('front to back: a copy flies to the chip; the term waits, and the text of the chip fades in', () => {
+    const { flights, restore } = fakeMotion();
+    try {
+      const card = makeCard(1);
+      const { rerender } = render(
+        <FlipCard card={card} side="front" hintsShown={false} onFlip={vi.fn()} termAnimated />,
+      );
+      expect(ghost()).toBeNull();
+      rerender(
+        <FlipCard card={card} side="back" hintsShown={false} onFlip={vi.fn()} termAnimated />,
+      );
+      expect(ghost()).toHaveTextContent(card.front.text);
+      expect(ghost()).toHaveAttribute('aria-hidden', 'true');
+      expect(screen.getByTestId('front-text').style.visibility).toBe('hidden');
+      // The copy starts big and ends small, fading out as the chip's text fades in.
+      expect(flights).toHaveLength(2);
+      expect(flights[0]?.keyframes[0]).toEqual({ transform: 'none', opacity: 1 });
+      expect(flights[0]?.keyframes.at(-1)).toMatchObject({ opacity: 0 });
+      expect(flights[1]?.keyframes[0]).toEqual({ color: 'transparent' });
+      flights[0]?.land();
+      expect(ghost()).toBeNull();
+      expect(screen.getByTestId('front-text').style.visibility).toBe('');
+    } finally {
+      restore();
+    }
+  });
+
+  it('back to front: it grows back into its place', () => {
+    const { flights, restore } = fakeMotion();
+    try {
+      const card = makeCard(1);
+      const { rerender } = render(
+        <FlipCard card={card} side="back" hintsShown={false} onFlip={vi.fn()} termAnimated />,
+      );
+      rerender(
+        <FlipCard card={card} side="front" hintsShown={false} onFlip={vi.fn()} termAnimated />,
+      );
+      // Starts small, fading in, and ends big on the real term.
+      expect(flights).toHaveLength(1);
+      expect(flights[0]?.keyframes[0]).toMatchObject({ opacity: 0 });
+      expect(flights[0]?.keyframes.at(-1)).toEqual({ transform: 'none', opacity: 1 });
+    } finally {
+      restore();
+    }
+  });
+
+  it('no flight: with "reduce motion", on a copy without it (previews), or on another card', () => {
+    const turn = (props: { termAnimated?: boolean }, reduce = false, nextCard = false) => {
+      const { flights, restore } = fakeMotion(reduce);
+      try {
+        const { rerender, unmount } = render(
+          <FlipCard
+            card={makeCard(1)}
+            side="front"
+            hintsShown={false}
+            onFlip={vi.fn()}
+            {...props}
+          />,
+        );
+        rerender(
+          <FlipCard
+            card={makeCard(nextCard ? 2 : 1)}
+            side="back"
+            hintsShown={false}
+            onFlip={vi.fn()}
+            {...props}
+          />,
+        );
+        const flown = flights.length;
+        unmount();
+        return flown;
+      } finally {
+        restore();
+      }
+    };
+    expect(turn({ termAnimated: true }, true)).toBe(0);
+    expect(turn({})).toBe(0);
+    expect(turn({ termAnimated: true }, false, true)).toBe(0);
+    expect(turn({ termAnimated: true })).toBeGreaterThan(0); // the control
   });
 });

@@ -50,6 +50,9 @@ test('guest pages: no accessibility violations and no CSP violations', async ({ 
     .getByRole('button', { name: 'I don’t know Show in next round', exact: true })
     .last()
     .click();
+  // The back with the term's chip (D-162), once the term has flown into it.
+  await expect(page.getByTestId('term-chip')).toBeVisible();
+  await expect(page.locator('.flip-card__term-ghost')).toHaveCount(0);
   await expectNoViolations(page, 'practice (revealed)');
 
   await page.goto('/privacy');

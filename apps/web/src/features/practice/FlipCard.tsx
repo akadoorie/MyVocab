@@ -28,9 +28,9 @@ const chips = (): Record<CardAnswer, { color: string; text: string; extra?: stri
 const MIN_FIT_PX = 12;
 
 /**
- * Shrinks the text of a card's upper part until it fits above the line, which sits at the card's
- * middle (D-095): sets `--fit` (1 = full size) on the part, which every size in it is multiplied
- * by. The element marked `data-fit-main` must not go below MIN_FIT_PX. Runs again when the card
+ * Shrinks the text of a card's upper part until it fits above the line, which sits at 54% of the
+ * card's height (D-095, D-162): sets `--fit` (1 = full size) on the part, which every size in it
+ * is multiplied by. The element marked `data-fit-main` must not go below MIN_FIT_PX. Runs again when the card
  * changes size, the fonts arrive, or its text changes (the admin preview changes a card in place
  * as it is typed, D-155).
  */
@@ -172,6 +172,158 @@ function Back({ card, tid }: { card: CardView; tid: (id: string) => string | und
       )}
     </div>
   );
+}
+
+/**
+ * Fits the term reminder on the card back to the card's width (D-162): a long term gets a smaller
+ * font (`--term-fit`, 1 = full size), down to MIN_FIT_PX; past that it is cut with "…". The text's
+ * width grows with its size, so one measure gives the size. Again when the card changes width,
+ * the fonts arrive, or the text changes.
+ */
+function useFitWidth(chip: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const el = chip.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.setProperty('--term-fit', '1');
+      if (el.clientWidth === 0 || el.scrollWidth <= el.clientWidth + 1) return;
+      const style = getComputedStyle(el);
+      const padding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+      const ratio = (el.clientWidth - padding) / (el.scrollWidth - padding);
+      const full = parseFloat(style.fontSize) || 0;
+      const smallest = full > 0 ? MIN_FIT_PX / full : 0;
+      el.style.setProperty('--term-fit', String(Math.max(smallest, ratio * 0.98)));
+    };
+    fit();
+    void el.ownerDocument.fonts?.ready.then(fit);
+    const changed = typeof MutationObserver === 'undefined' ? null : new MutationObserver(fit);
+    changed?.observe(el, { childList: true, subtree: true, characterData: true });
+    // The row, not the chip: a shrunk chip doesn't grow by itself when the card gets wider.
+    const row = el.parentElement;
+    const resized = typeof ResizeObserver === 'undefined' || !row ? null : new ResizeObserver(fit);
+    if (row) resized?.observe(row);
+    return () => {
+      changed?.disconnect();
+      resized?.disconnect();
+    };
+  }, [chip]);
+}
+
+/** The flight is skipped for "reduce motion" (and where it can't be detected, e.g. tests). */
+const motionAllowed = () =>
+  window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches ?? false;
+
+/** Where an element sits inside `container`, from the layout: the card's turn doesn't change it. */
+function offsetIn(el: HTMLElement, container: HTMLElement) {
+  let x = 0;
+  let y = 0;
+  let node: HTMLElement | null = el;
+  while (node && node !== container) {
+    x += node.offsetLeft;
+    y += node.offsetTop;
+    const parent = node.offsetParent as HTMLElement | null;
+    if (parent && parent !== container) {
+      x -= parent.scrollLeft;
+      y -= parent.scrollTop;
+    }
+    node = parent;
+  }
+  return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+}
+
+/** The same length and curve as the card's turn (.flip-card__inner in base.css). */
+const FLIGHT_MS = 450;
+const FLIGHT_EASING = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
+/** The part of the flight, at the chip's end, where the copy and the chip's text cross-fade. */
+const FADE_SHARE = 0.35;
+
+/**
+ * As the card turns (D-162), the big term flies into the small chip on the back, shrinking on the
+ * way; turning back, it grows into its place on the front. A copy does the flying, in a layer over
+ * the card that doesn't turn; the real term stays hidden until it lands, and near the chip the
+ * copy fades into the chip's own text. Only
+ * when the same card turns, and never with "reduce motion".
+ */
+function useTermFlight(props: {
+  enabled: boolean;
+  side: CardSide;
+  cardKey: string;
+  card: RefObject<HTMLDivElement | null>;
+  frontText: RefObject<HTMLParagraphElement | null>;
+  chip: RefObject<HTMLSpanElement | null>;
+}) {
+  const { enabled, side, cardKey, card, frontText, chip } = props;
+  const last = useRef({ side, cardKey });
+  useLayoutEffect(() => {
+    const before = last.current;
+    last.current = { side, cardKey };
+    if (!enabled || before.side === side || before.cardKey !== cardKey || !motionAllowed()) return;
+    const box = card.current;
+    const text = frontText.current;
+    const target = chip.current;
+    if (!box || !text || !target || typeof box.animate !== 'function') return;
+    const from = offsetIn(text, box);
+    const to = offsetIn(target, box);
+    if (from.w === 0 || to.w === 0) return;
+    const fromSize = parseFloat(getComputedStyle(text).fontSize);
+    const toSize = parseFloat(getComputedStyle(target).fontSize);
+    if (!(fromSize > 0 && toSize > 0)) return;
+    const ghost = text.cloneNode(true) as HTMLElement;
+    ghost.removeAttribute('data-testid');
+    ghost.removeAttribute('data-fit-main');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.className = 'flip-card__term-ghost';
+    Object.assign(ghost.style, {
+      left: `${from.x}px`,
+      top: `${from.y}px`,
+      width: `${from.w}px`,
+      height: `${from.h}px`,
+      fontSize: `${fromSize}px`,
+    });
+    const dx = to.x + to.w / 2 - (from.x + from.w / 2);
+    const dy = to.y + to.h / 2 - (from.y + from.h / 2);
+    const small = `translate(${dx}px, ${dy}px) scale(${toSize / fromSize})`;
+    // The big term may wrap onto two lines and the chip never does: near the chip, the copy and the
+    // chip's own text cross-fade, so the change of lines doesn't show. Near the front it lands
+    // exactly on the real term, so that end swaps at once.
+    const toBack = side === 'back';
+    const keyframes = toBack
+      ? [
+          { transform: 'none', opacity: 1 },
+          { opacity: 1, offset: 1 - FADE_SHARE },
+          { transform: small, opacity: 0 },
+        ]
+      : [
+          { transform: small, opacity: 0 },
+          { opacity: 1, offset: FADE_SHARE },
+          { transform: 'none', opacity: 1 },
+        ];
+    const timing = { duration: FLIGHT_MS, easing: FLIGHT_EASING };
+    text.style.setProperty('visibility', 'hidden');
+    box.appendChild(ghost);
+    const flight = ghost.animate(keyframes, { ...timing, fill: 'forwards' });
+    const chipText = toBack
+      ? target.animate(
+          [
+            { color: 'transparent' },
+            { color: 'transparent', offset: 1 - FADE_SHARE },
+            { color: getComputedStyle(target).color },
+          ],
+          timing,
+        )
+      : null;
+    const land = () => {
+      ghost.remove();
+      text.style.removeProperty('visibility');
+    };
+    flight.onfinish = land;
+    // A new turn before this one lands: this flight ends where it is and the new one starts.
+    return () => {
+      flight.cancel();
+      chipText?.cancel();
+      land();
+    };
+  }, [enabled, side, cardKey, card, frontText, chip]);
 }
 
 const hasExtras = (card: CardView) =>
@@ -341,6 +493,7 @@ export function FlipCard({
   nudging = null,
   trace = false,
   answerAnimated = false,
+  termAnimated = false,
   coverLearned = false,
   onCoverLearned = () => undefined,
   bookmark = null,
@@ -363,6 +516,8 @@ export function FlipCard({
   trace?: boolean;
   /** The live card: its answer chip pops in, then tilts every 3s (D-108, D-161); copies keep it still. */
   answerAnimated?: boolean;
+  /** The live card: the term flies between the front and the chip on the back as it turns (D-162). */
+  termAnimated?: boolean;
   /** The hints cover was opened and closed once in this practice: it stops hinting (D-121). */
   coverLearned?: boolean;
   onCoverLearned?: () => void;
@@ -374,6 +529,18 @@ export function FlipCard({
   const backTop = useRef<HTMLDivElement>(null);
   useFitText(frontTop);
   useFitText(backTop);
+  const cardBox = useRef<HTMLDivElement>(null);
+  const frontText = useRef<HTMLParagraphElement>(null);
+  const termChip = useRef<HTMLSpanElement>(null);
+  useFitWidth(termChip);
+  useTermFlight({
+    enabled: termAnimated && !decorative,
+    side,
+    cardKey: `${card.termId}-${card.direction.langTarget}`,
+    card: cardBox,
+    frontText,
+    chip: termChip,
+  });
   const label = `${card.direction.langSource.toUpperCase()} → ${card.direction.langTarget.toUpperCase()}`;
   const front = side === 'front';
   // On both faces; the test id goes on the front one only.
@@ -435,7 +602,7 @@ export function FlipCard({
 
   // The hidden face is inert and aria-hidden, so only the visible face's Flip button is reachable.
   return (
-    <div className={`flip-card ${front ? '' : 'is-flipped'}`}>
+    <div ref={cardBox} className={`flip-card ${front ? '' : 'is-flipped'}`}>
       {trace && (
         // Decorative, outside the turning faces: a "repeat" loop around the edge; the "Clicked" chip
         // says it in words.
@@ -446,14 +613,15 @@ export function FlipCard({
       <div className="flip-card__inner" data-testid={tid('flip-card')} data-side={side}>
         <div className="flip-card__face flip-card__front" inert={!front} aria-hidden={!front}>
           {topRow('front')}
-          {/* The item sits in the upper half of the card and never moves; hints and synonyms
-              appear below the line, which is at the card's middle on both faces (PRD §9.3, D-095).
-              A long item shrinks to fit (useFitText). */}
+          {/* The item sits above the line and never moves; hints and synonyms appear below the
+              line, at 54% of the card's height on both faces (PRD §9.3, D-095, D-162). A long item
+              shrinks to fit (useFitText). */}
           <div
             ref={frontTop}
             className="flip-card__top flex flex-col items-center gap-4 py-4 text-center [justify-content:safe_center]"
           >
             <p
+              ref={frontText}
               lang={card.direction.langSource}
               dir={card.direction.sourceDir}
               data-testid={tid('front-text')}
@@ -470,7 +638,7 @@ export function FlipCard({
           </div>
           {/* Hints and synonyms under a live cover; nothing to cover when there are none (D-047). */}
           <div
-            className="flex min-h-0 flex-1 flex-col border-t border-border pt-4"
+            className="flip-card__hints flex min-h-0 flex-1 flex-col border-t border-border pt-4"
             data-testid={hintsShown ? tid('front-hints') : undefined}
           >
             {!hasExtras(card) ? (
@@ -506,6 +674,22 @@ export function FlipCard({
 
         <div className="flip-card__face flip-card__back" inert={front} aria-hidden={front}>
           {topRow('back')}
+          {/* The term, small, to remind what the answer is for (D-162): on its own row under the
+              top one, on the left in every language like the direction chip. A long term gets a
+              smaller font to fit the width; the row's height is taken from the answer's part, so
+              the line stays where it is on the front. */}
+          <div className="flip-card__term-row">
+            <span
+              ref={termChip}
+              lang={card.direction.langSource}
+              dir={card.direction.sourceDir}
+              title={card.front.text}
+              data-testid={tid('term-chip')}
+              className="flip-card__term"
+            >
+              {card.front.text}
+            </span>
+          </div>
           {/* The answer starts on the side its language reads from (right for Hebrew) and shrinks
               to fit above the line (D-095). Each line has its label first, in the answer's
               language, then its entries (D-097). */}
@@ -518,7 +702,7 @@ export function FlipCard({
             <Back card={card} tid={tid} />
           </div>
           <div
-            className="flex min-h-0 flex-1 flex-col border-t border-border pt-4"
+            className="flip-card__hints flex min-h-0 flex-1 flex-col border-t border-border pt-4"
             data-testid={tid('back-hints')}
           >
             {/* Long hints scroll on their own under the answer (D-050). */}

@@ -1549,6 +1549,7 @@ body {
 }
 
 .flip-card {
+  --term-row: 2.25rem;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1627,10 +1628,10 @@ body {
 .flip-card__back {
   transform: rotateY(180deg);
 }
-/* The line under the upper part (the item on the front, the answer on the back) sits at exactly
-   the middle of the card, on both faces, whatever the content (D-095). Both faces have the same
+/* The line under the upper part (the item on the front, the answer on the back) sits at 54% of
+   the card's height, on both faces, whatever the content (D-095, D-162). Both faces have the same
    padding at the top and bottom (D-090) and the same fixed top row, so the upper part's height is
-   half the content box less the row. Its text shrinks to fit (FlipCard's useFitText sets --fit,
+   54% of the content box less the row; on the back, less the term's row too. Its text shrinks to fit (FlipCard's useFitText sets --fit,
    which every size in it is multiplied by); what still can't fit at the smallest size is cut at the
    end, never the start ("safe" centring keeps the headline in view). */
 .flip-card__row {
@@ -1639,8 +1640,55 @@ body {
 }
 .flip-card__top {
   flex: none;
-  height: calc(50% - 2.125rem);
+  height: calc(54% - 2.125rem);
   overflow: hidden;
+}
+.flip-card__back .flip-card__top {
+  height: calc(54% - 2.125rem - var(--term-row));
+}
+/* The term on the back (D-162): a small chip on its own row under the top row, on the left in every
+   language. Not uppercase, so it reads as the term, not a label. useFitWidth sets --term-fit. */
+.flip-card__term-row {
+  flex: none;
+  height: var(--term-row);
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+[dir='rtl'] .flip-card__term-row {
+  justify-content: flex-end;
+}
+.flip-card__term {
+  max-width: 100%;
+  padding: 0.25rem 0.7rem;
+  border-radius: var(--radius-practice);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(139, 108, 255, 0.35);
+  color: var(--color-text);
+  font-size: calc(var(--term-fit, 1) * 0.95rem);
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The copy of the term that flies between the front and the chip as the card turns (D-162): over
+   the card, outside the turning faces; FlipCard places, sizes and moves it. */
+.flip-card__term-ghost {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: var(--color-text);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  text-align: center;
+  overflow-wrap: break-word;
+  transform-origin: center;
+  pointer-events: none;
 }
 /* The answer (D-097): two columns, each line's label at its start (right for Hebrew) and its
    entries after it. A long label wraps instead of taking the width. The gaps and the labels shrink
@@ -1680,6 +1728,9 @@ body {
   }
   .flip-card__label {
     font-size: calc(max(var(--fit, 1), 0.8) * 0.9375rem);
+  }
+  .flip-card__term {
+    font-size: calc(var(--term-fit, 1) * 1.05rem);
   }
   .flip-card__flip {
     --size: 64px;

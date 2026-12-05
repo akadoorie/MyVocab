@@ -743,6 +743,8 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
             answer={shownAnswer}
             // The same pop and tilt right after "I don't know" and on a card reached with Back (D-161).
             answerAnimated
+            // The term flies to its chip on the back as the card turns, and back (D-162).
+            termAnimated
             coverLearned={coverLearned}
             onCoverLearned={learnCover}
             pulse={!flipped && motionAllowed()}

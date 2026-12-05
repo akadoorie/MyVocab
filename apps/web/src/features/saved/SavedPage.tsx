@@ -345,6 +345,7 @@ function SavedTile({ card, onRemove }: { card: SavedCard; onRemove: () => void }
       <FlipCard
         card={view}
         side={side}
+        termAnimated
         hintsShown={hintsShown}
         onFlip={() => setSide((v) => (v === 'front' ? 'back' : 'front'))}
         onToggleHints={() => setHintsShown((v) => !v)}
