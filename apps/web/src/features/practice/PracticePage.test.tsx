@@ -184,9 +184,8 @@ describe('PracticePage', () => {
     // The "Clicked" chip shows at once, on both faces (D-104).
     expect(screen.getByTestId('answer-chip')).toHaveTextContent('Clicked: I don’t know');
     expect(screen.getAllByText('Clicked: I don’t know')).toHaveLength(2);
-    // Tinted; no pop or tilt right after the answer, only on a card reached with Back (D-108).
-    expect(screen.getByTestId('answer-chip')).toHaveClass('answer-chip');
-    expect(screen.getByTestId('answer-chip')).not.toHaveClass('answer-chip--arrived');
+    // Tinted, and it pops in and tilts as on a card reached with Back (D-161).
+    expect(screen.getByTestId('answer-chip')).toHaveClass('answer-chip', 'answer-chip--animated');
     // The hints cover is on the front only (the back shows the hints uncovered).
     expect(screen.queryByRole('button', { name: 'Tap to see hints' })).toBeNull();
     fireEvent.click(btn('Flip'));
@@ -256,7 +255,7 @@ describe('PracticePage', () => {
     expect(progress()).toBe('Round 1 · Card 1/3 · 1 known');
     expect(side()).toBe('front');
     // Reached with Back: the chip pops in, then tilts every 3s (D-108).
-    expect(screen.getByTestId('answer-chip')).toHaveClass('answer-chip--arrived');
+    expect(screen.getByTestId('answer-chip')).toHaveClass('answer-chip--animated');
     // A guest's Know is the orange one (D-042).
     // Short on screen; the orange one's caption is there for screen readers (D-049).
     expect(screen.getByTestId('answer-chip')).toHaveTextContent('Clicked: I know (show in future)');
@@ -280,8 +279,14 @@ describe('PracticePage', () => {
     expect(sink.onKnow).toHaveBeenCalledTimes(1);
     expect(sink.onKnow).toHaveBeenCalledWith(expect.objectContaining({ round: 1 }), 'he');
     fireEvent.click(btn('Back'));
+    const before = screen.getByTestId('answer-chip');
     fireEvent.click(btn('I don’t know Show in next round'));
     expect(sink.onUnknow).toHaveBeenCalledTimes(1);
+    // The changed answer's chip is a new one, so it pops in again, then tilts (D-161).
+    const after = screen.getByTestId('answer-chip');
+    expect(after).toHaveTextContent('Clicked: I don’t know');
+    expect(after).not.toBe(before);
+    expect(after).toHaveClass('answer-chip--animated');
     expect(progress()).toBe('Round 1 · Card 1/3 · 0 known');
     expect(side()).toBe('back');
     fireEvent.click(btn('Next'));

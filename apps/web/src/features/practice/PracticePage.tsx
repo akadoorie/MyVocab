@@ -741,8 +741,8 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
             onFlip={() => act('FLIP')}
             onToggleHints={() => act('TOGGLE_HINTS')}
             answer={shownAnswer}
-            // An answer while still deciding means the card was reached with Back (D-108).
-            answerArrived={state.phase === 'deciding'}
+            // The same pop and tilt right after "I don't know" and on a card reached with Back (D-161).
+            answerAnimated
             coverLearned={coverLearned}
             onCoverLearned={learnCover}
             pulse={!flipped && motionAllowed()}

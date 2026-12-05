@@ -340,7 +340,7 @@ export function FlipCard({
   pulse = false,
   nudging = null,
   trace = false,
-  answerArrived = false,
+  answerAnimated = false,
   coverLearned = false,
   onCoverLearned = () => undefined,
   bookmark = null,
@@ -353,7 +353,7 @@ export function FlipCard({
   onToggleHints?: () => void;
   /** A purely visual copy (the Know animation): no test ids. */
   decorative?: boolean;
-  /** The answer already given, on a card reached with Back (FR-L29a): shown as a chip. */
+  /** The answer given to this card (right after "I don't know", or reached with Back, FR-L29a): a chip. */
   answer?: CardAnswer | null;
   /** Flip pulses gently until it's first used in the practice (D-066). */
   pulse?: boolean;
@@ -361,8 +361,8 @@ export function FlipCard({
   nudging?: 'full' | 'shine' | null;
   /** Right after "I don't know": a red line races once around the card's edge (D-106). */
   trace?: boolean;
-  /** The card was reached with Back: its answer chip pops in, then tilts every 3s (D-108). */
-  answerArrived?: boolean;
+  /** The live card: its answer chip pops in, then tilts every 3s (D-108, D-161); copies keep it still. */
+  answerAnimated?: boolean;
   /** The hints cover was opened and closed once in this practice: it stops hinting (D-121). */
   coverLearned?: boolean;
   onCoverLearned?: () => void;
@@ -381,9 +381,9 @@ export function FlipCard({
   const answerChip = (face: 'front' | 'back') =>
     answer && (
       <p
-        // Keyed by the card, so the pop plays again on each card reached with Back.
-        key={`${card.termId}-${card.direction.langTarget}`}
-        className={`chip answer-chip shrink-0 whitespace-nowrap ${CHIP[answer].color} ${answerArrived ? 'answer-chip--arrived' : ''}`}
+        // Keyed by the card and the answer, so the pop plays again on each card and each change.
+        key={`${card.termId}-${card.direction.langTarget}-${answer}`}
+        className={`chip answer-chip shrink-0 whitespace-nowrap ${CHIP[answer].color} ${answerAnimated ? 'answer-chip--animated' : ''}`}
         data-testid={face === 'front' ? tid('answer-chip') : undefined}
       >
         {CHIP[answer].text}
