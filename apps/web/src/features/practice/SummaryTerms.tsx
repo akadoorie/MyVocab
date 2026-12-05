@@ -3,23 +3,29 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { strings } from '../../strings';
 import type { CardView } from './card-view';
 
-/** One term in a summary list (D-178): its text, the round it was known in, and its main answer. */
+/** One term in a summary list (D-178): its text, the round it was known in, and its meanings. */
 export type SummaryTerm = {
   id: string;
   text: string;
   round: number;
-  /** The first meaning's first translation, or its gloss on a same-language card. */
-  answer: string | null;
+  /**
+   * One line per meaning (D-179): its translations, comma-separated, or its gloss on a
+   * same-language card (or when a meaning has no translation).
+   */
+  meanings: string[];
   card: CardView;
 };
 
 export type SummaryTermLists = { learned: SummaryTerm[]; alreadyKnew: SummaryTerm[] };
 
-function mainAnswer(card: CardView): string | null {
-  const first = card.back.meanings[0];
-  if (!first) return null;
-  if (card.back.kind === 'translation') return first.translations[0] ?? first.gloss;
-  return first.gloss;
+function meaningLines(card: CardView): string[] {
+  return card.back.meanings.flatMap((m) => {
+    const line =
+      card.back.kind === 'translation' && m.translations.length > 0
+        ? m.translations.join(', ')
+        : m.gloss;
+    return line ? [line] : [];
+  });
 }
 
 /**
@@ -32,7 +38,7 @@ export function summaryTerms(
 ): SummaryTermLists {
   const terms = known.flatMap(({ id, round }) => {
     const card = cards.get(id);
-    return card ? [{ id, text: card.front.text, round, answer: mainAnswer(card), card }] : [];
+    return card ? [{ id, text: card.front.text, round, meanings: meaningLines(card), card }] : [];
   });
   return {
     alreadyKnew: terms.filter((t) => t.round === 1),
@@ -41,7 +47,7 @@ export function summaryTerms(
 }
 
 /**
- * The list of terms over the summary (D-178): terms only, each opening its main answer on a tap
+ * The list of terms over the summary (D-178): terms only, each opening its meanings on a tap
  * (one at a time); "Learned here" shows the round each was learned in. Esc, Close or a tap outside
  * closes it, and the focus goes back to the tile.
  */
@@ -153,13 +159,22 @@ export function SummaryTermsPanel({
                     )}
                   </span>
                   {shown && (
+                    // Stacked, numbered as on the card back when there are two or more (D-179).
                     <span
                       lang={t.card.direction.langTarget}
                       dir={t.card.direction.targetDir}
-                      className="mt-1 text-accent"
+                      className="mt-1 flex flex-col gap-0.5 text-accent"
                       data-testid="summary-term-answer"
                     >
-                      {t.answer ?? '—'}
+                      {t.meanings.length === 0 && <span>—</span>}
+                      {t.meanings.map((line, i) => (
+                        <span key={i} data-testid="summary-term-meaning">
+                          {t.meanings.length > 1 && (
+                            <span className="me-2 opacity-60">{i + 1}.</span>
+                          )}
+                          {line}
+                        </span>
+                      ))}
                     </span>
                   )}
                 </button>
