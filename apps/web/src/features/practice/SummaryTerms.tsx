@@ -1,5 +1,13 @@
 import type { KnownMark } from '@myvocab/core';
-import { useEffect, useId, useRef, useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from 'react';
 import { strings } from '../../strings';
 import type { CardView } from './card-view';
 
@@ -56,16 +64,47 @@ export function SummaryTermsPanel({
   terms,
   showRounds,
   onClose,
+  anchor,
 }: {
   title: string;
   terms: SummaryTerm[];
   showRounds: boolean;
   onClose: () => void;
+  /**
+   * Where the panel starts (D-182): its top and sides line up with this element (the summary's
+   * tiles, just under the headline), whatever the number of terms; a long list scrolls inside it.
+   */
+  anchor?: RefObject<HTMLElement | null>;
 }) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [place, setPlace] = useState<CSSProperties | null>(null);
+
+  // Follows the tiles if the screen is resized, turned or scrolled.
+  useLayoutEffect(() => {
+    const el = anchor?.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      const top = Math.max(16, r.top);
+      setPlace({
+        position: 'fixed',
+        top,
+        left: r.left,
+        width: r.width,
+        maxHeight: Math.max(160, window.innerHeight - top - 16),
+      });
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, true);
+    };
+  }, [anchor]);
 
   // The focus starts on Close; the summary puts it back on the tile when the panel closes.
   useEffect(() => closeRef.current?.focus(), []);
@@ -103,7 +142,9 @@ export function SummaryTermsPanel({
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-4 md:items-center">
+    <div
+      className={`fixed inset-0 z-50 ${anchor ? '' : 'flex items-end justify-center p-4 md:items-center'}`}
+    >
       {/* A tap outside closes it (the keyboard has Esc and Close). */}
       <button
         type="button"
@@ -117,7 +158,10 @@ export function SummaryTermsPanel({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex max-h-[75dvh] w-full text-start max-w-md flex-col rounded-[16px] border border-border bg-surface shadow-[var(--card-shadow)]"
+        style={place ?? undefined}
+        className={`flex flex-col rounded-[16px] border border-border bg-surface text-start shadow-[var(--card-shadow)] ${
+          anchor ? '' : 'relative max-h-[75dvh] w-full max-w-md'
+        }`}
       >
         <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-2">
           <h2 id={titleId} className="text-lg font-semibold">
@@ -133,7 +177,7 @@ export function SummaryTermsPanel({
           </button>
         </div>
         <p className="px-5 pb-2 text-sm text-muted">{strings.summary.tapForMeaning}</p>
-        <ul className="overflow-y-auto px-3 pb-3" data-testid="summary-terms">
+        <ul className="min-h-0 overflow-y-auto px-3 pb-3" data-testid="summary-terms">
           {terms.map((t) => {
             const shown = open === t.id;
             return (

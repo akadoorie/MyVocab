@@ -85,4 +85,30 @@ describe('the summary’s term lists (D-178)', () => {
       'מילה-1',
     ]);
   });
+
+  it('opens with its top and sides on the tiles, whatever its length (D-182)', () => {
+    const tiles = document.createElement('div');
+    document.body.appendChild(tiles);
+    tiles.getBoundingClientRect = () =>
+      ({ top: 140, left: 40, width: 300, height: 200, right: 340, bottom: 340 }) as DOMRect;
+    const { learned } = summaryTerms([{ id: termIdOf(1), round: 2 }], cards);
+    render(
+      <SummaryTermsPanel
+        title="Learned here"
+        terms={learned}
+        showRounds
+        onClose={vi.fn()}
+        anchor={{ current: tiles }}
+      />,
+    );
+    const panel = screen.getByRole('dialog');
+    expect(panel.style).toMatchObject({
+      position: 'fixed',
+      top: '140px',
+      left: '40px',
+      width: '300px',
+    });
+    expect(panel.style.maxHeight).toBe(`${window.innerHeight - 140 - 16}px`);
+    tiles.remove();
+  });
 });

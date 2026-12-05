@@ -220,6 +220,8 @@ export function Summary({
     return () => window.clearTimeout(id);
   }, [first, motion]);
   const [list, setList] = useState<'learned' | 'alreadyKnew' | null>(null);
+  // The lists open over the tiles, just under the headline (D-182).
+  const statsRef = useRef<HTMLDListElement>(null);
   const tiles = useRef<Partial<Record<'learned' | 'alreadyKnew', HTMLButtonElement | null>>>({});
   const closeList = () => {
     // Back on the tile it came from (a tap doesn't focus a button everywhere, e.g. Safari).
@@ -236,7 +238,7 @@ export function Summary({
     <section className="glass relative m-auto flex w-full max-w-lg flex-col items-center gap-6 px-6 py-10 text-center">
       {crown !== 'none' && <Crown fly={crown === 'fly'} />}
       <h1 className="text-3xl font-bold tracking-tight">{strings.summary.title}</h1>
-      <dl className="grid w-full max-w-md grid-cols-2 gap-3">
+      <dl ref={statsRef} className="grid w-full max-w-md grid-cols-2 gap-3">
         {stats.map(([label, value, opens]) => {
           // "Already knew" and "Learned here" open their terms (D-178), when there are any.
           const tappable = opens !== null && terms !== undefined && terms[opens].length > 0;
@@ -321,6 +323,7 @@ export function Summary({
           terms={terms[list]}
           showRounds={list === 'learned'}
           onClose={closeList}
+          anchor={statsRef}
         />
       )}
     </section>
