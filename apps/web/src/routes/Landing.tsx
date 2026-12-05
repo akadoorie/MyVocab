@@ -68,6 +68,11 @@ export function Landing() {
       <div className="flex flex-col gap-6">
         <div>
           <HeroTitle text={strings.landing.heroTitle} />
+          {strings.landing.heroSubtitle && (
+            <p className="mt-1 text-xl font-semibold text-[#b9a6ff] md:text-3xl">
+              {strings.landing.heroSubtitle}
+            </p>
+          )}
           {meta.data && (
             <RegisteredUsers home={meta.data} isAdmin={session.user?.role === 'admin'} />
           )}

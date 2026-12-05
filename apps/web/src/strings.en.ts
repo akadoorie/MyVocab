@@ -46,6 +46,8 @@ export const en = {
   },
   landing: {
     heroTitle: 'Learn words until they stick',
+    /** A line under the title, a little smaller; none in English (D-170). */
+    heroSubtitle: '',
     heroBody:
       'Pick a set of words or expressions. Each round shows only the ones you still don’t know, until nothing is left.',
     howItWorks: 'How it works',
