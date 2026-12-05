@@ -1,7 +1,7 @@
 import type { practiceSummary } from '@myvocab/core';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import { Button3D } from '../../components/Button3D';
-import { HomeIcon, KeyboardIcon } from '../../components/Icons';
+import { ChevronIcon, HomeIcon, KeyboardIcon } from '../../components/Icons';
 import { SameWidth } from '../../components/SameWidth';
 import { en } from '../../strings.en';
 import { he } from '../../strings.he';
@@ -9,6 +9,7 @@ import { startGoogleSignIn } from '../../lib/session';
 import { strings } from '../../strings';
 import { CELEBRATION_MS, Confetti, Crown, useApplause, useSoundSetting } from './Celebration';
 import { RoundPath } from './RoundPath';
+import { SummaryTermsPanel, type SummaryTermLists } from './SummaryTerms';
 import { useCountdown } from './useCountdown';
 
 /** Animations are skipped for "reduce motion" (and where it can't be detected, e.g. tests). */
@@ -160,8 +161,11 @@ export function Summary({
   startingLabel,
   error = null,
   turnstileRef,
+  terms,
 }: {
   summary: ReturnType<typeof practiceSummary>;
+  /** The terms behind "Already knew" and "Learned here": their tiles open the lists (D-178). */
+  terms?: SummaryTermLists;
   isGuest: boolean;
   onNewPractice: () => void;
   onHome: () => void;
@@ -196,23 +200,59 @@ export function Summary({
     // Runs once, when the summary appears.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const [list, setList] = useState<'learned' | 'alreadyKnew' | null>(null);
+  const tiles = useRef<Partial<Record<'learned' | 'alreadyKnew', HTMLButtonElement | null>>>({});
+  const closeList = () => {
+    // Back on the tile it came from (a tap doesn't focus a button everywhere, e.g. Safari).
+    if (list) tiles.current[list]?.focus();
+    setList(null);
+  };
   const stats = [
-    [strings.summary.cards, summary.totalCards],
-    [strings.summary.rounds, summary.rounds],
-    [strings.summary.alreadyKnew, summary.alreadyKnew],
-    [strings.summary.learnedHere, summary.learnedHere],
+    [strings.summary.cards, summary.totalCards, null],
+    [strings.summary.rounds, summary.rounds, null],
+    [strings.summary.alreadyKnew, summary.alreadyKnew, 'alreadyKnew'],
+    [strings.summary.learnedHere, summary.learnedHere, 'learned'],
   ] as const;
   return (
     <section className="glass relative m-auto flex w-full max-w-lg flex-col items-center gap-6 px-6 py-10 text-center">
       {crown !== 'none' && <Crown fly={crown === 'fly'} />}
       <h1 className="text-3xl font-bold tracking-tight">{strings.summary.title}</h1>
       <dl className="grid w-full max-w-md grid-cols-2 gap-3">
-        {stats.map(([label, value]) => (
-          <div key={label} className="rounded-[16px] bg-white/5 p-4">
-            <dt className="text-sm text-muted">{label}</dt>
-            <dd className="text-4xl font-bold">{value}</dd>
-          </div>
-        ))}
+        {stats.map(([label, value, opens]) => {
+          // "Already knew" and "Learned here" open their terms (D-178), when there are any.
+          const tappable = opens !== null && terms !== undefined && terms[opens].length > 0;
+          return (
+            <div
+              key={label}
+              className={`relative rounded-[16px] bg-white/5 p-4 ${tappable ? 'hover:bg-white/10' : ''}`}
+            >
+              <dt className="flex items-center justify-center gap-1 text-sm text-muted">
+                {label}
+                {tappable && (
+                  <span
+                    aria-hidden="true"
+                    className="text-accent rtl:-scale-x-100 [&_svg]:h-3.5 [&_svg]:w-3.5"
+                  >
+                    <ChevronIcon />
+                  </span>
+                )}
+              </dt>
+              <dd className="text-4xl font-bold">{value}</dd>
+              {tappable && (
+                <button
+                  ref={(el) => {
+                    tiles.current[opens] = el;
+                  }}
+                  type="button"
+                  aria-haspopup="dialog"
+                  aria-label={strings.summary.showTerms(label, value)}
+                  onClick={() => setList(opens)}
+                  className="absolute inset-0 rounded-[16px] focus-visible:outline-2 focus-visible:outline-accent"
+                />
+              )}
+            </div>
+          );
+        })}
       </dl>
       {isGuest && (
         <button
@@ -253,6 +293,14 @@ export function Summary({
         <BackToLastCard onBack={onBack} />
       </div>
       {first && motion && <Confetti />}
+      {list && terms && (
+        <SummaryTermsPanel
+          title={list === 'learned' ? strings.summary.learnedHere : strings.summary.alreadyKnew}
+          terms={terms[list]}
+          showRounds={list === 'learned'}
+          onClose={closeList}
+        />
+      )}
     </section>
   );
 }

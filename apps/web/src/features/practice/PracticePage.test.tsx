@@ -1036,6 +1036,50 @@ describe('PracticePage', () => {
     expect(loadPractice()).toBeNull();
   });
 
+  it('Learned here and Already knew open their terms; a tap shows the meaning (D-178)', () => {
+    setup();
+    fireEvent.click(btn('I know Show in future'));
+    fireEvent.click(btn('I know Show in future'));
+    fireEvent.click(btn('I don’t know Show in next round'));
+    fireEvent.click(btn('Next'));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(btn('I know Show in future'));
+    const tile = screen.getByRole('button', { name: 'Learned here: 1. Show the terms' });
+    fireEvent.click(tile);
+    const panel = screen.getByRole('dialog', { name: 'Learned here · 1' });
+    // The cards come in a shuffled order: the one learned is whichever had the Don't know.
+    const listed = within(panel).getByTestId('summary-terms').textContent ?? '';
+    const n = /^sample-(\d)Round 2$/.exec(listed)?.[1];
+    expect(n).toBeDefined();
+    expect(within(panel).queryByTestId('summary-term-answer')).toBeNull();
+    const term = within(panel).getByRole('button', { name: new RegExp(`sample-${n}`) });
+    fireEvent.click(term);
+    expect(term).toHaveAttribute('aria-expanded', 'true');
+    expect(within(panel).getByTestId('summary-term-answer')).toHaveTextContent(`מילה-${n}`);
+    // The practice's keys don't act behind the panel: the left arrow is not a Back.
+    fireEvent.keyDown(term, { key: 'ArrowLeft' });
+    expect(screen.getByRole('heading', { name: 'Practice completed' })).toBeInTheDocument();
+    fireEvent.keyDown(term, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(tile).toHaveFocus();
+    // Already knew: the round-1 terms, with no round chips.
+    fireEvent.click(screen.getByRole('button', { name: 'Already knew: 2. Show the terms' }));
+    const knew = screen.getByRole('dialog', { name: 'Already knew · 2' });
+    expect(within(knew).getByTestId('summary-terms').textContent).toMatch(/^sample-\dsample-\d$/);
+    expect(within(knew).getByTestId('summary-terms')).not.toHaveTextContent(`sample-${n}`);
+    fireEvent.click(within(knew).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a count of 0 is not a button', () => {
+    setup();
+    for (let i = 0; i < 3; i++) fireEvent.click(btn('I know Show in future'));
+    expect(screen.queryByRole('button', { name: /Learned here/ })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Already knew: 3. Show the terms' }),
+    ).toBeInTheDocument();
+  });
+
   describe('New practice on the summary (FR-L32)', () => {
     const finish = () => {
       // Signed-in learners have two Knows; the green one is recorded.

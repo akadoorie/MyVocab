@@ -26,6 +26,7 @@ import { useIdle } from './useIdle';
 import { useProgress } from './ProgressProvider';
 import { clearPractice, loadPractice, savePractice, type StoredPractice } from './practice-storage';
 import { RoundBreak, DEFAULT_CONTINUE_SECONDS, ShortcutsMenu, Summary } from './PracticeScreens';
+import { summaryTerms, type SummaryTermLists } from './SummaryTerms';
 import { FireworkGhost } from './FireworkGhost';
 import { RollGhost, type KnowRoll } from './RollGhost';
 import { useCountdown } from './useCountdown';
@@ -711,6 +712,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
           <FinishedScreen
             stored={stored}
             summary={practiceSummary(state)}
+            terms={summaryTerms(state.known, cards)}
             onBack={() => act('BACK')}
             celebrate={!celebrated}
             onCelebrated={markCelebrated}
@@ -872,6 +874,7 @@ function motionAllowed(): boolean {
 type FinishedProps = {
   stored: StoredPractice;
   summary: ReturnType<typeof practiceSummary>;
+  terms: SummaryTermLists;
   onBack: () => void;
   celebrate: boolean;
   onCelebrated: () => void;

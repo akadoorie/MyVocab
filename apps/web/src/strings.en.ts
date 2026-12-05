@@ -341,6 +341,11 @@ export const en = {
     rounds: 'Rounds',
     alreadyKnew: 'Already knew',
     learnedHere: 'Learned here',
+    /** The summary's term lists (D-178). */
+    showTerms: (label: string, count: number) => `${label}: ${count}. Show the terms`,
+    tapForMeaning: 'Tap a term to see its meaning.',
+    learnedInRound: (round: number) => `Round ${round}`,
+    close: 'Close',
     newPractice: 'New practice',
     nothingLeft: 'No new cards left for these choices. Go Home to pick others.',
     home: 'Home',
