@@ -25,6 +25,7 @@ import {
   directionQuerySchema,
   errorResponseSchema,
   healthResponseSchema,
+  versionResponseSchema,
   homeResponseSchema,
   importQuerySchema,
   importReportSchema,
@@ -98,6 +99,13 @@ export const ENDPOINTS: readonly Endpoint[] = [
     tag: 'Public',
     summary: 'Health and version',
     response: healthResponseSchema,
+  },
+  {
+    method: 'get',
+    path: '/api/version',
+    tag: 'Public',
+    summary: 'The deployed version (null when not set)',
+    response: versionResponseSchema,
   },
   {
     method: 'get',

@@ -3,6 +3,7 @@ import {
   deleteSavedResponseSchema,
   errorResponseSchema,
   homeResponseSchema,
+  versionResponseSchema,
   knownListResponseSchema,
   meResponseSchema,
   practiceCountsSchema,
@@ -83,6 +84,8 @@ export const api = {
       `/practices/counts?${new URLSearchParams({ langSource, langTarget })}`,
       practiceCountsSchema,
     ),
+  /** The version deployed now (D-163). */
+  version: () => request('/version', versionResponseSchema),
   startPractice: (body: StartPracticeRequest) =>
     request('/practices', startPracticeResponseSchema, json('POST', body)),
 

@@ -3,6 +3,7 @@ import {
   socialSignInRequestSchema,
   type HealthResponse,
   type SessionUser,
+  type VersionResponse,
 } from '@myvocab/contracts';
 import { ALLOWED_AUTH_ROUTES, createAuth, toSessionUser, type Auth } from './auth/auth';
 import { withNeutralSignInRedirect } from './auth/sign-in-error';
@@ -64,6 +65,10 @@ export function createApp() {
 
   app.use('*', apiHeaders);
   app.get('/health', (c) => c.json<HealthResponse>({ ok: true, version: APP_VERSION }));
+  // The deployed version (D-163): what the deploy set, as on the admin Dashboard; no database.
+  app.get('/version', (c) =>
+    c.json<VersionResponse>({ version: (c.env.APP_VERSION as string) || null }),
+  );
 
   app.use('*', async (c, next) => {
     const config = loadConfig(c.env);

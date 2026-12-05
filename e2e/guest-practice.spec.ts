@@ -217,3 +217,15 @@ test('an idle practice knocks every 2 minutes and goes Home after 60, with no me
   await page.clock.fastForward('56:00');
   await expect(page).toHaveURL(/\/$/);
 });
+
+test('the logo goes Home and asks which version is live, to reload when it changed (D-163)', async ({
+  page,
+}) => {
+  await page.goto('/privacy');
+  const asked = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/version');
+  await page.getByRole('link', { name: 'FlipGloss' }).click();
+  await asked;
+  await expect(page).toHaveURL(/\/$/);
+  // Locally no version is deployed, so it stays: the usual move to Home, no reload.
+  await expect(page.getByRole('region', { name: 'Configure a Practice loop' })).toBeVisible();
+});

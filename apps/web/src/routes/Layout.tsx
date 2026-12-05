@@ -5,6 +5,7 @@ import { LanguageSwitch } from '../components/LanguageSwitch';
 import { SoundSwitch } from '../components/SoundSwitch';
 import { SameWidth } from '../components/SameWidth';
 import { HomeIcon, LogoMark } from '../components/Icons';
+import { reloadIfNewVersion } from '../lib/app-update';
 import { UserMenu } from '../components/UserMenu';
 import { startGoogleSignIn, useHome, useSession } from '../lib/session';
 import { strings } from '../strings';
@@ -51,6 +52,14 @@ export function Layout() {
         <div className={`flex items-baseline gap-2 ${onHome ? 'rtl:flex-row-reverse' : ''}`}>
           <Link
             to="/"
+            // One word for screen readers too: the name's two halves are separate pieces of text.
+            aria-label={strings.app.name}
+            // Home as usual; when another version is live, the app reloads to get it (D-163). Not
+            // for a click that opens a new tab or window: that one loads fresh anyway.
+            onClick={(e) => {
+              if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey)
+                void reloadIfNewVersion();
+            }}
             // On Home, a little smaller on the smallest phones, to fit the language switch (D-083).
             className={`flex items-center gap-2.5 self-center font-bold tracking-tight ${onHome ? 'text-lg min-[360px]:text-xl rtl:flex-row-reverse' : 'text-xl'}`}
           >

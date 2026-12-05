@@ -1,6 +1,10 @@
 import { exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { errorResponseSchema, healthResponseSchema } from '@myvocab/contracts';
+import {
+  errorResponseSchema,
+  healthResponseSchema,
+  versionResponseSchema,
+} from '@myvocab/contracts';
 
 const BASE = 'https://myvocab.test';
 
@@ -15,6 +19,15 @@ describe('GET /api/health', () => {
   it('marks every /api response as noindex and no-store', async () => {
     const res = await exports.default.fetch(`${BASE}/api/health`);
     expect(res.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+  });
+});
+
+describe('GET /api/version (D-163)', () => {
+  it('returns the deployed version, null where the deploy did not set it, never cached', async () => {
+    const res = await exports.default.fetch(`${BASE}/api/version`);
+    expect(res.status).toBe(200);
+    expect(versionResponseSchema.parse(await res.json())).toEqual({ version: null });
     expect(res.headers.get('Cache-Control')).toBe('no-store');
   });
 });
