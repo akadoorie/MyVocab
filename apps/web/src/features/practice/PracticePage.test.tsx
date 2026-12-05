@@ -7,6 +7,7 @@ import { ToastProvider } from '../../components/Toast';
 import { makeCard, termIdOf } from '../../test/fixtures';
 import { mockFetch } from '../../test/render';
 import { loadPractice, savePractice } from './practice-storage';
+import { KNOCK_START_DELAY_MS } from './GlassKnock';
 import { PracticePage, type KnownSink } from './PracticePage';
 import { ProgressProvider } from './ProgressProvider';
 
@@ -1238,9 +1239,11 @@ describe('the idle flow and the knock (D-137, D-138)', () => {
   const minutes = (n: number) => n * 60_000;
   const advance = async (ms: number) => {
     await act(async () => {
-      vi.advanceTimersByTime(ms);
+      await vi.advanceTimersByTimeAsync(ms);
     });
   };
+  /** A knock starts after a short pause and two drawn frames (D-176). */
+  const knockStarts = () => advance(KNOCK_START_DELAY_MS + 100);
   /** With "reduce motion" (as in these tests) the knock is a glow pulse on the card's edge. */
   const knocking = () => document.querySelector('.knock-glow') !== null;
   /** One knock plays for about 1.8 s. */
@@ -1264,6 +1267,7 @@ describe('the idle flow and the knock (D-137, D-138)', () => {
     await advance(1000); // the session (and with it the progress store) arrives
     for (const n of [2, 4, 6]) {
       await advance(minutes(n) - (n === 2 ? 1000 : minutes(n - 2) + KNOCK_MS) + 500);
+      await knockStarts();
       expect(knocking()).toBe(true);
       await advance(KNOCK_MS);
       expect(knocking()).toBe(false); // once per knock time
@@ -1284,12 +1288,14 @@ describe('the idle flow and the knock (D-137, D-138)', () => {
     for (let i = 0; i < 4; i++) await advance(1000); // Next moves on by itself
     await advance(minutes(2));
     expect(progress()).toBe('Round 1 · Card 2/3 · 0 known');
+    await knockStarts();
     expect(knocking()).toBe(true);
     await advance(KNOCK_MS);
     fireEvent.pointerDown(document.body);
     await advance(minutes(1));
     expect(knocking()).toBe(false); // 1 minute since the tap
     await advance(minutes(1) + 500);
+    await knockStarts();
     expect(knocking()).toBe(true); // 2 minutes since the tap
     await advance(minutes(57));
     expect(router.state.location.pathname).toBe('/practice'); // 59 minutes since the tap: still here
@@ -1310,6 +1316,7 @@ describe('the idle flow and the knock (D-137, D-138)', () => {
     // Timers froze while the phone was locked: only the clock moved on.
     act(() => vi.setSystemTime(Date.now() + minutes(9)));
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await knockStarts();
     expect(knocking()).toBe(true); // one knock for the missed ones
     await advance(KNOCK_MS);
     expect(knocking()).toBe(false);

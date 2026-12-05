@@ -1,16 +1,23 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { isSoundOn } from './Celebration';
 
 /** Three taps over about a second, then the card tilts for about 0.8 s (D-137). */
 export const KNOCK_TAP_TIMES_MS = [0, 330, 660] as const;
 export const KNOCK_TAPS_MS = 1000;
 export const KNOCK_TILT_MS = 800;
+/**
+ * Before a knock starts (D-176): a short pause, so a phone just unlocked or switched back to is
+ * drawing the page again (then two drawn frames confirm it) ...
+ */
+export const KNOCK_START_DELAY_MS = 500;
+/** ... and at most this long for sleeping audio to wake. Still asleep: the knock plays silent. */
+export const KNOCK_AUDIO_WAIT_MS = 300;
 
 /**
  * A knuckle on glass, made in the browser (Web Audio, no sound file): a short bright "tink", two
  * high partials that fade within a fifth of a second. Quiet, and skipped when sound is off.
  */
-export function playTink(context: AudioContext, at: number): void {
+export function playTink(context: AudioContext, at: number): GainNode {
   const out = context.createGain();
   out.gain.setValueAtTime(0.0001, at);
   out.gain.exponentialRampToValueAtTime(0.18, at + 0.004);
@@ -29,6 +36,7 @@ export function playTink(context: AudioContext, at: number): void {
     osc.start(at);
     osc.stop(at + 0.2);
   }
+  return out;
 }
 
 /**
@@ -79,16 +87,35 @@ export function useUnlockKnockSound(): void {
   }, []);
 }
 
-function knockSound(): void {
-  if (!isSoundOn()) return;
+const wait = (ms: number) => new Promise<void>((done) => window.setTimeout(done, ms));
+const nextFrame = () => new Promise<void>((done) => window.requestAnimationFrame(() => done()));
+
+/**
+ * The knock's audio, awake and ready to play now, or null: sound off, never unlocked by a tap, or
+ * still asleep after KNOCK_AUDIO_WAIT_MS (a phone back from another app may refuse until a tap).
+ * Nothing is queued on a sleeping context, so a later tap can never play an old knock (D-176).
+ */
+async function readyKnockSound(): Promise<AudioContext | null> {
   const context = sharedContext;
-  if (!context) return; // never unlocked by a tap: the browser wouldn't play it anyway
+  if (!isSoundOn() || !context) return null;
+  if (context.state !== 'running') {
+    try {
+      await Promise.race([context.resume(), wait(KNOCK_AUDIO_WAIT_MS)]);
+    } catch {
+      // Refused: the knock is still seen.
+    }
+  }
+  return context.state === 'running' ? context : null;
+}
+
+/** The three taps on an awake context, from now; the returned function silences what's left. */
+function playKnock(context: AudioContext): () => void {
   try {
-    if (context.state !== 'running') void context.resume();
-    const start = context.currentTime + 0.02;
-    for (const t of KNOCK_TAP_TIMES_MS) playTink(context, start + t / 1000);
+    const start = context.currentTime + 0.03;
+    const outs = KNOCK_TAP_TIMES_MS.map((t) => playTink(context, start + t / 1000));
+    return () => outs.forEach((out) => out.disconnect());
   } catch {
-    // No sound where the browser refuses: the knock is still seen.
+    return () => undefined; // no sound where the browser refuses: the knock is still seen
   }
 }
 
@@ -97,6 +124,10 @@ function knockSound(): void {
  * fist behind it, in the free space of the card's top line, taps three times, each with a ring on the
  * glass and a "tink"; then the card tilts left and right, smaller each time, and settles. With "reduce motion", a soft glow pulse on the card's edge instead
  * (the sound still plays if on). Decorative: nothing for screen readers.
+ *
+ * Sound and sight start together (D-176): after a short pause and two drawn frames, once the audio
+ * is known to be awake (or not: then silent). Leaving the page mid-knock stops both, and that knock
+ * counts as done; leaving before it starts keeps it for the return.
  */
 export function GlassKnock({
   card,
@@ -108,30 +139,57 @@ export function GlassKnock({
   animate: boolean;
   onDone: () => void;
 }) {
+  const [started, setStarted] = useState(false);
   useEffect(() => {
-    knockSound();
     const el = card.current;
     const timers: number[] = [];
-    if (animate) {
-      timers.push(
-        window.setTimeout(() => el?.classList.add('knock-tilt'), KNOCK_TAPS_MS),
-        window.setTimeout(() => {
-          el?.classList.remove('knock-tilt');
-          onDone();
-        }, KNOCK_TAPS_MS + KNOCK_TILT_MS),
-      );
-    } else {
-      el?.classList.add('knock-glow');
-      timers.push(
-        window.setTimeout(() => {
-          el?.classList.remove('knock-glow');
-          onDone();
-        }, KNOCK_TAPS_MS + KNOCK_TILT_MS),
-      );
-    }
-    return () => {
+    // Each try to start counts up; leaving the page before the start drops the try under way.
+    let attempt = 0;
+    let begun = false;
+    let ended = false;
+    let silence = () => undefined as void;
+    const stop = () => {
+      ended = true;
       timers.forEach((t) => window.clearTimeout(t));
+      silence();
       el?.classList.remove('knock-tilt', 'knock-glow');
+    };
+    const finish = () => {
+      stop();
+      onDone();
+    };
+    const begin = async (id: number) => {
+      const current = () => id === attempt && !ended;
+      await wait(KNOCK_START_DELAY_MS);
+      if (!current()) return;
+      await nextFrame();
+      await nextFrame();
+      if (!current()) return;
+      const context = await readyKnockSound();
+      if (!current() || document.visibilityState !== 'visible') return;
+      // The same moment for both: the taps are scheduled as the glass and the fist appear.
+      begun = true;
+      if (context) silence = playKnock(context);
+      setStarted(true);
+      if (animate)
+        timers.push(window.setTimeout(() => el?.classList.add('knock-tilt'), KNOCK_TAPS_MS));
+      else el?.classList.add('knock-glow');
+      timers.push(window.setTimeout(finish, KNOCK_TAPS_MS + KNOCK_TILT_MS));
+    };
+    // Away mid-knock: both stop, and it counts as done. Away before it began: it starts over on the
+    // return, with the pause again.
+    const onVisibility = () => {
+      if (ended) return;
+      if (document.visibilityState !== 'visible') {
+        if (begun) finish();
+        else attempt++;
+      } else if (!begun) void begin(++attempt);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    void begin(attempt);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      stop();
     };
   }, [card, animate, onDone]);
 
@@ -163,9 +221,9 @@ export function GlassKnock({
       spot.style.width = `${Math.round(width)}px`;
       spot.style.height = `${Math.round(height)}px`;
     }
-  }, [card]);
+  }, [card, started]);
 
-  if (!animate) return null;
+  if (!animate || !started) return null;
   return (
     <div className="glass-knock" aria-hidden="true" data-testid="glass-knock">
       {/* The fist sits behind the glass, at the top right of the card, left of the bookmark. */}
