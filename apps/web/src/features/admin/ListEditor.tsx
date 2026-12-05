@@ -20,6 +20,7 @@ export function ListEditor({
   maxLength,
   onSave,
   help,
+  fieldHelp,
   numbered = false,
   control,
   replacement,
@@ -37,6 +38,8 @@ export function ListEditor({
   maxLength: number;
   onSave: (next: string[]) => Promise<boolean>;
   help?: string;
+  /** Help about what to type: under the new-entry field, which it describes (e.g. hints' ** marks). */
+  fieldHelp?: string;
   numbered?: boolean;
   /** Shown under the help text (e.g. the literal's "Same as the parallel" checkbox). */
   control?: ReactNode;
@@ -63,6 +66,7 @@ export function ListEditor({
   // A problem with the entry being added or edited, shown in red right under its field.
   const [problem, setProblem] = useState<{ where: 'add' | number; message: string } | null>(null);
   const problemId = useId();
+  const fieldHelpId = useId();
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const current = useRef(entries);
   const addInput = useRef<HTMLInputElement>(null);
@@ -310,7 +314,11 @@ export function ListEditor({
               if (problem?.where === 'add') setProblem(null);
             }}
             aria-invalid={problem?.where === 'add' || undefined}
-            aria-describedby={problem?.where === 'add' ? problemId : undefined}
+            aria-describedby={
+              [problem?.where === 'add' ? problemId : '', fieldHelp ? fieldHelpId : '']
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
@@ -352,6 +360,11 @@ export function ListEditor({
           {problem?.where === 'add' && (
             <p id={problemId} role="alert" className="basis-full text-sm text-dontknow">
               {problem.message}
+            </p>
+          )}
+          {fieldHelp && (
+            <p id={fieldHelpId} className="basis-full text-sm text-muted">
+              {fieldHelp}
             </p>
           )}
         </div>

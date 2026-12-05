@@ -1091,7 +1091,7 @@ function NewMeaningBox({
                     />
                     <ListEditor
                       label={s.editor.hints}
-                      help={s.editor.hintsHelp}
+                      fieldHelp={s.editor.hintsHelp}
                       validate={emphasisIssue}
                       entries={draft.hints}
                       lang={l.code}
@@ -1403,7 +1403,7 @@ function MeaningBox({
                       />
                       <ListEditor
                         label={s.editor.hints}
-                        help={s.editor.hintsHelp}
+                        fieldHelp={s.editor.hintsHelp}
                         validate={emphasisIssue}
                         entries={meaning.hints}
                         lang={l.code}

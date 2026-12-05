@@ -54,6 +54,27 @@ const items = () =>
     .map((li) => li.textContent);
 
 describe('ListEditor (FR-A12)', () => {
+  it('help about what to type sits under the field and describes it', () => {
+    render(
+      <ToastProvider>
+        <ListEditor
+          label="Hints"
+          entries={[]}
+          lang="en"
+          dir="ltr"
+          maxEntries={5}
+          maxLength={100}
+          onSave={() => Promise.resolve(true)}
+          fieldHelp="Wrap words in ** to make them bold on the card."
+        />
+      </ToastProvider>,
+    );
+    const input = screen.getByLabelText('Add to hints and press Enter');
+    const help = screen.getByText('Wrap words in ** to make them bold on the card.');
+    expect(input).toHaveAccessibleDescription('Wrap words in ** to make them bold on the card.');
+    expect(input.compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('adds an entry with Enter and clears the input', async () => {
     const save = setup(['alpha']);
     const input = screen.getByLabelText('Add to hints and press Enter');
