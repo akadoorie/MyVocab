@@ -1336,6 +1336,8 @@ describe('a press on a button that is off nudges the ones that are on', () => {
     expect(btn('I don’t know Show in next round')).toHaveClass('nudge-2');
     expect(btn('I know Show in future')).toHaveClass('nudge-3');
     expect(btn('Next')).toHaveClass('is-nudging', 'nudge-5');
+    // Each with the white frame (D-166); the usual nudge has none.
+    expect(btn('I know Show in future')).toHaveClass('is-framed');
   });
 
   it('the key of a button that is off does the same (→ for Next on a card not answered)', async () => {

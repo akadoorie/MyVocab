@@ -55,6 +55,8 @@ export function PracticeButton({
       {...rest}
     >
       <span className="lbtn__shape" aria-hidden="true" />
+      {/* The white frame of a nudge after a press on a button that is off (D-166, base.css). */}
+      <span className="lbtn__ring" aria-hidden="true" />
       <span className="lbtn__icon">{icon}</span>
       <span className={hideLabel ? 'sr-only' : 'lbtn__label'}>
         {label}
@@ -140,10 +142,10 @@ export function ButtonBar({
   // The three answer pills carry their label only, on every screen (D-058, base.css).
   const trio = 'lbtn--trio';
   // Red, orange, green one after the other, left to right (base.css: nudge-1..3); with Back and
-  // Next too, Back first: nudge-1..5.
+  // Next too, Back first: nudge-1..5, each with a white frame rippling out (D-166).
   const nudge = (n: number) =>
     nudging
-      ? `${nudging === 'full' ? 'is-nudging' : 'is-shining'} nudge-${nudgeAll ? n + 1 : n}`
+      ? `${nudging === 'full' ? 'is-nudging' : 'is-shining'} nudge-${nudgeAll ? `${n + 1} is-framed` : n}`
       : '';
   return (
     // The same order in every language, Hebrew too (D-096): Back on the left, then red, orange,
