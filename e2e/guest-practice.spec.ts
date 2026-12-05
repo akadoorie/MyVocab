@@ -164,9 +164,12 @@ test('on touch, swipe left is Next and swipe right is Back', async ({ page }) =>
     .getByRole('button', { name: 'Start' })
     .click();
   await expect(progress(page)).toHaveText('Round 1 · Card 1/5 · 0 known');
-  // Not answered yet: swiping left does nothing.
+  // Not answered yet: swiping left doesn't move on. The right edge lit up during the pull, and
+  // letting go shakes the card and nudges the buttons that are on, as a press on Next would (D-168).
   await swipe(page, -160);
   await expect(progress(page)).toHaveText('Round 1 · Card 1/5 · 0 known');
+  await expect(page.locator('.swipe-edge--right')).toHaveCount(1);
+  await expect(button(page, 'I know Show in future')).toHaveClass(/is-framed/);
   await button(page, 'I don’t know Show in next round').click();
   await swipe(page, -160);
   await expect(progress(page)).toHaveText('Round 1 · Card 2/5 · 0 known');

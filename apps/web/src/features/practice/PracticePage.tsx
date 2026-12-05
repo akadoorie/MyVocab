@@ -518,6 +518,8 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
     },
     enabled: !confirmLeave,
     animate: motionAllowed(),
+    // The way that isn't possible: the buttons that are on nudge, like a press on one that's off.
+    onBlocked: nudgeOthers,
   });
   // The element the swipe moves; the hint moves it the same way.
   const swipeBox = useRef<HTMLDivElement>(null);
@@ -759,7 +761,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
       >
         {/* The swipe moves this inner box: the rise-in animation owns the outer one's transform.
             Vertical drags stay with the page (touch-action: pan-y). */}
-        <div ref={setSwipeBox} className="flex min-h-0 flex-1 touch-pan-y flex-col">
+        <div ref={setSwipeBox} className="relative flex min-h-0 flex-1 touch-pan-y flex-col">
           <FlipCard
             card={card}
             side={state.side}

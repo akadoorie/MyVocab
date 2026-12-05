@@ -7,6 +7,19 @@ const FLICK_SPEED = 0.5; // px per ms
 /** Movement (px) before deciding between a horizontal swipe and a vertical drag or a tap. */
 const SLOP = 10;
 const SLIDE_MS = 180;
+/** A blocked swipe (D-168): how far the pull lights the edge fully, how much it squeezes the card. */
+const GLOW_FULL_PX = 120;
+const SQUEEZE = 0.03;
+/** The "no" shake after letting go of a blocked swipe: back to the middle, then fading wiggles. */
+const SHAKE_MS = 520;
+const SHAKE: Keyframe[] = [
+  { transform: 'none', offset: 0.3 },
+  { transform: 'translateX(-9px)', offset: 0.45 },
+  { transform: 'translateX(7px)', offset: 0.6 },
+  { transform: 'translateX(-4px)', offset: 0.75 },
+  { transform: 'translateX(2px)', offset: 0.88 },
+  { transform: 'none' },
+];
 
 export type SwipeOptions = {
   /** Swipe left (Next; Back on right-to-left pages) is allowed right now. */
@@ -19,13 +32,16 @@ export type SwipeOptions = {
   enabled: boolean;
   /** False with "reduce motion": no follow or slide, the action just happens. */
   animate: boolean;
+  /** A swipe the way that isn't allowed was let go (D-168): the buttons that are on nudge. */
+  onBlocked?: () => void;
 };
 
 /**
  * Touch swipes on the practice card (PRD FR-L29b): left = Next, right = Back (the caller mirrors
  * them on right-to-left pages, D-080). The card follows the
  * finger (only a little, with resistance, when that way isn't allowed), then slides out or springs
- * back. Mouse and pen are ignored; a mostly vertical drag is left to the page; the click that ends
+ * back. A pull the way that isn't allowed lights the far edge and squeezes the card a little; letting
+ * go shakes it "no" and calls `onBlocked` (D-168). Mouse and pen are ignored; a mostly vertical drag is left to the page; the click that ends
  * a swipe is swallowed so it doesn't also flip the card. Returns a ref for the element that moves.
  */
 export function useSwipe(options: SwipeOptions) {
@@ -40,9 +56,33 @@ export function useSwipe(options: SwipeOptions) {
     let mode: 'pending' | 'drag' | 'ignore' = 'pending';
     let dx = 0;
 
-    const setPose = (x: number, transition: string) => {
+    const setPose = (x: number, transition: string, squeeze = 0) => {
       el.style.transition = transition;
-      el.style.transform = x === 0 ? '' : `translateX(${x}px) rotate(${x / 30}deg)`;
+      el.style.transform =
+        x === 0 && squeeze === 0
+          ? ''
+          : `translateX(${x}px) rotate(${x / 30}deg)${squeeze ? ` scaleX(${1 - squeeze})` : ''}`;
+    };
+    // The light on the edge pulled away from (D-168): one layer per side over the card, made once.
+    const glows: Partial<Record<'left' | 'right', HTMLElement>> = {};
+    const glow = (side: 'left' | 'right') => {
+      let layer = glows[side];
+      if (!layer) {
+        layer = el.ownerDocument.createElement('span');
+        layer.className = `swipe-edge swipe-edge--${side}`;
+        layer.setAttribute('aria-hidden', 'true');
+        el.appendChild(layer);
+        glows[side] = layer;
+      }
+      return layer;
+    };
+    const setGlow = (side: 'left' | 'right' | null, strength: number, transition = 'none') => {
+      for (const s of ['left', 'right'] as const) {
+        const layer = glows[s] ?? (s === side ? glow(s) : null);
+        if (!layer) continue;
+        layer.style.transition = transition;
+        layer.style.opacity = s === side ? String(strength) : '0';
+      }
     };
     const swallowClick = () => {
       const stop = (e: Event) => {
@@ -77,7 +117,17 @@ export function useSwipe(options: SwipeOptions) {
       const { canLeft, canRight, animate } = latest.current;
       if (!animate) return;
       const allowed = dx < 0 ? canLeft : canRight;
-      setPose(allowed ? dx : dx * 0.2, 'none');
+      if (allowed) {
+        setGlow(null, 0);
+        el.style.transformOrigin = '';
+        return setPose(dx, 'none');
+      }
+      // Blocked: the card follows only a little; the edge it is pulled away from lights up and the
+      // card squeezes toward it, more the further the pull (like a list pulled past its end).
+      const strength = Math.min(1, Math.abs(dx) / GLOW_FULL_PX);
+      el.style.transformOrigin = dx < 0 ? '100% 50%' : '0% 50%';
+      setGlow(dx < 0 ? 'right' : 'left', strength);
+      setPose(dx * 0.2, 'none', SQUEEZE * strength);
     };
     const onEnd = (e: PointerEvent) => {
       if (!start || e.pointerId !== start.id) return;
@@ -93,7 +143,19 @@ export function useSwipe(options: SwipeOptions) {
       const flick = Math.abs(dx) >= FLICK_DISTANCE && Math.abs(dx) / elapsed >= FLICK_SPEED;
       const go = e.type === 'pointerup' && allowed && (far || flick);
       if (!go) {
-        if (animate) setPose(0, 'transform 200ms ease-out');
+        const blocked = e.type === 'pointerup' && !allowed && Math.abs(dx) >= FLICK_DISTANCE;
+        if (animate) {
+          setGlow(null, 0, 'opacity 450ms ease-out');
+          const from = el.style.transform || 'none';
+          setPose(0, blocked ? 'none' : 'transform 200ms ease-out');
+          // Let go of a blocked swipe: back to the middle with a short "no" shake (D-168).
+          if (blocked && typeof el.animate === 'function')
+            el.animate([{ transform: from }, ...SHAKE], { duration: SHAKE_MS, easing: 'ease-out' })
+              .finished.then(() => (el.style.transformOrigin = ''))
+              .catch(() => undefined);
+          else el.style.transformOrigin = '';
+        }
+        if (blocked) latest.current.onBlocked?.();
         return;
       }
       const run = left ? onLeft : onRight;

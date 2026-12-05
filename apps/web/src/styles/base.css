@@ -1602,6 +1602,32 @@ body {
    the taller face and doesn't jump when flipped. */
 /* In the practice the card has a fixed height (the space on a phone, a clamp on desktop), so it never
    changes size when it flips or shows hints; a face with a lot of content scrolls inside. */
+/* A swipe the way that isn't possible (D-168): a soft light on the edge the card is pulled away from,
+   stronger the further the pull (useSwipe sets the opacity), fading when it is let go. */
+.swipe-edge {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: var(--radius-flip-card);
+  opacity: 0;
+  pointer-events: none;
+}
+.swipe-edge--left {
+  background: radial-gradient(
+    70px 55% at 0% 50%,
+    rgba(255, 255, 255, 0.55),
+    rgba(196, 181, 255, 0.18) 55%,
+    transparent 75%
+  );
+}
+.swipe-edge--right {
+  background: radial-gradient(
+    70px 55% at 100% 50%,
+    rgba(255, 255, 255, 0.55),
+    rgba(196, 181, 255, 0.18) 55%,
+    transparent 75%
+  );
+}
 /* The admin preview shows both sides at once (D-141): its cards don't turn. */
 .preview-side .flip-card__flip {
   pointer-events: none;
