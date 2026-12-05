@@ -227,7 +227,7 @@ export const adminStrings = {
     deleteGloss: (lang: string) => `Delete the ${lang} gloss (explanation)`,
     glossDeleted: (lang: string) => `Deleted the ${lang} gloss (explanation)`,
     glossPlaceholder: 'A gloss (explanation), if it helps',
-    addTermPlaceholder: 'Type and press Enter',
+    addTermPlaceholder: 'Find a term (or create one)',
     addTermLabel: (kind: string, lang: string) => `Add to ${lang} ${kind.toLowerCase()}`,
     openTerm: (text: string) => `Open “${text}”`,
     unlinkTerm: (text: string) => `Take “${text}” off this meaning`,
