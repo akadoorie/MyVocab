@@ -27,34 +27,54 @@ const chips = (): Record<CardAnswer, { color: string; text: string; extra?: stri
 /** The smallest size the main text may shrink to (D-095). */
 const MIN_FIT_PX = 12;
 
+/** How far the term may shrink to stay on one line before it takes two (D-164). */
+const ONE_LINE_MIN_FIT = 0.7;
+
 /**
  * Shrinks the text of a card's upper part until it fits above the line, which sits at 54% of the
  * card's height (D-095, D-162): sets `--fit` (1 = full size) on the part, which every size in it
- * is multiplied by. The element marked `data-fit-main` must not go below MIN_FIT_PX. Runs again when the card
- * changes size, the fonts arrive, or its text changes (the admin preview changes a card in place
- * as it is typed, D-155).
+ * is multiplied by. The element marked `data-fit-main` must not go below MIN_FIT_PX. Runs again
+ * when the card changes size, the fonts arrive, or its text changes (the admin preview changes a
+ * card in place as it is typed, D-155).
+ *
+ * `oneLineFirst` (the term on the front, D-164): the main text first stays on one line, shrinking
+ * down to ONE_LINE_MIN_FIT; past that it wraps (evenly, `text-wrap: balance`) at the largest size
+ * that fits.
  */
-function useFitText(part: RefObject<HTMLDivElement | null>) {
+function useFitText(part: RefObject<HTMLDivElement | null>, oneLineFirst = false) {
   useLayoutEffect(() => {
     const el = part.current;
     if (!el) return;
     const fits = () =>
       el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
-    const fit = () => {
-      el.style.setProperty('--fit', '1');
-      if (el.clientHeight === 0 || fits()) return;
-      const main = el.querySelector<HTMLElement>('[data-fit-main]');
-      const full = main ? parseFloat(getComputedStyle(main).fontSize) : 0;
-      let lo = full > 0 ? Math.min(1, MIN_FIT_PX / full) : 0.3;
+    /** The largest size between `lo` and 1 that fits, to within about 1%. */
+    const largestFit = (lo: number, test: () => boolean) => {
       let hi = 1;
-      // Halve the range a few times: the largest size that fits, to within about 1%.
       for (let i = 0; i < 7; i++) {
         const mid = (lo + hi) / 2;
         el.style.setProperty('--fit', String(mid));
-        if (fits()) lo = mid;
+        if (test()) lo = mid;
         else hi = mid;
       }
       el.style.setProperty('--fit', String(lo));
+    };
+    const fit = () => {
+      el.style.setProperty('--fit', '1');
+      const main = el.querySelector<HTMLElement>('[data-fit-main]');
+      main?.style.removeProperty('white-space');
+      if (el.clientHeight === 0) return;
+      if (main && oneLineFirst) {
+        main.style.setProperty('white-space', 'nowrap');
+        const oneLine = () => fits() && main.scrollWidth <= main.clientWidth + 1;
+        if (oneLine()) return;
+        el.style.setProperty('--fit', String(ONE_LINE_MIN_FIT));
+        if (oneLine()) return largestFit(ONE_LINE_MIN_FIT, oneLine);
+        el.style.setProperty('--fit', '1');
+        main.style.removeProperty('white-space');
+      }
+      if (fits()) return;
+      const full = main ? parseFloat(getComputedStyle(main).fontSize) : 0;
+      largestFit(full > 0 ? Math.min(1, MIN_FIT_PX / full) : 0.3, fits);
     };
     fit();
     // The card's own document: the admin preview draws it inside a phone-sized frame (D-141).
@@ -69,7 +89,7 @@ function useFitText(part: RefObject<HTMLDivElement | null>) {
       changed?.disconnect();
       resized?.disconnect();
     };
-  }, [part]);
+  }, [part, oneLineFirst]);
 }
 
 /** The answer's labels, in the answer's language (D-097): Hebrew for a Hebrew answer, else English. */
@@ -527,7 +547,7 @@ export function FlipCard({
   const tid = (id: string) => (decorative ? undefined : id);
   const frontTop = useRef<HTMLDivElement>(null);
   const backTop = useRef<HTMLDivElement>(null);
-  useFitText(frontTop);
+  useFitText(frontTop, true);
   useFitText(backTop);
   const cardBox = useRef<HTMLDivElement>(null);
   const frontText = useRef<HTMLParagraphElement>(null);
@@ -615,7 +635,8 @@ export function FlipCard({
           {topRow('front')}
           {/* The item sits above the line and never moves; hints and synonyms appear below the
               line, at 54% of the card's height on both faces (PRD §9.3, D-095, D-162). A long item
-              shrinks to fit (useFitText). */}
+              shrinks to stay on one line, down to 70%; past that it takes two even lines, both
+              centred, at the largest size that fits (useFitText, D-164). */}
           <div
             ref={frontTop}
             className="flip-card__top flex flex-col items-center gap-4 py-4 text-center [justify-content:safe_center]"
@@ -626,7 +647,7 @@ export function FlipCard({
               dir={card.direction.sourceDir}
               data-testid={tid('front-text')}
               data-fit-main
-              className="text-[calc(var(--fit,1)*clamp(2.5rem,8vw,5.5rem))] leading-tight font-bold tracking-tight break-words"
+              className="max-w-full text-[calc(var(--fit,1)*clamp(2.5rem,8vw,5.5rem))] leading-tight font-bold tracking-tight text-balance break-words"
             >
               {card.front.text}
             </p>

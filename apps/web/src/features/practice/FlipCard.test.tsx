@@ -530,3 +530,78 @@ describe('the term flies between the front and the chip as the card turns (D-162
     expect(turn({ termAnimated: true })).toBeGreaterThan(0); // the control
   });
 });
+
+describe('a long term on the front: one line first, then two even lines (D-164)', () => {
+  /**
+   * jsdom has no layout. The upper part is 300px wide and 100px tall. On one line the term is
+   * `oneLine`px wide and 50px tall at full size; wrapped it fills the width and is 100px tall.
+   */
+  function fakeTerm(oneLine: number) {
+    const isTop = (el: Element) => el.classList.contains('flip-card__top');
+    const isMain = (el: HTMLElement) => el.hasAttribute('data-fit-main');
+    const top = (el: HTMLElement) => el.closest('.flip-card__top') as HTMLElement;
+    const fit = (el: HTMLElement) => Number(top(el).style.getPropertyValue('--fit') || 1);
+    const nowrap = (main: HTMLElement) => main.style.whiteSpace === 'nowrap';
+    const mainOf = (el: HTMLElement) => el.querySelector<HTMLElement>('[data-fit-main]');
+    const front = (el: HTMLElement) => el.closest('.flip-card__front') !== null;
+    const textWidth = (main: HTMLElement) => (nowrap(main) ? oneLine * fit(main) : 300);
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return isTop(this) ? 100 : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        const main = isTop(this) && front(this) ? mainOf(this) : null;
+        return main ? (nowrap(main) ? 50 : 100) * fit(main) : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return isTop(this) || (isMain(this) && front(this)) ? 300 : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        if (isMain(this) && front(this)) return Math.max(300, textWidth(this));
+        return isTop(this) ? 300 : 0;
+      }),
+    ];
+    return () => spies.forEach((s) => s.mockRestore());
+  }
+  const term = () => screen.getByTestId('front-text');
+  const frontFit = () =>
+    Number(
+      (face('front').querySelector('.flip-card__top') as HTMLElement).style.getPropertyValue(
+        '--fit',
+      ),
+    );
+
+  it('fits on one line: full size, one line', () => {
+    const restore = fakeTerm(250);
+    render(<FlipCard card={makeCard(1)} side="front" hintsShown={false} onFlip={vi.fn()} />);
+    expect(frontFit()).toBe(1);
+    expect(term().style.whiteSpace).toBe('nowrap');
+    restore();
+  });
+
+  it('a little too long: shrinks to stay on one line', () => {
+    const restore = fakeTerm(400); // fits at 75%
+    render(<FlipCard card={makeCard(1)} side="front" hintsShown={false} onFlip={vi.fn()} />);
+    expect(frontFit()).toBeLessThanOrEqual(301 / 400); // fitting allows 1px
+    expect(frontFit()).toBeGreaterThan(0.73);
+    expect(term().style.whiteSpace).toBe('nowrap');
+    restore();
+  });
+
+  it('too long for one line at 70%: two even lines, at the largest size that fits', () => {
+    const restore = fakeTerm(500); // one line would need 60%
+    render(<FlipCard card={makeCard(1)} side="front" hintsShown={false} onFlip={vi.fn()} />);
+    expect(term().style.whiteSpace).toBe('');
+    expect(term()).toHaveClass('text-balance');
+    expect(frontFit()).toBe(1); // two lines fit at full size
+    restore();
+  });
+});
