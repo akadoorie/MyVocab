@@ -261,6 +261,8 @@ export const en = {
     /** Under the heading on the break between rounds (D-067). */
     roundRecap: (knew: number, total: number, left: number) =>
       `You knew ${knew} of ${total} — ${left} to go.`,
+    /** Under each dot of the round path on the break (D-177). */
+    roundDot: (round: number) => `Round ${round}`,
     /** Under Continue on the break (D-067). */
     continueCaption: 'to next round',
     /** Said once to screen readers when the countdown starts (D-067). */

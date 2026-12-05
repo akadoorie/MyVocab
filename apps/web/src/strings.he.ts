@@ -236,6 +236,7 @@ export const he: Strings = {
       `סבב ${round} · ${left === 1 ? 'נשארה כרטיסיה אחת' : `נשארו ${left} כרטיסיות`}`,
     roundRecap: (knew: number, total: number, left: number) =>
       `ידעתם ${knew} מתוך ${total} — ${left === 1 ? 'נשאר אחד' : `נשארו ${left}`}.`,
+    roundDot: (round: number) => `סבב ${round}`,
     continueCaption: 'לסבב הבא',
     continuingIn: (seconds: number) => `ממשיכים בעוד ${seconds} שניות`,
     nextIn: (seconds: number) => `הכרטיסיה הבאה בעוד ${seconds} שניות`,

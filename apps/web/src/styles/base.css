@@ -2534,3 +2534,102 @@ body {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent);
   }
 }
+
+/* The round path on the break between rounds (D-177, RoundPath.tsx): the round before, the one just
+   finished and the next. The finished dot pops with its check, the line grows, the next one pulses. */
+.round-path {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.round-path__stop {
+  display: flex;
+  align-items: flex-start;
+}
+.round-path__point {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 22px;
+  overflow: visible;
+}
+.round-path__label {
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.round-path__dot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+}
+.round-path__dot--done {
+  background: var(--know);
+  border-color: var(--know);
+}
+.round-path__dot--done::after {
+  content: '';
+  width: 8px;
+  height: 5px;
+  border-left: 2px solid #04230f;
+  border-bottom: 2px solid #04230f;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.round-path__dot--next {
+  border-color: var(--accent);
+}
+.round-path__dot--pop {
+  animation: round-pop 380ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.round-path__dot--pulse {
+  animation: round-pulse 1.2s ease-out 2;
+}
+.round-path__line {
+  position: relative;
+  overflow: hidden;
+  width: 56px;
+  height: 3px;
+  margin-top: 9.5px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.round-path__line i {
+  position: absolute;
+  inset: 0;
+  background: var(--know);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+.round-path__line--done i {
+  transform: scaleX(1);
+}
+.round-path__line--grow i {
+  animation: round-grow 480ms ease-out forwards;
+}
+@keyframes round-pop {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.25);
+  }
+}
+@keyframes round-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+@keyframes round-grow {
+  to {
+    transform: scaleX(1);
+  }
+}

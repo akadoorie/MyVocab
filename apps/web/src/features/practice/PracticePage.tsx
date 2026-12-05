@@ -196,6 +196,8 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   // The summary celebrates once per practice (FR-L32a), also across Back and a refresh.
   const [celebrated, setCelebrated] = useState(stored.celebrated ?? false);
   const markCelebrated = useCallback(() => setCelebrated(true), []);
+  // Each break's round path plays once (D-177), also across Back and a refresh.
+  const [roundShown, setRoundShown] = useState(stored.roundShown ?? 0);
   // Flip pulses until it's first used in the practice, also across a refresh (D-066).
   const [flipped, setFlipped] = useState(stored.flipped ?? false);
   // The card Flip was last used on: it stops nudging there (D-074).
@@ -230,12 +232,13 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
         ...stored,
         state,
         celebrated,
+        roundShown,
         flipped,
         saves,
         lastActivity: idle.lastActivity,
       });
     if (state.phase === 'stopped') navigate('/', { replace: true });
-  }, [state, stored, navigate, celebrated, flipped, saves, idle.lastActivity]);
+  }, [state, stored, navigate, celebrated, roundShown, flipped, saves, idle.lastActivity]);
 
   // The store keeps a copy of this practice's Know marks and saves (D-137): nothing is sent during
   // the practice; the copy survives a closed tab and goes with the next request.
@@ -680,6 +683,8 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
             onHome={() => setConfirmLeave(true)}
             paused={confirmLeave}
             seconds={stored.continueSeconds ?? DEFAULT_CONTINUE_SECONDS}
+            animatePath={roundShown !== state.round}
+            onPathAnimated={() => setRoundShown(state.round)}
           />
           {knock !== null && (
             <GlassKnock

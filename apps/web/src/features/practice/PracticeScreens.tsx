@@ -8,6 +8,7 @@ import { he } from '../../strings.he';
 import { startGoogleSignIn } from '../../lib/session';
 import { strings } from '../../strings';
 import { CELEBRATION_MS, Confetti, Crown, useApplause, useSoundSetting } from './Celebration';
+import { RoundPath } from './RoundPath';
 import { useCountdown } from './useCountdown';
 
 /** Animations are skipped for "reduce motion" (and where it can't be detected, e.g. tests). */
@@ -28,6 +29,7 @@ export const DEFAULT_CONTINUE_SECONDS = 10;
 /**
  * The break between rounds (PRD FR-L31, D-067): "Round 3 · 2 cards left", what was known, then
  * Home and Continue side by side as on the summary. Continue counts down and moves on by itself.
+ * Above the heading, the round path (D-177).
  */
 export function RoundBreak({
   round,
@@ -39,7 +41,10 @@ export function RoundBreak({
   onHome,
   paused = false,
   seconds = DEFAULT_CONTINUE_SECONDS,
+  animatePath = false,
+  onPathAnimated = () => undefined,
 }: {
+  /** The round that comes next (the heading's). */
   round: number;
   remaining: number;
   /** Known in the round that just ended, of `total` cards. */
@@ -53,6 +58,9 @@ export function RoundBreak({
   paused?: boolean;
   /** Countdown length, an admin setting (D-068); 0 = none. */
   seconds?: number;
+  /** First time on this break: the round path plays (D-177). */
+  animatePath?: boolean;
+  onPathAnimated?: () => void;
 }) {
   const focusRef = useFocusOnMount<HTMLButtonElement>();
   const { left, counting, running } = useCountdown(seconds, onContinue, { paused });
@@ -60,6 +68,7 @@ export function RoundBreak({
     <section className="glass m-auto flex w-full max-w-lg flex-col items-center gap-8 px-6 py-12 text-center">
       {/* The heading and the line under it keep the height of the taller language (the Hebrew
           heading can wrap onto two lines), so the card doesn't change size when switching (D-129). */}
+      <RoundPath round={round - 1} animate={animatePath} onAnimated={onPathAnimated} />
       <div className="flex w-full flex-col gap-3">
         <h1 className="text-3xl font-bold tracking-tight">
           <SameWidth

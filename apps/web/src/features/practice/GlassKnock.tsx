@@ -87,6 +87,15 @@ export function useUnlockKnockSound(): void {
   }, []);
 }
 
+/**
+ * The shared audio, if sound is on and it is awake now (else null). For sounds that follow a tap
+ * right away, such as the round break's (D-177): nothing is queued on a sleeping context.
+ */
+export function awakeSound(): AudioContext | null {
+  const context = sharedContext;
+  return isSoundOn() && context?.state === 'running' ? context : null;
+}
+
 const wait = (ms: number) => new Promise<void>((done) => window.setTimeout(done, ms));
 const nextFrame = () => new Promise<void>((done) => window.requestAnimationFrame(() => done()));
 

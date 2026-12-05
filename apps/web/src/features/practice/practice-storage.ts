@@ -60,6 +60,8 @@ const storedPracticeSchema = z.object({
   isGuest: z.boolean(),
   /** The summary's celebration was shown (FR-L32a); after Back it isn't repeated. */
   celebrated: z.boolean().optional(),
+  /** The round whose break played its round path (D-177); after Back it isn't repeated. */
+  roundShown: z.number().int().optional(),
   /** Flip was pressed in this practice: it stops pulsing (D-066). */
   flipped: z.boolean().optional(),
   /** When the last tap, click, key or swipe happened (the idle flow, D-137). */
@@ -79,6 +81,7 @@ export type StoredPractice = {
   selection: StartChoices;
   isGuest: boolean;
   celebrated?: boolean;
+  roundShown?: number;
   flipped?: boolean;
   lastActivity?: number;
 };

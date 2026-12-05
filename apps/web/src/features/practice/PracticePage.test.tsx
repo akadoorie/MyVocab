@@ -144,6 +144,21 @@ describe('PracticePage', () => {
     expect(screen.getByTestId('language-switch')).toBeInTheDocument();
   });
 
+  it('the round break shows the round path, played once per break, also after Back (D-177)', () => {
+    window.localStorage.clear();
+    setup();
+    for (let i = 0; i < 3; i++) {
+      fireEvent.click(btn('I don’t know Show in next round'));
+      fireEvent.click(btn('Next'));
+    }
+    expect(screen.getByTestId('round-path')).toHaveTextContent('Round 1Round 2');
+    expect(loadPractice()?.roundShown).toBe(1); // survives a refresh too
+    fireEvent.click(screen.getByRole('button', { name: /Back to the last card/ }));
+    fireEvent.click(btn('Next'));
+    expect(screen.getByTestId('round-path')).toBeInTheDocument();
+    expect(loadPractice()?.roundShown).toBe(1);
+  });
+
   it('the round bar: one segment per card, answers in their colours, the current one marked (D-115)', () => {
     setup();
     const segs = () => [...screen.getByTestId('round-bar').children];
