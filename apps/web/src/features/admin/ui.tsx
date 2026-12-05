@@ -113,3 +113,16 @@ export function IdBadge({ id }: { id: string }) {
     </span>
   );
 }
+
+/**
+ * Copies a text field's text to the clipboard, exactly as stored (a hint keeps its ** marks, so
+ * pasting it into a hint keeps the bold), and says so briefly. Nothing when the clipboard refuses.
+ */
+export function useCopyText() {
+  const toast = useToast();
+  return (text: string) =>
+    void navigator.clipboard?.writeText(text).then(
+      () => toast.show({ message: s.list.copied }),
+      () => undefined,
+    );
+}

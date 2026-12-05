@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { useToast } from '../../components/Toast';
 import { adminStrings as s } from '../../strings-admin';
 import { useReportDraft } from './preview-drafts';
+import { useCopyText } from './ui';
+
+/** How long a delete can be undone: long enough to notice the mistake and reach Undo (D-174). */
+export const UNDO_MS = 7000;
 
 /** Focuses the in-place edit input once, when it appears (a stable ref, so typing doesn't refocus). */
 const focusOnMount = (el: HTMLInputElement | null) => el?.focus();
@@ -55,7 +58,12 @@ export function ListEditor({
   typed?: string;
   onTypedChange?: (value: string) => void;
 }) {
-  const toast = useToast();
+  const copy = useCopyText();
+  // The entry just deleted: its row stays, faded, with Undo where ✕ was, for UNDO_MS (D-174).
+  const [removed, setRemoved] = useState<{ entry: string; index: number; key: number } | null>(
+    null,
+  );
+  const undoButton = useRef<HTMLButtonElement>(null);
   const headingId = useId();
   const addId = useId();
   const [ownDraft, setOwnDraft] = useState('');
@@ -80,6 +88,13 @@ export function ListEditor({
   useEffect(() => {
     current.current = entries;
   }, [entries]);
+  useEffect(() => {
+    if (!removed) return;
+    // ✕ is gone with its row: the keyboard goes on from Undo, in the same place.
+    undoButton.current?.focus();
+    const timer = window.setTimeout(() => setRemoved(null), UNDO_MS);
+    return () => window.clearTimeout(timer);
+  }, [removed]);
 
   async function save(next: string[]): Promise<boolean> {
     setBusy(true);
@@ -122,18 +137,42 @@ export function ListEditor({
     const entry = entries[index];
     if (entry === undefined) return;
     if (!(await save(entries.filter((_, i) => i !== index)))) return;
-    toast.show({
-      message: s.list.deleted(entry),
-      durationMs: 5000,
-      action: {
-        label: s.list.undo,
-        onClick: () => {
-          const latest = [...current.current];
-          latest.splice(Math.min(index, latest.length), 0, entry);
-          void save(latest);
-        },
-      },
-    });
+    setRemoved({ entry, index, key: Date.now() });
+  }
+
+  function undo() {
+    if (!removed) return;
+    const latest = [...current.current];
+    latest.splice(Math.min(removed.index, latest.length), 0, removed.entry);
+    setRemoved(null);
+    void save(latest);
+  }
+
+  /** The rows, with the deleted entry's faded row (and its Undo) where it was. */
+  function withRemoved(rows: ReactNode[]): ReactNode[] {
+    if (!removed) return rows;
+    const placeholder = (
+      <li
+        key={`removed-${removed.key}`}
+        data-testid="list-removed"
+        className="flex items-center gap-2 rounded-[10px] border border-dashed border-border px-3 py-1 text-sm text-muted"
+      >
+        <span role="status" lang={lang} dir={dir} className="min-w-0 flex-1 truncate">
+          {s.list.deleted(removed.entry)}
+        </span>
+        <button
+          ref={undoButton}
+          type="button"
+          disabled={busy}
+          onClick={undo}
+          className="min-h-10 shrink-0 rounded-[8px] px-3 font-semibold text-accent hover:bg-surface hover:text-text"
+        >
+          {s.list.undo}
+        </button>
+      </li>
+    );
+    const at = Math.min(removed.index, rows.length);
+    return [...rows.slice(0, at), placeholder, ...rows.slice(at)];
   }
 
   async function move(from: number, to: number) {
@@ -174,127 +213,140 @@ export function ListEditor({
 
       {replacement !== undefined ? (
         replacement
-      ) : entries.length === 0 ? (
+      ) : entries.length === 0 && !removed ? (
         <p className="text-sm text-muted">{s.list.empty}</p>
       ) : (
         <ol className="flex flex-col gap-1.5" aria-labelledby={headingId}>
-          {entries.map((entry, index) => (
-            <li
-              key={`${index}-${entry}`}
-              onDragOver={(e) => dragFrom !== null && e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (dragFrom !== null) void move(dragFrom, index);
-                setDragFrom(null);
-              }}
-              className={`flex flex-wrap items-center gap-1 rounded-[10px] border bg-surface-2 px-2 py-1 ${dragFrom === index ? 'border-accent' : problem?.where === index ? 'border-dontknow' : 'border-border'}`}
-            >
-              <button
-                type="button"
-                draggable={!busy}
-                onDragStart={() => setDragFrom(index)}
-                onDragEnd={() => setDragFrom(null)}
-                aria-label={s.list.dragHandle(entry)}
-                className={`${iconButton} hidden cursor-grab md:flex`}
-                tabIndex={-1}
+          {withRemoved(
+            entries.map((entry, index) => (
+              <li
+                key={`${index}-${entry}`}
+                onDragOver={(e) => dragFrom !== null && e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragFrom !== null) void move(dragFrom, index);
+                  setDragFrom(null);
+                }}
+                // Narrow (under 28rem, e.g. beside the preview): the text takes the first line and the
+                // buttons go together on the line under it; wider, all on one line.
+                className={`@container flex flex-wrap items-center gap-1 rounded-[10px] border bg-surface-2 px-2 py-1 ${dragFrom === index ? 'border-accent' : problem?.where === index ? 'border-dontknow' : 'border-border'}`}
               >
-                <span aria-hidden="true">⠿</span>
-              </button>
-              {numbered && <span className="w-6 shrink-0 text-sm text-muted">{index + 1}.</span>}
-              {editing?.index === index ? (
-                <>
-                  <input
-                    autoComplete="off"
-                    value={editing.value}
-                    onChange={(e) => {
-                      setEditing({ index, value: e.target.value });
-                      if (problem?.where === index) setProblem(null);
-                    }}
-                    aria-invalid={problem?.where === index || undefined}
-                    aria-describedby={problem?.where === index ? problemId : undefined}
-                    onKeyDown={onEditKey}
-                    maxLength={maxLength}
-                    lang={lang}
-                    dir="auto"
-                    aria-label={s.list.editEntry(entry)}
-                    ref={focusOnMount}
-                    className="min-h-10 min-w-0 flex-1 rounded-[8px] border border-accent bg-surface px-2 outline-none"
-                  />
-                  <button
-                    type="button"
-                    disabled={busy || !editing.value.trim()}
-                    onClick={() => void commitEdit()}
-                    className="min-h-10 rounded-[8px] border border-accent px-3 text-sm font-semibold text-accent hover:bg-surface disabled:opacity-40"
-                  >
-                    {s.list.save}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      setEditing(null);
-                      setProblem(null);
-                    }}
-                    className="min-h-10 rounded-[8px] border border-border px-3 text-sm hover:border-accent disabled:opacity-40"
-                  >
-                    {s.list.cancel}
-                  </button>
-                  {problem?.where === index && (
-                    <p
-                      id={problemId}
-                      role="alert"
-                      className="basis-full px-1 pb-1 text-sm text-dontknow"
-                    >
-                      {problem.message}
-                    </p>
-                  )}
-                </>
-              ) : (
                 <button
                   type="button"
-                  disabled={busy}
-                  onClick={() => setEditing({ index, value: entry })}
-                  aria-label={s.list.editEntry(entry)}
-                  lang={lang}
-                  dir={dir}
-                  className="min-h-10 flex-1 rounded-[8px] px-2 text-start break-words hover:bg-surface"
+                  draggable={!busy}
+                  onDragStart={() => setDragFrom(index)}
+                  onDragEnd={() => setDragFrom(null)}
+                  aria-label={s.list.dragHandle(entry)}
+                  className={`${iconButton} hidden cursor-grab md:flex`}
+                  tabIndex={-1}
                 >
-                  {entry}
+                  <span aria-hidden="true">⠿</span>
                 </button>
-              )}
-              {editing?.index !== index && (
-                <>
-                  <button
-                    type="button"
-                    disabled={busy || index === 0}
-                    onClick={() => void move(index, index - 1)}
-                    aria-label={s.list.moveUp(entry)}
-                    className={iconButton}
-                  >
-                    <span aria-hidden="true">↑</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy || index === entries.length - 1}
-                    onClick={() => void move(index, index + 1)}
-                    aria-label={s.list.moveDown(entry)}
-                    className={iconButton}
-                  >
-                    <span aria-hidden="true">↓</span>
-                  </button>
+                {numbered && <span className="w-6 shrink-0 text-sm text-muted">{index + 1}.</span>}
+                {editing?.index === index ? (
+                  <>
+                    <input
+                      autoComplete="off"
+                      value={editing.value}
+                      onChange={(e) => {
+                        setEditing({ index, value: e.target.value });
+                        if (problem?.where === index) setProblem(null);
+                      }}
+                      aria-invalid={problem?.where === index || undefined}
+                      aria-describedby={problem?.where === index ? problemId : undefined}
+                      onKeyDown={onEditKey}
+                      maxLength={maxLength}
+                      lang={lang}
+                      dir="auto"
+                      aria-label={s.list.editEntry(entry)}
+                      ref={focusOnMount}
+                      className="min-h-10 min-w-0 flex-1 rounded-[8px] border border-accent bg-surface px-2 outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={busy || !editing.value.trim()}
+                      onClick={() => void commitEdit()}
+                      className="min-h-10 rounded-[8px] border border-accent px-3 text-sm font-semibold text-accent hover:bg-surface disabled:opacity-40"
+                    >
+                      {s.list.save}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setEditing(null);
+                        setProblem(null);
+                      }}
+                      className="min-h-10 rounded-[8px] border border-border px-3 text-sm hover:border-accent disabled:opacity-40"
+                    >
+                      {s.list.cancel}
+                    </button>
+                    {problem?.where === index && (
+                      <p
+                        id={problemId}
+                        role="alert"
+                        className="basis-full px-1 pb-1 text-sm text-dontknow"
+                      >
+                        {problem.message}
+                      </p>
+                    )}
+                  </>
+                ) : (
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void remove(index)}
-                    aria-label={s.list.deleteEntry(entry)}
-                    className={`${iconButton} hover:text-dontknow`}
+                    onClick={() => setEditing({ index, value: entry })}
+                    aria-label={s.list.editEntry(entry)}
+                    lang={lang}
+                    dir={dir}
+                    className="order-first min-h-10 min-w-0 flex-1 basis-full rounded-[8px] px-2 text-start break-words hover:bg-surface @md:order-none @md:basis-0"
                   >
-                    <span aria-hidden="true">✕</span>
+                    {entry}
                   </button>
-                </>
-              )}
-            </li>
-          ))}
+                )}
+                {editing?.index !== index && (
+                  <div className="ms-auto flex shrink-0 items-center">
+                    <button
+                      type="button"
+                      disabled={busy || index === 0}
+                      onClick={() => void move(index, index - 1)}
+                      aria-label={s.list.moveUp(entry)}
+                      className={iconButton}
+                    >
+                      <span aria-hidden="true">↑</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy || index === entries.length - 1}
+                      onClick={() => void move(index, index + 1)}
+                      aria-label={s.list.moveDown(entry)}
+                      className={iconButton}
+                    >
+                      <span aria-hidden="true">↓</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => copy(entry)}
+                      aria-label={s.list.copyEntry(entry)}
+                      title={s.list.copyEntry(entry)}
+                      className={iconButton}
+                    >
+                      <span aria-hidden="true">⧉</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void remove(index)}
+                      aria-label={s.list.deleteEntry(entry)}
+                      className={`${iconButton} hover:text-dontknow`}
+                    >
+                      <span aria-hidden="true">✕</span>
+                    </button>
+                  </div>
+                )}
+              </li>
+            )),
+          )}
         </ol>
       )}
 

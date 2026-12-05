@@ -868,7 +868,7 @@ describe('AdminApp', () => {
     expect(screen.getByTestId('preview-unsaved')).toBeEmptyDOMElement();
   });
 
-  it('✕ deletes a gloss at once, and Undo puts it back (D-158)', async () => {
+  it('✕ deletes a gloss at once; Undo, in its place, puts it back (D-158, D-174)', async () => {
     const patches: unknown[] = [];
     let current: AdminTerm = TERM;
     render(`/admin/terms/${TERM_ID}`, {
@@ -893,13 +893,13 @@ describe('AdminApp', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'English, ready' }));
     const meaning = screen.getByTestId('meaning-1');
     fireEvent.click(within(meaning).getByRole('button', { name: 'Delete the English gloss' }));
-    expect(await screen.findByText('Deleted the English gloss')).toBeVisible();
-    await waitFor(() =>
-      expect(within(meaning).getByRole('button', { name: 'Add the English gloss' })).toBeVisible(),
-    );
-    // Nothing to delete any more: no ✕.
+    // The gloss's line says so, with Undo where ✕ was (not a message at the bottom), focused.
+    const removed = await within(meaning).findByTestId('gloss-removed');
+    expect(removed).toHaveTextContent('Deleted the English gloss');
+    const undo = within(removed).getByRole('button', { name: 'Undo' });
+    await waitFor(() => expect(undo).toHaveFocus());
     expect(within(meaning).queryByRole('button', { name: 'Delete the English gloss' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    fireEvent.click(undo);
     expect(await within(meaning).findByText('A synthetic gloss')).toBeVisible();
     // The Undo goes with the version the delete left, so it isn't refused as stale.
     expect(patches).toEqual([

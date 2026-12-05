@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/Toast';
@@ -163,9 +163,36 @@ describe('ListEditor (FR-A12)', () => {
     const save = setup(['alpha', 'beta', 'gamma']);
     fireEvent.click(screen.getByRole('button', { name: 'Delete “beta”' }));
     await waitFor(() => expect(save).toHaveBeenLastCalledWith(['alpha', 'gamma']));
-    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    // Its row stays where it was, faded, with Undo where ✕ was (D-174), and the focus on it.
+    const removed = await screen.findByTestId('list-removed');
+    expect(removed).toHaveTextContent('Deleted “beta”');
+    const rows = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(rows.map((li) => li.dataset.testid ?? '')).toEqual(['', 'list-removed', '']);
+    const undo = within(removed).getByRole('button', { name: 'Undo' });
+    await waitFor(() => expect(undo).toHaveFocus());
+    fireEvent.click(undo);
     await waitFor(() => expect(save).toHaveBeenLastCalledWith(['alpha', 'beta', 'gamma']));
     await waitFor(() => expect(items()).toHaveLength(3));
+    expect(screen.queryByTestId('list-removed')).toBeNull();
+  });
+
+  it('the Undo row goes after 7 seconds; the last entry deleted keeps the list until then', async () => {
+    // A clock that runs by itself (for the save's promise) and can be pushed ahead.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      setup(['alpha']);
+      fireEvent.click(screen.getByRole('button', { name: 'Delete “alpha”' }));
+      const removed = await screen.findByTestId('list-removed');
+      // Undo takes the focus as the 7 seconds start.
+      await waitFor(() => expect(within(removed).getByRole('button')).toHaveFocus());
+      act(() => vi.advanceTimersByTime(6800));
+      expect(screen.getByTestId('list-removed')).toBeVisible();
+      act(() => vi.advanceTimersByTime(400));
+      expect(screen.queryByTestId('list-removed')).toBeNull();
+      expect(screen.getByText('No entries yet.')).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reorders with the ↑/↓ buttons', async () => {
@@ -189,5 +216,18 @@ describe('ListEditor (FR-A12)', () => {
     setup(['a', 'b', 'c']);
     expect(screen.queryByLabelText('Add to hints and press Enter')).toBeNull();
     expect(screen.getByText('At most 3 entries')).toBeVisible();
+  });
+});
+
+describe('copying an entry', () => {
+  it('⧉ copies the entry as stored (a hint keeps its ** marks) and says so', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const save = setup(['A **bold** hint.']);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy “A **bold** hint.”' }));
+    expect(writeText).toHaveBeenCalledWith('A **bold** hint.');
+    expect(await screen.findByText('Copied')).toBeVisible();
+    expect(save).not.toHaveBeenCalled(); // copying changes nothing
+    Reflect.deleteProperty(navigator, 'clipboard');
   });
 });

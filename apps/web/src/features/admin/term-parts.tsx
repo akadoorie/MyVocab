@@ -3,11 +3,11 @@ import { TERM_LIMITS } from '@myvocab/core';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { useToast } from '../../components/Toast';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
+import { UNDO_MS } from './ListEditor';
 import { useReportDraft } from './preview-drafts';
-import { ghostButton, inputClass } from './ui';
+import { ghostButton, inputClass, useCopyText } from './ui';
 
 /** Shared pieces of the term editor and the quick-add page (PRD §7, FR-A11). */
 
@@ -294,7 +294,7 @@ export function TermPicker({
 
 /**
  * One gloss (a meaning in one language): shown, then ✎ to edit it in place, or ✕ to delete it at
- * once, with Undo in the toast (D-158, as list entries).
+ * once, with Undo in its place for 7 seconds (D-158, D-174, as list entries); ⧉ copies it.
  */
 export function GlossField({
   value,
@@ -317,24 +317,56 @@ export function GlossField({
   const typed = draft.trim() ? draft.trim() : null;
   useReportDraft(previewKey, editing && typed !== value ? typed : undefined);
   const [busy, setBusy] = useState(false);
-  const toast = useToast();
+  const copy = useCopyText();
+  // The gloss just deleted: its line shows "Deleted · Undo" in place, for UNDO_MS (D-174).
+  const [removed, setRemoved] = useState<string | null>(null);
+  const undoButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (removed === null) return;
+    undoButton.current?.focus();
+    const timer = window.setTimeout(() => setRemoved(null), UNDO_MS);
+    return () => window.clearTimeout(timer);
+  }, [removed]);
   const id = useId();
   const area = useRef<HTMLTextAreaElement>(null);
   const remove = async (old: string) => {
     setBusy(true);
     const ok = await onSave(null);
     setBusy(false);
-    if (!ok) return;
-    toast.show({
-      message: s.editor.glossDeleted(languageName),
-      durationMs: 5000,
-      action: { label: s.list.undo, onClick: () => void onSave(old) },
-    });
+    if (ok) setRemoved(old);
+  };
+  const undo = async () => {
+    if (removed === null) return;
+    setBusy(true);
+    const ok = await onSave(removed);
+    setBusy(false);
+    if (ok) setRemoved(null);
   };
   // Opening the editor puts the cursor in it (a deliberate press of ✎, not on page load).
   useEffect(() => {
     if (editing) area.current?.focus();
   }, [editing]);
+  if (!editing && removed !== null) {
+    return (
+      <div
+        data-testid="gloss-removed"
+        className="flex min-h-10 items-center gap-2 rounded-[10px] border border-dashed border-border px-3 text-sm text-muted"
+      >
+        <span role="status" className="min-w-0 flex-1 truncate">
+          {s.editor.glossDeleted(languageName)}
+        </span>
+        <button
+          ref={undoButton}
+          type="button"
+          disabled={busy}
+          onClick={() => void undo()}
+          className="min-h-10 shrink-0 rounded-[8px] px-3 font-semibold text-accent hover:bg-surface hover:text-text"
+        >
+          {s.list.undo}
+        </button>
+      </div>
+    );
+  }
   if (!editing) {
     return (
       <div className="flex min-h-10 items-start gap-2">
@@ -353,6 +385,17 @@ export function GlossField({
         >
           <span aria-hidden="true">{value ? '✎' : '+'}</span>
         </button>
+        {value && (
+          <button
+            type="button"
+            className={ghostButton}
+            aria-label={s.editor.copyGloss(languageName)}
+            title={s.editor.copyGloss(languageName)}
+            onClick={() => copy(value)}
+          >
+            <span aria-hidden="true">⧉</span>
+          </button>
+        )}
         {value && (
           <button
             type="button"
