@@ -3,6 +3,7 @@ import {
   Fragment,
   useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useState,
@@ -91,6 +92,16 @@ export function LocaleProvider({ router, children }: { router: PathSource; child
   if (activeLocale !== effective) activateLocale(effective);
 
   useLayoutEffect(() => applyDocumentLocale(), [effective]);
+
+  // A switch in another tab of this browser switches this one too, so the screen always shows the
+  // saved language and a refresh never changes it (D-167). The browser tells only the other tabs.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY || e.key === null) setChoice(readSavedLocale());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const setLocale = useCallback((locale: Locale) => {
     saveLocale(locale);

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../components/Toast';
@@ -92,6 +92,27 @@ describe('UI language (D-080)', () => {
     await router.navigate('/');
     expect(await screen.findByText(he.notFound.title)).toBeInTheDocument();
     await waitFor(() => expect(document.documentElement).toHaveAttribute('dir', 'rtl'));
+  });
+
+  it('follows a switch made in another tab, so a refresh never changes the language (D-167)', async () => {
+    mockFetch({}, null);
+    window.localStorage.removeItem('myvocab.locale');
+    renderApp();
+    expect(await screen.findByText(he.notFound.title)).toBeInTheDocument();
+    // Another tab switched to English: the browser saves it and tells this tab.
+    window.localStorage.setItem('myvocab.locale', 'en');
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'myvocab.locale', newValue: 'en' }));
+    });
+    expect(await screen.findByText(en.notFound.title)).toBeInTheDocument();
+    expect(document.documentElement).toHaveAttribute('dir', 'ltr');
+    // Other keys are none of its business.
+    window.localStorage.setItem('myvocab.locale', 'he');
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'myvocab.other', newValue: 'x' }));
+    });
+    expect(screen.getByText(en.notFound.title)).toBeInTheDocument();
+    window.localStorage.removeItem('myvocab.locale');
   });
 
   it('ignores a saved value that is not a language', () => {
