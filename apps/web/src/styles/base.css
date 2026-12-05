@@ -2636,7 +2636,8 @@ body {
 
 /* The summary's "Already knew" and "Learned here" tiles look like buttons (D-180, PracticeScreens.tsx):
    an accent edge and tint, a ledge they press into on a tap, and the chevron in an accent dot. Once
-   the crown has landed they press themselves twice, a gentle hint that they can be tapped. */
+   the crown has landed they press themselves twice, a gentle hint that they can be tapped, and again
+   every 5 seconds (D-181). */
 .summary-tile {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   box-shadow:
@@ -2676,21 +2677,22 @@ body {
 [dir='rtl'] .summary-tile__chevron svg {
   transform: scaleX(-1);
 }
+/* Two presses in the first 1.3 s of every 5 s, for as long as the summary shows (D-181). */
 .summary-tile--invite {
-  animation: summary-tile-invite 1300ms ease-in-out;
+  animation: summary-tile-invite 5000ms ease-in-out infinite;
 }
 .summary-tile--invite + .summary-tile--invite {
   animation-delay: 160ms;
 }
 @keyframes summary-tile-invite {
   0%,
-  30%,
-  60%,
+  7.8%,
+  15.6%,
   100% {
     transform: translateY(0);
   }
-  12%,
-  45% {
+  3.1%,
+  11.7% {
     transform: translateY(3px);
     box-shadow:
       inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent),

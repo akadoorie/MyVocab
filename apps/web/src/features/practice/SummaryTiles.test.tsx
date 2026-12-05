@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setSoundOn } from '../../lib/sound';
 import { makeCard } from '../../test/fixtures';
-import { Summary, TILE_INVITE_MS } from './PracticeScreens';
+import { Summary, TILE_INVITE_AGAIN_MS, TILE_INVITE_MS } from './PracticeScreens';
 import type { SummaryTermLists } from './SummaryTerms';
 
 function allowMotion(allowed: boolean) {
@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 describe('the term tiles look and act like buttons (D-180)', () => {
-  it('both tiles have the button look; after the crown lands, they press themselves once', () => {
+  it('both tiles have the button look; after the crown lands, they start pressing themselves', () => {
     allowMotion(true);
     const tiles = summary(true);
     expect(tiles()).toHaveLength(2);
@@ -56,11 +56,12 @@ describe('the term tiles look and act like buttons (D-180)', () => {
     for (const tile of tiles()) expect(tile).toHaveClass('summary-tile--invite');
   });
 
-  it('no invite on a later visit (after Back)', () => {
+  it('on a later visit (after Back), they start pressing soon after the summary appears (D-181)', () => {
     allowMotion(true);
     const later = summary(false);
-    act(() => vi.advanceTimersByTime(TILE_INVITE_MS));
     for (const tile of later()) expect(tile).not.toHaveClass('summary-tile--invite');
+    act(() => vi.advanceTimersByTime(TILE_INVITE_AGAIN_MS));
+    for (const tile of later()) expect(tile).toHaveClass('summary-tile--invite');
   });
 
   it('with "reduce motion", the look stays but nothing moves', () => {

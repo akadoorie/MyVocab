@@ -27,8 +27,13 @@ function useFocusOnMount<T extends HTMLElement>() {
 /** Seconds before the break moves on by itself, when the practice doesn't say (D-067, D-068). */
 export const DEFAULT_CONTINUE_SECONDS = 10;
 
-/** After the celebration, once the crown has flown in and bounced (D-180). */
+/**
+ * When the term tiles start pressing themselves (D-180): after the celebration, once the crown has
+ * flown in and bounced; on a later visit (after Back), shortly after the summary appears. Then
+ * every 5 seconds for as long as the summary shows (D-181; the loop is in base.css).
+ */
 export const TILE_INVITE_MS = CELEBRATION_MS + 2600;
+export const TILE_INVITE_AGAIN_MS = 1000;
 
 /**
  * The break between rounds (PRD FR-L31, D-067): "Round 3 · 2 cards left", what was known, then
@@ -200,15 +205,20 @@ export function Summary({
     onCelebrated();
     if (!motion) return;
     const id = window.setTimeout(() => setCrown('fly'), CELEBRATION_MS);
-    // Once the crown has landed, the term tiles press themselves twice: they can be tapped (D-180).
-    const invite = window.setTimeout(() => setInvite(true), TILE_INVITE_MS);
-    return () => {
-      window.clearTimeout(id);
-      window.clearTimeout(invite);
-    };
+    return () => window.clearTimeout(id);
     // Runs once, when the summary appears.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // The term tiles press themselves, a hint that they can be tapped (D-180), and keep doing it every
+  // few seconds (D-181). Not with "reduce motion".
+  useEffect(() => {
+    if (!motion) return;
+    const id = window.setTimeout(
+      () => setInvite(true),
+      first ? TILE_INVITE_MS : TILE_INVITE_AGAIN_MS,
+    );
+    return () => window.clearTimeout(id);
+  }, [first, motion]);
   const [list, setList] = useState<'learned' | 'alreadyKnew' | null>(null);
   const tiles = useRef<Partial<Record<'learned' | 'alreadyKnew', HTMLButtonElement | null>>>({});
   const closeList = () => {
