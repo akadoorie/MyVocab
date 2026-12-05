@@ -863,6 +863,52 @@ describe('AdminApp', () => {
     expect(screen.getByTestId('preview-unsaved')).toBeEmptyDOMElement();
   });
 
+  it('✕ deletes a gloss at once, and Undo puts it back (D-158)', async () => {
+    const patches: unknown[] = [];
+    let current: AdminTerm = TERM;
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(current),
+      [`PATCH /api/admin/meanings/${MEANING_ID}`]: (init) => {
+        const body = JSON.parse(String(init?.body)) as {
+          version: number;
+          glosses: Record<string, string | null>;
+        };
+        patches.push(body);
+        const m = current.meanings[0]!;
+        const glosses = { ...m.glosses };
+        for (const [k, v] of Object.entries(body.glosses)) {
+          if (v === null) delete glosses[k];
+          else glosses[k] = v;
+        }
+        current = { ...current, meanings: [{ ...m, glosses, version: m.version + 1 }] };
+        return Response.json({ termIds: [TERM_ID] });
+      },
+    });
+    await expandAll();
+    fireEvent.click(await screen.findByRole('button', { name: 'English, ready' }));
+    const meaning = screen.getByTestId('meaning-1');
+    fireEvent.click(
+      within(meaning).getByRole('button', { name: 'Delete the English gloss (explanation)' }),
+    );
+    expect(await screen.findByText('Deleted the English gloss (explanation)')).toBeVisible();
+    await waitFor(() =>
+      expect(
+        within(meaning).getByRole('button', { name: 'Add the English gloss (explanation)' }),
+      ).toBeVisible(),
+    );
+    // Nothing to delete any more: no ✕.
+    expect(
+      within(meaning).queryByRole('button', { name: 'Delete the English gloss (explanation)' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await within(meaning).findByText('A synthetic gloss')).toBeVisible();
+    // The Undo goes with the version the delete left, so it isn't refused as stale.
+    expect(patches).toEqual([
+      { version: 1, glosses: { en: null } },
+      { version: 2, glosses: { en: 'A synthetic gloss' } },
+    ]);
+  });
+
   it('preview: the New meaning draft shows on the card as the last meaning, typed text included (D-148)', async () => {
     render(`/admin/terms/${TERM_ID}`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),

@@ -224,6 +224,8 @@ export const adminStrings = {
     literalUnsaved: 'Unsaved changes: Save, or Cancel to keep what was there.',
     editGloss: (lang: string) => `Edit the ${lang} gloss (explanation)`,
     addGloss: (lang: string) => `Add the ${lang} gloss (explanation)`,
+    deleteGloss: (lang: string) => `Delete the ${lang} gloss (explanation)`,
+    glossDeleted: (lang: string) => `Deleted the ${lang} gloss (explanation)`,
     glossPlaceholder: 'A gloss (explanation), if it helps',
     addTermPlaceholder: 'Type and press Enter',
     addTermLabel: (kind: string, lang: string) => `Add to ${lang} ${kind.toLowerCase()}`,

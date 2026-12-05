@@ -3,6 +3,7 @@ import { TERM_LIMITS } from '@myvocab/core';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { useToast } from '../../components/Toast';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
 import { useReportDraft } from './preview-drafts';
@@ -291,7 +292,10 @@ export function TermPicker({
   );
 }
 
-/** One gloss (a meaning in one language): shown, then ✎ to edit it in place. */
+/**
+ * One gloss (a meaning in one language): shown, then ✎ to edit it in place, or ✕ to delete it at
+ * once, with Undo in the toast (D-158, as list entries).
+ */
 export function GlossField({
   value,
   lang,
@@ -313,8 +317,20 @@ export function GlossField({
   const typed = draft.trim() ? draft.trim() : null;
   useReportDraft(previewKey, editing && typed !== value ? typed : undefined);
   const [busy, setBusy] = useState(false);
+  const toast = useToast();
   const id = useId();
   const area = useRef<HTMLTextAreaElement>(null);
+  const remove = async (old: string) => {
+    setBusy(true);
+    const ok = await onSave(null);
+    setBusy(false);
+    if (!ok) return;
+    toast.show({
+      message: s.editor.glossDeleted(languageName),
+      durationMs: 5000,
+      action: { label: s.list.undo, onClick: () => void onSave(old) },
+    });
+  };
   // Opening the editor puts the cursor in it (a deliberate press of ✎, not on page load).
   useEffect(() => {
     if (editing) area.current?.focus();
@@ -337,6 +353,18 @@ export function GlossField({
         >
           <span aria-hidden="true">{value ? '✎' : '+'}</span>
         </button>
+        {value && (
+          <button
+            type="button"
+            className={`${ghostButton} hover:text-dontknow`}
+            disabled={busy}
+            aria-label={s.editor.deleteGloss(languageName)}
+            title={s.editor.deleteGloss(languageName)}
+            onClick={() => void remove(value)}
+          >
+            <span aria-hidden="true">✕</span>
+          </button>
+        )}
       </div>
     );
   }

@@ -1304,9 +1304,12 @@ function MeaningBox({
                   languageName={l.name}
                   previewKey={`gloss:${meaning.meaningId}:${l.code}`}
                   onSave={(next) =>
-                    run(() =>
+                    // The meaning's version as it is now (an Undo comes after the delete's save).
+                    run((t) =>
                       adminApi.patchMeaning(meaning.meaningId, {
-                        version: meaning.version,
+                        version:
+                          t.meanings.find((m) => m.meaningId === meaning.meaningId)?.version ??
+                          meaning.version,
                         glosses: { [l.code]: next },
                       }),
                     )
