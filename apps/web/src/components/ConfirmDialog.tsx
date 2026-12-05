@@ -16,6 +16,7 @@ export function ConfirmDialog({
   requireText,
   requireTextLabel,
   danger = false,
+  defaultAnswer,
   children,
 }: {
   title: string;
@@ -29,6 +30,11 @@ export function ConfirmDialog({
   requireText?: string;
   requireTextLabel?: string;
   danger?: boolean;
+  /**
+   * The answer most likely meant: it gets the main (3D) look and the focus, so Enter picks it.
+   * Unset: the confirm button looks main and the focus starts on cancel (the safe default).
+   */
+  defaultAnswer?: 'confirm' | 'cancel';
   children?: ReactNode;
 }) {
   const titleId = useId();
@@ -37,11 +43,15 @@ export function ConfirmDialog({
   const [typed, setTyped] = useState('');
   const dialogRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const cancelIsMain = defaultAnswer === 'cancel';
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    cancelRef.current?.focus();
+    (defaultAnswer === 'confirm' ? confirmRef : cancelRef).current?.focus();
     return () => previous?.focus();
+    // Only where the dialog opens: the focus isn't moved again while it is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -105,21 +115,40 @@ export function ConfirmDialog({
           </div>
         )}
         <div className="mt-6 flex justify-end gap-3">
-          <button
-            ref={cancelRef}
-            type="button"
-            onClick={onCancel}
-            className="min-h-11 rounded-[10px] px-4 text-muted hover:text-text"
-          >
-            {cancelLabel}
-          </button>
-          <Button3D
-            variant={danger ? 'dontknow' : 'accent'}
-            disabled={busy || (requireText !== undefined && typed !== requireText)}
-            onClick={onConfirm}
-          >
-            {confirmLabel}
-          </Button3D>
+          {cancelIsMain ? (
+            <Button3D ref={cancelRef} variant="accent" onClick={onCancel}>
+              {cancelLabel}
+            </Button3D>
+          ) : (
+            <button
+              ref={cancelRef}
+              type="button"
+              onClick={onCancel}
+              className="min-h-11 rounded-[10px] px-4 text-muted hover:text-text"
+            >
+              {cancelLabel}
+            </button>
+          )}
+          {cancelIsMain ? (
+            <button
+              ref={confirmRef}
+              type="button"
+              disabled={busy || (requireText !== undefined && typed !== requireText)}
+              onClick={onConfirm}
+              className="min-h-11 rounded-[10px] px-4 text-muted hover:text-text"
+            >
+              {confirmLabel}
+            </button>
+          ) : (
+            <Button3D
+              ref={confirmRef}
+              variant={danger ? 'dontknow' : 'accent'}
+              disabled={busy || (requireText !== undefined && typed !== requireText)}
+              onClick={onConfirm}
+            >
+              {confirmLabel}
+            </Button3D>
+          )}
         </div>
       </div>
     </div>

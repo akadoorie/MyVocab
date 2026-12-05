@@ -621,6 +621,9 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
       body={strings.practice.homeConfirmBody}
       confirmLabel={strings.practice.yes}
       cancelLabel={strings.practice.no}
+      // Home (or Esc) most likely means it: Yes is the default. A Back, often the iPhone's edge
+      // swipe by accident, most likely doesn't: No is (D-173).
+      defaultAnswer={backBlocker.state === 'blocked' ? 'cancel' : 'confirm'}
       onConfirm={() => {
         setConfirmLeave(false);
         // A caught Back is let go of: the practice ends the way Home → Yes ends it.

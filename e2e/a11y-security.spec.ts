@@ -115,7 +115,8 @@ test('the practice works with the keyboard only', async ({ page }) => {
   await expect(progress).toHaveText(/Card 3\/\d+/);
   await page.keyboard.press('Escape'); // Home: asks first (D-072)
   await expect(page.getByRole('dialog', { name: 'Back to Home?' })).toBeVisible();
-  await page.keyboard.press('Tab'); // from No to Yes
+  // Like Home, it most likely means it: Yes is the default, so Enter picks it (D-173).
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Yes' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/$/);
 });

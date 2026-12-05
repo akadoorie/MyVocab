@@ -1368,6 +1368,8 @@ describe('a Back during a practice asks first, like Home (D-172)', () => {
     // The iPhone's edge swipe, Android's Back and the browser's all arrive as a Back.
     act(() => void router.navigate(-1));
     const dialog = await screen.findByRole('dialog', { name: 'Back to Home?' });
+    // Most likely an accidental edge swipe: No is the default (focused, Enter picks it, D-173).
+    expect(within(dialog).getByRole('button', { name: 'No' })).toHaveFocus();
     fireEvent.click(within(dialog).getByRole('button', { name: 'No' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(progress()).toBe('Round 1 · Card 2/3 · 1 known');
@@ -1380,5 +1382,12 @@ describe('a Back during a practice asks first, like Home (D-172)', () => {
     );
     expect(await screen.findByText('home page')).toBeInTheDocument();
     expect(loadPractice()).toBeNull(); // ended, as Home → Yes ends it
+  });
+
+  it('Home most likely means it: Yes is the default there (D-173)', async () => {
+    setup(undefined, { fromHome: true });
+    fireEvent.click(btn('Home'));
+    const dialog = await screen.findByRole('dialog', { name: 'Back to Home?' });
+    expect(within(dialog).getByRole('button', { name: 'Yes' })).toHaveFocus();
   });
 });
