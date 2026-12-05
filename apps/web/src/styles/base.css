@@ -882,7 +882,8 @@ body {
   }
   /* The nudge (D-066): the available answer buttons and Flip pump once, then a soft shine
      sweeps across them, one after the other (nudge-1..4). Disabled or locked buttons stay
-     still, and a press cancels it. */
+     still, and a press cancels it. A press on a button that is off plays it on all the buttons
+     that are on, Back and Next included (nudge-1..5). */
   .lbtn__shape {
     position: relative;
     overflow: hidden;
@@ -904,6 +905,10 @@ body {
   }
   .lbtn.nudge-4 {
     --nudge-delay: 240ms;
+  }
+  /* After a press on a button that is off, Back and Next join in: Back first, Next last. */
+  .lbtn.nudge-5 {
+    --nudge-delay: 320ms;
   }
   .lbtn.is-nudging:not(:disabled, [aria-disabled='true'], :active) .lbtn__shape,
   .lbtn.is-nudging:not(:disabled, [aria-disabled='true'], :active) .lbtn__icon,
@@ -1087,11 +1092,16 @@ body {
       pointer-events: none;
       transition: transform 80ms ease;
     }
-    .lbtn.edge-start:active:not(:disabled) .lbtn__label,
-    .lbtn.edge-end:active:not(:disabled) .lbtn__label,
-    .lbtn.edge-start:disabled .lbtn__label,
-    .lbtn.edge-end:disabled .lbtn__label {
+    .lbtn.edge-start:active:not(:disabled, [aria-disabled='true']) .lbtn__label,
+    .lbtn.edge-end:active:not(:disabled, [aria-disabled='true']) .lbtn__label,
+    .lbtn.edge-start:is(:disabled, [aria-disabled='true']) .lbtn__label,
+    .lbtn.edge-end:is(:disabled, [aria-disabled='true']) .lbtn__label {
       transform: translateY(6px);
+    }
+    /* Their label is inside the pill here: it pumps with it, like the answers' labels. */
+    .lbtn.edge-start.is-nudging:not(:disabled, [aria-disabled='true'], :active) .lbtn__label,
+    .lbtn.edge-end.is-nudging:not(:disabled, [aria-disabled='true'], :active) .lbtn__label {
+      animation: lbtn-nudge 460ms ease-in-out var(--nudge-delay, 0ms) both;
     }
     /* Next's countdown (D-069): a light band draining across the pill, like Continue's on the round
        break, instead of the round button's pie. */

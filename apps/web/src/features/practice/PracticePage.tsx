@@ -67,8 +67,14 @@ const NUDGE_DELAY_MS = 300;
 const NUDGE_IDLE_MS = 4000;
 /** While the user still waits, a soft shine (no pump) repeats this often (D-074). */
 const SHINE_EVERY_MS = 10_000;
+/** The gap that lets a nudge start over when a button that is off is pressed again. */
+const RESTART_MS = 30;
 /** Long enough for the staggered pump and shine to finish (base.css). */
 const NUDGE_MS = 1700;
+
+/** The five buttons under the card (Back, the three answers, Next). */
+const BAR_ACTIONS: readonly string[] = ['BACK', 'DONT_KNOW', 'KNOW_AGAIN', 'KNOW', 'NEXT'];
+const isBarAction = (action: string): action is PracticeActionType => BAR_ACTIONS.includes(action);
 
 /** A full nudge (pump, then shine) or the shine alone (the repeats, D-074). */
 export type NudgeKind = 'full' | 'shine';
@@ -389,6 +395,22 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   }, []);
   useEffect(() => () => window.clearTimeout(lockedTimer.current), []);
 
+  // A press on a button that is off (or its key): the buttons that are on pump and shine, Back and
+  // Next included, to show what the app expects now. Again on each press.
+  const [blockedNudge, setBlockedNudge] = useState<number | null>(null);
+  const blockedTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(blockedTimer.current), []);
+  const nudgeOthers = useCallback(() => {
+    if (!motionAllowed()) return;
+    window.clearTimeout(blockedTimer.current);
+    // Drop the classes for a moment, so a nudge already playing starts over.
+    setBlockedNudge(null);
+    blockedTimer.current = window.setTimeout(() => {
+      setBlockedNudge(Date.now());
+      blockedTimer.current = window.setTimeout(() => setBlockedNudge(null), NUDGE_MS);
+    }, RESTART_MS);
+  }, []);
+
   // The bookmark (FR-L80–83): saves stay in the store until the end; guests and a paused switch get
   // a 2-second message instead.
   const [bookmarkTip, setBookmarkTip] = useState<string | null>(null);
@@ -424,12 +446,16 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
       if (action === 'SAVE') return toggleSave();
       // "Never show again" needs signing in (D-042); K says so, like tapping the button (D-043).
       if (action === 'KNOW' && stored.isGuest) return showLocked();
+      // The key of a button that is off nudges the ones that are on, like pressing it.
+      const button = action === 'ENTER' && state.phase !== 'roundBreak' ? 'NEXT' : action;
+      const onCard = state.phase === 'deciding' || state.phase === 'revealed';
+      if (onCard && isBarAction(button) && !canDispatch(state, button)) return nudgeOthers();
       if (action === 'ENTER') act(state.phase === 'roundBreak' ? 'CONTINUE' : 'NEXT');
       else if (action === 'STOP')
         setConfirmLeave(true); // Esc: the same question as Home
       else act(action);
     },
-    [act, state.phase, confirmLeave, stored.isGuest, showLocked, toggleSave],
+    [act, state, confirmLeave, stored.isGuest, showLocked, toggleSave, nudgeOthers],
   );
   usePracticeShortcuts(onShortcut);
 
@@ -795,7 +821,9 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
           onLocked={showLocked}
           lockedTip={lockedTip}
           onSignIn={startGoogleSignIn}
-          nudging={nudging}
+          nudging={blockedNudge !== null ? 'full' : nudging}
+          nudgeAll={blockedNudge !== null}
+          onBlocked={nudgeOthers}
           nextCountdown={
             next.counting ? { left: next.left, running: next.running, seconds: nextSeconds } : null
           }

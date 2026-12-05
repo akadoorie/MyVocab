@@ -109,14 +109,14 @@ describe('PracticePage', () => {
     setup();
     expect(progress()).toBe('Round 1 · Card 1/3 · 0 known');
     expect(side()).toBe('front');
-    expect(btn('Next')).toBeDisabled();
+    expect(btn('Next')).toHaveAttribute('aria-disabled', 'true');
     for (const name of [
       'I know Show in future',
       'I don’t know Show in next round',
       'Tap to see hints', // the live cover over the hints on the card (D-047)
       'Flip',
     ])
-      expect(btn(name)).toBeEnabled();
+      expect(btn(name)).not.toHaveAttribute('aria-disabled');
   });
 
   it('turns the page bounce off while practising and back on when leaving (D-134)', () => {
@@ -170,8 +170,8 @@ describe('PracticePage', () => {
     fireEvent.click(btn('I don’t know Show in next round'));
     expect(side()).toBe('back');
     // The answers stay in place; red is off, the Know stays on to change one's mind (D-109).
-    expect(btn('I don’t know Show in next round')).toBeDisabled();
-    expect(btn('I know Show in future')).toBeEnabled();
+    expect(btn('I don’t know Show in next round')).toHaveAttribute('aria-disabled', 'true');
+    expect(btn('I know Show in future')).not.toHaveAttribute('aria-disabled');
     // The guest's green one stays locked: off, but it can still explain itself (D-043).
     expect(btn('I know Never show again (sign-in to enable)')).toHaveAttribute(
       'aria-disabled',
@@ -179,7 +179,7 @@ describe('PracticePage', () => {
     );
     expect(screen.getAllByRole('button', { name: 'Next' })).toHaveLength(1);
     expect(btn('Next')).toHaveClass('is-urgent');
-    expect(btn('Next')).toBeEnabled();
+    expect(btn('Next')).not.toHaveAttribute('aria-disabled');
     expect(document.activeElement).toBe(btn('Next'));
     // The "Clicked" chip shows at once, on both faces (D-104).
     expect(screen.getByTestId('answer-chip')).toHaveTextContent('Clicked: I don’t know');
@@ -247,7 +247,7 @@ describe('PracticePage', () => {
 
   it('Back shows the previous card front side up with its answer; Next steps forward again', () => {
     setup();
-    expect(btn('Back')).toBeDisabled(); // first card of the round
+    expect(btn('Back')).toHaveAttribute('aria-disabled', 'true'); // first card of the round
     fireEvent.click(btn('I know Show in future'));
     fireEvent.click(btn('I don’t know Show in next round'));
     expect(side()).toBe('back');
@@ -262,14 +262,14 @@ describe('PracticePage', () => {
     expect(screen.getByText('Card 1 of 3. Clicked: I know (show in future)')).toHaveClass(
       'sr-only',
     );
-    expect(btn('Next')).toBeEnabled(); // answered, so Next skips ahead without answering again
+    expect(btn('Next')).not.toHaveAttribute('aria-disabled'); // answered, so Next skips ahead without answering again
     fireEvent.click(btn('Next'));
     expect(progress()).toBe('Round 1 · Card 2/3 · 1 known');
     expect(side()).toBe('front'); // even though it was showing its back when we left it
     expect(screen.getByTestId('answer-chip')).toHaveTextContent('Clicked: I don’t know');
     fireEvent.click(btn('Next'));
     expect(screen.queryByTestId('answer-chip')).not.toBeInTheDocument(); // not answered yet
-    expect(btn('Next')).toBeDisabled();
+    expect(btn('Next')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('changing an answer: Know → Don’t know unmarks it, Don’t know → Know marks it', () => {
@@ -307,7 +307,7 @@ describe('PracticePage', () => {
     expect(know).toHaveClass('lbtn--know', 'is-locked');
     expect(know).toHaveAttribute('title', 'Sign-in to enable');
     expect(know.querySelector('.lbtn__lock')).not.toBeNull();
-    expect(btn('I know Show in future')).toBeEnabled();
+    expect(btn('I know Show in future')).not.toHaveAttribute('aria-disabled');
     expect(btn('I know Show in future')).not.toHaveClass('is-locked');
     // The same captions as for signed-in learners.
     expect(screen.getByText('Never show again')).toBeInTheDocument();
@@ -1311,5 +1311,45 @@ describe('the idle flow and the knock (D-137, D-138)', () => {
     act(() => vi.setSystemTime(Date.now() + minutes(12)));
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
     expect(router.state.location.pathname).toBe('/');
+  });
+});
+
+describe('a press on a button that is off nudges the ones that are on', () => {
+  /** Motion allowed (the nudge is off for "reduce motion" and where it can't be told, as here). */
+  function allowMotion() {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('no-preference'),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('Back on the first card: nothing happens, and the answers pump and shine; Back and Next join in', async () => {
+    allowMotion();
+    setup();
+    fireEvent.click(btn('Back'));
+    expect(progress()).toBe('Round 1 · Card 1/3 · 0 known');
+    // Only this nudge reaches Back (the usual one on the first cards covers the answers alone).
+    await waitFor(() => expect(btn('Back')).toHaveClass('is-nudging', 'nudge-1'));
+    // Left to right: Back first, Next last (CSS keeps the ones that are off still).
+    expect(btn('I don’t know Show in next round')).toHaveClass('nudge-2');
+    expect(btn('I know Show in future')).toHaveClass('nudge-3');
+    expect(btn('Next')).toHaveClass('is-nudging', 'nudge-5');
+  });
+
+  it('the key of a button that is off does the same (→ for Next on a card not answered)', async () => {
+    allowMotion();
+    setup();
+    fireEvent.keyDown(document, { key: 'ArrowRight' });
+    expect(progress()).toBe('Round 1 · Card 1/3 · 0 known');
+    await waitFor(() => expect(btn('Back')).toHaveClass('is-nudging'));
+  });
+
+  it('with "reduce motion": nothing moves', async () => {
+    setup(); // matchMedia can't tell here, so motion counts as off
+    fireEvent.click(btn('Back'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(btn('Back')).not.toHaveClass('is-nudging');
   });
 });

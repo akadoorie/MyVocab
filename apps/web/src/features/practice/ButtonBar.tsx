@@ -100,6 +100,8 @@ export function ButtonBar({
   lockedTip = false,
   onSignIn,
   nudging = null,
+  nudgeAll = false,
+  onBlocked,
   nextCountdown = null,
 }: {
   state: PracticeState;
@@ -113,13 +115,22 @@ export function ButtonBar({
   onSignIn?: () => void;
   /** Pump once and shine, to show what to press (D-066); disabled buttons stay still. */
   nudging?: 'full' | 'shine' | null;
+  /** The nudge covers Back and Next too, left to right (after a press on a button that is off). */
+  nudgeAll?: boolean;
+  /** A button that is off was pressed: the ones on nudge, to show what the app expects. */
+  onBlocked?: () => void;
   /** After "I don't know", Next counts down and then moves on by itself (D-069). */
   nextCountdown?: { left: number; running: boolean; seconds: number } | null;
 }) {
-  const btn = (type: PracticeActionType) => ({
-    disabled: !canDispatch(state, type),
-    onClick: () => onAction(type),
-  });
+  // Off buttons stay focusable and pressable (aria-disabled, not disabled): a press does nothing
+  // but nudge the buttons that are on.
+  const btn = (type: PracticeActionType) => {
+    const on = canDispatch(state, type);
+    return {
+      'aria-disabled': on ? undefined : true,
+      onClick: () => (on ? onAction(type) : onBlocked?.()),
+    };
+  };
   // Revealed (after Don't know): the layout stays; red is off, the two Knows stay on to change
   // one's mind (D-109), and Next pumps (PRD FR-L28, §9.7, D-031).
   const revealed = state.phase === 'revealed';
@@ -128,9 +139,12 @@ export function ButtonBar({
   const onEarlierCard = state.phase === 'deciding' && canDispatch(state, 'NEXT');
   // The three answer pills carry their label only, on every screen (D-058, base.css).
   const trio = 'lbtn--trio';
-  // Red, orange, green one after the other, left to right (base.css: nudge-1..3).
+  // Red, orange, green one after the other, left to right (base.css: nudge-1..3); with Back and
+  // Next too, Back first: nudge-1..5.
   const nudge = (n: number) =>
-    nudging ? `${nudging === 'full' ? 'is-nudging' : 'is-shining'} nudge-${n}` : '';
+    nudging
+      ? `${nudging === 'full' ? 'is-nudging' : 'is-shining'} nudge-${nudgeAll ? n + 1 : n}`
+      : '';
   return (
     // The same order in every language, Hebrew too (D-096): Back on the left, then red, orange,
     // green (D-100), and Next on the right, chevrons pointing the same way.
@@ -140,7 +154,7 @@ export function ButtonBar({
     >
       <PracticeButton
         kind="round"
-        className="[grid-area:back] edge-start"
+        className={`[grid-area:back] edge-start ${nudgeAll ? nudge(0) : ''}`}
         icon={<ChevronBackIcon />}
         label={strings.practice.back}
         {...btn('BACK')}
@@ -209,7 +223,7 @@ export function ButtonBar({
       <PracticeButton
         ref={nextRef}
         kind="round"
-        className={`[grid-area:next] edge-end ${revealed ? 'is-urgent' : ''} ${onEarlierCard ? `is-pumping ${nudge(4)}` : ''} ${nextCountdown ? `has-countdown ${nextCountdown.running ? '' : 'is-countdown-paused'}` : ''}`}
+        className={`[grid-area:next] edge-end ${revealed ? 'is-urgent' : ''} ${onEarlierCard ? 'is-pumping' : ''} ${onEarlierCard || nudgeAll ? nudge(4) : ''} ${nextCountdown ? `has-countdown ${nextCountdown.running ? '' : 'is-countdown-paused'}` : ''}`}
         {...(nextCountdown
           ? {
               labelExtra: ` · ${nextCountdown.left}`,
