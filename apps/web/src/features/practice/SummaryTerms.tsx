@@ -56,7 +56,7 @@ export function summaryTerms(
 
 /**
  * The list of terms over the summary (D-178): terms only, each opening its meanings on a tap
- * (one at a time); "Learned here" shows the round each was learned in. Esc, Close or a tap outside
+ * (one at a time); "Learned here" shows the round each was learned in. Esc, the ✕ or a tap outside
  * closes it, and the focus goes back to the tile.
  */
 export function SummaryTermsPanel({
@@ -106,7 +106,7 @@ export function SummaryTermsPanel({
     };
   }, [anchor]);
 
-  // The focus starts on Close; the summary puts it back on the tile when the panel closes.
+  // The focus starts on the ✕; the summary puts it back on the tile when the panel closes.
   useEffect(() => closeRef.current?.focus(), []);
 
   // Keys stay inside the panel: Esc closes it, Tab cycles its buttons, and the practice's own
@@ -145,7 +145,7 @@ export function SummaryTermsPanel({
     <div
       className={`fixed inset-0 z-50 ${anchor ? '' : 'flex items-end justify-center p-4 md:items-center'}`}
     >
-      {/* A tap outside closes it (the keyboard has Esc and Close). */}
+      {/* A tap outside closes it (the keyboard has Esc and the ✕). */}
       <button
         type="button"
         tabIndex={-1}
@@ -171,9 +171,12 @@ export function SummaryTermsPanel({
             ref={closeRef}
             type="button"
             onClick={onClose}
-            className="min-h-11 rounded-[10px] px-3 text-muted hover:text-text"
+            // An ✕, not the word (D-183); its name stays "Close" for screen readers.
+            aria-label={strings.summary.close}
+            title={strings.summary.close}
+            className="-me-2 flex min-h-11 min-w-11 items-center justify-center rounded-full text-lg text-muted hover:text-text"
           >
-            {strings.summary.close}
+            <span aria-hidden="true">✕</span>
           </button>
         </div>
         <p className="px-5 pb-2 text-sm text-muted">{strings.summary.tapForMeaning}</p>
