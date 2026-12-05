@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { emphasizeHint, hasBoldMarks } from '@myvocab/core';
 import { adminStrings as s } from '../../strings-admin';
 import { useReportDraft } from './preview-drafts';
 import { useCopyText } from './ui';
@@ -30,6 +31,7 @@ export function ListEditor({
   previewKey,
   addLabel = s.list.add,
   validate,
+  emphasisTerm,
   typed,
   onTypedChange,
 }: {
@@ -54,6 +56,8 @@ export function ListEditor({
   addLabel?: string;
   /** Checks an entry before saving (e.g. a hint's ** marks, D-143): the problem, or null. */
   validate?: (entry: string) => string | null;
+  /** Hints: the term bolded in each entry as on the card, or a note that it wasn't found (D-175). */
+  emphasisTerm?: string;
   /** The new entry being typed, when the owner keeps it (a draft meaning saves it too, D-148). */
   typed?: string;
   onTypedChange?: (value: string) => void;
@@ -147,6 +151,12 @@ export function ListEditor({
     setRemoved(null);
     void save(latest);
   }
+
+  /** A hint with neither the term nor ** marks: nothing on it is bold (D-175). */
+  const termMissing = (entry: string) =>
+    emphasisTerm !== undefined &&
+    !hasBoldMarks(entry) &&
+    !emphasizeHint(entry, emphasisTerm).some((part) => part.bold);
 
   /** The rows, with the deleted entry's faded row (and its Undo) where it was. */
   function withRemoved(rows: ReactNode[]): ReactNode[] {
@@ -301,7 +311,17 @@ export function ListEditor({
                     dir={dir}
                     className="order-first min-h-10 min-w-0 flex-1 basis-full rounded-[8px] px-2 text-start break-words hover:bg-surface @md:order-none @md:basis-0"
                   >
-                    {entry}
+                    {emphasisTerm === undefined || hasBoldMarks(entry)
+                      ? entry
+                      : emphasizeHint(entry, emphasisTerm).map((part, i) =>
+                          part.bold ? (
+                            <strong key={i} className="font-bold">
+                              {part.text}
+                            </strong>
+                          ) : (
+                            part.text
+                          ),
+                        )}
                   </button>
                 )}
                 {editing?.index !== index && (
@@ -343,6 +363,9 @@ export function ListEditor({
                       <span aria-hidden="true">✕</span>
                     </button>
                   </div>
+                )}
+                {editing?.index !== index && termMissing(entry) && (
+                  <p className="basis-full px-2 pb-1 text-xs text-muted">{s.list.termNotFound}</p>
                 )}
               </li>
             )),

@@ -211,7 +211,8 @@ export const adminStrings = {
     synonyms: 'Synonyms',
     otherSynonyms: 'Other synonyms',
     hints: 'Hints',
-    hintsHelp: 'Wrap words in ** to make them bold on the card.',
+    hintsHelp:
+      'The term is bold on the card by itself. To bold other words instead, wrap them in **.',
     literal: 'Literally',
     literalHelp: 'Word for word, when it differs from the translation. Shown last on the card.',
     literalDraftNote: 'Changes here are kept as a draft until you click **Save** below.',
@@ -298,6 +299,7 @@ export const adminStrings = {
     deleteEntry: (entry: string) => `Delete “${entry}”`,
     copyEntry: (entry: string) => `Copy “${entry}”`,
     copied: 'Copied',
+    termNotFound: 'Term not found: wrap words in ** to bold them.',
     moveUp: (entry: string) => `Move “${entry}” up`,
     moveDown: (entry: string) => `Move “${entry}” down`,
     dragHandle: (entry: string) => `Drag to reorder “${entry}”`,

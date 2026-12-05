@@ -1001,6 +1001,21 @@ describe('AdminApp', () => {
       expect(screen.getByRole('button', { name })).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('hint rows bold the term as typed, before it is saved (D-175)', async () => {
+    render(`/admin/terms/${TERM_ID}`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+    });
+    await expandAll();
+    const hints = (await screen.findByRole('heading', { name: 'Hints' })).closest('section')!;
+    const row = within(hints).getAllByRole('listitem')[0]!;
+    expect(row).toHaveTextContent('Term not found');
+    fireEvent.change(screen.getByLabelText('Text (front of the card)'), {
+      target: { value: 'first hint' },
+    });
+    expect(within(row).getByText('First hint').tagName).toBe('STRONG');
+    expect(row).not.toHaveTextContent('Term not found');
+  });
+
   it('closing a section keeps what was typed, and its row says "unsaved" (D-150)', async () => {
     render(`/admin/terms/${TERM_ID}`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),

@@ -99,6 +99,23 @@ describe('FlipCard', () => {
     expect(front.textContent).not.toContain('**');
   });
 
+  it('hints: the term is bold where it appears, without marks (D-175)', () => {
+    render(
+      <FlipCard
+        card={makeCard(1, {
+          front: { text: 'cost an arm and a leg' },
+          extras: [{ hints: ['That car costs an arm and a leg.', 'Too pricey.'], synonyms: [] }],
+        })}
+        side="back"
+        hintsShown
+        onFlip={vi.fn()}
+      />,
+    );
+    const back = face('back');
+    expect(within(back).getByText('costs an arm and a leg').tagName).toBe('STRONG');
+    expect(back.querySelectorAll('li strong')).toHaveLength(1);
+  });
+
   it('a translation card: the translations, the gloss under them, then Literally (muted)', () => {
     render(
       <FlipCard

@@ -531,6 +531,7 @@ function Editor({
               <NewMeaningBox
                 boxRef={newMeaningRef}
                 term={term}
+                termText={previewText}
                 languages={languages}
                 view={view}
                 onCard={onCard('new-meaning')}
@@ -549,6 +550,7 @@ function Editor({
               <MeaningBox
                 key={m.meaningId}
                 term={term}
+                termText={previewText}
                 meaning={m}
                 index={i}
                 languages={languages}
@@ -816,6 +818,7 @@ function meaningContentOf(draft: MeaningDraft, codes: readonly string[]): Requir
 function NewMeaningBox({
   boxRef,
   term,
+  termText,
   languages,
   view,
   onCard,
@@ -825,6 +828,8 @@ function NewMeaningBox({
 }: {
   boxRef: RefObject<HTMLDivElement | null>;
   term: AdminTerm;
+  /** The term's text as typed, unsaved too: the hints bold it (D-175). */
+  termText: string;
   languages: AdminLanguage[];
   view: EditorView;
   /** The draft is on the preview's card (D-154). */
@@ -1093,6 +1098,7 @@ function NewMeaningBox({
                       label={s.editor.hints}
                       fieldHelp={s.editor.hintsHelp}
                       validate={emphasisIssue}
+                      emphasisTerm={termText}
                       entries={draft.hints}
                       lang={l.code}
                       dir={l.dir}
@@ -1164,6 +1170,7 @@ function NewMeaningBox({
  */
 function MeaningBox({
   term,
+  termText,
   meaning,
   index,
   languages,
@@ -1177,6 +1184,8 @@ function MeaningBox({
   unsaved,
 }: {
   term: AdminTerm;
+  /** The term's text as typed, unsaved too: the hints bold it (D-175). */
+  termText: string;
   meaning: AdminMeaning;
   index: number;
   languages: AdminLanguage[];
@@ -1405,6 +1414,7 @@ function MeaningBox({
                         label={s.editor.hints}
                         fieldHelp={s.editor.hintsHelp}
                         validate={emphasisIssue}
+                        emphasisTerm={termText}
                         entries={meaning.hints}
                         lang={l.code}
                         dir={l.dir}

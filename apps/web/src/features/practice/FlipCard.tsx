@@ -1,4 +1,4 @@
-import { parseEmphasis, type CardAnswer, type CardSide } from '@myvocab/core';
+import { emphasizeHint, type CardAnswer, type CardSide } from '@myvocab/core';
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { BookmarkIcon, FlipIcon, LockIcon } from '../../components/Icons';
 import { PracticeButton } from './ButtonBar';
@@ -350,7 +350,15 @@ const hasExtras = (card: CardView) =>
   card.extras.some((e) => e.hints.length > 0 || e.synonyms.length > 0);
 
 /** One meaning's synonyms, then its hint sentences after a gap (D-050). */
-function MeaningExtras({ hints, synonyms }: { hints: string[]; synonyms: string[] }) {
+function MeaningExtras({
+  term,
+  hints,
+  synonyms,
+}: {
+  term: string;
+  hints: string[];
+  synonyms: string[];
+}) {
   return (
     <>
       {synonyms.length > 0 && (
@@ -373,8 +381,9 @@ function MeaningExtras({ hints, synonyms }: { hints: string[]; synonyms: string[
             <li key={h} className="flex gap-2">
               <span aria-hidden="true">•</span>
               <span>
-                {/* `**word**` is bold (D-143); the rest stays plain text. */}
-                {parseEmphasis(h).map((part, i) =>
+                {/* The term is bold where it appears (D-175); a hint's own `**word**` marks
+                    decide instead when it has any (D-143). The rest stays plain text. */}
+                {emphasizeHint(h, term).map((part, i) =>
                   part.bold ? (
                     <strong key={i} className="font-semibold text-text">
                       {part.text}
@@ -409,7 +418,7 @@ function Extras({ card }: { card: CardView }) {
               <li key={i} className="flex gap-2">
                 <span className="opacity-60">{i + 1}.</span>
                 <div className="min-w-0 flex-1 space-y-2">
-                  <MeaningExtras hints={e.hints} synonyms={e.synonyms} />
+                  <MeaningExtras term={card.front.text} hints={e.hints} synonyms={e.synonyms} />
                 </div>
               </li>
             ),
@@ -417,6 +426,7 @@ function Extras({ card }: { card: CardView }) {
         </ol>
       ) : (
         <MeaningExtras
+          term={card.front.text}
           hints={card.extras[0]?.hints ?? []}
           synonyms={card.extras[0]?.synonyms ?? []}
         />

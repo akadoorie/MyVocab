@@ -54,6 +54,30 @@ const items = () =>
     .map((li) => li.textContent);
 
 describe('ListEditor (FR-A12)', () => {
+  it('hints: the term is bold in each row, and a row without it says so (D-175)', () => {
+    render(
+      <ToastProvider>
+        <ListEditor
+          label="Hints"
+          entries={['It costs an arm and a leg.', 'Very pricey.', 'A **pricey** thing.']}
+          emphasisTerm="cost an arm and a leg"
+          lang="en"
+          dir="ltr"
+          maxEntries={5}
+          maxLength={50}
+          onSave={async () => true}
+        />
+      </ToastProvider>,
+    );
+    const [found, missing, marked] = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(within(found!).getByText('costs an arm and a leg').tagName).toBe('STRONG');
+    expect(found).not.toHaveTextContent('Term not found');
+    expect(missing).toHaveTextContent('Term not found');
+    // Its own marks: shown as typed, and no note.
+    expect(marked).toHaveTextContent('A **pricey** thing.');
+    expect(marked).not.toHaveTextContent('Term not found');
+  });
+
   it('help about what to type sits under the field and describes it', () => {
     render(
       <ToastProvider>
