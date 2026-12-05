@@ -2633,3 +2633,80 @@ body {
     transform: scaleX(1);
   }
 }
+
+/* The summary's "Already knew" and "Learned here" tiles look like buttons (D-180, PracticeScreens.tsx):
+   an accent edge and tint, a ledge they press into on a tap, and the chevron in an accent dot. Once
+   the crown has landed they press themselves twice, a gentle hint that they can be tapped. */
+.summary-tile {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 4px 0 var(--accent-ledge),
+    0 8px 18px rgba(0, 0, 0, 0.3);
+  transition:
+    transform 120ms ease-out,
+    box-shadow 120ms ease-out,
+    background-color 120ms ease-out;
+}
+.summary-tile:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.summary-tile:has(> button:active) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 1px 0 var(--accent-ledge),
+    0 3px 8px rgba(0, 0, 0, 0.3);
+}
+.summary-tile__chevron {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--accent-top);
+  color: #fff;
+}
+.summary-tile__chevron svg {
+  width: 12px;
+  height: 12px;
+}
+[dir='rtl'] .summary-tile__chevron svg {
+  transform: scaleX(-1);
+}
+.summary-tile--invite {
+  animation: summary-tile-invite 1300ms ease-in-out;
+}
+.summary-tile--invite + .summary-tile--invite {
+  animation-delay: 160ms;
+}
+@keyframes summary-tile-invite {
+  0%,
+  30%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  12%,
+  45% {
+    transform: translateY(3px);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      0 1px 0 var(--accent-ledge),
+      0 3px 8px rgba(0, 0, 0, 0.3),
+      0 0 18px var(--accent-glow);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .summary-tile,
+  .summary-tile:has(> button:active) {
+    transform: none;
+    transition: none;
+  }
+  .summary-tile--invite {
+    animation: none;
+  }
+}

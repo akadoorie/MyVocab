@@ -27,6 +27,9 @@ function useFocusOnMount<T extends HTMLElement>() {
 /** Seconds before the break moves on by itself, when the practice doesn't say (D-067, D-068). */
 export const DEFAULT_CONTINUE_SECONDS = 10;
 
+/** After the celebration, once the crown has flown in and bounced (D-180). */
+export const TILE_INVITE_MS = CELEBRATION_MS + 2600;
+
 /**
  * The break between rounds (PRD FR-L31, D-067): "Round 3 · 2 cards left", what was known, then
  * Home and Continue side by side as on the summary. Continue counts down and moves on by itself.
@@ -191,12 +194,18 @@ export function Summary({
   const [sound] = useSoundSetting();
   useApplause(sound && first);
   const [crown, setCrown] = useState<'none' | 'fly' | 'sit'>(first && motion ? 'none' : 'sit');
+  const [invite, setInvite] = useState(false);
   useEffect(() => {
     if (!first) return;
     onCelebrated();
     if (!motion) return;
     const id = window.setTimeout(() => setCrown('fly'), CELEBRATION_MS);
-    return () => window.clearTimeout(id);
+    // Once the crown has landed, the term tiles press themselves twice: they can be tapped (D-180).
+    const invite = window.setTimeout(() => setInvite(true), TILE_INVITE_MS);
+    return () => {
+      window.clearTimeout(id);
+      window.clearTimeout(invite);
+    };
     // Runs once, when the summary appears.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -224,15 +233,18 @@ export function Summary({
           return (
             <div
               key={label}
-              className={`relative rounded-[16px] bg-white/5 p-4 ${tappable ? 'hover:bg-white/10' : ''}`}
+              data-testid={tappable ? 'summary-tile' : undefined}
+              className={`relative rounded-[16px] p-4 ${
+                tappable ? `summary-tile ${invite ? 'summary-tile--invite' : ''}` : 'bg-white/5'
+              }`}
             >
-              <dt className="flex items-center justify-center gap-1 text-sm text-muted">
+              {/* A button's look (D-180): accent edge, a ledge it presses into, the chevron in a dot. */}
+              <dt
+                className={`flex items-center justify-center gap-1.5 text-sm ${tappable ? 'text-text' : 'text-muted'}`}
+              >
                 {label}
                 {tappable && (
-                  <span
-                    aria-hidden="true"
-                    className="text-accent rtl:-scale-x-100 [&_svg]:h-3.5 [&_svg]:w-3.5"
-                  >
+                  <span aria-hidden="true" className="summary-tile__chevron">
                     <ChevronIcon />
                   </span>
                 )}
