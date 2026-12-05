@@ -10,7 +10,7 @@ import {
 } from '@myvocab/core';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Navigate, useBlocker, useLocation, useNavigate } from 'react-router';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
 import { homeQuery, startGoogleSignIn, useSession } from '../../lib/session';
@@ -168,9 +168,16 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   const [saves, setSaves] = useState<Record<string, boolean>>(stored.saves);
   const nextRef = useRef<HTMLButtonElement>(null);
   const [announcement, setAnnouncement] = useState('');
-  // Stop and Home both ask before ending the practice (PRD FR-L30, FR-L30a).
   // Home (or Esc) asks before ending the practice (PRD FR-L30a; there is no Stop button, D-072).
-  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [askedHome, setConfirmLeave] = useState(false);
+  // So does a "Back": the iPhone's swipe from the left edge, Android's Back, the browser's (D-172).
+  // Only Back is caught: the app's own moves (Home → Yes, the idle exit, the summary's buttons)
+  // go through, and so does any move once the practice has ended.
+  const backBlocker = useBlocker(
+    ({ historyAction }) =>
+      historyAction === 'POP' && state.phase !== 'finished' && state.phase !== 'stopped',
+  );
+  const confirmLeave = askedHome || backBlocker.state === 'blocked';
   const cardRef = useRef<HTMLDivElement>(null);
   const counterRef = useRef<HTMLSpanElement>(null);
   const [roll, setRoll] = useState<KnowRoll | null>(null);
@@ -616,11 +623,17 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
       cancelLabel={strings.practice.no}
       onConfirm={() => {
         setConfirmLeave(false);
+        // A caught Back is let go of: the practice ends the way Home → Yes ends it.
+        if (backBlocker.state === 'blocked') backBlocker.reset();
         // Home → Yes ends the practice: what was marked goes now (D-137).
         void store?.send();
         act('STOP');
       }}
-      onCancel={() => setConfirmLeave(false)}
+      onCancel={() => {
+        setConfirmLeave(false);
+        // "No" after a Back: stay on the practice.
+        if (backBlocker.state === 'blocked') backBlocker.reset();
+      }}
     />
   );
 

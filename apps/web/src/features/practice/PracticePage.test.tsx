@@ -24,6 +24,7 @@ function setup(
     idleExitMinutes,
     withProgress = false,
     savingEnabled = true,
+    fromHome = false,
   }: {
     isGuest?: boolean;
     routes?: Parameters<typeof mockFetch>[0];
@@ -35,6 +36,8 @@ function setup(
     /** The real progress store (signed-in learners), instead of no store. */
     withProgress?: boolean;
     savingEnabled?: boolean;
+    /** Opened from Home, so a Back has somewhere to go. */
+    fromHome?: boolean;
   } = {},
 ) {
   // /api/home answers with the test settings and a signed-in learner.
@@ -67,7 +70,9 @@ function setup(
       },
       { path: '/', element: <p>home page</p> },
     ],
-    { initialEntries: ['/practice'] },
+    fromHome
+      ? { initialEntries: ['/', '/practice'], initialIndex: 1 }
+      : { initialEntries: ['/practice'] },
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -1353,5 +1358,27 @@ describe('a press on a button that is off nudges the ones that are on', () => {
     fireEvent.click(btn('Back'));
     await new Promise((r) => setTimeout(r, 50));
     expect(btn('Back')).not.toHaveClass('is-nudging');
+  });
+});
+
+describe('a Back during a practice asks first, like Home (D-172)', () => {
+  it('No stays on the practice; Yes ends it and goes Home', async () => {
+    const router = setup(undefined, { fromHome: true });
+    fireEvent.click(btn('I know Show in future'));
+    // The iPhone's edge swipe, Android's Back and the browser's all arrive as a Back.
+    act(() => void router.navigate(-1));
+    const dialog = await screen.findByRole('dialog', { name: 'Back to Home?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'No' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(progress()).toBe('Round 1 · Card 2/3 · 1 known');
+    expect(router.state.location.pathname).toBe('/practice');
+    act(() => void router.navigate(-1));
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Back to Home?' })).getByRole('button', {
+        name: 'Yes',
+      }),
+    );
+    expect(await screen.findByText('home page')).toBeInTheDocument();
+    expect(loadPractice()).toBeNull(); // ended, as Home → Yes ends it
   });
 });

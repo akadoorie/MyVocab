@@ -192,6 +192,11 @@ test('Home asks first, then ends the practice and returns home (no Stop, D-072)'
     .click();
   await expect(page).toHaveURL(/\/practice$/);
   await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(0);
+  // A Back (the iPhone's edge swipe, Android's Back, the browser's) asks the same; No stays (D-172).
+  await page.goBack();
+  await page.getByRole('dialog').getByRole('button', { name: 'No' }).click();
+  await expect(page).toHaveURL(/\/practice$/);
+  await expect(page.getByTestId('flip-card')).toBeVisible();
   await page.getByRole('button', { name: 'Home', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Yes' }).click();
   await expect(page).toHaveURL(/\/$/);
