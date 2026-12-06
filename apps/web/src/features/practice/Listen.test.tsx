@@ -1,12 +1,20 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { pickEnglishVoice } from '../../lib/speech';
+import {
+  LISTEN_POLL_MS,
+  LISTEN_START_GRACE_MS,
+  listenLimitMs,
+  pickEnglishVoice,
+} from '../../lib/speech';
 import { fakeSpeech, voice } from '../../test/fake-speech';
 import { makeCard } from '../../test/fixtures';
 import { FlipCard } from './FlipCard';
 import { listenText, ListenButton } from './Listen';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 const heToEn = makeCard(1, {
   front: { text: 'גבוה' },
@@ -84,6 +92,56 @@ describe('the speaker button', () => {
     expect(button).not.toHaveClass('is-speaking');
     fireEvent.click(button);
     expect(spoken[2]).toMatchObject({ rate: 1 }); // done: natural pace again
+  });
+
+  // iPhones don't always send the end of speech (D-186).
+  describe('ends even when the browser never says it is done', () => {
+    it('once the browser stops speaking', () => {
+      vi.useFakeTimers();
+      const { synth } = fakeSpeech();
+      render(<ListenButton text="tall" />);
+      const button = screen.getByRole('button', { name: 'Listen' });
+      fireEvent.click(button);
+      synth.speaking = true;
+      act(() => vi.advanceTimersByTime(LISTEN_POLL_MS * 4));
+      expect(button).toHaveClass('is-speaking');
+      synth.speaking = false;
+      act(() => vi.advanceTimersByTime(LISTEN_POLL_MS));
+      expect(button).not.toHaveClass('is-speaking');
+    });
+
+    it('when speech never starts, after a short grace', () => {
+      vi.useFakeTimers();
+      fakeSpeech();
+      render(<ListenButton text="tall" />);
+      const button = screen.getByRole('button', { name: 'Listen' });
+      fireEvent.click(button);
+      act(() => vi.advanceTimersByTime(LISTEN_START_GRACE_MS - LISTEN_POLL_MS));
+      expect(button).toHaveClass('is-speaking');
+      act(() => vi.advanceTimersByTime(LISTEN_POLL_MS * 2));
+      expect(button).not.toHaveClass('is-speaking');
+    });
+
+    it('at the hard limit, even if the browser claims to still be speaking', () => {
+      vi.useFakeTimers();
+      const { synth } = fakeSpeech();
+      render(<ListenButton text="tall" />);
+      const button = screen.getByRole('button', { name: 'Listen' });
+      fireEvent.click(button);
+      synth.speaking = true;
+      act(() => vi.advanceTimersByTime(listenLimitMs('tall', false) - LISTEN_POLL_MS));
+      expect(button).toHaveClass('is-speaking');
+      act(() => vi.advanceTimersByTime(LISTEN_POLL_MS));
+      expect(button).not.toHaveClass('is-speaking');
+    });
+
+    it('a new card ends it', () => {
+      fakeSpeech();
+      const { rerender } = render(<ListenButton text="tall" />);
+      fireEvent.click(screen.getByRole('button', { name: 'Listen' }));
+      rerender(<ListenButton text="short" />);
+      expect(screen.getByRole('button', { name: 'Listen' })).not.toHaveClass('is-speaking');
+    });
   });
 
   it('on the card: an English term has it on both faces; a Hebrew → English card on the back only', () => {

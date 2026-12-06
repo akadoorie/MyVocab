@@ -45,8 +45,28 @@ export function useEnglishVoice(): SpeechSynthesisVoice | null {
 }
 
 /**
- * Says `text` in English, stopping anything still being said; `onEnd` runs when it is done (or
- * stopped). Returns false when the browser can't speak.
+ * iPhones don't always say when speech is done (D-186): Safari may drop the utterance while it
+ * speaks, or skip its end after a cancel. So the current one is held here, the browser is asked
+ * every quarter-second whether it still speaks, and a hard limit ends it in any case.
+ */
+export const LISTEN_POLL_MS = 250;
+/** Time for speech to start before "not speaking" counts as done. */
+export const LISTEN_START_GRACE_MS = 1500;
+/** The longest a reading can take: this per character at the natural pace, plus the margin. */
+const LISTEN_MS_PER_CHAR = 120;
+const LISTEN_MARGIN_MS = 3000;
+
+export function listenLimitMs(text: string, slow: boolean): number {
+  const rate = slow ? LISTEN_SLOW_RATE : LISTEN_RATE;
+  return Math.round((Math.max(text.length, 10) * LISTEN_MS_PER_CHAR) / rate) + LISTEN_MARGIN_MS;
+}
+
+/** The reading in progress: its utterance (held so it isn't dropped) and how to end it once. */
+let active: { utterance: SpeechSynthesisUtterance; finish: () => void } | null = null;
+
+/**
+ * Says `text` in English, stopping anything still being said; `onEnd` runs once, when it is done
+ * or stopped, even where the browser never says so. Returns false when the browser can't speak.
  */
 export function speakEnglish(
   text: string,
@@ -56,23 +76,43 @@ export function speakEnglish(
   const s = synth();
   if (!s) return false;
   try {
-    s.cancel();
+    stopSpeaking();
     const u = new SpeechSynthesisUtterance(text);
     u.voice = voice;
     u.lang = voice.lang;
     u.rate = slow ? LISTEN_SLOW_RATE : LISTEN_RATE;
-    if (onEnd) {
-      u.onend = onEnd;
-      u.onerror = onEnd;
-    }
+
+    const startedAt = Date.now();
+    let heard = false;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.clearInterval(poll);
+      window.clearTimeout(limit);
+      if (active?.utterance === u) active = null;
+      onEnd?.();
+    };
+    const poll = window.setInterval(() => {
+      if (typeof s.speaking !== 'boolean') return;
+      if (s.speaking) heard = true;
+      else if (heard || Date.now() - startedAt >= LISTEN_START_GRACE_MS) finish();
+    }, LISTEN_POLL_MS);
+    const limit = window.setTimeout(finish, listenLimitMs(text, slow));
+    u.onend = finish;
+    u.onerror = finish;
+    active = { utterance: u, finish };
     s.speak(u);
     return true;
   } catch {
+    active?.finish();
     return false;
   }
 }
 
+/** Stops what is being said; its `onEnd` runs now. */
 export function stopSpeaking(): void {
+  active?.finish();
   try {
     synth()?.cancel();
   } catch {

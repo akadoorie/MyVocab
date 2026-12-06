@@ -16,6 +16,8 @@ export const voice = (lang: string, name = lang, isDefault = false) =>
 export function fakeSpeech(voices: SpeechSynthesisVoice[] = [voice('en-GB'), voice('en-US')]) {
   const spoken: FakeUtterance[] = [];
   const synth = {
+    /** Whether it is speaking, as the browser reports it; a test sets it. */
+    speaking: false,
     getVoices: () => voices,
     speak: vi.fn((u: FakeUtterance) => void spoken.push(u)),
     cancel: vi.fn(),
