@@ -4,7 +4,8 @@ import { SoundOffIcon, SoundOnIcon } from './Icons';
 
 /**
  * Sound on/off (the applause and the knock), beside the language switch on Home, in the practice
- * header, on the round break and on the summary. A speaker with waves when on, crossed out when off;
+ * header, on the round break and on the summary. A speaker with one wave when on, a red
+ * diagonal line across it when off (D-185), no words beside it;
  * the tooltip says which.
  */
 export function SoundSwitch({ className = 'rounded-[10px]' }: { className?: string }) {

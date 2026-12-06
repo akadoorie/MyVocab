@@ -1,4 +1,4 @@
-import type { SVGProps } from 'react';
+import { useId, type SVGProps } from 'react';
 
 /** Inline line icons (PRD §9.2). Decorative: the button around each one carries the name. */
 function Svg({ children, ...rest }: SVGProps<SVGSVGElement>) {
@@ -53,17 +53,19 @@ export const ChevronIcon = () => (
 );
 
 /** A house: the way back to the Home page, in place of the word "Home" (D-086). */
-/** Sound on: a speaker with two waves. */
+/** Sound on (D-185): a thin speaker with one small wave. */
 export const SoundOnIcon = ({ className = 'h-[22px] w-[22px]' }: { className?: string }) => (
-  <Svg strokeWidth={2.1} className={className}>
-    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
-    <path d="M15.5 9a4 4 0 0 1 0 6" />
-    <path d="M18 6.5a7.5 7.5 0 0 1 0 11" />
+  <Svg strokeWidth={1.8} className={className}>
+    <path d="M5 9.5h3l4.5-4v13l-4.5-4H5z" />
+    <path d="M16 9.2a4 4 0 0 1 0 5.6" />
   </Svg>
 );
 
-/** Listen (D-184): a speaker with two waves that pulse, one after the other, while it speaks. */
-export const ListenIcon = ({ className = 'h-[22px] w-[22px]' }: { className?: string }) => (
+/**
+ * Listen (D-184): a speaker with two waves that pulse, one after the other, while it speaks. Sized
+ * to the bookmark beside it (D-185); smaller inside the accent circle while it reads.
+ */
+export const ListenIcon = ({ className = 'listen__icon' }: { className?: string }) => (
   <Svg strokeWidth={2.1} className={className}>
     <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
     <path className="listen__wave listen__wave--1" d="M15.5 9a4 4 0 0 1 0 6" />
@@ -71,13 +73,23 @@ export const ListenIcon = ({ className = 'h-[22px] w-[22px]' }: { className?: st
   </Svg>
 );
 
-/** Sound off: the speaker, crossed out. */
-export const SoundOffIcon = ({ className = 'h-[22px] w-[22px]' }: { className?: string }) => (
-  <Svg strokeWidth={2.1} className={className}>
-    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
-    <path d="m15.5 9.5 5 5M20.5 9.5l-5 5" />
-  </Svg>
-);
+/**
+ * Sound off (D-185): the same speaker without its wave, a red diagonal line across it. The line has
+ * a small gap cut around it in the speaker, so it reads on any background.
+ */
+export function SoundOffIcon({ className = 'h-[22px] w-[22px]' }: { className?: string }) {
+  const mask = useId();
+  return (
+    <Svg strokeWidth={1.8} className={className}>
+      <mask id={mask}>
+        <rect width="24" height="24" fill="white" stroke="none" />
+        <path d="M4 4l16 16" stroke="black" strokeWidth={5} />
+      </mask>
+      <path d="M5 9.5h3l4.5-4v13l-4.5-4H5z" mask={`url(#${mask})`} />
+      <path d="M4 4l16 16" stroke="var(--dontknow)" strokeWidth={2.2} data-testid="sound-off-line" />
+    </Svg>
+  );
+}
 
 export const HomeIcon = ({ className = 'h-[22px] w-[22px]' }: { className?: string }) => (
   <Svg strokeWidth={2.2} className={className}>

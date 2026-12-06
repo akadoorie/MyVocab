@@ -21,7 +21,7 @@ export function listenText(card: CardView, face: 'front' | 'back'): string | nul
 
 /**
  * The speaker in the card's top row, beside the bookmark and the same size (D-184). A tap reads the
- * text at a natural pace while the waves pulse; a tap while it still speaks reads it again, slower.
+ * text at a natural pace while an accent circle shows behind it and the waves pulse (D-185); a tap while it still speaks reads it again, slower.
  * It speaks even with the sound switch off: a tap on it asks for exactly this. Keyboard: L.
  */
 export function ListenButton({ text }: { text: string }) {
@@ -60,7 +60,7 @@ export function ListenButton({ text }: { text: string }) {
         listen();
       }}
       className={`listen flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-        speaking ? 'is-speaking text-accent' : 'text-muted hover:text-text'
+        speaking ? 'is-speaking text-white' : 'text-muted hover:text-text'
       }`}
     >
       <ListenIcon />
