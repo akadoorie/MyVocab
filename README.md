@@ -107,6 +107,13 @@ pnpm dev                                          # http://localhost:5173
 | `pnpm db:export`            | Exports the database on your computer (see below)                                              |
 | `pnpm db:rebuild-derived`   | Rebuilds the ready cards and practice data from the vocabulary (`--remote` for production)     |
 
+**Wrangler** is Cloudflare's command-line tool, installed with the API package
+(`apps/api`). It runs the Worker and a local D1 database on your computer (`wrangler dev`),
+applies database migrations, stores secrets (`wrangler secret put`) and deploys (`wrangler deploy`).
+Its configuration, `apps/api/wrangler.jsonc`, describes the Worker: the SPA assets, the D1 binding,
+rate limits, the hourly cron and the non-secret settings. Commands that touch production need
+`wrangler login` once.
+
 ## Testing
 
 - `pnpm test` runs: `packages/core` unit tests (coverage must stay ≥ 90%), Worker integration
