@@ -6,8 +6,9 @@
  * Notes:
  * - Terms and meanings use UUIDs (D-133). A term's literal translations are JSON in its row; its
  *   hints and other synonyms in a meaning are JSON on its `term_meanings` row.
- * - The link and derived tables with small rows, and `usage_counters`, are WITHOUT ROWID. Drizzle
- *   can't express that, so the migrations are written by hand and a test asserts it (D-010).
+ * - The link and derived tables with small rows, `usage_counters` and `usage_daily`, are WITHOUT
+ *   ROWID. Drizzle can't express that, so the migrations are written by hand and a test asserts it
+ *   (D-010).
  * - Better Auth tables use camelCase property names (the adapter maps by property name) and
  *   snake_case column names.
  */
@@ -17,6 +18,7 @@ import {
   index,
   integer,
   primaryKey,
+  real,
   sqliteTable,
   text,
   uniqueIndex,
@@ -439,6 +441,22 @@ export const usageCounters = sqliteTable(
     updatedAt: integer('updated_at').notNull(),
   },
   (t) => [primaryKey({ columns: [t.subject, t.period] })],
+);
+
+/**
+ * One number per meter per UTC day for the Usage page (PRD §7.10, FR-A83): Cloudflare account
+ * totals and the database size. Counts only, nothing per person; kept indefinitely (~3,000 rows a
+ * year). Written by the hourly job.
+ */
+export const usageDaily = sqliteTable(
+  'usage_daily',
+  {
+    day: text('day').notNull(),
+    metric: text('metric').notNull(),
+    value: real('value').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.metric] })],
 );
 
 export const appSettings = sqliteTable('app_settings', {

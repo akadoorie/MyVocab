@@ -339,6 +339,17 @@ plans (Workers Free, D1, Turnstile, Zero Trust ≤ 50 users, GitHub Free).
     limits.
 14. **From time to time**: `pnpm db:export -- --content-only` and commit the snapshot to the private
     repository (see [Export & migrate](#export--migrate-your-data)).
+15. **Usage meters** (optional; the admin Usage page): profile icon → My Profile → API credentials →
+    API tokens → Create token → **Start from scratch** → **Start with an Account policy**. Permission:
+    **Account Analytics → Read**, nothing else; resource: your account; no IP filter. Then:
+    ```sh
+    cd apps/api
+    pnpm exec wrangler secret put CF_ACCOUNT_ID        # dashboard address: dash.cloudflare.com/<account id>/…
+    pnpm exec wrangler secret put CF_ANALYTICS_TOKEN   # the token
+    ```
+    For local development put the same two lines in `apps/api/.dev.vars`; tests never use them. In the admin
+    Settings, set **Cloudflare plan** to match your account. Without the token the Usage page shows the
+    database size only.
 
 ## Restore with D1 Time Travel
 
@@ -369,7 +380,8 @@ The restore prints a bookmark of the state you replaced, so you can undo it with
 | Turnstile           | Free                                                | Guests only                                                                                         |
 | Zero Trust (Access) | 50 users                                            | Admins only                                                                                         |
 
-The admin dashboard shows limit events from the last 24 hours. If you outgrow the free plan,
+The admin **Usage** page shows each of these against its limit, with today's pace and a 30-day trend (step 15 of
+the owner setup). The dashboard also shows limit events from the last 24 hours. If you outgrow the free plan,
 Workers Paid ($5/month) raises the limits; nothing in the code has to change.
 
 ## Security and privacy in short

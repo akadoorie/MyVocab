@@ -5,6 +5,7 @@ import { backState } from '../../components/BackLink';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
 import { ErrorState, Loading, PageTitle } from './ui';
+import { meterSummary, StatusLabel } from './UsagePage';
 
 function Stat({ label, value, to }: { label: string; value: number; to?: string }) {
   const body = (
@@ -65,6 +66,33 @@ export function LiveVersion() {
   );
 }
 
+/**
+ * The usage row (FR-A1, FR-A82): the meter closest to its limit, linking to the Usage page. Its own
+ * query, so a slow or failed Cloudflare read never holds up the counts; on failure it isn't shown.
+ */
+function UsageRow() {
+  const usage = useQuery({ queryKey: ['admin', 'usage'], queryFn: adminApi.usage });
+  const d = usage.data;
+  if (!d) return null;
+  const head = d.meters.find((m) => m.id === d.headline);
+  if (!head) return null;
+  const summary = d.status === 'ok' ? s.usage.highest(meterSummary(head)) : meterSummary(head);
+  return (
+    <Link
+      to="/admin/usage"
+      state={backState(s.nav.dashboard, '/admin')}
+      className="flex flex-wrap items-center gap-x-2 rounded-[14px] border border-border bg-surface px-4 py-3 text-sm hover:border-accent"
+      data-testid="usage-row"
+    >
+      <span>{s.usage.title}:</span> <StatusLabel status={d.status} />{' '}
+      <span className="text-muted">· {summary}</span>
+      <span aria-hidden="true" className="ms-auto text-accent rtl:-scale-x-100">
+        →
+      </span>
+    </Link>
+  );
+}
+
 /** `/admin` (FR-A1). */
 export function Dashboard() {
   const stats = useQuery({ queryKey: ['admin', 'stats'], queryFn: adminApi.stats });
@@ -96,6 +124,7 @@ export function Dashboard() {
           )}
         </div>
       </div>
+      <UsageRow />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label={s.dashboard.terms} value={d.terms.total} to="/admin/terms" />
         <Stat label={s.dashboard.notCards} value={d.terms.notCards} />

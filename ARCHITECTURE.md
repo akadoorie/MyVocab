@@ -39,6 +39,7 @@ flowchart LR
   H -.->|"guest practice start"| T["Turnstile check"]
   H -->|"same-for-everyone data"| C["Cache API (~60 s)"]
   CR["Hourly cron"] --> W
+  H -.->|"admin usage meters"| AN["Cloudflare Analytics API<br/>(read-only)"]
   P["Private content repo<br/>monthly workflow"] -->|"read-only export"| D
 ```
 
@@ -234,6 +235,10 @@ sequenceDiagram
 - **Quick add** (the New term page) holds the first meaning, so a typical word is one screen. **Bulk topics** work on a
   filtered selection. **Approval** covers agent-made terms and the translations created with them.
 - **Ids everywhere**: every term and meaning id is shown small and grey with a copy button.
+- **Usage meters**: the Usage page puts each possible bottleneck (requests, database rows, database size, CPU,
+  database response time) against the plan's limit, with today's pace and a 30-day trend. The numbers are Cloudflare's
+  totals for the account, read with an analytics-only token; the hourly job keeps one number per meter per day.
+  (PRD §7.10.)
 
 ## 8. Staying fast
 

@@ -35,6 +35,8 @@ export const settingsSchema = z.object({
   'saved.limitDefault': z.number().int().min(1).max(10_000).default(300),
   /** Save/unsave actions per learner per UTC day (FR-L83, §14.3). */
   'saved.dailyChangesMax': z.number().int().min(1).max(100_000).default(500),
+  /** The Cloudflare plan the account is on: picks the limits on the Usage page (FR-A81, D-189). */
+  'cloudflare.plan': z.enum(['free', 'paid']).default('free'),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;

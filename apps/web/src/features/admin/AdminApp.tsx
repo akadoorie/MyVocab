@@ -12,6 +12,7 @@ import { NewTermPage } from './NewTermPage';
 import { TermEditorPage } from './TermEditor';
 import { TermsPage } from './TermsPage';
 import { Loading } from './ui';
+import { UsagePage } from './UsagePage';
 import { UsersPage } from './UsersPage';
 
 const NAV = [
@@ -24,6 +25,7 @@ const NAV = [
   // Trash sits near the end, just before Settings (D-075).
   { to: '/admin/trash', label: s.nav.trash },
   { to: '/admin/settings', label: s.nav.settings },
+  { to: '/admin/usage', label: s.nav.usage },
   { to: '/admin/audit', label: s.nav.audit },
 ];
 
@@ -157,6 +159,7 @@ export function AdminApp() {
             <Route path="import" element={<ImportPage />} />
             <Route path="users" element={<UsersPage />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="usage" element={<UsagePage />} />
             <Route path="audit" element={<AuditPage />} />
             <Route path="*" element={<Dashboard />} />
           </Routes>

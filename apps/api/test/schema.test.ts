@@ -42,6 +42,7 @@ describe('schema', () => {
       'term_gaps',
       'term_search_words',
       'usage_counters',
+      'usage_daily',
     ];
     const { results } = await env.DB.prepare(
       `SELECT name, sql FROM sqlite_master WHERE type = 'table'

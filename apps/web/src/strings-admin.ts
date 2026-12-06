@@ -14,6 +14,7 @@ export const adminStrings = {
     languages: 'Languages',
     users: 'Users',
     settings: 'Settings',
+    usage: 'Usage',
     audit: 'Audit log',
     import: 'Import',
     /** Swagger, opened in a new tab (PRD §12.4). */
@@ -76,6 +77,43 @@ export const adminStrings = {
     trash: 'In Trash',
     limitEvents: 'Limit events (24 h)',
     byLanguage: 'Terms by language',
+  },
+  /** The Usage page and the Dashboard's usage row (PRD §7.10, D-189). */
+  usage: {
+    title: 'Usage',
+    status: { ok: 'OK', warn: 'Watch', danger: 'Urgent' },
+    plan: (name: string) => `Plan: ${name}`,
+    updated: (time: string) => `updated ${time}`,
+    notConnected:
+      'Not connected: only the database size is measured. Set CF_ACCOUNT_ID and CF_ANALYTICS_TOKEN (README).',
+    liveError: 'Cloudflare couldn’t be read just now: the stored numbers are shown.',
+    extraCost: (amount: string) => `Estimated extra cost this month: ${amount}`,
+    /** The Dashboard row: "Usage: OK · highest: API requests 41% today". */
+    row: (status: string, summary: string) => `Usage: ${status} · ${summary}`,
+    highest: (summary: string) => `highest: ${summary}`,
+    names: {
+      requests: 'API requests',
+      rowsRead: 'Database rows read',
+      rowsWritten: 'Database rows written',
+      dbSize: 'Database size',
+      cpu: 'Requests stopped for CPU',
+      dbTime: 'Database response',
+    },
+    period: { day: 'today', month: 'this month', week: 'last 7 days', now: '' },
+    pace: {
+      day: (p: string) => `→ ~${p} by midnight UTC`,
+      month: (p: string) => `→ ~${p} by month end`,
+    },
+    to80: (days: string) => `80% in ~${days}`,
+    to80OverAYear: '80% in over a year',
+    days: (n: number) => (n === 1 ? '1 day' : `${n} days`),
+    peak: (p: string, day: string) => `busiest day: ${p} (${day})`,
+    cost: (amount: string) => `extra ~${amount}`,
+    cpuDetail: (p50: string, p99: string, limit: string) =>
+      `typical ${p50} · slowest 1% ${p99} · limit ${limit} per request`,
+    dbTimeDetail: (typical: string) => `slowest 5% · typical ${typical}`,
+    chart: (name: string) => `${name}, last 30 days`,
+    noData: 'no data',
   },
   /** The copyable ids (UUIDs) shown small and grey (PRD §7). */
   id: {
@@ -437,7 +475,9 @@ export const adminStrings = {
       maintenance: 'Maintenance',
       trash: 'Trash',
       saved: 'Saved cards',
+      usage: 'Usage',
     },
+    plans: { free: 'Free', paid: 'Workers Paid' },
     labels: {
       'defaults.sourceLang': 'Default source language',
       'defaults.targetLang': 'Default target language',
@@ -460,6 +500,7 @@ export const adminStrings = {
       'maintenance.enabled': 'Maintenance mode',
       'maintenance.message': 'Maintenance message',
       'trash.retentionHours': 'Hours before Trash is purged',
+      'cloudflare.plan': 'Cloudflare plan',
     } as Record<string, string>,
     general: 'All topics',
     topicsGroup: 'Topics',

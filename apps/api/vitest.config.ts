@@ -36,6 +36,9 @@ export default defineConfig(async () => {
             GOOGLE_CLIENT_ID: 'test-client-id',
             GOOGLE_CLIENT_SECRET: 'test-client-secret',
             ADMIN_EMAILS: 'owner@example.test',
+            // Never Cloudflare's real analytics from tests, even with a token in .dev.vars.
+            CF_ACCOUNT_ID: '',
+            CF_ANALYTICS_TOKEN: '',
           },
         },
       }),

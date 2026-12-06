@@ -31,7 +31,7 @@ repository contains no real vocabulary.
 | **Vocabulary**            | `languages`, `topics`, `terms`, `meanings`, `meaning_glosses`, `term_meanings`, `term_topics`              | Admins (editor, import)                             |
 | **Learners**              | `user_known_terms`, `user_saved_cards`                                                                     | Learners, through their practices                   |
 | **Derived**               | `term_cards`, `practice_pool`, `practice_counts`, `term_gaps`, `term_search_words`, `term_derived_pending` | The app, rebuilt from the vocabulary; never by hand |
-| **Operations**            | `app_settings`, `usage_counters`, `audit_log`                                                              | Admins (settings) and the app                       |
+| **Operations**            | `app_settings`, `usage_counters`, `usage_daily`, `audit_log`                                               | Admins (settings) and the app                       |
 
 The **vocabulary** tables are the source of truth for content. The **derived** tables are copies prepared from them
 so that learner screens read a few ready rows instead of assembling cards from several tables (see
@@ -199,13 +199,18 @@ erDiagram
     text subject PK
     text period PK
   }
+  usage_daily {
+    text day PK
+    text metric PK
+  }
   audit_log {
     integer id PK
     text actor_user_id "no foreign key"
   }
 ```
 
-`verification`, `usage_counters` and `audit_log` have no relationships on purpose (section 9 explains why).
+`verification`, `usage_counters`, `usage_daily` and `audit_log` have no relationships on purpose (section 9 explains
+why).
 
 ## 3. Relationships, one by one
 
@@ -286,7 +291,7 @@ Here `sample-word-2` has two meanings; each has its own Hebrew translation and i
   terms add `deleted_at IS NULL`.
 - **WITHOUT ROWID:** by default SQLite gives every row a hidden number and keeps the real key in a separate index. A
   `WITHOUT ROWID` table is stored directly in the order of its real key: one structure, one step per lookup, less
-  space. The link tables, the small derived tables and `usage_counters` use it. Tables with large rows
+  space. The link tables, the small derived tables, `usage_counters` and `usage_daily` use it. Tables with large rows
   (`term_cards`) or an integer key don't.
 - **Composite keys:** link tables are keyed by what they connect, for example (`term_id`, `meaning_id`). A second
   index in the opposite order serves the other direction when it's needed.
@@ -607,6 +612,20 @@ removes old counters.
 | `period`     | text PK | The day, for example `d:2026-01-31`     |
 | `count`      | integer |                                         |
 | `updated_at` | time    |                                         |
+
+### `usage_daily`
+
+The admin Usage page's numbers (PRD §7.10): one number per meter per UTC day, Cloudflare's totals for the account
+(requests, rows read and written, CPU, response time) and the database size. Written by the hourly job; kept
+indefinitely (about 3,000 rows a year). `WITHOUT ROWID`. **No links on purpose:** it holds counts only, nothing about
+any person.
+
+| Column       | Type    | Notes                                             |
+| ------------ | ------- | ------------------------------------------------- |
+| `day`        | text PK | The UTC day, for example `2026-12-06`             |
+| `metric`     | text PK | For example `requests`, `rowsRead`, `dbSizeBytes` |
+| `value`      | real    |                                                   |
+| `updated_at` | time    | Today's and yesterday's are replaced every hour   |
 
 ### `audit_log`
 

@@ -70,6 +70,7 @@ const LARGE = [
   'term_gaps',
   'term_search_words',
   'usage_counters',
+  'usage_daily',
   'user',
   'session',
 ];
@@ -152,6 +153,8 @@ describe('query plans of the frequent requests', () => {
     await c.admin.terms.list({ sort: 'text', lang: 'en', q: 'word' });
     await c.admin.terms.list({ sort: 'saved', gap: 'no_translation:he' });
     await c.admin.terms.get(one);
+    await c.usage.snapshot();
+    await c.usage.report();
 
     expect(log.length).toBeGreaterThan(20);
     // The check itself works: a query on an unindexed column is reported.

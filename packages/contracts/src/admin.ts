@@ -449,6 +449,40 @@ export const adminStatsSchema = z.object({
 export type AdminStats = z.infer<typeof adminStatsSchema>;
 
 // ---------------------------------------------------------------------------------------------
+// Usage (PRD §7.10, FR-A80–A84): the meters, built by @myvocab/core buildUsageReport.
+
+const meterStatusSchema = z.enum(['ok', 'warn', 'danger']);
+export const usageMeterSchema = z.object({
+  id: z.enum(['requests', 'rowsRead', 'rowsWritten', 'dbSize', 'cpu', 'dbTime']),
+  status: meterStatusSchema,
+  value: z.number(),
+  limit: z.number().nullable(),
+  period: z.enum(['day', 'month', 'now', 'week']),
+  percent: z.number().nullable(),
+  pacePercent: z.number().nullable(),
+  daysTo80: z.number().int().nullable(),
+  peak: z.object({ day: z.string(), percent: z.number() }).nullable(),
+  extraCost: z.number().nullable(),
+  detail: z.record(z.string(), z.number().nullable()),
+  history: z.array(z.object({ day: z.string(), value: z.number().nullable() })),
+});
+export type UsageMeterView = z.infer<typeof usageMeterSchema>;
+export const adminUsageSchema = z.object({
+  plan: z.enum(['free', 'paid']),
+  /** false when the analytics token isn't set: only the database size is measured. */
+  connected: z.boolean(),
+  /** When the numbers were read from Cloudflare (ISO 8601); null when not connected. */
+  updatedAt: z.string().nullable(),
+  /** Today's numbers couldn't be read from Cloudflare: the stored ones are shown. */
+  liveError: z.boolean(),
+  meters: z.array(usageMeterSchema),
+  headline: usageMeterSchema.shape.id,
+  status: meterStatusSchema,
+  extraCost: z.number().nullable(),
+});
+export type AdminUsage = z.infer<typeof adminUsageSchema>;
+
+// ---------------------------------------------------------------------------------------------
 // CSV import (PRD §8.3, FR-A60–61)
 // ---------------------------------------------------------------------------------------------
 

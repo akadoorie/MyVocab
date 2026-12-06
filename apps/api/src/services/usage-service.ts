@@ -1,0 +1,117 @@
+import { buildUsageReport, dayMinus, utcDay, type UsageDay, type UsageReport } from '@myvocab/core';
+import {
+  analyticsMessage,
+  MAX_QUERY_DAYS,
+  RETENTION_DAYS,
+  type UsageAnalytics,
+} from '../lib/cloudflare-analytics';
+import type { PublicCache } from '../lib/public-cache';
+import type { UsageDailyRepository } from '../repositories/interfaces';
+import type { SettingsService } from './settings-service';
+
+/** Days of history the Usage page reads (30 shown, plus the month so far on the Paid plan). */
+const READ_DAYS = 31;
+
+export type UsageView = UsageReport & {
+  connected: boolean;
+  updatedAt: string | null;
+  /** Today's numbers couldn't be read from Cloudflare: the page shows what is stored. */
+  liveError: boolean;
+};
+
+/**
+ * The Usage page (PRD §7.10, FR-A80–A84): Cloudflare's account totals per day, kept in
+ * `usage_daily` by the hourly job, plus today's numbers read live (cached a few minutes).
+ */
+export class UsageService {
+  constructor(
+    private readonly deps: {
+      /** null when the analytics token isn't configured. */
+      analytics: UsageAnalytics | null;
+      daily: UsageDailyRepository;
+      settings: SettingsService;
+      cache: PublicCache;
+      now?: () => number;
+    },
+  ) {}
+
+  private now(): number {
+    return (this.deps.now ?? Date.now)();
+  }
+
+  /**
+   * The hourly job (FR-A83): yesterday's and today's totals (yesterday is final after midnight),
+   * or everything Cloudflare still keeps on the first run. Returns the rows written.
+   */
+  async snapshot(): Promise<number> {
+    const now = this.now();
+    const today = utcDay(now);
+    const days: UsageDay[] = [];
+    const { analytics } = this.deps;
+    if (analytics) {
+      const latest = await this.deps.daily.latestDay();
+      // Cloudflare refuses the oldest day of its window once the hour moves on: one day of margin.
+      let since = latest === null ? dayMinus(today, RETENTION_DAYS - 2) : dayMinus(today, 1);
+      while (since <= today) {
+        const until = minDay(dayMinus(since, -(MAX_QUERY_DAYS - 1)), today);
+        days.push(...(await analytics.daily(since, until)));
+        since = dayMinus(until, -1);
+      }
+    }
+    const size = await this.deps.daily.databaseSize();
+    if (size !== null) {
+      const entry = days.find((d) => d.day === today) ?? { day: today };
+      entry.dbSizeBytes = size;
+      if (!days.includes(entry)) days.push(entry);
+    }
+    return this.deps.daily.upsert(days, now);
+  }
+
+  /** GET /api/admin/usage (FR-A80). */
+  async report(): Promise<UsageView> {
+    const now = this.now();
+    const today = utcDay(now);
+    const [settings, stored, size] = await Promise.all([
+      this.deps.settings.get(),
+      this.deps.daily.since(dayMinus(today, READ_DAYS - 1)),
+      this.deps.daily.databaseSize(),
+    ]);
+    const days = stored.filter((d) => d.day !== today);
+    let todayEntry: UsageDay = stored.find((d) => d.day === today) ?? { day: today };
+    let updatedAt: string | null = null;
+    let liveError = false;
+    const { analytics } = this.deps;
+    if (analytics) {
+      try {
+        // Same for every admin: kept a few minutes, so opening the page often doesn't query each time.
+        const live = await this.deps.cache(`usage:${today}`, async () => ({
+          at: new Date(now).toISOString(),
+          day: (await analytics.daily(today, today)).find((d) => d.day === today) ?? null,
+        }));
+        if (live.day) todayEntry = { ...todayEntry, ...live.day };
+        updatedAt = live.at;
+      } catch (error) {
+        liveError = true;
+        console.error(
+          JSON.stringify({
+            level: 'error',
+            msg: 'usage read failed',
+            name: (error as Error).name,
+            message: analyticsMessage(error),
+          }),
+        );
+      }
+    }
+    if (size !== null) todayEntry = { ...todayEntry, dbSizeBytes: size };
+    const report = buildUsageReport({
+      plan: settings['cloudflare.plan'],
+      now,
+      days: [...days, todayEntry],
+    });
+    return { ...report, connected: analytics !== null, updatedAt, liveError };
+  }
+}
+
+function minDay(a: string, b: string): string {
+  return a < b ? a : b;
+}

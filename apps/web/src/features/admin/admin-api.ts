@@ -1,6 +1,7 @@
 import {
   adminLanguageListSchema,
   adminStatsSchema,
+  adminUsageSchema,
   adminTermListResponseSchema,
   adminTermSchema,
   adminTopicListSchema,
@@ -82,6 +83,7 @@ const ok = z.object({ ok: z.literal(true) });
 
 export const adminApi = {
   stats: () => adminRequest('/stats', adminStatsSchema),
+  usage: () => adminRequest('/usage', adminUsageSchema),
 
   terms: (q: AdminTermListQuery) => adminRequest(`/terms${query(q)}`, adminTermListResponseSchema),
   term: (id: string) => adminRequest(`/terms/${id}`, adminTermSchema),

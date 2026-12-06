@@ -74,6 +74,9 @@ const vars = {
   ADMIN_EMAILS: 'owner@example.test',
   CF_ACCESS_TEAM_DOMAIN: '',
   CF_ACCESS_AUD: '',
+  // Never Cloudflare's real analytics from e2e runs, even with a token in .dev.vars.
+  CF_ACCOUNT_ID: '',
+  CF_ANALYTICS_TOKEN: '',
 };
 const child = spawn(
   'pnpm',

@@ -198,6 +198,19 @@ function SettingsForm({
         {num('saved.dailyChangesMax')}
       </Group>
       <Group title={s.settings.groups.trash}>{num('trash.retentionHours')}</Group>
+      <Group title={s.settings.groups.usage}>
+        <SelectField
+          id="cloudflare.plan"
+          label={label('cloudflare.plan')}
+          error={errors['cloudflare.plan']}
+          value={draft['cloudflare.plan']}
+          onChange={(v) => set('cloudflare.plan', v as Settings['cloudflare.plan'])}
+          options={[
+            ['free', s.settings.plans.free],
+            ['paid', s.settings.plans.paid],
+          ]}
+        />
+      </Group>
       {error !== null && (
         <p role="alert" className="text-sm text-dontknow">
           {errorMessage(error, s.common.genericError)}

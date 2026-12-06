@@ -1,6 +1,7 @@
 import { TurnstileVerifier } from './auth/turnstile';
 import type { AppConfig } from './config';
 import { createDb, type Db } from './db/client';
+import { CloudflareUsageAnalytics } from './lib/cloudflare-analytics';
 import { createPublicCache } from './lib/public-cache';
 import { D1AccountRepository } from './repositories/d1/accounts';
 import {
@@ -21,6 +22,7 @@ import { D1TermGraph } from './repositories/d1/term-graph';
 import { D1TermRepository } from './repositories/d1/terms';
 import { D1TopicRepository } from './repositories/d1/topics';
 import { D1UsageRepository } from './repositories/d1/usage';
+import { D1UsageDailyRepository } from './repositories/d1/usage-daily';
 import { AccountService } from './services/account-service';
 import { CatalogAdminService } from './services/admin/catalog-admin-service';
 import { OpsAdminService } from './services/admin/ops-admin-service';
@@ -33,6 +35,7 @@ import { MaintenanceService } from './services/maintenance-service';
 import { PracticeService } from './services/practice-service';
 import { SettingsService } from './services/settings-service';
 import { UsageLimitService } from './services/usage-limit-service';
+import { UsageService } from './services/usage-service';
 
 export type ContainerConfig = Pick<
   AppConfig,
@@ -41,7 +44,11 @@ export type ContainerConfig = Pick<
   | 'ownerEmails'
   | 'PRACTICE_TOKEN_SECRET'
   | 'PUBLIC_CACHE_SECONDS'
->;
+> &
+  Partial<Pick<AppConfig, 'CF_ACCOUNT_ID' | 'CF_ANALYTICS_TOKEN'>>;
+
+/** Today's Cloudflare numbers are read again after this long (when the public cache is on). */
+const USAGE_CACHE_SECONDS = 300;
 
 /** Per-request dependency wiring (PRD §10.4): concrete D1 implementations behind interfaces. */
 export function createContainer(d1: D1Database, config?: ContainerConfig) {
@@ -56,6 +63,15 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
   const derived = new DerivedDataService({ db, d1, graph, languages });
   const tokenSecret = config?.PRACTICE_TOKEN_SECRET ?? '';
   const publicCache = createPublicCache(config?.PUBLIC_CACHE_SECONDS ?? 0);
+  const usage = new UsageService({
+    analytics:
+      config?.CF_ACCOUNT_ID && config.CF_ANALYTICS_TOKEN
+        ? new CloudflareUsageAnalytics(config.CF_ACCOUNT_ID, config.CF_ANALYTICS_TOKEN)
+        : null,
+    daily: new D1UsageDailyRepository(db, d1),
+    settings,
+    cache: createPublicCache((config?.PUBLIC_CACHE_SECONDS ?? 0) > 0 ? USAGE_CACHE_SECONDS : 0),
+  });
   const terms = new TermAdminService({
     terms: termRepo,
     graph,
@@ -108,7 +124,8 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
         topics,
       }),
     },
-    maintenance: new MaintenanceService({ db, terms, derived }),
+    usage,
+    maintenance: new MaintenanceService({ db, terms, derived, usage }),
     accounts: new AccountService({ accounts: new D1AccountRepository(db) }),
     practices: new PracticeService({
       languages,

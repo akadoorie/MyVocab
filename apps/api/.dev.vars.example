@@ -17,3 +17,7 @@ TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 USAGE_HASH_SECRET=replace-with-a-long-random-string
 # Signs practice tokens (Know marks and saves only for served cards). At least 32 characters.
 PRACTICE_TOKEN_SECRET=replace-with-another-long-random-string-of-32-chars
+# The admin Usage page (optional): your Cloudflare account id and a token with only
+# "Account Analytics: Read". Empty = only the database size is shown.
+CF_ACCOUNT_ID=
+CF_ANALYTICS_TOKEN=

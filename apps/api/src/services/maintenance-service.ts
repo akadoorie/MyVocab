@@ -2,6 +2,8 @@ import { sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import type { TermAdminService } from './admin/term-admin-service';
 import type { DerivedDataService } from './derived-data-service';
+import { analyticsMessage } from '../lib/cloudflare-analytics';
+import type { UsageService } from './usage-service';
 import { dayPeriod, hourPeriod } from './usage-limit-service';
 
 const HOUR = 60 * 60 * 1000;
@@ -16,7 +18,7 @@ const USER_AUDIT_ENTITY_TYPES = ['usage', 'user'];
 
 /**
  * The hourly Cron Trigger (PRD FR-A23, §11.1–11.2): Trash purge, unfinished derived-data rebuilds,
- * counter, audit and session cleanup.
+ * counter, audit and session cleanup, and the Usage page's daily numbers (FR-A83).
  */
 export class MaintenanceService {
   constructor(
@@ -24,6 +26,7 @@ export class MaintenanceService {
       db: Db;
       terms: TermAdminService;
       derived: DerivedDataService;
+      usage?: UsageService;
       now?: () => number;
     },
   ) {}
@@ -34,6 +37,8 @@ export class MaintenanceService {
     usageRows: number;
     auditRows: number;
     sessions: number;
+    /** Usage rows written; null when that step failed (it never stops the others). */
+    usageDaily: number | null;
   }> {
     const now = (this.deps.now ?? Date.now)();
     const purged = await this.deps.terms.purgeExpired();
@@ -53,12 +58,29 @@ export class MaintenanceService {
     `);
     const sessions = await this.deps.db.run(sql`DELETE FROM session WHERE expires_at < ${now}`);
     await this.deps.db.run(sql`DELETE FROM verification WHERE expires_at < ${now}`);
+    let usageDaily: number | null = 0;
+    if (this.deps.usage) {
+      try {
+        usageDaily = await this.deps.usage.snapshot();
+      } catch (error) {
+        usageDaily = null;
+        console.error(
+          JSON.stringify({
+            level: 'error',
+            msg: 'usage snapshot failed',
+            name: (error as Error).name,
+            message: analyticsMessage(error),
+          }),
+        );
+      }
+    }
     return {
       purged,
       rebuilt,
       usageRows: usage.meta.changes,
       auditRows: audit.meta.changes,
       sessions: sessions.meta.changes,
+      usageDaily,
     };
   }
 }

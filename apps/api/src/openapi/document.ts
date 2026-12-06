@@ -3,6 +3,7 @@ import {
   addMeaningTermSchema,
   adminLanguageListSchema,
   adminStatsSchema,
+  adminUsageSchema,
   adminTermCreateSchema,
   adminTermListQuerySchema,
   adminTermListResponseSchema,
@@ -204,6 +205,13 @@ export const ENDPOINTS: readonly Endpoint[] = [
     tag: 'Admin: dashboard',
     summary: 'Dashboard counts',
     response: adminStatsSchema,
+  },
+  {
+    method: 'get',
+    path: '/api/admin/usage',
+    tag: 'Admin: dashboard',
+    summary: 'Usage meters: Cloudflare account totals against the plan limits',
+    response: adminUsageSchema,
   },
   {
     method: 'get',

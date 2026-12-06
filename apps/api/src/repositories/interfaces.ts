@@ -1,4 +1,4 @@
-import type { LanguageInfo, TextDir } from '@myvocab/core';
+import type { LanguageInfo, TextDir, UsageDay } from '@myvocab/core';
 
 /**
  * Repository interfaces (PRD §10.4, dependency inversion): services depend on these, the D1
@@ -41,6 +41,18 @@ export interface TopicRepository {
 export interface SettingsRepository {
   /** Raw stored values (JSON-decoded), keyed by setting key. Missing keys use defaults. */
   getAll(): Promise<Record<string, unknown>>;
+}
+
+/** The Usage page's daily numbers (`usage_daily`, PRD §7.10). */
+export interface UsageDailyRepository {
+  /** Writes (or replaces) the given days' numbers; missing metrics are left as they are. */
+  upsert(days: readonly UsageDay[], now: number): Promise<number>;
+  /** Every stored day from `since` ("YYYY-MM-DD") on. */
+  since(since: string): Promise<UsageDay[]>;
+  /** The newest stored day, or null when there is none. */
+  latestDay(): Promise<string | null>;
+  /** The database's size in bytes, as D1 reports it; null when unknown. */
+  databaseSize(): Promise<number | null>;
 }
 
 export interface UsageRepository {

@@ -39,6 +39,12 @@ const envSchema = z
     ADMIN_EMAILS: z.string().default(''),
     CF_ACCESS_TEAM_DOMAIN: z.string().default(''),
     CF_ACCESS_AUD: z.string().default(''),
+    /**
+     * The Usage page (PRD §7.10): the account and a token that may only read its analytics. Optional:
+     * without them only the database size is measured; the app itself is unaffected.
+     */
+    CF_ACCOUNT_ID: z.string().default(''),
+    CF_ANALYTICS_TOKEN: z.string().default(''),
   })
   .superRefine((env, ctx) => {
     if (env.ENVIRONMENT === 'test') {
