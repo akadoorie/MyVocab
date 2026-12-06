@@ -88,7 +88,6 @@ export function Landing() {
             <RegisteredUsers home={meta.data} isAdmin={session.user?.role === 'admin'} />
           )}
         </div>
-        <p className="text-lg text-muted">{strings.landing.heroBody}</p>
         {session.isGuest && !session.loading && (
           // A light runs round the frame two or three times, then the frame keeps a soft glow (D-033).
           <p className="glass sign-in-glow px-4 py-3 text-sm text-muted">

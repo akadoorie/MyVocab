@@ -48,13 +48,11 @@ export const en = {
     heroTitle: 'Learn words until they stick',
     /** A line under the title, a little smaller; none in English (D-170). */
     heroSubtitle: '',
-    heroBody:
-      'Pick a set of words or expressions. Each round shows only the ones you still don’t know, until nothing is left.',
     howItWorks: 'How it works',
     steps: [
       'Pick languages and a topic, or just press Start',
       'Use Hints or Flip, then mark what you know',
-      'Repeat the words that you didn’t know, till nothing is left',
+      'Repeat the terms that you didn’t know, till nothing is left',
     ],
     /** Under the slogan, for everyone (D-036). */
     registeredUsersLabel: 'Registered users:',
@@ -69,13 +67,13 @@ export const en = {
     /** The answer buttons, explained under "How it works" (D-030). */
     buttonsTitle: 'Buttons',
     buttonGuide: {
-      know: "Don’t show it again. You can bring it back from 'My known terms'.",
+      know: "Never show the term again. You can bring it back from 'My known terms'.",
       /** For guests the green button is locked (D-042): the text, then "(Sign-in to enable)", the
           whole "Sign-in to enable" a link (D-043, D-071). */
-      knowGuest: "Don’t show it again. You can bring it back from 'My known terms'.",
+      knowGuest: "Never show the term again. You can bring it back from 'My known terms'.",
       toEnable: 'to enable',
-      again: 'Don’t show again in this practice; it shows up again in future practices.',
-      dontKnow: 'Repeat it later in this practice, until you know it.',
+      again: 'Don’t show the term again in this practice; it shows up again in future practices.',
+      dontKnow: 'Repeat the term later in this practice, until you know it.',
     },
   },
   setup: {

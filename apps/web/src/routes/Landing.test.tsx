@@ -54,14 +54,14 @@ describe('Landing: the Buttons guide under How it works (D-030)', () => {
     // The signed-in state loads first (until then the page shows the guest version).
     await waitFor(() =>
       expect(section).toHaveTextContent(
-        "I know: Don’t show it again. You can bring it back from 'My known terms'.",
+        "I know: Never show the term again. You can bring it back from 'My known terms'.",
       ),
     );
     expect(section).toHaveTextContent(
-      'I know: Don’t show again in this practice; it shows up again in future practices.',
+      'I know: Don’t show the term again in this practice; it shows up again in future practices.',
     );
     expect(section).toHaveTextContent(
-      'I don’t know: Repeat it later in this practice, until you know it.',
+      'I don’t know: Repeat the term later in this practice, until you know it.',
     );
     expect(section.querySelector('.is-locked')).toBeNull();
   });
@@ -71,10 +71,10 @@ describe('Landing: the Buttons guide under How it works (D-030)', () => {
     renderRoutes(routes, ['/']);
     const section = await guide();
     expect(section).toHaveTextContent(
-      "I know: Don’t show it again. You can bring it back from 'My known terms'. (Sign-in to enable)",
+      "I know: Never show the term again. You can bring it back from 'My known terms'. (Sign-in to enable)",
     );
     expect(section).toHaveTextContent(
-      'I know: Don’t show again in this practice; it shows up again in future practices.',
+      'I know: Don’t show the term again in this practice; it shows up again in future practices.',
     );
     expect(section).not.toHaveTextContent('sign-in to use');
     expect(section.querySelector('.mini-btn--know.is-locked')).not.toBeNull();

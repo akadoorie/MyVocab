@@ -203,7 +203,7 @@ export function StartCard({
       <div ref={containerRef} className="mt-3 flex justify-center empty:hidden" />
 
       {error && (
-        // The size of the introduction ("Pick a set…"), so it is easy to read (D-118).
+        // Large (the size of the old introduction, D-118), so it is easy to read.
         <p role="alert" className="mt-3 text-lg text-dontknow">
           {error}
         </p>
