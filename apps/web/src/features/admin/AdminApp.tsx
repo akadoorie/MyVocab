@@ -24,10 +24,10 @@ const NAV = [
   { to: '/admin/import', label: s.nav.import },
   { to: '/admin/users', label: s.nav.users },
   { to: '/admin/learners', label: s.nav.learners },
+  { to: '/admin/usage', label: s.nav.usage },
   // Trash sits near the end, just before Settings (D-075).
   { to: '/admin/trash', label: s.nav.trash },
   { to: '/admin/settings', label: s.nav.settings },
-  { to: '/admin/usage', label: s.nav.usage },
   { to: '/admin/audit', label: s.nav.audit },
 ];
 

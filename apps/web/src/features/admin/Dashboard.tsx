@@ -7,6 +7,14 @@ import { adminApi } from './admin-api';
 import { ErrorState, Loading, PageTitle } from './ui';
 import { meterSummary, StatusLabel } from './UsagePage';
 
+/**
+ * A tile that opens a page looks like a button: raised, accent-tinted, with an arrow. One that only
+ * shows a number is a flat panel with no border or shadow, so it never invites a click.
+ */
+const BUTTON_TILE =
+  'rounded-[14px] border border-accent/60 bg-accent/20 shadow-md shadow-black/40 transition-colors hover:border-accent hover:bg-accent/30 active:translate-y-px active:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+const PLAIN_TILE = 'rounded-[14px] bg-surface/30';
+
 function Stat({ label, value, to }: { label: string; value: number; to?: string }) {
   const body = (
     <>
@@ -14,18 +22,21 @@ function Stat({ label, value, to }: { label: string; value: number; to?: string 
       <span className="text-sm text-muted">{label}</span>
     </>
   );
-  const className = 'flex flex-col gap-1 rounded-[14px] border border-border bg-surface p-4';
+  const layout = 'relative flex flex-col gap-1 p-4';
   return to ? (
     // The page it opens offers "← Back to Dashboard" (D-157).
     <Link
       to={to}
       state={backState(s.nav.dashboard, '/admin')}
-      className={`${className} hover:border-accent`}
+      className={`${layout} ${BUTTON_TILE}`}
     >
       {body}
+      <span aria-hidden="true" className="absolute end-3 top-3 text-accent rtl:-scale-x-100">
+        →
+      </span>
     </Link>
   ) : (
-    <div className={className}>{body}</div>
+    <div className={`${layout} ${PLAIN_TILE}`}>{body}</div>
   );
 }
 
@@ -81,7 +92,7 @@ function UsageRow() {
     <Link
       to="/admin/usage"
       state={backState(s.nav.dashboard, '/admin')}
-      className="flex flex-wrap items-center gap-x-2 rounded-[14px] border border-border bg-surface px-4 py-3 text-sm hover:border-accent"
+      className={`flex flex-wrap items-center gap-x-2 px-4 py-3 text-sm ${BUTTON_TILE}`}
       data-testid="usage-row"
     >
       <span>{s.usage.title}:</span> <StatusLabel status={d.status} />{' '}
@@ -141,7 +152,7 @@ export function Dashboard() {
         <Stat label={s.dashboard.trash} value={d.trash} to="/admin/trash" />
         <Stat label={s.dashboard.limitEvents} value={d.limitEvents24h} to="/admin/audit" />
       </div>
-      <section className="rounded-[14px] border border-border bg-surface p-5">
+      <section className={`p-5 ${PLAIN_TILE}`}>
         <h2 className="text-lg font-semibold">{s.dashboard.sampleByDirection}</h2>
         <p className="mt-1 mb-3 text-sm text-muted">{s.dashboard.sampleByDirectionHelp}</p>
         <ul className="grid max-w-sm gap-2">
@@ -161,7 +172,7 @@ export function Dashboard() {
         </ul>
       </section>
       {d.terms.byLang.length > 0 && (
-        <section className="rounded-[14px] border border-border bg-surface p-5">
+        <section className={`p-5 ${PLAIN_TILE}`}>
           <h2 className="mb-3 text-lg font-semibold">{s.dashboard.byLanguage}</h2>
           <ul className="grid max-w-sm gap-2">
             {d.terms.byLang.map((row) => (
