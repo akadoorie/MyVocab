@@ -239,6 +239,9 @@ sequenceDiagram
   database response time) against the plan's limit, with today's pace and a 30-day trend. The numbers are Cloudflare's
   totals for the account, read with an analytics-only token; the hourly job keeps one number per meter per day.
   (PRD §7.10.)
+- **Learner statistics**: the Learners page counts active learners, sign-ups, practices, cards served and known marks
+  per day, and lists the terms known by the most and the fewest learners. Counts only: they come from the usage
+  counters and the accounts, and the hourly job keeps one number per statistic per day. (PRD §7.11.)
 
 ## 8. Staying fast
 

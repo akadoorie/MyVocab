@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createContainer } from '../src/container';
+import { D1LearnerStats } from '../src/repositories/d1/learner-stats';
 import { markKnown, saveCards, seedFixtures, signIn, termId, topicId } from './helpers';
 
 /**
@@ -71,6 +72,7 @@ const LARGE = [
   'term_search_words',
   'usage_counters',
   'usage_daily',
+  'learner_daily',
   'user',
   'session',
 ];
@@ -155,6 +157,13 @@ describe('query plans of the frequent requests', () => {
     await c.admin.terms.get(one);
     await c.usage.snapshot();
     await c.usage.report();
+    // The Learners page's hourly counts and its week and month (the known-term lists run once a
+    // day and read every mark on purpose; the registered count is the Dashboard's).
+    const stats = new D1LearnerStats(recording(env.DB, log));
+    await stats.dayCounts('2026-12-06');
+    await stats.activeBetween('2026-11-07', '2026-12-06');
+    await stats.since('2026-11-07');
+    await stats.ranks();
 
     expect(log.length).toBeGreaterThan(20);
     // The check itself works: a query on an unindexed column is reported.

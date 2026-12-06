@@ -35,12 +35,17 @@ describe('DELETE /api/me (FR-L71)', () => {
     await markKnown(other, [card]);
     await saveCards(gone, [card]);
     await saveCards(other, [card]);
-    const usageBefore = await count('usage_counters'); // the saves' daily counters
+    // Per-person counters only: the shared daily totals (practices:learners, known:marks) stay.
+    const personal = async () =>
+      (await env.DB.prepare(
+        `SELECT COUNT(*) AS n FROM usage_counters WHERE subject LIKE 'user:%'`,
+      ).first<{ n: number }>())!.n;
+    const usageBefore = await personal(); // the saves' daily counters
     await authed(cookie, '/practices', {
       method: 'POST',
       json: { langSource: 'en', langTarget: 'he', selection: { kind: 'all' }, size: 10 },
     });
-    expect(await count('usage_counters')).toBe(usageBefore + 1);
+    expect(await personal()).toBe(usageBefore + 1);
 
     const res = await deleteMe(cookie);
     expect(res.status).toBe(200);
@@ -52,7 +57,7 @@ describe('DELETE /api/me (FR-L71)', () => {
     expect(await left('SELECT COUNT(*) AS n FROM user_known_terms WHERE user_id = ?')).toBe(0);
     expect(await left('SELECT COUNT(*) AS n FROM user_saved_cards WHERE user_id = ?')).toBe(0);
     // The other user is untouched (their counter included); the audit entry keeps only the id.
-    expect(await count('usage_counters')).toBe(1);
+    expect(await personal()).toBe(1);
     expect(await count('user_known_terms')).toBe(1);
     expect(await count('user_saved_cards')).toBe(1);
     const audit = await env.DB.prepare(

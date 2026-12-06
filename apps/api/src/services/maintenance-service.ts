@@ -3,12 +3,15 @@ import type { Db } from '../db/client';
 import type { TermAdminService } from './admin/term-admin-service';
 import type { DerivedDataService } from './derived-data-service';
 import { analyticsMessage } from '../lib/cloudflare-analytics';
+import type { LearnerStatsService } from './learner-stats-service';
 import type { UsageService } from './usage-service';
 import { dayPeriod, hourPeriod } from './usage-limit-service';
 
 const HOUR = 60 * 60 * 1000;
-/** Usage counters are kept 48 hours (PRD §11.1). */
+/** Usage counters are kept 48 hours (PRD §11.1)… */
 export const USAGE_RETENTION_MS = 48 * HOUR;
+/** …except a learner's daily card counter: 31 days, for active learners this month (FR-A86). */
+export const LEARNER_DAY_RETENTION_MS = 31 * 24 * HOUR;
 /**
  * Audit entries about users and guests (limit hits, account deletion, role, ban and saved-limit
  * changes) are kept 30 days (FR-A72; the privacy page says one month). Admin and content history stays.
@@ -18,7 +21,8 @@ const USER_AUDIT_ENTITY_TYPES = ['usage', 'user'];
 
 /**
  * The hourly Cron Trigger (PRD FR-A23, §11.1–11.2): Trash purge, unfinished derived-data rebuilds,
- * counter, audit and session cleanup, and the Usage page's daily numbers (FR-A83).
+ * counter, audit and session cleanup, and the daily numbers of the Usage page (FR-A83) and the
+ * Learners page (FR-A86).
  */
 export class MaintenanceService {
   constructor(
@@ -27,6 +31,7 @@ export class MaintenanceService {
       terms: TermAdminService;
       derived: DerivedDataService;
       usage?: UsageService;
+      learners?: LearnerStatsService;
       now?: () => number;
     },
   ) {}
@@ -39,17 +44,21 @@ export class MaintenanceService {
     sessions: number;
     /** Usage rows written; null when that step failed (it never stops the others). */
     usageDaily: number | null;
+    /** Learner statistics rows written; null when that step failed. */
+    learnerDaily: number | null;
   }> {
     const now = (this.deps.now ?? Date.now)();
     const purged = await this.deps.terms.purgeExpired();
     const rebuilt = await this.deps.derived.refreshPending();
     const cutoff = now - USAGE_RETENTION_MS;
-    // Periods sort as text: 'h:2026-11-16T14', 'd:2026-11-16', 'saved:2026-11-16'.
+    // Periods sort as text: 'h:2026-11-16T14', 'd:2026-11-16', 'saved:2026-11-16'; each range
+    // starts at its prefix, so the period index is used.
     const usage = await this.deps.db.run(sql`
       DELETE FROM usage_counters
-      WHERE (period LIKE 'h:%' AND period < ${hourPeriod(cutoff)})
-         OR (period LIKE 'd:%' AND period < ${dayPeriod(cutoff)})
-         OR (period LIKE 'saved:%' AND period < ${`saved:${new Date(cutoff).toISOString().slice(0, 10)}`})
+      WHERE (period >= 'h:' AND period < ${hourPeriod(cutoff)})
+         OR (period >= 'd:' AND period < ${dayPeriod(cutoff)} AND subject NOT LIKE 'user:%')
+         OR (period >= 'd:' AND period < ${dayPeriod(now - LEARNER_DAY_RETENTION_MS)})
+         OR (period >= 'saved:' AND period < ${`saved:${new Date(cutoff).toISOString().slice(0, 10)}`})
     `);
     const audit = await this.deps.db.run(sql`
       DELETE FROM audit_log
@@ -74,6 +83,21 @@ export class MaintenanceService {
         );
       }
     }
+    let learnerDaily: number | null = 0;
+    if (this.deps.learners) {
+      try {
+        learnerDaily = await this.deps.learners.snapshot();
+      } catch (error) {
+        learnerDaily = null;
+        console.error(
+          JSON.stringify({
+            level: 'error',
+            msg: 'learner snapshot failed',
+            name: (error as Error).name,
+          }),
+        );
+      }
+    }
     return {
       purged,
       rebuilt,
@@ -81,6 +105,7 @@ export class MaintenanceService {
       auditRows: audit.meta.changes,
       sessions: sessions.meta.changes,
       usageDaily,
+      learnerDaily,
     };
   }
 }

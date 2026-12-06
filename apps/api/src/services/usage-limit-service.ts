@@ -30,6 +30,13 @@ export async function hashIp(ip: string, secret: string): Promise<string> {
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/**
+ * Shared daily totals for the Learners page (PRD §7.11, FR-A86): one row per UTC day for everyone,
+ * nothing per person. Kept 48 hours like the other counters; the hourly job copies them.
+ */
+export const LEARNER_PRACTICES_SUBJECT = 'practices:learners';
+export const KNOWN_MARKS_SUBJECT = 'known:marks';
+
 export type LimitDecision = { allowed: true } | { allowed: false; remaining: number };
 
 export class UsageLimitService {
@@ -77,6 +84,19 @@ export class UsageLimitService {
     if (unused <= 0) return;
     const now = this.now();
     await this.usage.increment(`user:${userId}`, dayPeriod(now), -unused, now);
+  }
+
+  /** A signed-in learner's practice started with at least one card (admins aren't counted). */
+  async countLearnerPractice(): Promise<void> {
+    const now = this.now();
+    await this.usage.increment(LEARNER_PRACTICES_SUBJECT, dayPeriod(now), 1, now);
+  }
+
+  /** Known marks saved by a progress request (one write per request, whatever the number). */
+  async countKnownMarks(count: number): Promise<void> {
+    if (count <= 0) return;
+    const now = this.now();
+    await this.usage.increment(KNOWN_MARKS_SUBJECT, dayPeriod(now), count, now);
   }
 
   /**

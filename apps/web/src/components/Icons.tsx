@@ -86,7 +86,12 @@ export function SoundOffIcon({ className = 'h-[22px] w-[22px]' }: { className?: 
         <path d="M4 4l16 16" stroke="black" strokeWidth={5} />
       </mask>
       <path d="M5 9.5h3l4.5-4v13l-4.5-4H5z" mask={`url(#${mask})`} />
-      <path d="M4 4l16 16" stroke="var(--dontknow)" strokeWidth={2.2} data-testid="sound-off-line" />
+      <path
+        d="M4 4l16 16"
+        stroke="var(--dontknow)"
+        strokeWidth={2.2}
+        data-testid="sound-off-line"
+      />
     </Svg>
   );
 }

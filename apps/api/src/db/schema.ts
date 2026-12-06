@@ -6,8 +6,8 @@
  * Notes:
  * - Terms and meanings use UUIDs (D-133). A term's literal translations are JSON in its row; its
  *   hints and other synonyms in a meaning are JSON on its `term_meanings` row.
- * - The link and derived tables with small rows, `usage_counters` and `usage_daily`, are WITHOUT
- *   ROWID. Drizzle can't express that, so the migrations are written by hand and a test asserts it
+ * - The link and derived tables with small rows, `usage_counters`, `usage_daily`, `learner_daily`
+ *   and `known_term_ranks` are WITHOUT ROWID. Drizzle can't express that, so the migrations are written by hand and a test asserts it
  *   (D-010).
  * - Better Auth tables use camelCase property names (the adapter maps by property name) and
  *   snake_case column names.
@@ -29,22 +29,27 @@ import type { GapKind, LangCode, ReadyCard, TextDir } from '@myvocab/core';
 // Better Auth (core tables + admin plugin fields)
 // ---------------------------------------------------------------------------------------------
 
-export const user = sqliteTable('user', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  email: text('email').notNull().unique(),
-  emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
-  image: text('image'),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
-  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
-  // admin plugin
-  role: text('role').notNull().default('user'),
-  banned: integer('banned', { mode: 'boolean' }).notNull().default(false),
-  banReason: text('ban_reason'),
-  banExpires: integer('ban_expires', { mode: 'timestamp_ms' }),
-  // Saved-cards limit for this user; null = the default setting (FR-A43). Not writable by users.
-  savedCardsLimit: integer('saved_cards_limit'),
-});
+export const user = sqliteTable(
+  'user',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    email: text('email').notNull().unique(),
+    emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
+    image: text('image'),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+    // admin plugin
+    role: text('role').notNull().default('user'),
+    banned: integer('banned', { mode: 'boolean' }).notNull().default(false),
+    banReason: text('ban_reason'),
+    banExpires: integer('ban_expires', { mode: 'timestamp_ms' }),
+    // Saved-cards limit for this user; null = the default setting (FR-A43). Not writable by users.
+    savedCardsLimit: integer('saved_cards_limit'),
+  },
+  // New sign-ups per day for the Learners page (FR-A86).
+  (t) => [index('ix_user_created').on(t.createdAt)],
+);
 
 export const session = sqliteTable(
   'session',
@@ -431,7 +436,10 @@ export const termSearchWords = sqliteTable(
 // Operations
 // ---------------------------------------------------------------------------------------------
 
-/** Anti-scraping counters (PRD §14.3). Raw IPs are never stored. */
+/**
+ * Anti-scraping counters (PRD §14.3), and two shared daily totals for the Learners page
+ * (`practices:learners`, `known:marks`, FR-A86). Raw IPs are never stored.
+ */
 export const usageCounters = sqliteTable(
   'usage_counters',
   {
@@ -440,7 +448,12 @@ export const usageCounters = sqliteTable(
     count: integer('count').notNull().default(0),
     updatedAt: integer('updated_at').notNull(),
   },
-  (t) => [primaryKey({ columns: [t.subject, t.period] })],
+  (t) => [
+    primaryKey({ columns: [t.subject, t.period] }),
+    // One day or hour across all subjects (the Learners page and the cleanup). Written once per
+    // subject and period: adding to a count doesn't touch it.
+    index('ix_usage_period').on(t.period),
+  ],
 );
 
 /**
@@ -457,6 +470,40 @@ export const usageDaily = sqliteTable(
     updatedAt: integer('updated_at').notNull(),
   },
   (t) => [primaryKey({ columns: [t.day, t.metric] })],
+);
+
+/**
+ * One number per learner statistic per UTC day for the Learners page (PRD §7.11, FR-A86): active
+ * learners, sign-ups, practices, cards served, guest practices, known marks. Counts only, nothing
+ * per person; kept indefinitely (~2,200 rows a year). Written by the hourly job.
+ */
+export const learnerDaily = sqliteTable(
+  'learner_daily',
+  {
+    day: text('day').notNull(),
+    metric: text('metric').notNull(),
+    value: integer('value').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.metric] })],
+);
+
+/**
+ * The terms known by the most and by the fewest learners (FR-A87): 10 rows per list, replaced once a
+ * UTC day by the hourly job (counting every known mark is too costly to do on each page view).
+ */
+export const knownTermRanks = sqliteTable(
+  'known_term_ranks',
+  {
+    list: text('list').$type<'most' | 'fewest'>().notNull(),
+    rank: integer('rank').notNull(),
+    termId: text('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+    known: integer('known').notNull(),
+    day: text('day').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.list, t.rank] }), index('ix_ranks_term').on(t.termId)],
 );
 
 export const appSettings = sqliteTable('app_settings', {

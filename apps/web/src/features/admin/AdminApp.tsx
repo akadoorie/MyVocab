@@ -6,6 +6,7 @@ import { AuditPage } from './AuditPage';
 import { TopicsPage, LanguagesPage } from './CatalogPages';
 import { Dashboard, LiveVersion } from './Dashboard';
 import { ImportPage } from './ImportPage';
+import { LearnersPage } from './LearnersPage';
 import { SettingsPage } from './SettingsPage';
 import { TrashPage } from './TrashPage';
 import { NewTermPage } from './NewTermPage';
@@ -22,6 +23,7 @@ const NAV = [
   { to: '/admin/languages', label: s.nav.languages },
   { to: '/admin/import', label: s.nav.import },
   { to: '/admin/users', label: s.nav.users },
+  { to: '/admin/learners', label: s.nav.learners },
   // Trash sits near the end, just before Settings (D-075).
   { to: '/admin/trash', label: s.nav.trash },
   { to: '/admin/settings', label: s.nav.settings },
@@ -160,6 +162,7 @@ export function AdminApp() {
             <Route path="users" element={<UsersPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="usage" element={<UsagePage />} />
+            <Route path="learners" element={<LearnersPage />} />
             <Route path="audit" element={<AuditPage />} />
             <Route path="*" element={<Dashboard />} />
           </Routes>

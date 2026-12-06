@@ -190,7 +190,7 @@ describe('write discipline (PRD §11.2)', () => {
     expect(await snapshot()).toBe(before);
   });
 
-  it('a learner practice start writes exactly one usage counter row', async () => {
+  it('a learner practice start writes two usage counter rows: the learner’s and the shared daily total', async () => {
     const learner = await signIn('user');
     const count = async () =>
       (await env.DB.prepare('SELECT COUNT(*) AS n FROM usage_counters').first<{ n: number }>())!.n;
@@ -200,7 +200,8 @@ describe('write discipline (PRD §11.2)', () => {
       json: { langSource: 'en', langTarget: 'he', selection: { kind: 'all' }, size: 10 },
     });
     expect(res.status).toBe(200);
-    expect(await count()).toBe(1);
+    // The learner's daily cards, and practices:learners for the Learners page (FR-A86).
+    expect(await count()).toBe(2);
   });
 });
 

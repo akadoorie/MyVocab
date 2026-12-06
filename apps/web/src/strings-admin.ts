@@ -13,6 +13,7 @@ export const adminStrings = {
     topics: 'Topics',
     languages: 'Languages',
     users: 'Users',
+    learners: 'Learners',
     settings: 'Settings',
     usage: 'Usage',
     audit: 'Audit log',
@@ -116,6 +117,29 @@ export const adminStrings = {
     dbTimeDetail: (typical: string) => `slowest 5% · typical ${typical}`,
     chart: (name: string) => `${name}, last 30 days`,
     noData: 'no data',
+  },
+  /** The Learners page (PRD §7.11, D-190): counts only. */
+  learners: {
+    title: 'Learners',
+    names: {
+      active: 'Active learners',
+      signups: 'New sign-ups',
+      practices: 'Practices · signed-in',
+      cards: 'Cards served · signed-in',
+      guestPractices: 'Practices · guests',
+      known: 'Known marks',
+    },
+    today: 'today',
+    week: (n: string) => `${n} last 7 days`,
+    month: (n: string) => `${n} last 30 days`,
+    registered: (n: string) => `${n} registered`,
+    mostKnown: 'Known by the most learners',
+    fewestKnown: 'Known by the fewest',
+    /** Why a new card isn't in the list (FR-A87). */
+    fewestScope: 'cards 30+ days old',
+    counted: (day: string) => `counted ${day}`,
+    none: 'Nothing yet',
+    learnersCount: (n: number) => `${n} ${n === 1 ? 'learner' : 'learners'}`,
   },
   /** The copyable ids (UUIDs) shown small and grey (PRD §7). */
   id: {

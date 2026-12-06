@@ -62,6 +62,8 @@ export const adminRoutes = new Hono<AppEnv>()
 
   // Usage meters (PRD §7.10, FR-A80): Cloudflare account totals against the plan's limits.
   .get('/usage', async (c) => c.json(await c.get('container').usage.report()))
+  // Learner statistics (PRD §7.11, FR-A85): counts only.
+  .get('/learners', async (c) => c.json(await c.get('container').learners.report()))
 
   // Swagger (PRD §12.4): the document and the page, behind both admin locks.
   .get('/openapi.json', (c) => c.json(openApiDocument()))

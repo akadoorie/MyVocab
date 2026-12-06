@@ -483,6 +483,53 @@ export const adminUsageSchema = z.object({
 export type AdminUsage = z.infer<typeof adminUsageSchema>;
 
 // ---------------------------------------------------------------------------------------------
+// Learners (PRD §7.11, FR-A85–A88): counts only, nothing about any one person.
+
+/** The daily learner statistics, in the page's order. */
+export const LEARNER_METRICS = [
+  'active',
+  'signups',
+  'practices',
+  'cards',
+  'guestPractices',
+  'known',
+] as const;
+export type LearnerMetric = (typeof LEARNER_METRICS)[number];
+
+export const learnerStatSchema = z.object({
+  id: z.enum(LEARNER_METRICS),
+  today: z.number().int(),
+  /** The last 7 days, today included (distinct learners for `active`). */
+  week: z.number().int(),
+  /** The last 30 days, today included. */
+  month: z.number().int(),
+  /** The last 30 days, oldest first; null for a day with nothing stored. */
+  history: z.array(z.object({ day: z.string(), value: z.number().int().nullable() })),
+});
+export type LearnerStatView = z.infer<typeof learnerStatSchema>;
+
+const rankedTermSchema = z.object({
+  termId: z.string(),
+  text: z.string(),
+  lang: z.string(),
+  /** Learners who marked it known (any direction). */
+  known: z.number().int(),
+});
+export type RankedTermView = z.infer<typeof rankedTermSchema>;
+
+export const adminLearnersSchema = z.object({
+  /** Registered accounts now, admins included (as on the Dashboard). */
+  registered: z.number().int(),
+  stats: z.array(learnerStatSchema),
+  mostKnown: z.array(rankedTermSchema),
+  /** Cards at least 30 days old known by the fewest learners. */
+  fewestKnown: z.array(rankedTermSchema),
+  /** The UTC day the two lists were counted; null before the first count. */
+  rankedOn: z.string().nullable(),
+});
+export type AdminLearners = z.infer<typeof adminLearnersSchema>;
+
+// ---------------------------------------------------------------------------------------------
 // CSV import (PRD §8.3, FR-A60–61)
 // ---------------------------------------------------------------------------------------------
 

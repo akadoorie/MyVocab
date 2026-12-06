@@ -205,6 +205,7 @@ export class PracticeService {
 
     if (requester.kind === 'learner' && !isAdmin) {
       await this.deps.limits.releaseLearnerCards(requester.userId, size - cards.length);
+      if (cards.length > 0) await this.deps.limits.countLearnerPractice();
     }
     const dirOf = (code: string) => languages.find((l) => l.code === code)?.dir ?? 'ltr';
     return {

@@ -2,6 +2,7 @@ import {
   addMeaningSchema,
   addMeaningTermSchema,
   adminLanguageListSchema,
+  adminLearnersSchema,
   adminStatsSchema,
   adminUsageSchema,
   adminTermCreateSchema,
@@ -212,6 +213,13 @@ export const ENDPOINTS: readonly Endpoint[] = [
     tag: 'Admin: dashboard',
     summary: 'Usage meters: Cloudflare account totals against the plan limits',
     response: adminUsageSchema,
+  },
+  {
+    method: 'get',
+    path: '/api/admin/learners',
+    tag: 'Admin: dashboard',
+    summary: 'Learner statistics: daily counts and the most and least known terms',
+    response: adminLearnersSchema,
   },
   {
     method: 'get',

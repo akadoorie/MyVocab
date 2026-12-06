@@ -31,7 +31,7 @@ repository contains no real vocabulary.
 | **Vocabulary**            | `languages`, `topics`, `terms`, `meanings`, `meaning_glosses`, `term_meanings`, `term_topics`              | Admins (editor, import)                             |
 | **Learners**              | `user_known_terms`, `user_saved_cards`                                                                     | Learners, through their practices                   |
 | **Derived**               | `term_cards`, `practice_pool`, `practice_counts`, `term_gaps`, `term_search_words`, `term_derived_pending` | The app, rebuilt from the vocabulary; never by hand |
-| **Operations**            | `app_settings`, `usage_counters`, `usage_daily`, `audit_log`                                               | Admins (settings) and the app                       |
+| **Operations**            | `app_settings`, `usage_counters`, `usage_daily`, `learner_daily`, `known_term_ranks`, `audit_log`          | Admins (settings) and the app                       |
 
 The **vocabulary** tables are the source of truth for content. The **derived** tables are copies prepared from them
 so that learner screens read a few ready rows instead of assembling cards from several tables (see
@@ -98,6 +98,7 @@ erDiagram
   terms ||--o{ practice_pool : "term_id"
   terms ||--o{ term_gaps : "term_id"
   terms ||--o{ term_search_words : "term_id"
+  terms ||--o{ known_term_ranks : "term_id"
   terms ||--o| term_derived_pending : "term_id"
   topics |o..o{ practice_pool : "topic_id (0 = all)"
   practice_counts ||..o{ practice_pool : "counts"
@@ -203,13 +204,22 @@ erDiagram
     text day PK
     text metric PK
   }
+  learner_daily {
+    text day PK
+    text metric PK
+  }
+  known_term_ranks {
+    text list PK
+    integer rank PK
+    text term_id FK
+  }
   audit_log {
     integer id PK
     text actor_user_id "no foreign key"
   }
 ```
 
-`verification`, `usage_counters`, `usage_daily` and `audit_log` have no relationships on purpose (section 9 explains
+`verification`, `usage_counters`, `usage_daily`, `learner_daily` and `audit_log` have no relationships on purpose (section 9 explains
 why).
 
 ## 3. Relationships, one by one
@@ -239,6 +249,7 @@ table allows more.
 | `terms`           | `practice_pool`     | `practice_pool.term_id`                                                 | Deleted with it                            |
 | `terms`           | `term_gaps`         | `term_gaps.term_id`                                                     | Deleted with it                            |
 | `terms`           | `term_search_words` | `term_search_words.term_id`                                             | Deleted with it                            |
+| `terms`           | `known_term_ranks`  | `known_term_ranks.term_id`                                              | Deleted with it                            |
 | `topics`          | `practice_pool`     | `practice_pool.topic_id` (by value; 0 = all topics)                     | Kept by the app                            |
 | `practice_counts` | `practice_pool`     | the same (`lang_source`, `lang_target`, `topic_id`, `sample`), by value | Kept by the app                            |
 
@@ -291,7 +302,8 @@ Here `sample-word-2` has two meanings; each has its own Hebrew translation and i
   terms add `deleted_at IS NULL`.
 - **WITHOUT ROWID:** by default SQLite gives every row a hidden number and keeps the real key in a separate index. A
   `WITHOUT ROWID` table is stored directly in the order of its real key: one structure, one step per lookup, less
-  space. The link tables, the small derived tables, `usage_counters` and `usage_daily` use it. Tables with large rows
+  space. The link tables, the small derived tables, `usage_counters`, `usage_daily`, `learner_daily` and
+  `known_term_ranks` use it. Tables with large rows
   (`term_cards`) or an integer key don't.
 - **Composite keys:** link tables are keyed by what they connect, for example (`term_id`, `meaning_id`). A second
   index in the opposite order serves the other direction when it's needed.
@@ -311,7 +323,7 @@ One row per learner or admin.
 | `email`             | text    | Unique                                                                         |
 | `email_verified`    | 0/1     | From Google                                                                    |
 | `image`             | text    | Profile picture URL, or null                                                   |
-| `created_at`        | time    |                                                                                |
+| `created_at`        | time    | Indexed (`ix_user_created`): sign-ups per day on the Learners page             |
 | `updated_at`        | time    |                                                                                |
 | `role`              | text    | `user` or `admin`                                                              |
 | `banned`            | 0/1     | A banned account can't sign in                                                 |
@@ -602,16 +614,18 @@ Admin settings (defaults, limits, switches), one row per setting. A missing row 
 
 ### `usage_counters`
 
-Daily counters per user or guest (cards served, saves, …). `WITHOUT ROWID`. **No links on purpose:** the subject is a
-user id or a hashed guest value (raw IP addresses are never stored), so it can't be a foreign key. The hourly job
-removes old counters.
+Counters per user or guest (cards served per day, saves, guest practices per hour), plus two shared daily totals for
+the Learners page: `practices:learners` (practices started by signed-in learners) and `known:marks`. `WITHOUT ROWID`.
+**No links on purpose:** the subject is a user id or a hashed guest value (raw IP addresses are never stored), so it
+can't be a foreign key. The hourly job removes counters after 48 hours, except a learner's daily card counter
+(`user:<id>`, `d:…`), kept 31 days to count active learners over a month.
 
-| Column       | Type    | Notes                                   |
-| ------------ | ------- | --------------------------------------- |
-| `subject`    | text PK | Who is counted, for example `user:<id>` |
-| `period`     | text PK | The day, for example `d:2026-01-31`     |
-| `count`      | integer |                                         |
-| `updated_at` | time    |                                         |
+| Column       | Type    | Notes                                                                                                                    |
+| ------------ | ------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `subject`    | text PK | Who is counted, for example `user:<id>`, `ip:<hash>`, `practices:learners`                                               |
+| `period`     | text PK | The day or hour, for example `d:2026-01-31`, `h:2026-01-31T14`. Indexed (`ix_usage_period`): one day across all subjects |
+| `count`      | integer |                                                                                                                          |
+| `updated_at` | time    |                                                                                                                          |
 
 ### `usage_daily`
 
@@ -626,6 +640,35 @@ any person.
 | `metric`     | text PK | For example `requests`, `rowsRead`, `dbSizeBytes` |
 | `value`      | real    |                                                   |
 | `updated_at` | time    | Today's and yesterday's are replaced every hour   |
+
+### `learner_daily`
+
+The admin Learners page's numbers (PRD §7.11): one number per statistic per UTC day (active learners, sign-ups,
+practices, cards served, guest practices, known marks). Written by the hourly job from the counters above (which are
+deleted after 48 hours) and the accounts; kept indefinitely (about 2,200 rows a year). A day's number never goes down:
+a later account deletion doesn't undo a sign-up. `WITHOUT ROWID`. **No links on purpose:** counts only, nothing about
+any person.
+
+| Column       | Type    | Notes                                         |
+| ------------ | ------- | --------------------------------------------- |
+| `day`        | text PK | The UTC day, for example `2026-12-06`         |
+| `metric`     | text PK | For example `active`, `signups`, `known`      |
+| `value`      | integer |                                               |
+| `updated_at` | time    | Today's and yesterday's are updated each hour |
+
+### `known_term_ranks`
+
+The Learners page's two lists: the 10 terms known by the most learners (`most`) and the 10 cards at least 30 days old
+known by the fewest (`fewest`). Replaced once a UTC day by the hourly job, since counting every known mark is too
+costly for each page view. `WITHOUT ROWID`.
+
+| Column    | Type       | Notes                                                    |
+| --------- | ---------- | -------------------------------------------------------- |
+| `list`    | text PK    | `most` or `fewest`                                       |
+| `rank`    | integer PK | 1 to 10                                                  |
+| `term_id` | text FK    | → `terms.id`, deleted with it. Indexed (`ix_ranks_term`) |
+| `known`   | integer    | Learners who marked it known, in any direction           |
+| `day`     | text       | The UTC day it was counted                               |
 
 ### `audit_log`
 

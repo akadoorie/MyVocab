@@ -21,6 +21,7 @@ import { D1SettingsRepository } from './repositories/d1/settings';
 import { D1TermGraph } from './repositories/d1/term-graph';
 import { D1TermRepository } from './repositories/d1/terms';
 import { D1TopicRepository } from './repositories/d1/topics';
+import { D1LearnerStats } from './repositories/d1/learner-stats';
 import { D1UsageRepository } from './repositories/d1/usage';
 import { D1UsageDailyRepository } from './repositories/d1/usage-daily';
 import { AccountService } from './services/account-service';
@@ -34,6 +35,7 @@ import { LearnerService } from './services/learner-service';
 import { MaintenanceService } from './services/maintenance-service';
 import { PracticeService } from './services/practice-service';
 import { SettingsService } from './services/settings-service';
+import { LearnerStatsService } from './services/learner-stats-service';
 import { UsageLimitService } from './services/usage-limit-service';
 import { UsageService } from './services/usage-service';
 
@@ -72,6 +74,7 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
     settings,
     cache: createPublicCache((config?.PUBLIC_CACHE_SECONDS ?? 0) > 0 ? USAGE_CACHE_SECONDS : 0),
   });
+  const learners = new LearnerStatsService({ stats: new D1LearnerStats(d1) });
   const terms = new TermAdminService({
     terms: termRepo,
     graph,
@@ -125,7 +128,8 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
       }),
     },
     usage,
-    maintenance: new MaintenanceService({ db, terms, derived, usage }),
+    learners,
+    maintenance: new MaintenanceService({ db, terms, derived, usage, learners }),
     accounts: new AccountService({ accounts: new D1AccountRepository(db) }),
     practices: new PracticeService({
       languages,

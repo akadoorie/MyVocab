@@ -172,6 +172,7 @@ export class LearnerService {
       takenBack.length > 0 ? await this.deps.terms.removeKnownKeys(userId, takenBack) : 0;
     const marks = req.known.filter((m) => token.has(m.termId, m.langTarget));
     const known = await this.deps.terms.insertKnown(userId, marks, now);
+    await this.deps.limits.countKnownMarks(known);
 
     // The last entry for a card decides (the learner may have saved and unsaved it).
     const finalState = new Map<string, { termId: string; langTarget: string; saved: boolean }>();
