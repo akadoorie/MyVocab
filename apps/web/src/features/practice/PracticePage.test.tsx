@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/Toast';
+import { fakeSpeech } from '../../test/fake-speech';
 import { makeCard, termIdOf } from '../../test/fixtures';
 import { mockFetch } from '../../test/render';
 import { loadPractice, savePractice } from './practice-storage';
@@ -157,6 +158,18 @@ describe('PracticePage', () => {
     fireEvent.click(btn('Next'));
     expect(screen.getByTestId('round-path')).toBeInTheDocument();
     expect(loadPractice()?.roundShown).toBe(1);
+  });
+
+  it('L reads the English term on the face shown, front and back (D-184)', () => {
+    const { spoken } = fakeSpeech();
+    setup();
+    const term = screen.getByTestId('front-text').textContent;
+    fireEvent.keyDown(window, { key: 'l' });
+    expect(spoken.map((u) => u.text)).toEqual([term]);
+    fireEvent.click(btn('Flip'));
+    fireEvent.keyDown(window, { key: 'ך', code: 'KeyL' }); // the same key in a Hebrew layout
+    expect(spoken).toHaveLength(2);
+    vi.unstubAllGlobals();
   });
 
   it('the round bar: one segment per card, answers in their colours, the current one marked (D-115)', () => {

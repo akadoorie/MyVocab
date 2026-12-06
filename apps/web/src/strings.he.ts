@@ -264,6 +264,7 @@ export const he: Strings = {
       ['Enter', 'הבא / המשך'],
       ['Esc', 'דף הבית'],
       ['S', 'שמירת הכרטיסיה'],
+      ['L', 'השמעה (אנגלית)'],
     ],
   },
   card: {
@@ -275,6 +276,7 @@ export const he: Strings = {
     synonyms: 'מילים נרדפות',
     noHints: 'אין רמז לכרטיסיה הזו',
     multipleMeanings: 'מספר משמעויות',
+    listen: 'השמעה',
     saveCard: 'שמירת הכרטיסיה',
     unsaveCard: 'הסרה מהכרטיסיות השמורות',
     saveSignIn: 'נדרשת התחברות',

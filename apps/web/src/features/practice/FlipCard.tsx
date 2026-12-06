@@ -7,6 +7,7 @@ import { en, type Strings } from '../../strings.en';
 import { he } from '../../strings.he';
 import { HintsArea } from './HintsArea';
 import { HintsCover } from './HintsCover';
+import { ListenButton, listenText } from './Listen';
 import type { BookmarkState, CardView } from './card-view';
 
 /**
@@ -596,6 +597,8 @@ export function FlipCard({
       <p className="chip shrink-0">{label}</p>
       <div className="flex min-w-0 items-center gap-2 rtl:flex-row-reverse">
         {answerChip(face)}
+        {/* Listen (D-184): English only, just before the bookmark; not on the decorative copies. */}
+        {!decorative && listenText(card, face) && <ListenButton text={listenText(card, face)!} />}
         {bookmark && !decorative && (
           <Bookmark
             {...bookmark}

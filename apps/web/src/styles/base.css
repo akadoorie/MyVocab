@@ -2712,3 +2712,26 @@ body {
     animation: none;
   }
 }
+
+/* Listen (D-184, Listen.tsx): while the card's speaker reads, its two waves pulse outwards, one
+   after the other. Reduced motion: the speaker just turns the accent colour. */
+.listen.is-speaking .listen__wave {
+  animation: listen-wave 900ms ease-in-out infinite;
+}
+.listen.is-speaking .listen__wave--2 {
+  animation-delay: 200ms;
+}
+@keyframes listen-wave {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .listen.is-speaking .listen__wave {
+    animation: none;
+  }
+}

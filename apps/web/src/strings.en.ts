@@ -291,6 +291,7 @@ export const en = {
       ['Enter', 'Next / Continue'],
       ['Esc', 'Home'],
       ['S', 'Save the card'],
+      ['L', 'Listen (English)'],
     ] as const,
   },
   card: {
@@ -311,6 +312,8 @@ export const en = {
     noHints: 'Hint is not available',
     multipleMeanings: 'Multiple meanings',
     /** The bookmark (FR-L80–83). */
+    /** The speaker on an English term or answer (D-184). */
+    listen: 'Listen',
     saveCard: 'Save this card',
     unsaveCard: 'Remove from saved cards',
     saveSignIn: 'Sign-in required',

@@ -11,7 +11,7 @@ const FORM_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 export function actionForKey(
   key: string,
   { code = '' }: { code?: string } = {},
-): PracticeActionType | 'ENTER' | 'SAVE' | null {
+): PracticeActionType | 'ENTER' | 'SAVE' | 'LISTEN' | null {
   const latin =
     key.length === 1 && key.charCodeAt(0) > 127 && /^Key[A-Z]$/.test(code) ? code.slice(3) : key;
   switch (latin.toLowerCase()) {
@@ -37,6 +37,9 @@ export function actionForKey(
     // The bookmark (FR-L80).
     case 's':
       return 'SAVE';
+    // The speaker on English (D-184).
+    case 'l':
+      return 'LISTEN';
     default:
       return null;
   }
@@ -47,7 +50,7 @@ export function actionForKey(
  * a focused button or link so they keep their native meaning there.
  */
 export function usePracticeShortcuts(
-  handle: (action: PracticeActionType | 'ENTER' | 'SAVE') => void,
+  handle: (action: PracticeActionType | 'ENTER' | 'SAVE' | 'LISTEN') => void,
 ) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

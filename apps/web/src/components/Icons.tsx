@@ -62,6 +62,15 @@ export const SoundOnIcon = ({ className = 'h-[22px] w-[22px]' }: { className?: s
   </Svg>
 );
 
+/** Listen (D-184): a speaker with two waves that pulse, one after the other, while it speaks. */
+export const ListenIcon = ({ className = 'h-[22px] w-[22px]' }: { className?: string }) => (
+  <Svg strokeWidth={2.1} className={className}>
+    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+    <path className="listen__wave listen__wave--1" d="M15.5 9a4 4 0 0 1 0 6" />
+    <path className="listen__wave listen__wave--2" d="M18 6.5a7.5 7.5 0 0 1 0 11" />
+  </Svg>
+);
+
 /** Sound off: the speaker, crossed out. */
 export const SoundOffIcon = ({ className = 'h-[22px] w-[22px]' }: { className?: string }) => (
   <Svg strokeWidth={2.1} className={className}>

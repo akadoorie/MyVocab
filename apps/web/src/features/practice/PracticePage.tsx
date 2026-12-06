@@ -452,9 +452,14 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   }, [currentCard, stored, showBookmarkTip, saves]);
 
   const onShortcut = useCallback(
-    (action: PracticeActionType | 'ENTER' | 'SAVE') => {
+    (action: PracticeActionType | 'ENTER' | 'SAVE' | 'LISTEN') => {
       if (confirmLeave) return; // a question is open
       if (action === 'SAVE') return toggleSave();
+      // L: the speaker on the face shown, when it has one (D-184).
+      if (action === 'LISTEN')
+        return cardRef.current
+          ?.querySelector<HTMLButtonElement>('.flip-card__face:not([inert]) [data-listen]')
+          ?.click();
       // "Never show again" needs signing in (D-042); K says so, like tapping the button (D-043).
       if (action === 'KNOW' && stored.isGuest) return showLocked();
       // The key of a button that is off nudges the ones that are on, like pressing it.
