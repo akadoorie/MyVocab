@@ -100,6 +100,8 @@ export const adminStrings = {
       dbTime: 'Database response',
     },
     period: { day: 'today', month: 'this month', week: 'last 7 days', now: '' },
+    /** The limit's time frame, after the limit: "/ 100,000 per day". */
+    per: { day: 'per day', month: 'per month' } as Record<string, string | undefined>,
     pace: {
       day: (p: string) => `→ ~${p} by midnight UTC`,
       month: (p: string) => `→ ~${p} by month end`,

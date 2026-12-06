@@ -152,7 +152,12 @@ function MeterCard({ meter: m }: { meter: UsageMeterView }) {
       </div>
       <p className="flex flex-wrap items-baseline gap-x-2">
         <span className="text-2xl font-semibold">{value(m, m.value)}</span>
-        {m.limit !== null && <span className="text-sm text-muted">/ {value(m, m.limit)}</span>}
+        {m.limit !== null && (
+          <span className="text-sm text-muted">
+            / {value(m, m.limit)}
+            {u.per[m.period] && ` ${u.per[m.period]}`}
+          </span>
+        )}
         {m.percent !== null && (
           <span className="text-sm text-muted">· {formatPercent(m.percent)}</span>
         )}
