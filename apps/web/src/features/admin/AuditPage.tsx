@@ -106,10 +106,7 @@ export function AuditPage() {
                 <th className="px-2 py-2 font-medium">{s.audit.actionColumn}</th>
                 <th className="px-2 py-2 font-medium">{s.audit.entityColumn}</th>
                 <th className="px-2 py-2 font-medium">{s.audit.idColumn}</th>
-                <th className="px-2 py-2 font-medium">{s.audit.actorColumn}</th>
-                <th className="py-2 ps-2 pe-3">
-                  <span className="sr-only">{s.audit.details}</span>
-                </th>
+                <th className="py-2 ps-2 pe-3 font-medium">{s.audit.actorColumn}</th>
               </tr>
             </thead>
             <tbody>
@@ -154,7 +151,23 @@ function AuditRow({ entry }: { entry: AuditEntryView }) {
         <td className={`${cell} text-muted tabular-nums`}>
           {deployedText(new Date(entry.createdAt).toISOString())}
         </td>
-        <td className={`${cell} font-mono`}>{entry.action}</td>
+        <td className={`${cell} font-mono`}>
+          {entry.details === null ? (
+            entry.action
+          ) : (
+            // The action opens its details under the row (no separate Details column).
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={detailsId}
+              title={open ? s.audit.hideDetails : s.audit.details}
+              onClick={() => setOpen((v) => !v)}
+              className="cursor-pointer text-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              {entry.action}
+            </button>
+          )}
+        </td>
         <td className={`${cell} text-muted`}>{entry.entityType}</td>
         <td className={`${cell} text-muted`}>
           {id &&
@@ -172,23 +185,10 @@ function AuditRow({ entry }: { entry: AuditEntryView }) {
             (entry.actorUserId ?? s.audit.system)
           )}
         </td>
-        <td className={cell}>
-          {entry.details !== null && (
-            <button
-              type="button"
-              aria-expanded={open}
-              aria-controls={detailsId}
-              onClick={() => setOpen((v) => !v)}
-              className="text-accent"
-            >
-              {open ? s.audit.hideDetails : s.audit.details}
-            </button>
-          )}
-        </td>
       </tr>
       {open && (
         <tr>
-          <td colSpan={6} className="px-3 pb-3">
+          <td colSpan={5} className="px-3 pb-3">
             <pre
               id={detailsId}
               className="max-h-96 overflow-auto rounded-[10px] bg-surface-2 p-3 text-xs"

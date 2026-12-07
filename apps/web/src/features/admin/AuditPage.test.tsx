@@ -54,7 +54,7 @@ describe('Audit log (FR-A70)', () => {
       within(header!)
         .getAllByRole('columnheader')
         .map((th) => th.textContent),
-    ).toEqual(['Time', 'Action', 'Entity', 'ID', 'Actor', 'Details']);
+    ).toEqual(['Time', 'Action', 'Entity', 'ID', 'Actor']);
     const cells = within(first!).getAllByRole('cell');
     expect(cells[1]).toHaveTextContent('term.update');
     expect(cells[2]).toHaveTextContent('term');
@@ -62,8 +62,15 @@ describe('Audit log (FR-A70)', () => {
     // The address without its domain; the full one on hover.
     expect(within(cells[4]!).getByText('someone')).toHaveAttribute('title', 'someone@gmail.com');
     expect(within(second!).getAllByRole('cell')[4]).toHaveTextContent('System');
-    fireEvent.click(within(first!).getByRole('button', { name: 'Details' }));
+    // The action opens its details; an entry without details has a plain action.
+    const action = within(first!).getByRole('button', { name: 'term.update' });
+    expect(action).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(action);
+    expect(action).toHaveAttribute('aria-expanded', 'true');
     expect(table).toHaveTextContent('"field": "text"');
+    fireEvent.click(action);
+    expect(table).not.toHaveTextContent('"field": "text"');
+    expect(within(second!).queryByRole('button')).toBeNull();
   });
 
   it('shortActor drops the domain only when there is one', () => {
