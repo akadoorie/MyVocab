@@ -152,13 +152,16 @@ function MeterCard({ meter: m }: { meter: UsageMeterView }) {
       className="flex flex-col gap-2 rounded-[14px] border border-border bg-surface p-4"
       data-testid={`meter-${m.id}`}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h2 className="flex items-center gap-1.5 font-semibold">
-          <span>
-            {u.names[m.id]}
-            {when && <span className="font-normal text-muted"> · {when}</span>}
+      {/* The status stays top right on every card; a long title wraps beside it, with the period
+          and the ⓘ kept together at its end. */}
+      <div className="flex items-baseline justify-between gap-x-3">
+        <h2 className="min-w-0 flex-1 font-semibold">
+          {u.names[m.id]}
+          {when && <span className="font-normal text-muted">{' ·'}</span>}{' '}
+          <span className="whitespace-nowrap">
+            {when && <span className="font-normal text-muted">{when} </span>}
+            <InfoTip label={u.names[m.id]} text={u.info[m.id]} />
           </span>
-          <InfoTip label={u.names[m.id]} text={u.info[m.id]} />
         </h2>
         <StatusLabel status={m.status} />
       </div>
