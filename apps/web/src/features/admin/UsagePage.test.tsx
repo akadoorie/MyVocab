@@ -4,7 +4,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockFetch, renderRoutes, TEST_USER } from '../../test/render';
 import { AdminApp } from './AdminApp';
-import { formatBytes, formatCount, formatMs, meterSummary } from './UsagePage';
+import { formatBytes, formatCount, formatMs, meterSummary, USAGE_REFRESH_MS } from './UsagePage';
 
 const ADMIN = { ...TEST_USER, role: 'admin' as const };
 const NOW = Date.parse('2026-12-10T12:00:00Z');
@@ -149,6 +149,33 @@ describe('Usage page (FR-A80)', () => {
     );
     expect(await screen.findByText(/Not connected: only the database size/)).toBeVisible();
     vi.restoreAllMocks();
+  });
+
+  it('refreshes itself every 5 minutes while open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let calls = 0;
+      const body = usage([{ day: TODAY, requests: 100 }]);
+      mockFetch(
+        {
+          'GET /api/admin/usage': () => {
+            calls += 1;
+            return Response.json(body);
+          },
+          'GET /api/admin/languages': () => Response.json({ languages: [] }),
+        },
+        ADMIN,
+      );
+      renderRoutes([{ path: '/admin/*', element: <AdminApp /> }], ['/admin/usage']);
+      await screen.findByTestId('meter-requests');
+      expect(calls).toBe(1);
+      await vi.advanceTimersByTimeAsync(USAGE_REFRESH_MS - 1_000);
+      expect(calls).toBe(1);
+      await vi.advanceTimersByTimeAsync(2_000);
+      await vi.waitFor(() => expect(calls).toBe(2));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('Paid plan: month to date and the estimated extra cost', async () => {

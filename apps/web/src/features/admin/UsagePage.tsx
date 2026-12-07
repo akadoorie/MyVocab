@@ -19,6 +19,9 @@ const TONE: Record<Status, string> = {
 const FILL: Record<Status, string> = { ok: 'bg-know', warn: 'bg-hint', danger: 'bg-dontknow' };
 
 /** "41,200", "0.9M", "25B". */
+/** How often the open Usage page refreshes itself (the server's cache of today's numbers). */
+export const USAGE_REFRESH_MS = 5 * 60_000;
+
 export function formatCount(n: number): string {
   if (n >= 1e9) return `${trim(n / 1e9)}B`;
   if (n >= 1e6) return `${trim(n / 1e6)}M`;
@@ -78,7 +81,13 @@ export function StatusLabel({ status }: { status: Status }) {
 /** `/admin/usage` (FR-A80–A84): every meter, its limit, forecasts and the last 30 days. */
 export function UsagePage() {
   const back = useBackFrom();
-  const usage = useQuery({ queryKey: ['admin', 'usage'], queryFn: adminApi.usage });
+  const usage = useQuery({
+    queryKey: ['admin', 'usage'],
+    queryFn: adminApi.usage,
+    // While the page is open and its tab is visible (hidden tabs pause): the server keeps today's
+    // numbers 5 minutes, so a faster refresh would get the same ones back.
+    refetchInterval: USAGE_REFRESH_MS,
+  });
   if (usage.isError) return <ErrorState onRetry={() => void usage.refetch()} />;
   if (!usage.data) return <Loading />;
   const d = usage.data;
