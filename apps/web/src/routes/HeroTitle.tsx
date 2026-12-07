@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-/** The slogan's look: a white-to-violet gradient clipped to the text (PRD §9.7). */
+/** The slogan's look: a violet → pink → amber gradient clipped to the text (PRD §9.7, D-199). */
 // No kerning: the animated words are separate boxes, so the plain heading must match them.
 const BASE =
   'text-3xl leading-tight font-bold tracking-tight text-balance [font-kerning:none] md:text-5xl';
-const GRADIENT = 'bg-gradient-to-br from-text to-[#b9a6ff] bg-clip-text text-transparent';
+const GRADIENT = 'slogan-gradient';
 /** The tries end at 2.25s and the shine at 2.95s; swap to plain text just after. */
 const TRIES_MS = 3000;
 

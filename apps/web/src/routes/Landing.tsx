@@ -80,7 +80,7 @@ export function Landing() {
         <div>
           <HeroTitle text={strings.landing.heroTitle} />
           {strings.landing.heroSubtitle && (
-            <p className="mt-1 text-xl font-semibold text-[#b9a6ff] md:text-3xl">
+            <p className="mt-1 text-xl font-semibold text-[#ffb38a] md:text-3xl">
               {strings.landing.heroSubtitle}
             </p>
           )}
@@ -102,7 +102,7 @@ export function Landing() {
           </p>
         )}
         <section aria-labelledby="how-title" className="hidden md:block">
-          <h2 id="how-title" className="mb-3 text-lg font-semibold">
+          <h2 id="how-title" className="heading-gradient mb-3 text-lg font-semibold">
             {strings.landing.howItWorks}
           </h2>
           <ol className="space-y-3">
@@ -142,7 +142,7 @@ export function Landing() {
       </div>
 
       <section aria-labelledby="how-title-m" className="md:hidden">
-        <h2 id="how-title-m" className="mb-3 text-lg font-semibold">
+        <h2 id="how-title-m" className="heading-gradient mb-3 text-lg font-semibold">
           {strings.landing.howItWorks}
         </h2>
         <ol className="list-inside list-decimal space-y-2 text-muted">
