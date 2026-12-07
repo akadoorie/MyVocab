@@ -12,6 +12,8 @@
     "db:generate": "drizzle-kit generate",
     "db:seed": "tsx scripts/seed.ts",
     "db:export": "tsx scripts/export.ts",
+    "backup:report": "tsx scripts/backup-report.ts",
+    "backup:restore-test": "tsx scripts/restore-test.ts",
     "db:rebuild-derived": "tsx scripts/rebuild-derived.ts",
     "test:scripts": "vitest run --config vitest.scripts.config.ts"
   },

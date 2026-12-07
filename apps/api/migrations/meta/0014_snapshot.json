@@ -102,9 +102,7 @@
       "indexes": {
         "ix_account_user": {
           "name": "ix_account_user",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         }
       },
@@ -112,13 +110,9 @@
         "account_user_id_user_id_fk": {
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
-          "columnsFrom": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
           "tableTo": "user",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -164,13 +158,9 @@
         "app_settings_updated_by_user_id_fk": {
           "name": "app_settings_updated_by_user_id_fk",
           "tableFrom": "app_settings",
-          "columnsFrom": [
-            "updated_by"
-          ],
+          "columnsFrom": ["updated_by"],
           "tableTo": "user",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "set null"
         }
@@ -242,9 +232,7 @@
       "indexes": {
         "ix_audit_time": {
           "name": "ix_audit_time",
-          "columns": [
-            "created_at"
-          ],
+          "columns": ["created_at"],
           "isUnique": false
         }
       },
@@ -295,9 +283,7 @@
       "indexes": {
         "ix_ranks_term": {
           "name": "ix_ranks_term",
-          "columns": [
-            "term_id"
-          ],
+          "columns": ["term_id"],
           "isUnique": false
         }
       },
@@ -305,23 +291,16 @@
         "known_term_ranks_term_id_terms_id_fk": {
           "name": "known_term_ranks_term_id_terms_id_fk",
           "tableFrom": "known_term_ranks",
-          "columnsFrom": [
-            "term_id"
-          ],
+          "columnsFrom": ["term_id"],
           "tableTo": "terms",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
         "known_term_ranks_list_rank_pk": {
-          "columns": [
-            "list",
-            "rank"
-          ],
+          "columns": ["list", "rank"],
           "name": "known_term_ranks_list_rank_pk"
         }
       },
@@ -430,10 +409,7 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "learner_daily_day_metric_pk": {
-          "columns": [
-            "day",
-            "metric"
-          ],
+          "columns": ["day", "metric"],
           "name": "learner_daily_day_metric_pk"
         }
       },
@@ -470,36 +446,25 @@
         "meaning_glosses_meaning_id_meanings_id_fk": {
           "name": "meaning_glosses_meaning_id_meanings_id_fk",
           "tableFrom": "meaning_glosses",
-          "columnsFrom": [
-            "meaning_id"
-          ],
+          "columnsFrom": ["meaning_id"],
           "tableTo": "meanings",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "meaning_glosses_lang_languages_code_fk": {
           "name": "meaning_glosses_lang_languages_code_fk",
           "tableFrom": "meaning_glosses",
-          "columnsFrom": [
-            "lang"
-          ],
+          "columnsFrom": ["lang"],
           "tableTo": "languages",
-          "columnsTo": [
-            "code"
-          ],
+          "columnsTo": ["code"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
         "meaning_glosses_meaning_id_lang_pk": {
-          "columns": [
-            "meaning_id",
-            "lang"
-          ],
+          "columns": ["meaning_id", "lang"],
           "name": "meaning_glosses_meaning_id_lang_pk"
         }
       },
@@ -588,12 +553,7 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "practice_counts_lang_source_lang_target_topic_id_sample_pk": {
-          "columns": [
-            "lang_source",
-            "lang_target",
-            "topic_id",
-            "sample"
-          ],
+          "columns": ["lang_source", "lang_target", "topic_id", "sample"],
           "name": "practice_counts_lang_source_lang_target_topic_id_sample_pk"
         }
       },
@@ -649,9 +609,7 @@
       "indexes": {
         "ix_pool_term": {
           "name": "ix_pool_term",
-          "columns": [
-            "term_id"
-          ],
+          "columns": ["term_id"],
           "isUnique": false
         }
       },
@@ -659,27 +617,16 @@
         "practice_pool_term_id_terms_id_fk": {
           "name": "practice_pool_term_id_terms_id_fk",
           "tableFrom": "practice_pool",
-          "columnsFrom": [
-            "term_id"
-          ],
+          "columnsFrom": ["term_id"],
           "tableTo": "terms",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
         "practice_pool_lang_source_lang_target_topic_id_sample_rand_key_term_id_pk": {
-          "columns": [
-            "lang_source",
-            "lang_target",
-            "topic_id",
-            "sample",
-            "rand_key",
-            "term_id"
-          ],
+          "columns": ["lang_source", "lang_target", "topic_id", "sample", "rand_key", "term_id"],
           "name": "practice_pool_lang_source_lang_target_topic_id_sample_rand_key_term_id_pk"
         }
       },
@@ -756,16 +703,12 @@
       "indexes": {
         "session_token_unique": {
           "name": "session_token_unique",
-          "columns": [
-            "token"
-          ],
+          "columns": ["token"],
           "isUnique": true
         },
         "ix_session_user": {
           "name": "ix_session_user",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         }
       },
@@ -773,13 +716,9 @@
         "session_user_id_user_id_fk": {
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
-          "columnsFrom": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
           "tableTo": "user",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -823,10 +762,7 @@
       "indexes": {
         "ux_term_cards": {
           "name": "ux_term_cards",
-          "columns": [
-            "term_id",
-            "lang_target"
-          ],
+          "columns": ["term_id", "lang_target"],
           "isUnique": true
         }
       },
@@ -834,13 +770,9 @@
         "term_cards_term_id_terms_id_fk": {
           "name": "term_cards_term_id_terms_id_fk",
           "tableFrom": "term_cards",
-          "columnsFrom": [
-            "term_id"
-          ],
+          "columnsFrom": ["term_id"],
           "tableTo": "terms",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -872,13 +804,9 @@
         "term_derived_pending_term_id_terms_id_fk": {
           "name": "term_derived_pending_term_id_terms_id_fk",
           "tableFrom": "term_derived_pending",
-          "columnsFrom": [
-            "term_id"
-          ],
+          "columnsFrom": ["term_id"],
           "tableTo": "terms",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -915,9 +843,7 @@
       "indexes": {
         "ix_gaps_term": {
           "name": "ix_gaps_term",
-          "columns": [
-            "term_id"
-          ],
+          "columns": ["term_id"],
           "isUnique": false
         }
       },
@@ -925,24 +851,16 @@
         "term_gaps_term_id_terms_id_fk": {
           "name": "term_gaps_term_id_terms_id_fk",
           "tableFrom": "term_gaps",
-          "columnsFrom": [
-            "term_id"
-          ],
+          "columnsFrom": ["term_id"],
           "tableTo": "terms",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
         "term_gaps_kind_lang_term_id_pk": {
-          "columns": [
-            "kind",
-            "lang",
-            "term_id"
-          ],
+          "columns": ["kind", "lang", "term_id"],
           "name": "term_gaps_kind_lang_term_id_pk"
         }
       },
@@ -1005,10 +923,7 @@
       "indexes": {
         "ix_term_meanings_meaning": {
           "name": "ix_term_meanings_meaning",
-          "columns": [
-            "meaning_id",
-            "term_id"
-          ],
+          "columns": ["meaning_id", "term_id"],
           "isUnique": false
         }
       },
@@ -1016,36 +931,25 @@
         "term_meanings_term_id_terms_id_fk": {
           "name": "term_meanings_term_id_terms_id_fk",
           "tableFrom": "term_meanings",
-          "columnsFrom": [
-            "term_id"
-          ],
+          "columnsFrom": ["term_id"],
           "tableTo": "terms",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "term_meanings_meaning_id_meanings_id_fk": {
           "name": "term_meanings_meaning_id_meanings_id_fk",
           "tableFrom": "term_meanings",
-          "columnsFrom": [
-            "meaning_id"
-          ],
+          "columnsFrom": ["meaning_id"],
           "tableTo": "meanings",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
         "term_meanings_term_id_meaning_id_pk": {
-          "columns": [
-            "term_id",
-            "meaning_id"
-          ],
+          "columns": ["term_id", "meaning_id"],
           "name": "term_meanings_term_id_meaning_id_pk"
         }
       },
@@ -1089,9 +993,7 @@
       "indexes": {
         "ix_search_words_term": {
           "name": "ix_search_words_term",
-          "columns": [
-            "term_id"
-          ],
+          "columns": ["term_id"],
           "isUnique": false
         }
       },
@@ -1099,24 +1001,16 @@
         "term_search_words_term_id_terms_id_fk": {
           "name": "term_search_words_term_id_terms_id_fk",
           "tableFrom": "term_search_words",
-          "columnsFrom": [
-            "term_id"
-          ],
+          "columnsFrom": ["term_id"],
           "tableTo": "terms",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
         "term_search_words_lang_word_term_id_pk": {
-          "columns": [
-            "lang",
-            "word",
-            "term_id"
-          ],
+          "columns": ["lang", "word", "term_id"],
           "name": "term_search_words_lang_word_term_id_pk"
         }
       },
@@ -1144,10 +1038,7 @@
       "indexes": {
         "ix_term_topics_topic": {
           "name": "ix_term_topics_topic",
-          "columns": [
-            "topic_id",
-            "term_id"
-          ],
+          "columns": ["topic_id", "term_id"],
           "isUnique": false
         }
       },
@@ -1155,36 +1046,25 @@
         "term_topics_term_id_terms_id_fk": {
           "name": "term_topics_term_id_terms_id_fk",
           "tableFrom": "term_topics",
-          "columnsFrom": [
-            "term_id"
-          ],
+          "columnsFrom": ["term_id"],
           "tableTo": "terms",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "term_topics_topic_id_topics_id_fk": {
           "name": "term_topics_topic_id_topics_id_fk",
           "tableFrom": "term_topics",
-          "columnsFrom": [
-            "topic_id"
-          ],
+          "columnsFrom": ["topic_id"],
           "tableTo": "topics",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {
         "term_topics_term_id_topic_id_pk": {
-          "columns": [
-            "term_id",
-            "topic_id"
-          ],
+          "columns": ["term_id", "topic_id"],
           "name": "term_topics_term_id_topic_id_pk"
         }
       },
@@ -1317,69 +1197,49 @@
       "indexes": {
         "ux_terms_identity": {
           "name": "ux_terms_identity",
-          "columns": [
-            "lang",
-            "normalized_text"
-          ],
+          "columns": ["lang", "normalized_text"],
           "where": "deleted_at IS NULL",
           "isUnique": true
         },
         "ix_terms_trash": {
           "name": "ix_terms_trash",
-          "columns": [
-            "deleted_at"
-          ],
+          "columns": ["deleted_at"],
           "where": "deleted_at IS NOT NULL",
           "isUnique": false
         },
         "ix_terms_awaiting": {
           "name": "ix_terms_awaiting",
-          "columns": [
-            "lang"
-          ],
+          "columns": ["lang"],
           "where": "awaiting_approval = 1 AND deleted_at IS NULL",
           "isUnique": false
         },
         "ix_terms_not_card": {
           "name": "ix_terms_not_card",
-          "columns": [
-            "lang"
-          ],
+          "columns": ["lang"],
           "where": "is_card = 0 AND deleted_at IS NULL",
           "isUnique": false
         },
         "ix_terms_multiple": {
           "name": "ix_terms_multiple",
-          "columns": [
-            "lang"
-          ],
+          "columns": ["lang"],
           "where": "meaning_count > 1 AND deleted_at IS NULL",
           "isUnique": false
         },
         "ix_terms_updated": {
           "name": "ix_terms_updated",
-          "columns": [
-            "updated_at",
-            "id"
-          ],
+          "columns": ["updated_at", "id"],
           "where": "deleted_at IS NULL",
           "isUnique": false
         },
         "ix_terms_created": {
           "name": "ix_terms_created",
-          "columns": [
-            "created_at",
-            "id"
-          ],
+          "columns": ["created_at", "id"],
           "where": "deleted_at IS NULL",
           "isUnique": false
         },
         "ix_terms_text": {
           "name": "ix_terms_text",
-          "columns": [
-            "normalized_text",
-            "id"
-          ],
+          "columns": ["normalized_text", "id"],
           "where": "deleted_at IS NULL",
           "isUnique": false
         }
@@ -1388,39 +1248,27 @@
         "terms_lang_languages_code_fk": {
           "name": "terms_lang_languages_code_fk",
           "tableFrom": "terms",
-          "columnsFrom": [
-            "lang"
-          ],
+          "columnsFrom": ["lang"],
           "tableTo": "languages",
-          "columnsTo": [
-            "code"
-          ],
+          "columnsTo": ["code"],
           "onUpdate": "no action",
           "onDelete": "no action"
         },
         "terms_created_by_user_id_fk": {
           "name": "terms_created_by_user_id_fk",
           "tableFrom": "terms",
-          "columnsFrom": [
-            "created_by"
-          ],
+          "columnsFrom": ["created_by"],
           "tableTo": "user",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "set null"
         },
         "terms_deleted_by_user_id_fk": {
           "name": "terms_deleted_by_user_id_fk",
           "tableFrom": "terms",
-          "columnsFrom": [
-            "deleted_by"
-          ],
+          "columnsFrom": ["deleted_by"],
           "tableTo": "user",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "set null"
         }
@@ -1526,9 +1374,7 @@
       "indexes": {
         "topics_slug_unique": {
           "name": "topics_slug_unique",
-          "columns": [
-            "slug"
-          ],
+          "columns": ["slug"],
           "isUnique": true
         }
       },
@@ -1573,19 +1419,14 @@
       "indexes": {
         "ix_usage_period": {
           "name": "ix_usage_period",
-          "columns": [
-            "period"
-          ],
+          "columns": ["period"],
           "isUnique": false
         }
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "usage_counters_subject_period_pk": {
-          "columns": [
-            "subject",
-            "period"
-          ],
+          "columns": ["subject", "period"],
           "name": "usage_counters_subject_period_pk"
         }
       },
@@ -1628,10 +1469,7 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "usage_daily_day_metric_pk": {
-          "columns": [
-            "day",
-            "metric"
-          ],
+          "columns": ["day", "metric"],
           "name": "usage_daily_day_metric_pk"
         }
       },
@@ -1732,16 +1570,12 @@
       "indexes": {
         "user_email_unique": {
           "name": "user_email_unique",
-          "columns": [
-            "email"
-          ],
+          "columns": ["email"],
           "isUnique": true
         },
         "ix_user_created": {
           "name": "ix_user_created",
-          "columns": [
-            "created_at"
-          ],
+          "columns": ["created_at"],
           "isUnique": false
         }
       },
@@ -1792,9 +1626,7 @@
       "indexes": {
         "ix_known_term": {
           "name": "ix_known_term",
-          "columns": [
-            "term_id"
-          ],
+          "columns": ["term_id"],
           "isUnique": false
         }
       },
@@ -1802,37 +1634,25 @@
         "user_known_terms_user_id_user_id_fk": {
           "name": "user_known_terms_user_id_user_id_fk",
           "tableFrom": "user_known_terms",
-          "columnsFrom": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
           "tableTo": "user",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "user_known_terms_term_id_terms_id_fk": {
           "name": "user_known_terms_term_id_terms_id_fk",
           "tableFrom": "user_known_terms",
-          "columnsFrom": [
-            "term_id"
-          ],
+          "columnsFrom": ["term_id"],
           "tableTo": "terms",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
         "user_known_terms_user_id_term_id_lang_target_pk": {
-          "columns": [
-            "user_id",
-            "term_id",
-            "lang_target"
-          ],
+          "columns": ["user_id", "term_id", "lang_target"],
           "name": "user_known_terms_user_id_term_id_lang_target_pk"
         }
       },
@@ -1879,9 +1699,7 @@
       "indexes": {
         "ix_saved_term": {
           "name": "ix_saved_term",
-          "columns": [
-            "term_id"
-          ],
+          "columns": ["term_id"],
           "isUnique": false
         }
       },
@@ -1889,37 +1707,25 @@
         "user_saved_cards_user_id_user_id_fk": {
           "name": "user_saved_cards_user_id_user_id_fk",
           "tableFrom": "user_saved_cards",
-          "columnsFrom": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
           "tableTo": "user",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "user_saved_cards_term_id_terms_id_fk": {
           "name": "user_saved_cards_term_id_terms_id_fk",
           "tableFrom": "user_saved_cards",
-          "columnsFrom": [
-            "term_id"
-          ],
+          "columnsFrom": ["term_id"],
           "tableTo": "terms",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
         "user_saved_cards_user_id_term_id_lang_target_pk": {
-          "columns": [
-            "user_id",
-            "term_id",
-            "lang_target"
-          ],
+          "columns": ["user_id", "term_id", "lang_target"],
           "name": "user_saved_cards_user_id_term_id_lang_target_pk"
         }
       },
@@ -1975,9 +1781,7 @@
       "indexes": {
         "ix_verification_identifier": {
           "name": "ix_verification_identifier",
-          "columns": [
-            "identifier"
-          ],
+          "columns": ["identifier"],
           "isUnique": false
         }
       },

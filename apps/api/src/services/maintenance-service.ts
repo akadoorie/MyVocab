@@ -4,6 +4,7 @@ import type { TermAdminService } from './admin/term-admin-service';
 import type { DerivedDataService } from './derived-data-service';
 import { analyticsMessage } from '../lib/cloudflare-analytics';
 import type { LearnerStatsService } from './learner-stats-service';
+import { BACKUP_RUN_RETENTION_MS } from './backup-service';
 import type { UsageService } from './usage-service';
 import { dayPeriod, hourPeriod } from './usage-limit-service';
 
@@ -66,6 +67,9 @@ export class MaintenanceService {
         AND entity_type IN (SELECT value FROM json_each(${JSON.stringify(USER_AUDIT_ENTITY_TYPES)}))
     `);
     const sessions = await this.deps.db.run(sql`DELETE FROM session WHERE expires_at < ${now}`);
+    await this.deps.db.run(
+      sql`DELETE FROM backup_runs WHERE at < ${now - BACKUP_RUN_RETENTION_MS}`,
+    );
     await this.deps.db.run(sql`DELETE FROM verification WHERE expires_at < ${now}`);
     let usageDaily: number | null = 0;
     if (this.deps.usage) {

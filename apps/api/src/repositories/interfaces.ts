@@ -1,4 +1,5 @@
 import type { LanguageInfo, TextDir, UsageDay } from '@myvocab/core';
+import type { BackupKind, BackupReport, BackupRunView } from '@myvocab/contracts';
 
 /**
  * Repository interfaces (PRD §10.4, dependency inversion): services depend on these, the D1
@@ -244,4 +245,16 @@ export interface StatsRepository {
     trash: number;
     limitEvents: number;
   }>;
+}
+
+/** Backup runs reported by the backup workflow (`backup_runs`, PRD §7.12). Counts only. */
+export interface BackupRunRepository {
+  /** Stores a run; a repeated report of the same run (kind, run id, status) is ignored. */
+  add(report: BackupReport, at: number): Promise<void>;
+  /** Runs of every kind since `since` (ms), newest first. */
+  since(since: number): Promise<(BackupRunView & { kind: BackupKind })[]>;
+  /** The newest successful run of each kind, whenever it was. */
+  lastSuccess(): Promise<Partial<Record<BackupKind, number>>>;
+  /** Rows of the content tables now. */
+  contentCounts(): Promise<Record<string, number>>;
 }

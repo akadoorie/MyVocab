@@ -180,8 +180,12 @@ export async function runExport(args: ExportArgs, now = new Date()): Promise<str
     const dataFile = path.join(dir, 'sqlite', 'data.sql');
     if (personal) wranglerExport(args, dataFile, '--no-schema');
     else {
-      // Written here, from the rows kept, so nothing personal can slip in.
-      writeFileSync(dataFile, `${raw.map((t) => insertStatements(t.name, t.rows)).join('\n')}\n`);
+      // Written here, from the rows kept, so nothing personal can slip in. The tables come in name
+      // order, not link order: links are checked once every row is in (D1 supports this pragma).
+      writeFileSync(
+        dataFile,
+        `PRAGMA defer_foreign_keys = true;\n${raw.map((t) => insertStatements(t.name, t.rows)).join('\n')}\n`,
+      );
     }
     buildSqliteFile(
       path.join(dir, 'sqlite', 'myvocab.sqlite'),

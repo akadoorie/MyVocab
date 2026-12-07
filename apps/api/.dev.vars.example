@@ -21,3 +21,7 @@ PRACTICE_TOKEN_SECRET=replace-with-another-long-random-string-of-32-chars
 # "Account Analytics: Read". Empty = only the database size is shown.
 CF_ACCOUNT_ID=
 CF_ANALYTICS_TOKEN=
+
+# The Usage page token also needs "D1: Read" for the Backups page's Time Travel check.
+# Backups page (optional): the shared secret the backup workflow signs its reports with.
+BACKUP_REPORT_SECRET=

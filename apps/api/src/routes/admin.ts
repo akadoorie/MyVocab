@@ -64,6 +64,7 @@ export const adminRoutes = new Hono<AppEnv>()
   .get('/usage', async (c) => c.json(await c.get('container').usage.report()))
   // Learner statistics (PRD §7.11, FR-A85): counts only.
   .get('/learners', async (c) => c.json(await c.get('container').learners.report()))
+  .get('/backups', async (c) => c.json(await c.get('container').backups.report()))
 
   // Swagger (PRD §12.4): the document and the page, behind both admin locks.
   .get('/openapi.json', (c) => c.json(openApiDocument()))

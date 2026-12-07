@@ -39,6 +39,8 @@ export default defineConfig(async () => {
             // Never Cloudflare's real analytics from tests, even with a token in .dev.vars.
             CF_ACCOUNT_ID: '',
             CF_ANALYTICS_TOKEN: '',
+            CF_D1_DATABASE_ID: '',
+            BACKUP_REPORT_SECRET: 'test-backup-report-secret-0123456789abcdef',
           },
         },
       }),

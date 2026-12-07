@@ -3,6 +3,8 @@ import {
   addMeaningTermSchema,
   adminLanguageListSchema,
   adminLearnersSchema,
+  adminBackupsSchema,
+  backupReportSchema,
   adminStatsSchema,
   adminUsageSchema,
   adminTermCreateSchema,
@@ -220,6 +222,21 @@ export const ENDPOINTS: readonly Endpoint[] = [
     tag: 'Admin: dashboard',
     summary: 'Learner statistics: daily counts and the most and least known terms',
     response: adminLearnersSchema,
+  },
+  {
+    method: 'get',
+    path: '/api/admin/backups',
+    tag: 'Admin: dashboard',
+    summary: 'Backups: the last content, full and restore-test runs, and the oldest restore point',
+    response: adminBackupsSchema,
+  },
+  {
+    method: 'post',
+    path: '/api/internal/backups',
+    tag: 'Internal',
+    summary:
+      'A backup run, reported by the backup workflow (signed: X-Report-Timestamp, X-Report-Signature)',
+    body: backupReportSchema,
   },
   {
     method: 'get',

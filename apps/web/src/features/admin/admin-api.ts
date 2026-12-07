@@ -10,6 +10,7 @@ import {
   adminUserListResponseSchema,
   adminUserSchema,
   auditListResponseSchema,
+  adminBackupsSchema,
   bulkTopicsResponseSchema,
   errorResponseSchema,
   importReportSchema,
@@ -86,6 +87,7 @@ export const adminApi = {
   stats: () => adminRequest('/stats', adminStatsSchema),
   usage: () => adminRequest('/usage', adminUsageSchema),
   learners: () => adminRequest('/learners', adminLearnersSchema),
+  backups: () => adminRequest('/backups', adminBackupsSchema),
 
   terms: (q: AdminTermListQuery) => adminRequest(`/terms${query(q)}`, adminTermListResponseSchema),
   term: (id: string) => adminRequest(`/terms/${id}`, adminTermSchema),

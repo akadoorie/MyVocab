@@ -531,3 +531,36 @@ export const auditLog = sqliteTable(
   },
   (t) => [index('ix_audit_time').on(t.createdAt)],
 );
+
+/**
+ * Backup runs as reported by the backup workflow (PRD §7.12): kind, status and counts only, never
+ * content. The hourly job keeps 90 days. A repeated report of the same run is ignored.
+ */
+export const backupRuns = sqliteTable(
+  'backup_runs',
+  {
+    id: integer('id').primaryKey(),
+    kind: text('kind').$type<'content' | 'full' | 'restoreTest'>().notNull(),
+    status: text('status').$type<'ok' | 'failed'>().notNull(),
+    runId: text('run_id'),
+    at: integer('at').notNull(),
+    /** repo, commit, size, rows per table and changes (counts only). */
+    details: text('details', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  },
+  (t) => [
+    index('ix_backup_kind_at').on(t.kind, t.at),
+    uniqueIndex('ux_backup_run').on(t.kind, t.runId, t.status),
+  ],
+);
+
+/**
+ * The hourly job's last run (PRD §7.1, FR-A2): one row per job, replaced at the end of each run, so
+ * the Dashboard can say when it last ran and whether a step failed.
+ */
+export const jobStatus = sqliteTable('job_status', {
+  job: text('job').primaryKey(),
+  startedAt: integer('started_at').notNull(),
+  finishedAt: integer('finished_at').notNull(),
+  /** The steps that failed in that run (empty when all passed). */
+  failed: text('failed', { mode: 'json' }).$type<string[]>().notNull(),
+});

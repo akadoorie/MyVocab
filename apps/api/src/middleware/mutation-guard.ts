@@ -9,7 +9,13 @@ const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
  * be JSON (multipart only for the CSV import). Better Auth routes run their own origin checks.
  */
 export const mutationGuard = createMiddleware<AppEnv>(async (c, next) => {
-  if (!MUTATING.has(c.req.method) || c.req.path.startsWith('/api/auth/')) return next();
+  // /api/internal/*: server-to-server reports, signed instead (PRD §7.12); no browser sends them.
+  if (
+    !MUTATING.has(c.req.method) ||
+    c.req.path.startsWith('/api/auth/') ||
+    c.req.path.startsWith('/api/internal/')
+  )
+    return next();
 
   const expected = new URL(c.get('config').APP_URL).origin;
   if (c.req.header('Origin') !== expected) throw new ForbiddenError('Cross-origin request refused');

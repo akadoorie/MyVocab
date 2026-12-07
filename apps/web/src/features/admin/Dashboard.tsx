@@ -104,6 +104,36 @@ function UsageRow() {
   );
 }
 
+/**
+ * The backups row (PRD §7.12): overall status and when the content was last backed up, linking to
+ * the Backups page. Its own query, like the usage row; on failure it isn't shown.
+ */
+function BackupsRow() {
+  const q = useQuery({ queryKey: ['admin', 'backups'], queryFn: adminApi.backups });
+  const d = q.data;
+  if (!d) return null;
+  const last = d.content.lastSuccess;
+  return (
+    <Link
+      to="/admin/backups"
+      state={backState(s.nav.dashboard, '/admin')}
+      className={`flex flex-wrap items-center gap-x-2 px-4 py-3 text-sm ${BUTTON_TILE}`}
+      data-testid="backups-row"
+    >
+      <span>{s.backups.title}:</span> <StatusLabel status={d.status} />{' '}
+      <span className="text-muted">
+        ·{' '}
+        {last === null
+          ? s.backups.rowNever
+          : s.backups.rowContent(deployedText(new Date(last).toISOString()))}
+      </span>
+      <span aria-hidden="true" className="ms-auto text-accent rtl:-scale-x-100">
+        →
+      </span>
+    </Link>
+  );
+}
+
 /** `/admin` (FR-A1). */
 export function Dashboard() {
   const stats = useQuery({ queryKey: ['admin', 'stats'], queryFn: adminApi.stats });
@@ -136,6 +166,7 @@ export function Dashboard() {
         </div>
       </div>
       <UsageRow />
+      <BackupsRow />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label={s.dashboard.terms} value={d.terms.total} to="/admin/terms" />
         <Stat label={s.dashboard.notCards} value={d.terms.notCards} />

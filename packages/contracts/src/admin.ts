@@ -530,6 +530,85 @@ export const adminLearnersSchema = z.object({
 export type AdminLearners = z.infer<typeof adminLearnersSchema>;
 
 // ---------------------------------------------------------------------------------------------
+// Backups (PRD §7.12): the backup workflow reports each run (counts only); the page shows them.
+
+/**
+ * `content`: the daily snapshot of the content, no personal data (kept in git). `full`: the daily
+ * encrypted backup of everything, learner data included (kept 30 days). `restoreTest`: the monthly
+ * load of the latest content snapshot into an empty database.
+ */
+export const BACKUP_KINDS = ['content', 'full', 'restoreTest'] as const;
+export type BackupKind = (typeof BACKUP_KINDS)[number];
+
+const count = z.number().int().min(0).max(1_000_000_000);
+/** What the workflow sends (POST /api/internal/backups): numbers, ids and a status, never content. */
+export const backupReportSchema = z
+  .object({
+    kind: z.enum(BACKUP_KINDS),
+    status: z.enum(['ok', 'failed']),
+    /** "owner/name" of the repository that ran it, for links to the run and the commit. */
+    repo: z
+      .string()
+      .regex(/^[\w.-]{1,100}\/[\w.-]{1,100}$/)
+      .optional(),
+    /** The GitHub Actions run id. */
+    runId: z
+      .string()
+      .regex(/^\d{1,20}$/)
+      .optional(),
+    /** The commit holding the snapshot (content: only when something changed). */
+    commit: z
+      .string()
+      .regex(/^[0-9a-f]{7,40}$/)
+      .optional(),
+    sizeBytes: count.optional(),
+    /** Rows per table in the backup. */
+    tables: z.record(z.string().regex(/^[a-z_]{1,64}$/), count).optional(),
+    /** Content compared with the previous snapshot, by id. */
+    changes: z.object({ added: count, edited: count, deleted: count }).strict().optional(),
+  })
+  .strict();
+export type BackupReport = z.infer<typeof backupReportSchema>;
+
+export const backupRunSchema = backupReportSchema.omit({ kind: true }).extend({
+  /** When the app received the report (ms). */
+  at: z.number().int(),
+});
+export type BackupRunView = z.infer<typeof backupRunSchema>;
+
+const backupKindViewSchema = z.object({
+  /** When the last successful run was reported; null before the first. */
+  lastSuccess: z.number().int().nullable(),
+  last: backupRunSchema.nullable(),
+  /** No success for longer than this kind allows (36 hours; the restore test 35 days). */
+  stale: z.boolean(),
+});
+export type BackupKindView = z.infer<typeof backupKindViewSchema>;
+
+export const adminBackupsSchema = z.object({
+  /** false when the report secret isn't set: nothing can be reported. */
+  configured: z.boolean(),
+  status: meterStatusSchema,
+  content: backupKindViewSchema.extend({
+    /** The last 30 days of content runs, newest first. */
+    history: z.array(backupRunSchema),
+  }),
+  full: backupKindViewSchema,
+  restoreTest: backupKindViewSchema,
+  /** Cloudflare's own restore points (D1 Time Travel). */
+  timeTravel: z.object({
+    retentionDays: z.number().int(),
+    /** The oldest restore point (ms). */
+    oldest: z.number().int(),
+    /** `ok`: Cloudflare confirmed a restore point that old; `unknown`: not connected or not checked. */
+    status: z.enum(['ok', 'unknown', 'error']),
+  }),
+  /** The content tables' rows now, to compare with the last snapshot. */
+  live: z.record(z.string(), z.number().int()),
+});
+export type AdminBackups = z.infer<typeof adminBackupsSchema>;
+
+// ---------------------------------------------------------------------------------------------
 // CSV import (PRD §8.3, FR-A60–61)
 // ---------------------------------------------------------------------------------------------
 

@@ -16,6 +16,7 @@ export const adminStrings = {
     learners: 'Learners',
     settings: 'Settings',
     usage: 'Usage',
+    backups: 'Backups',
     audit: 'Audit log',
     import: 'Import',
     /** Swagger, opened in a new tab (PRD §12.4). */
@@ -140,6 +141,44 @@ export const adminStrings = {
     counted: (day: string) => `counted ${day}`,
     none: 'Nothing yet',
     learnersCount: (n: number) => `${n} ${n === 1 ? 'learner' : 'learners'}`,
+  },
+  /** The Backups page (PRD §7.12): what is backed up, when, how big; counts only. */
+  backups: {
+    title: 'Backups',
+    notConfigured:
+      'Not set up: BACKUP_REPORT_SECRET isn’t set, so the backup workflow can’t report (README).',
+    content: 'Content',
+    contentScope: 'terms, meanings, topics, languages, settings · kept forever',
+    full: 'Learner data',
+    fullScope: 'everything, encrypted · kept 30 days',
+    restoreTest: 'Restore test',
+    restoreTestScope: 'latest content loaded into an empty database · monthly',
+    timeTravel: 'Cloudflare restore points',
+    timeTravelScope: (days: number) => `any minute in the last ${days} days`,
+    last: (when: string) => `Last: ${when}`,
+    lastSuccess: (when: string) => `last success ${when}`,
+    never: 'Never',
+    failed: 'failed',
+    oldest: (when: string) => `back to ${when}`,
+    timeTravelUnknown: 'not checked (needs the analytics token with D1: Read)',
+    timeTravelError: 'Cloudflare didn’t confirm it',
+    changes: (added: number, edited: number, deleted: number) =>
+      `+${added} · ${edited} edited · ${deleted} deleted`,
+    noChange: 'no change',
+    tables: {
+      terms: 'Terms',
+      meanings: 'Meanings',
+      topics: 'Topics',
+      languages: 'Languages',
+    } as Record<string, string | undefined>,
+    /** The live count differs from the last snapshot (edits since). */
+    liveNow: (n: string) => `now ${n}`,
+    commit: 'commit',
+    run: 'run',
+    history: 'Last 30 days',
+    /** The Dashboard row: "Backups: OK · content 07/12/2026 03:17". */
+    rowContent: (when: string) => `content ${when}`,
+    rowNever: 'content never backed up',
   },
   /** The copyable ids (UUIDs) shown small and grey (PRD §7). */
   id: {

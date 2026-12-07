@@ -17,10 +17,19 @@ type WranglerConfig = Record<string, unknown> & {
  * targets the production database (the owner's `wrangler login`). Local state of a copy lives in
  * `<dir>/.wrangler/state`, which lets tests use a throw-away database.
  */
-export function writeConfigCopy(options: { remote: boolean; dir?: string; name?: string }): string {
+function readWranglerConfig(): WranglerConfig {
   const source = readFileSync(path.join(apiDir, 'wrangler.jsonc'), 'utf8');
   const json = source.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1');
-  const config = JSON.parse(json) as WranglerConfig;
+  return JSON.parse(json) as WranglerConfig;
+}
+
+/** The production `vars` of `wrangler.jsonc` (APP_URL and the like; no secrets live there). */
+export function wranglerVars(): Record<string, string> {
+  return (readWranglerConfig().vars ?? {}) as Record<string, string>;
+}
+
+export function writeConfigCopy(options: { remote: boolean; dir?: string; name?: string }): string {
+  const config = readWranglerConfig();
   config.main = path.join(apiDir, config.main);
   config.assets.directory = path.join(apiDir, config.assets.directory);
   config.d1_databases = config.d1_databases.map((d) => ({

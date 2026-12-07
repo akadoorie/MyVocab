@@ -345,7 +345,8 @@ plans (Workers Free, D1, Turnstile, Zero Trust ≤ 50 users, GitHub Free).
     `/api/admin/stats` gets 403. In the D1 dashboard, rows read/written stay far below the free
     limits.
 14. **From time to time**: `pnpm db:export -- --content-only` and commit the snapshot to the private
-    repository (see [Export & migrate](#export--migrate-your-data)).
+    repository (see [Export & migrate](#export--migrate-your-data)). Once step 16 is done, the private
+    repository's backup workflow does this daily.
 15. **Usage meters** (optional; the admin Usage page): profile icon → My Profile → API credentials →
     API tokens → Create token → **Start from scratch** → **Start with an Account policy**. Permission:
     **Account Analytics → Read**, nothing else; resource: your account; no IP filter. Then:
@@ -357,6 +358,15 @@ plans (Workers Free, D1, Turnstile, Zero Trust ≤ 50 users, GitHub Free).
     For local development put the same two lines in `apps/api/.dev.vars`; tests never use them. In the admin
     Settings, set **Cloudflare plan** to match your account. Without the token the Usage page shows the
     database size only.
+16. **Backups** (optional; the admin Backups page): the private content repository's `Backups` workflow
+    makes the daily backups and reports each run to the app. Its header lists the secrets it needs.
+    The app needs one of them as well, plus **Account → D1 → Read** added to the step 15 token (for the
+    Time Travel check):
+    ```sh
+    cd apps/api
+    pnpm exec wrangler secret put BACKUP_REPORT_SECRET   # the same value as in the workflow's secrets
+    ```
+    Without it the Backups page says it isn't set up and reports are refused.
 
 ## Restore with D1 Time Travel
 

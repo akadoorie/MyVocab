@@ -53,6 +53,8 @@
     "CF_ACCESS_TEAM_DOMAIN": "myvocab.cloudflareaccess.com",
     "CF_ACCESS_AUD": "3c55a3d4d48afb9515c0860c62861f67dcc8928d22241da5a0069d5559ef77e2",
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGFj7AM8TqFNelyK",
+    // The database above, for Time Travel on the Backups page (PRD §7.12).
+    "CF_D1_DATABASE_ID": "c5805b60-82e9-4bac-bc5a-401690221579",
     // The app version ("1.<commit count>", D-032): set by the deploy (--var), empty elsewhere.
     "APP_VERSION": "",
   },

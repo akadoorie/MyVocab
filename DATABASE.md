@@ -687,6 +687,31 @@ days.
 | `details`       | JSON       | What changed, or null       |
 | `created_at`    | time       | Indexed (`ix_audit_time`)   |
 
+### `backup_runs`
+
+Backup runs as the backup workflow reports them (the Backups page): kind, status and counts only, never content. Kept
+90 days by the hourly job. A repeated report of the same run is ignored.
+
+| Column    | Type       | Notes                                                                                   |
+| --------- | ---------- | --------------------------------------------------------------------------------------- |
+| `id`      | integer PK |                                                                                         |
+| `kind`    | text       | `content`, `full` or `restoreTest`. Indexed with `at` (`ix_backup_kind_at`)             |
+| `status`  | text       | `ok` or `failed`                                                                        |
+| `run_id`  | text       | The workflow run; unique with `kind` and `status` (`ux_backup_run`)                     |
+| `at`      | time       | When the report arrived                                                                 |
+| `details` | JSON       | Repository, commit, size in bytes, rows per table, and changes (added, edited, deleted) |
+
+### `job_status`
+
+The hourly job's last run, one row per job, replaced at the end of each run (the Dashboard's job line). `WITHOUT ROWID`.
+
+| Column        | Type    | Notes                                         |
+| ------------- | ------- | --------------------------------------------- |
+| `job`         | text PK | `hourly`                                      |
+| `started_at`  | time    |                                               |
+| `finished_at` | time    |                                               |
+| `failed`      | JSON    | The steps that failed (empty when all passed) |
+
 ## 10. Example queries
 
 **Where to run them:**

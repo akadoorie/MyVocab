@@ -7,6 +7,7 @@ import {
 } from '@myvocab/contracts';
 import { ALLOWED_AUTH_ROUTES, createAuth, toSessionUser, type Auth } from './auth/auth';
 import { withNeutralSignInRedirect } from './auth/sign-in-error';
+import { internalRoutes } from './routes/internal';
 import { loadConfig, type AppConfig } from './config';
 import { createContainer, type Container } from './container';
 import { parseOrThrow, readJson } from './lib/validate';
@@ -130,6 +131,7 @@ export function createApp() {
   app.route('/', publicRoutes);
   app.route('/', meRoutes);
   app.route('/admin', adminRoutes);
+  app.route('/internal', internalRoutes);
   app.route('/test', testRoutes);
 
   app.notFound(notFoundHandler);

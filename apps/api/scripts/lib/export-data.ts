@@ -79,13 +79,29 @@ export async function readRawTable(
 }
 
 /** The rows a no-personal-data export keeps: none of a personal table, no audit entry about users. */
+/**
+ * Content columns that point at an account. The accounts aren't in a no-personal-data export, so
+ * these are left empty, as if the account had been deleted (their `ON DELETE SET NULL`); otherwise
+ * the snapshot couldn't be loaded into an empty database (the restore test, PRD §7.12).
+ */
+const ACCOUNT_COLUMNS: Record<string, readonly string[]> = {
+  terms: ['created_by', 'deleted_by'],
+  app_settings: ['updated_by'],
+};
+
 export function withoutPersonalData<T extends Record<string, unknown>>(
   table: string,
   rows: T[],
 ): T[] {
   if (PERSONAL_TABLES.includes(table)) return [];
   if (table === 'audit_log') return rows.filter((r) => !isUserAuditRow(r));
-  return rows;
+  const columns = ACCOUNT_COLUMNS[table];
+  if (!columns) return rows;
+  return rows.map((r) => {
+    const copy: Record<string, unknown> = { ...r };
+    for (const c of columns) if (c in copy) copy[c] = null;
+    return copy as T;
+  });
 }
 
 const sqlValue = (v: unknown): string =>

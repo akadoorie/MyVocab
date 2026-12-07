@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
 import { getPlatformProxy } from 'wrangler';
 import { runExport } from './export';
+import { restoreTest } from './restore-test';
 import { assertNoPersonalData } from './lib/export-data';
 import { apiDir, DB_NAME, localPersistFor, repoRoot, writeConfigCopy } from './lib/wrangler-config';
 
@@ -280,8 +281,10 @@ describe('pnpm db:export', () => {
       sqlite.close();
     }
     expect(readFileSync(path.join(dir, 'README.md'), 'utf8')).toContain('no personal data');
-    // A no-personal-data export may go into the content repository (the monthly snapshot).
+    // A no-personal-data export may go into the content repository (the daily snapshot).
     expect(() => assertNoPersonalData(dir)).not.toThrow();
+    // The restore test (PRD §7.12): it loads into an empty database with the same rows.
+    expect(restoreTest(dir)).toEqual({ ok: true, problems: [] });
   });
 
   it('the check refuses any personal data that would slip into a no-personal-data export', () => {

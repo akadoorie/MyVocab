@@ -45,6 +45,13 @@ const envSchema = z
      */
     CF_ACCOUNT_ID: z.string().default(''),
     CF_ANALYTICS_TOKEN: z.string().default(''),
+    /** The production database's id (as in wrangler.jsonc): Time Travel on the Backups page. */
+    CF_D1_DATABASE_ID: z.string().default(''),
+    /**
+     * Backups (PRD §7.12): the secret the backup workflow signs its reports with. Optional: without
+     * it reports are refused and the Backups page says it isn't set up; the app is unaffected.
+     */
+    BACKUP_REPORT_SECRET: z.string().default(''),
   })
   .superRefine((env, ctx) => {
     if (env.ENVIRONMENT === 'test') {

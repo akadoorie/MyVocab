@@ -2,6 +2,7 @@ import { TurnstileVerifier } from './auth/turnstile';
 import type { AppConfig } from './config';
 import { createDb, type Db } from './db/client';
 import { CloudflareUsageAnalytics } from './lib/cloudflare-analytics';
+import { CloudflareTimeTravel } from './lib/cloudflare-d1';
 import { createPublicCache } from './lib/public-cache';
 import { D1AccountRepository } from './repositories/d1/accounts';
 import {
@@ -13,6 +14,7 @@ import {
   D1StatsRepository,
 } from './repositories/d1/admin-misc';
 import { D1AuditRepository } from './repositories/d1/audit';
+import { D1BackupRunRepository } from './repositories/d1/backups';
 import { D1ImportWriter } from './repositories/d1/import-writer';
 import { D1LanguageRepository } from './repositories/d1/languages';
 import { D1LearnerTerms } from './repositories/d1/learner-terms';
@@ -25,6 +27,7 @@ import { D1LearnerStats } from './repositories/d1/learner-stats';
 import { D1UsageRepository } from './repositories/d1/usage';
 import { D1UsageDailyRepository } from './repositories/d1/usage-daily';
 import { AccountService } from './services/account-service';
+import { BackupService } from './services/backup-service';
 import { CatalogAdminService } from './services/admin/catalog-admin-service';
 import { OpsAdminService } from './services/admin/ops-admin-service';
 import { TermAdminService } from './services/admin/term-admin-service';
@@ -47,7 +50,12 @@ export type ContainerConfig = Pick<
   | 'PRACTICE_TOKEN_SECRET'
   | 'PUBLIC_CACHE_SECONDS'
 > &
-  Partial<Pick<AppConfig, 'CF_ACCOUNT_ID' | 'CF_ANALYTICS_TOKEN'>>;
+  Partial<
+    Pick<
+      AppConfig,
+      'CF_ACCOUNT_ID' | 'CF_ANALYTICS_TOKEN' | 'CF_D1_DATABASE_ID' | 'BACKUP_REPORT_SECRET'
+    >
+  >;
 
 /** Today's Cloudflare numbers are read again after this long (when the public cache is on). */
 const USAGE_CACHE_SECONDS = 300;
@@ -75,6 +83,20 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
     cache: createPublicCache((config?.PUBLIC_CACHE_SECONDS ?? 0) > 0 ? USAGE_CACHE_SECONDS : 0),
   });
   const learners = new LearnerStatsService({ stats: new D1LearnerStats(d1) });
+  const backups = new BackupService({
+    runs: new D1BackupRunRepository(db, d1),
+    timeTravel:
+      config?.CF_ACCOUNT_ID && config.CF_ANALYTICS_TOKEN && config.CF_D1_DATABASE_ID
+        ? new CloudflareTimeTravel(
+            config.CF_ACCOUNT_ID,
+            config.CF_D1_DATABASE_ID,
+            config.CF_ANALYTICS_TOKEN,
+          )
+        : null,
+    settings,
+    cache: createPublicCache((config?.PUBLIC_CACHE_SECONDS ?? 0) > 0 ? 3600 : 0),
+    configured: Boolean(config?.BACKUP_REPORT_SECRET),
+  });
   const terms = new TermAdminService({
     terms: termRepo,
     graph,
@@ -129,6 +151,7 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
     },
     usage,
     learners,
+    backups,
     maintenance: new MaintenanceService({ db, terms, derived, usage, learners }),
     accounts: new AccountService({ accounts: new D1AccountRepository(db) }),
     practices: new PracticeService({

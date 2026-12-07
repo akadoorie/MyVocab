@@ -24,6 +24,8 @@
     "db:seed": "pnpm --filter @myvocab/api db:seed",
     "e2e": "playwright test",
     "db:export": "pnpm --filter @myvocab/api db:export",
+    "backup:report": "pnpm --filter @myvocab/api backup:report",
+    "backup:restore-test": "pnpm --filter @myvocab/api backup:restore-test",
     "db:rebuild-derived": "pnpm --filter @myvocab/api db:rebuild-derived"
   },
   "devDependencies": {

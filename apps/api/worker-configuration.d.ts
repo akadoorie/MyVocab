@@ -26,6 +26,8 @@ interface __BaseEnv_Env {
 	PRACTICE_TOKEN_SECRET: string;
 	CF_ACCOUNT_ID: string;
 	CF_ANALYTICS_TOKEN: string;
+	CF_D1_DATABASE_ID: string;
+	BACKUP_REPORT_SECRET: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
@@ -38,7 +40,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "APP_VERSION" | "ENVIRONMENT" | "APP_URL" | "TURNSTILE_SITE_KEY" | "CF_ACCESS_TEAM_DOMAIN" | "CF_ACCESS_AUD" | "BETTER_AUTH_SECRET" | "GOOGLE_CLIENT_ID" | "GOOGLE_CLIENT_SECRET" | "ADMIN_EMAILS" | "TURNSTILE_SECRET_KEY" | "USAGE_HASH_SECRET" | "PRACTICE_TOKEN_SECRET" | "CF_ACCOUNT_ID" | "CF_ANALYTICS_TOKEN">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "APP_VERSION" | "ENVIRONMENT" | "APP_URL" | "TURNSTILE_SITE_KEY" | "CF_ACCESS_TEAM_DOMAIN" | "CF_ACCESS_AUD" | "BETTER_AUTH_SECRET" | "GOOGLE_CLIENT_ID" | "GOOGLE_CLIENT_SECRET" | "ADMIN_EMAILS" | "TURNSTILE_SECRET_KEY" | "USAGE_HASH_SECRET" | "PRACTICE_TOKEN_SECRET" | "CF_ACCOUNT_ID" | "CF_ANALYTICS_TOKEN" | "CF_D1_DATABASE_ID" | "BACKUP_REPORT_SECRET">> {}
 }
 declare module "*.txt" {
 	const value: string;
