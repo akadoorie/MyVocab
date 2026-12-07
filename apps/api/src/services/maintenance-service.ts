@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
+import { jobStatus } from '../db/schema';
 import type { TermAdminService } from './admin/term-admin-service';
 import type { DerivedDataService } from './derived-data-service';
 import { analyticsMessage } from '../lib/cloudflare-analytics';
@@ -20,6 +21,18 @@ export const LEARNER_DAY_RETENTION_MS = 31 * 24 * HOUR;
 export const AUDIT_RETENTION_MS = 30 * 24 * HOUR;
 const USER_AUDIT_ENTITY_TYPES = ['usage', 'user'];
 
+type HourlyResult = {
+  purged: number;
+  rebuilt: number;
+  usageRows: number;
+  auditRows: number;
+  sessions: number;
+  /** Usage rows written; null when that step failed (it never stops the others). */
+  usageDaily: number | null;
+  /** Learner statistics rows written; null when that step failed. */
+  learnerDaily: number | null;
+};
+
 /**
  * The hourly Cron Trigger (PRD FR-A23, §11.1–11.2): Trash purge, unfinished derived-data rebuilds,
  * counter, audit and session cleanup, and the daily numbers of the Usage page (FR-A83) and the
@@ -37,18 +50,40 @@ export class MaintenanceService {
     },
   ) {}
 
-  async hourly(): Promise<{
-    purged: number;
-    rebuilt: number;
-    usageRows: number;
-    auditRows: number;
-    sessions: number;
-    /** Usage rows written; null when that step failed (it never stops the others). */
-    usageDaily: number | null;
-    /** Learner statistics rows written; null when that step failed. */
-    learnerDaily: number | null;
-  }> {
+  /**
+   * The whole hourly run. Its outcome is kept in `job_status` (FR-A2): when it ran and which steps
+   * failed, also when a step throws and ends the run early.
+   */
+  async hourly(): Promise<HourlyResult> {
     const now = (this.deps.now ?? Date.now)();
+    const failed: string[] = [];
+    try {
+      return await this.steps(now, failed);
+    } catch (error) {
+      failed.push('cleanup');
+      throw error;
+    } finally {
+      await this.deps.db
+        .insert(jobStatus)
+        .values({
+          job: 'hourly',
+          startedAt: now,
+          finishedAt: (this.deps.now ?? Date.now)(),
+          failed,
+        })
+        .onConflictDoUpdate({
+          target: jobStatus.job,
+          set: {
+            startedAt: now,
+            finishedAt: (this.deps.now ?? Date.now)(),
+            failed,
+          },
+        })
+        .catch(() => undefined); // recording the run never hides the run's own result
+    }
+  }
+
+  private async steps(now: number, failed: string[]): Promise<HourlyResult> {
     const purged = await this.deps.terms.purgeExpired();
     const rebuilt = await this.deps.derived.refreshPending();
     const cutoff = now - USAGE_RETENTION_MS;
@@ -77,6 +112,7 @@ export class MaintenanceService {
         usageDaily = await this.deps.usage.snapshot();
       } catch (error) {
         usageDaily = null;
+        failed.push('usage');
         console.error(
           JSON.stringify({
             level: 'error',
@@ -93,6 +129,7 @@ export class MaintenanceService {
         learnerDaily = await this.deps.learners.snapshot();
       } catch (error) {
         learnerDaily = null;
+        failed.push('learners');
         console.error(
           JSON.stringify({
             level: 'error',

@@ -40,6 +40,10 @@
   // Hourly: Trash purge + usage counter cleanup (PRD §7.3, §11.1).
   "triggers": { "crons": ["0 * * * *"] },
 
+  // Counted events without D1 writes (D-192): server errors, failed sign-ins, failed bot checks.
+  // Each data point carries only the event's name; read back with the analytics token.
+  "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "myvocab_events" }],
+
   // When the running version was uploaded (= deployed): shown on the admin dashboard.
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
 

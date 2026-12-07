@@ -25,13 +25,13 @@ repository contains no real vocabulary.
 
 ## 1. The tables at a glance
 
-| Group                     | Tables                                                                                                     | Who writes them                                     |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| **Sign-in** (Better Auth) | `user`, `session`, `account`, `verification`                                                               | The sign-in library                                 |
-| **Vocabulary**            | `languages`, `topics`, `terms`, `meanings`, `meaning_glosses`, `term_meanings`, `term_topics`              | Admins (editor, import)                             |
-| **Learners**              | `user_known_terms`, `user_saved_cards`                                                                     | Learners, through their practices                   |
-| **Derived**               | `term_cards`, `practice_pool`, `practice_counts`, `term_gaps`, `term_search_words`, `term_derived_pending` | The app, rebuilt from the vocabulary; never by hand |
-| **Operations**            | `app_settings`, `usage_counters`, `usage_daily`, `learner_daily`, `known_term_ranks`, `audit_log`          | Admins (settings) and the app                       |
+| Group                     | Tables                                                                                                                         | Who writes them                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| **Sign-in** (Better Auth) | `user`, `session`, `account`, `verification`                                                                                   | The sign-in library                                 |
+| **Vocabulary**            | `languages`, `topics`, `terms`, `meanings`, `meaning_glosses`, `term_meanings`, `term_topics`                                  | Admins (editor, import)                             |
+| **Learners**              | `user_known_terms`, `user_saved_cards`                                                                                         | Learners, through their practices                   |
+| **Derived**               | `term_cards`, `practice_pool`, `practice_counts`, `term_gaps`, `term_search_words`, `term_derived_pending`                     | The app, rebuilt from the vocabulary; never by hand |
+| **Operations**            | `app_settings`, `usage_counters`, `usage_daily`, `learner_daily`, `known_term_ranks`, `audit_log`, `backup_runs`, `job_status` | Admins (settings) and the app                       |
 
 The **vocabulary** tables are the source of truth for content. The **derived** tables are copies prepared from them
 so that learner screens read a few ready rows instead of assembling cards from several tables (see

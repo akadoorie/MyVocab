@@ -21,7 +21,7 @@ const QUERY = `query Usage($account: string!, $since: Date!, $until: Date!) {
   viewer { accounts(filter: { accountTag: $account }) {
     workers: workersInvocationsAdaptive(limit: 100, filter: { date_geq: $since, date_leq: $until }) {
       dimensions { date }
-      sum { requests cpuTimeUs }
+      sum { requests cpuTimeUs errors }
       quantiles { cpuTimeP50 cpuTimeP99 }
     }
     stopped: workersInvocationsAdaptive(limit: 100,
@@ -46,7 +46,7 @@ type Account = {
   workers: Row<
     { date: string },
     {
-      sum: { requests: number; cpuTimeUs: number };
+      sum: { requests: number; cpuTimeUs: number; errors?: number };
       quantiles: { cpuTimeP50: number; cpuTimeP99: number };
     }
   >[];
@@ -75,6 +75,7 @@ export function toUsageDays(account: Account): UsageDay[] {
   for (const r of account.workers) {
     Object.assign(at(r.dimensions.date), {
       requests: r.sum.requests,
+      cfErrors: r.sum.errors ?? 0,
       cpuMs: r.sum.cpuTimeUs / 1000,
       // Cloudflare reports CPU quantiles in microseconds.
       cpuP50Ms: r.quantiles.cpuTimeP50 / 1000,

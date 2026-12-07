@@ -1,4 +1,6 @@
+import type { AdminStats } from '@myvocab/contracts';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { AppVersion } from '../../components/AppVersion';
 import { backState } from '../../components/BackLink';
@@ -134,6 +136,39 @@ function BackupsRow() {
   );
 }
 
+/** The hourly job is late after this long (it runs every hour). */
+const JOB_LATE_MS = 2 * 60 * 60_000;
+
+/**
+ * The hourly job's line (FR-A2): when it last ran, red when it's over 2 hours ago or a step failed
+ * (the Trash purge, the counters' clean-up and the privacy page's deletion times depend on it).
+ */
+export function HourlyJobLine({
+  job,
+  now: fixedNow,
+}: {
+  job: AdminStats['hourlyJob'];
+  /** Tests: the time to judge it at. */
+  now?: number;
+}) {
+  // The time the Dashboard was opened (read once, not on every render).
+  const [openedAt] = useState(() => Date.now());
+  const now = fixedNow ?? openedAt;
+  const d = s.dashboard;
+  const late = !job || now - job.finishedAt > JOB_LATE_MS || job.failed.length > 0;
+  const minutes = job ? Math.floor((now - job.finishedAt) / 60_000) : 0;
+  const ago = minutes < 120 ? d.minutesAgo(minutes) : d.hoursAgo(Math.floor(minutes / 60));
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 px-1 text-sm" data-testid="hourly-job">
+      <span>{d.hourlyJob}:</span> <StatusLabel status={late ? 'danger' : 'ok'} />{' '}
+      <span className={late ? 'text-dontknow' : 'text-muted'}>
+        · {job ? d.lastRun(ago) : d.neverRun}
+        {job && job.failed.length > 0 && ` · ${d.failedSteps(job.failed.join(', '))}`}
+      </span>
+    </p>
+  );
+}
+
 /** `/admin` (FR-A1). */
 export function Dashboard() {
   const stats = useQuery({ queryKey: ['admin', 'stats'], queryFn: adminApi.stats });
@@ -167,6 +202,7 @@ export function Dashboard() {
       </div>
       <UsageRow />
       <BackupsRow />
+      <HourlyJobLine job={d.hourlyJob} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label={s.dashboard.terms} value={d.terms.total} to="/admin/terms" />
         <Stat label={s.dashboard.notCards} value={d.terms.notCards} />

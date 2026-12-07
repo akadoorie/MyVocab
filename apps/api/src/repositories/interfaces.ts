@@ -244,6 +244,8 @@ export interface StatsRepository {
     admins: number;
     trash: number;
     limitEvents: number;
+    /** The hourly job's last run (`job_status`), or null before the first. */
+    hourlyJob: { startedAt: number; finishedAt: number; failed: string[] } | null;
   }>;
 }
 

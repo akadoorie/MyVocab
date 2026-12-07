@@ -167,7 +167,33 @@ describe('buildUsageReport (Free plan)', () => {
       'dbSize',
       'cpu',
       'dbTime',
+      'errors',
     ]);
+  });
+
+  it('server errors: the app’s 500s plus Cloudflare’s, against a typical day, with floors', () => {
+    const base = past(10, () => ({ serverErrors: 1, cfErrors: 1 }));
+    const at = (serverErrors: number, cfErrors = 0) =>
+      meter(
+        buildUsageReport({
+          plan: 'free',
+          now: NOON,
+          days: [...base, { day: TODAY, serverErrors, cfErrors }],
+        }),
+        'errors',
+      );
+    // A typical day has 2: 3× is 6, 10× is 20.
+    expect(at(4).status).toBe('ok');
+    expect(at(5, 1).status).toBe('warn');
+    expect(at(20).status).toBe('danger');
+    expect(at(3, 2)).toMatchObject({ value: 5, detail: { typical: 2, server: 3, cloudflare: 2 } });
+    // A quiet app: the floors (5, 20) still apply without history.
+    const quiet = (n: number) =>
+      meter(
+        buildUsageReport({ plan: 'free', now: NOON, days: [{ day: TODAY, serverErrors: n }] }),
+        'errors',
+      ).status;
+    expect([quiet(4), quiet(5), quiet(20)]).toEqual(['ok', 'warn', 'danger']);
   });
 });
 

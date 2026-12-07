@@ -210,6 +210,8 @@ describe('the report (FR-A85)', () => {
       'cards',
       'guestPractices',
       'known',
+      'signinFailures',
+      'botcheckFailures',
     ]);
   });
 

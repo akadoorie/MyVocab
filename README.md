@@ -367,6 +367,12 @@ plans (Workers Free, D1, Turnstile, Zero Trust ≤ 50 users, GitHub Free).
     pnpm exec wrangler secret put BACKUP_REPORT_SECRET   # the same value as in the workflow's secrets
     ```
     Without it the Backups page says it isn't set up and reports are refused.
+17. **Outage alerts** (optional): the app can't report that it is down, so a free external uptime
+    monitor (for example UptimeRobot or Better Stack) checks it from outside. Create an HTTP(S)
+    monitor for `https://<your app>/api/health` every 5 minutes, expecting status 200, and set its
+    alert contact to your email. It needs no domain; nothing is installed in the app. `/api/health`
+    answers without reading the database, so it catches the app being down, not a slow database
+    (the Usage page shows that).
 
 ## Restore with D1 Time Travel
 

@@ -27,6 +27,8 @@ interface __BaseEnv_Env {
 	CF_ACCOUNT_ID: string;
 	CF_ANALYTICS_TOKEN: string;
 	CF_D1_DATABASE_ID: string;
+	/** Absent in tests and local runs without the binding: events are then not counted. */
+	EVENTS?: AnalyticsEngineDataset;
 	BACKUP_REPORT_SECRET: string;
 }
 declare namespace Cloudflare {

@@ -124,6 +124,7 @@ export class OpsAdminService {
       users: { total: s.users, admins: s.admins },
       trash: s.trash,
       limitEvents24h: s.limitEvents,
+      hourlyJob: s.hourlyJob,
     };
   }
 }

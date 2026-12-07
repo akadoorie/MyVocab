@@ -58,6 +58,13 @@ export const adminStrings = {
     body: 'This area is only for FlipGloss admins.',
   },
   dashboard: {
+    /** The hourly job's line (FR-A2): "Hourly job: last run 12 min ago". */
+    hourlyJob: 'Hourly job',
+    lastRun: (ago: string) => `last run ${ago}`,
+    neverRun: 'not run yet',
+    minutesAgo: (n: number) => (n < 1 ? 'just now' : `${n} min ago`),
+    hoursAgo: (n: number) => `${n} h ago`,
+    failedSteps: (steps: string) => `failed: ${steps}`,
     title: 'Dashboard',
     deployed: 'deployed',
     liveVersion: 'Live version',
@@ -100,6 +107,7 @@ export const adminStrings = {
       dbSize: 'Database size',
       cpu: 'Requests stopped for CPU',
       dbTime: 'Database response',
+      errors: 'Server errors',
     },
     period: { day: 'today', month: 'this month', week: 'last 7 days', now: '' },
     /** The limit's time frame, after the limit: "/ 100,000 per day". */
@@ -116,6 +124,9 @@ export const adminStrings = {
     cpuDetail: (p50: string, p99: string, limit: string) =>
       `typical ${p50} · slowest 1% ${p99} · limit ${limit} per request`,
     dbTimeDetail: (typical: string) => `slowest 5% · typical ${typical}`,
+    /** The errors meter: what a typical day has, and where today's came from. */
+    errorsDetail: (typical: string, app: string, cloudflare: string) =>
+      `typical day ${typical} · app ${app} · Cloudflare ${cloudflare}`,
     chart: (name: string) => `${name}, last 30 days`,
     noData: 'no data',
   },
@@ -129,6 +140,8 @@ export const adminStrings = {
       cards: 'Cards served · signed-in',
       guestPractices: 'Practices · guests',
       known: 'Known marks',
+      signinFailures: 'Failed sign-ins',
+      botcheckFailures: 'Failed bot checks · guests',
     },
     today: 'today',
     week: (n: string) => `${n} last 7 days`,

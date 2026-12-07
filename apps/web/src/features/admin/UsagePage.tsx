@@ -141,6 +141,10 @@ function MeterCard({ meter: m }: { meter: UsageMeterView }) {
     );
   }
   if (m.id === 'dbTime') notes.push(u.dbTimeDetail(formatMs(m.detail.typicalMs)));
+  if (m.id === 'errors') {
+    const n = (v: number | null | undefined) => formatCount(v ?? 0);
+    notes.push(u.errorsDetail(n(m.detail.typical), n(m.detail.server), n(m.detail.cloudflare)));
+  }
 
   return (
     <li

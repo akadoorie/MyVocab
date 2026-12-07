@@ -1,6 +1,7 @@
 import type { Context, ErrorHandler, NotFoundHandler } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { ErrorCode, ErrorResponse } from '@myvocab/contracts';
+import { recordEvent } from '../lib/app-events';
 
 /** Base class for errors that map to a JSON error response (PRD §10.4 "Errors"). */
 export class AppError extends Error {
@@ -64,10 +65,14 @@ export const notFoundHandler: NotFoundHandler = (c) =>
  */
 export const errorHandler: ErrorHandler = (err, c) => {
   if (err instanceof AppError) {
+    // A guest's failed bot check: counted for the Learners page, without a D1 write (D-193).
+    if (err.code === 'BOT_CHECK_FAILED') recordEvent(c.env.EVENTS, 'botcheck_failed');
     const body: ErrorResponse = { error: { code: err.code, message: err.message } };
     if (err.details !== undefined) body.error.details = err.details;
     return errorJson(c, err.status, body);
   }
+  // Counted for the Usage page's errors meter, without a D1 write (D-192).
+  recordEvent(c.env.EVENTS, 'server_error');
   // Content-free structured log: no bodies, no card text, no SQL (PRD §15 Observability).
   console.error(
     JSON.stringify({

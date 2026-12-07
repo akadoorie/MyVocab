@@ -1,6 +1,7 @@
 import { TurnstileVerifier } from './auth/turnstile';
 import type { AppConfig } from './config';
 import { createDb, type Db } from './db/client';
+import { CloudflareEventCounts } from './lib/app-events';
 import { CloudflareUsageAnalytics } from './lib/cloudflare-analytics';
 import { CloudflareTimeTravel } from './lib/cloudflare-d1';
 import { createPublicCache } from './lib/public-cache';
@@ -73,16 +74,21 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
   const derived = new DerivedDataService({ db, d1, graph, languages });
   const tokenSecret = config?.PRACTICE_TOKEN_SECRET ?? '';
   const publicCache = createPublicCache(config?.PUBLIC_CACHE_SECONDS ?? 0);
+  const events =
+    config?.CF_ACCOUNT_ID && config.CF_ANALYTICS_TOKEN
+      ? new CloudflareEventCounts(config.CF_ACCOUNT_ID, config.CF_ANALYTICS_TOKEN)
+      : null;
   const usage = new UsageService({
     analytics:
       config?.CF_ACCOUNT_ID && config.CF_ANALYTICS_TOKEN
         ? new CloudflareUsageAnalytics(config.CF_ACCOUNT_ID, config.CF_ANALYTICS_TOKEN)
         : null,
+    events,
     daily: new D1UsageDailyRepository(db, d1),
     settings,
     cache: createPublicCache((config?.PUBLIC_CACHE_SECONDS ?? 0) > 0 ? USAGE_CACHE_SECONDS : 0),
   });
-  const learners = new LearnerStatsService({ stats: new D1LearnerStats(d1) });
+  const learners = new LearnerStatsService({ stats: new D1LearnerStats(d1), events });
   const backups = new BackupService({
     runs: new D1BackupRunRepository(db, d1),
     timeTravel:

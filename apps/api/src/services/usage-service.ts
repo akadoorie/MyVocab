@@ -5,6 +5,7 @@ import {
   RETENTION_DAYS,
   type UsageAnalytics,
 } from '../lib/cloudflare-analytics';
+import type { EventCounts, EventDay } from '../lib/app-events';
 import type { PublicCache } from '../lib/public-cache';
 import type { UsageDailyRepository } from '../repositories/interfaces';
 import type { SettingsService } from './settings-service';
@@ -28,6 +29,8 @@ export class UsageService {
     private readonly deps: {
       /** null when the analytics token isn't configured. */
       analytics: UsageAnalytics | null;
+      /** The app's own counted events (server errors); null when not connected. */
+      events?: EventCounts | null;
       daily: UsageDailyRepository;
       settings: SettingsService;
       cache: PublicCache;
@@ -58,6 +61,13 @@ export class UsageService {
         since = dayMinus(until, -1);
       }
     }
+    if (this.deps.events) {
+      // The app's 500s for yesterday and today (Analytics Engine keeps 3 months; the first run
+      // fills what it has).
+      const since =
+        (await this.deps.daily.latestDay()) === null ? dayMinus(today, 89) : dayMinus(today, 1);
+      mergeErrors(days, await this.deps.events.daily(since, today));
+    }
     const size = await this.deps.daily.databaseSize();
     if (size !== null) {
       const entry = days.find((d) => d.day === today) ?? { day: today };
@@ -84,10 +94,18 @@ export class UsageService {
     if (analytics) {
       try {
         // Same for every admin: kept a few minutes, so opening the page often doesn't query each time.
-        const live = await this.deps.cache(`usage:${today}`, async () => ({
-          at: new Date(now).toISOString(),
-          day: (await analytics.daily(today, today)).find((d) => d.day === today) ?? null,
-        }));
+        const live = await this.deps.cache(`usage:${today}`, async () => {
+          const day: UsageDay = (await analytics.daily(today, today)).find(
+            (d) => d.day === today,
+          ) ?? {
+            day: today,
+          };
+          if (this.deps.events) {
+            const fresh = [day];
+            mergeErrors(fresh, await this.deps.events.daily(today, today));
+          }
+          return { at: new Date(now).toISOString(), day };
+        });
         if (live.day) todayEntry = { ...todayEntry, ...live.day };
         updatedAt = live.at;
       } catch (error) {
@@ -109,6 +127,15 @@ export class UsageService {
       days: [...days, todayEntry],
     });
     return { ...report, connected: analytics !== null, updatedAt, liveError };
+  }
+}
+
+/** Adds the app's counted 500s to the days as `serverErrors` (days without one get 0). */
+function mergeErrors(days: UsageDay[], events: readonly EventDay[]): void {
+  const byDay = new Map(events.map((e) => [e.day, e.server_error ?? 0]));
+  for (const d of days) d.serverErrors = byDay.get(d.day) ?? 0;
+  for (const [day, n] of byDay) {
+    if (!days.some((d) => d.day === day)) days.push({ day, serverErrors: n });
   }
 }
 

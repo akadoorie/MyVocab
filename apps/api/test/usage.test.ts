@@ -186,6 +186,8 @@ describe('the Cloudflare client', () => {
       {
         day: '2026-12-05',
         requests: 727,
+        // No failed requests in this answer.
+        cfErrors: 0,
         cpuMs: 12_264.973,
         cpuP50Ms: 10.402,
         cpuP99Ms: 77.874,

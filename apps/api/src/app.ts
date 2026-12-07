@@ -8,6 +8,7 @@ import {
 import { ALLOWED_AUTH_ROUTES, createAuth, toSessionUser, type Auth } from './auth/auth';
 import { withNeutralSignInRedirect } from './auth/sign-in-error';
 import { internalRoutes } from './routes/internal';
+import { recordEvent } from './lib/app-events';
 import { loadConfig, type AppConfig } from './config';
 import { createContainer, type Container } from './container';
 import { parseOrThrow, readJson } from './lib/validate';
@@ -125,7 +126,15 @@ export function createApp() {
     }
     // A failed sign-in comes back to a neutral address that never says why (PRD FR-L56).
     const res = await c.get('auth')().handler(c.req.raw);
-    return withNeutralSignInRedirect(res, new URL(c.get('config').APP_URL).origin);
+    const out = withNeutralSignInRedirect(res, new URL(c.get('config').APP_URL).origin);
+    // A failed or refused Google sign-in: counted for the Learners page, no D1 write (D-193).
+    const signin = new URL(
+      out.headers.get('Location') ?? '/',
+      'https://x.invalid',
+    ).searchParams.get('signin');
+    if (signin === 'error') recordEvent(c.env.EVENTS, 'signin_error');
+    if (signin === 'refused') recordEvent(c.env.EVENTS, 'signin_refused');
+    return out;
   });
 
   app.route('/', publicRoutes);

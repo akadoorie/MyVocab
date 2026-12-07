@@ -23,13 +23,24 @@ export const USAGE_METRICS = [
   'dbTimeP95Ms',
   /** The largest database's size (bytes). */
   'dbSizeBytes',
+  /** Requests that failed inside Cloudflare (an uncaught exception or a limit), account total. */
+  'cfErrors',
+  /** Requests the app answered with a 500 (counted by the app itself, Analytics Engine). */
+  'serverErrors',
 ] as const;
 export type UsageMetric = (typeof USAGE_METRICS)[number];
 
 /** One UTC day's numbers; a metric may be missing (not measured that day). */
 export type UsageDay = { day: string } & Partial<Record<UsageMetric, number>>;
 
-export type MeterId = 'requests' | 'rowsRead' | 'rowsWritten' | 'dbSize' | 'cpu' | 'dbTime';
+export type MeterId =
+  | 'requests'
+  | 'rowsRead'
+  | 'rowsWritten'
+  | 'dbSize'
+  | 'cpu'
+  | 'dbTime'
+  | 'errors';
 export type MeterStatus = 'ok' | 'warn' | 'danger';
 
 type Allowance = {
@@ -97,6 +108,12 @@ const HISTORY_DAYS = 30;
  */
 const DB_TIME_WARN = { factor: 3, floorMs: 10 };
 const DB_TIME_DANGER = { factor: 10, floorMs: 50 };
+/**
+ * Server errors: no hard limit, so relative to a typical day (the median of the last 30), with
+ * floors so a quiet app isn't alarmed by one or two (D-192).
+ */
+const ERRORS_WARN = { factor: 3, floor: 5 };
+const ERRORS_DANGER = { factor: 10, floor: 20 };
 /** How far the CPU meter looks back for stopped requests. */
 const CPU_WINDOW_DAYS = 7;
 
@@ -363,6 +380,44 @@ export function buildUsageReport({ plan, now, days }: UsageInput): UsageReport {
     history: historyOf('dbTimeP95Ms'),
   };
 
+  // Errors: the app's own 500s plus Cloudflare's failures, today against a typical day.
+  const errorsOn = (day: string): number | null => {
+    const a = get(day, 'serverErrors');
+    const b = get(day, 'cfErrors');
+    return a === null && b === null ? null : (a ?? 0) + (b ?? 0);
+  };
+  const errorsNow = errorsOn(today) ?? 0;
+  const errorsTypical =
+    median(
+      lastDays(TREND_DAYS, 1)
+        .map(errorsOn)
+        .filter((v): v is number => v !== null),
+    ) ?? 0;
+  const errorsStatus: MeterStatus =
+    errorsNow >= Math.max(errorsTypical * ERRORS_DANGER.factor, ERRORS_DANGER.floor)
+      ? 'danger'
+      : errorsNow >= Math.max(errorsTypical * ERRORS_WARN.factor, ERRORS_WARN.floor)
+        ? 'warn'
+        : 'ok';
+  const errors: Meter = {
+    id: 'errors',
+    status: errorsStatus,
+    value: errorsNow,
+    limit: null,
+    period: 'day',
+    percent: null,
+    pacePercent: null,
+    daysTo80: null,
+    peak: null,
+    extraCost: null,
+    detail: {
+      typical: errorsTypical,
+      server: get(today, 'serverErrors'),
+      cloudflare: get(today, 'cfErrors'),
+    },
+    history: lastDays(HISTORY_DAYS).map((day) => ({ day, value: errorsOn(day) })),
+  };
+
   const meters = [
     allowanceMeter('requests'),
     allowanceMeter('rowsRead'),
@@ -370,6 +425,7 @@ export function buildUsageReport({ plan, now, days }: UsageInput): UsageReport {
     dbSize,
     cpu,
     dbTime,
+    errors,
   ];
   const head = meters.reduce((best, m) => {
     const rank = RANK[m.status] - RANK[best.status];

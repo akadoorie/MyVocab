@@ -445,6 +445,15 @@ export const adminStatsSchema = z.object({
   deployedAt: z.string().nullable(),
   /** The deployed app version ("1.<commit count>", D-032); null if unknown (local). */
   version: z.string().nullable(),
+  /** The hourly job's last run (FR-A2): when, and which steps failed; null before the first. */
+  hourlyJob: z
+    .object({
+      startedAt: z.number().int(),
+      finishedAt: z.number().int(),
+      failed: z.array(z.string()),
+    })
+    .nullable()
+    .default(null),
 });
 export type AdminStats = z.infer<typeof adminStatsSchema>;
 
@@ -453,7 +462,7 @@ export type AdminStats = z.infer<typeof adminStatsSchema>;
 
 const meterStatusSchema = z.enum(['ok', 'warn', 'danger']);
 export const usageMeterSchema = z.object({
-  id: z.enum(['requests', 'rowsRead', 'rowsWritten', 'dbSize', 'cpu', 'dbTime']),
+  id: z.enum(['requests', 'rowsRead', 'rowsWritten', 'dbSize', 'cpu', 'dbTime', 'errors']),
   status: meterStatusSchema,
   value: z.number(),
   limit: z.number().nullable(),
@@ -493,8 +502,14 @@ export const LEARNER_METRICS = [
   'cards',
   'guestPractices',
   'known',
+  /** Google sign-ins that failed or were refused (cancelled ones included), D-193. */
+  'signinFailures',
+  /** Guests' bot checks (Turnstile) that failed, D-193. */
+  'botcheckFailures',
 ] as const;
 export type LearnerMetric = (typeof LEARNER_METRICS)[number];
+/** The statistics counted as app events (Analytics Engine), not from the database. */
+export const LEARNER_EVENT_METRICS = ['signinFailures', 'botcheckFailures'] as const;
 
 export const learnerStatSchema = z.object({
   id: z.enum(LEARNER_METRICS),

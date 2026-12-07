@@ -2,7 +2,7 @@ import type { TextDir } from '@myvocab/core';
 import { and, count, eq, sql, type SQL } from 'drizzle-orm';
 import { AFTER_ONE_CHANGE, auditInsert, runBatch } from '../../db/batch';
 import type { Db } from '../../db/client';
-import { appSettings, topics, languages, session, user } from '../../db/schema';
+import { appSettings, jobStatus, topics, languages, session, user } from '../../db/schema';
 import type {
   Actor,
   AdminTopicRepository,
@@ -508,7 +508,7 @@ export class D1StatsRepository implements StatsRepository {
 
   async stats(activeLangs: readonly string[], since: number) {
     const langs = JSON.stringify(activeLangs);
-    const [totals, byLang, missing, users, other, sampleByDirection] = await Promise.all([
+    const [totals, byLang, missing, users, other, sampleByDirection, job] = await Promise.all([
       this.db.get<{
         total: number;
         not_cards: number;
@@ -547,6 +547,7 @@ export class D1StatsRepository implements StatsRepository {
           AND c.lang_source IN (SELECT value FROM json_each(${langs}))
           AND c.lang_target IN (SELECT value FROM json_each(${langs}))
         ORDER BY c.lang_source, c.lang_target`),
+      this.db.select().from(jobStatus).where(eq(jobStatus.job, 'hourly')).get(),
     ]);
     const missingTranslation: Record<string, number> = Object.fromEntries(
       activeLangs.map((l) => [l, 0]),
@@ -578,6 +579,9 @@ export class D1StatsRepository implements StatsRepository {
       admins: users?.admins ?? 0,
       trash: other?.trash ?? 0,
       limitEvents: other?.limit_events ?? 0,
+      hourlyJob: job
+        ? { startedAt: job.startedAt, finishedAt: job.finishedAt, failed: job.failed }
+        : null,
     };
   }
 }

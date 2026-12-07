@@ -3,7 +3,11 @@ import { KNOWN_MARKS_SUBJECT, LEARNER_PRACTICES_SUBJECT } from '../../services/u
 
 const DAY_MS = 86_400_000;
 
-export type LearnerCounts = Record<LearnerMetric, number>;
+/** The statistics the database holds (the event ones come from Analytics Engine). */
+export type LearnerCounts = Record<
+  Exclude<LearnerMetric, 'signinFailures' | 'botcheckFailures'>,
+  number
+>;
 export type LearnerDailyRow = { day: string; metric: LearnerMetric; value: number };
 export type RankedTermRow = {
   list: 'most' | 'fewest';
