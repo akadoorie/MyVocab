@@ -46,7 +46,8 @@ export function Layout() {
       {/* On Home the language switch and sign-in sit on the right in every language, Hebrew too
           (D-123): mirrored back on right-to-left pages. */}
       <header
-        className={`mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-4 ${onHome ? 'rtl:flex-row-reverse' : ''}`}
+        // On Home the version sits under the logo, so the logo and the buttons line up at the top.
+        className={`mx-auto flex w-full max-w-6xl justify-between px-4 py-4 ${onHome ? 'items-start rtl:flex-row-reverse' : 'items-center'}`}
       >
         {/* On Home, logo, name and version read left to right in every language (D-127); the
             version sits under the logo, on its left edge (D-169). */}
@@ -61,10 +62,12 @@ export function Layout() {
               if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey)
                 void reloadIfNewVersion();
             }}
-            // On Home, a little smaller on the smallest phones, to fit the language switch (D-083).
-            className={`flex items-center gap-2.5 font-bold tracking-tight ${onHome ? 'text-lg min-[360px]:text-xl rtl:flex-row-reverse' : 'text-xl'}`}
+            // As tall as the buttons on the right (44 px, D-196); the mark and the gap follow the
+            // name's size, so the logo keeps its proportions. On Home's phones, as large as fits
+            // beside the sound, language and sign-in buttons: 28, 32, 36 or 40 px (D-083).
+            className={`flex h-11 items-center gap-[0.5em] leading-none font-bold tracking-tight ${onHome ? 'text-[17.5px] min-[360px]:text-[20px] min-[375px]:text-[22.5px] min-[390px]:text-[25px] sm:text-[27.5px] rtl:flex-row-reverse' : 'text-[27.5px]'}`}
           >
-            <LogoMark className={onHome ? 'h-7 w-7 min-[360px]:h-8 min-[360px]:w-8' : 'h-8 w-8'} />
+            <LogoMark className="h-[1.6em] w-[1.6em] shrink-0" />
             {/* On Home, the name plays once per visit (D-146): "Flip" turns over like a card while
                 "Gloss" shines like lipgloss and sparkles. Keyed by the visit, so it plays again on
                 each return to Home. The sparkles are decorative. */}
