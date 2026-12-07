@@ -17,6 +17,10 @@ export const adminStrings = {
     settings: 'Settings',
     usage: 'Usage',
     backups: 'Backups',
+    /** The menu's section labels. */
+    groups: { content: 'Content', people: 'People', system: 'System' },
+    /** After Usage or Backups when they need attention (the dot's words, for screen readers). */
+    attention: { warn: 'needs a look', danger: 'urgent' },
     audit: 'Audit log',
     import: 'Import',
     /** Swagger, opened in a new tab (PRD §12.4). */

@@ -115,4 +115,21 @@ describe('Backups page (PRD §7.12)', () => {
     expect(row).toHaveTextContent(/^Backups: Urgent · content \d\d\/12\/2026 \d\d:\d\d/);
     expect(row).toHaveAttribute('href', '/admin/backups');
   });
+
+  it('the menu is in sections, with a dot on Backups when it needs attention (D-194)', async () => {
+    render(backups({ status: 'danger' }), '/admin/backups');
+    await screen.findByRole('heading', { name: 'Backups', level: 1 });
+    const nav = screen.getAllByRole('navigation', { name: 'Admin' })[0]!;
+    for (const name of ['Content', 'People', 'System'])
+      expect(within(nav).getByRole('group', { name })).toBeVisible();
+    const system = within(nav).getByRole('group', { name: 'System' });
+    const link = within(system).getByRole('link', { name: 'Backups (urgent)' });
+    expect(link).toHaveAttribute('href', '/admin/backups');
+    expect(within(link).getByTestId('nav-dot')).toBeVisible();
+    // Trash is with the content; nothing is shown on Usage while it is all right or unknown.
+    const content = within(nav).getByRole('group', { name: 'Content' });
+    expect(within(content).getByRole('link', { name: 'Trash' })).toBeVisible();
+    expect(within(system).getByRole('link', { name: 'Usage' })).toBeVisible();
+  });
 });
+

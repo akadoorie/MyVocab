@@ -1,13 +1,16 @@
 import { useCallback, useState, type CSSProperties } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { NavLink, Route, Routes, ScrollRestoration, useMatch } from 'react-router';
 import { useSession } from '../../lib/session';
 import { adminStrings as s } from '../../strings-admin';
+import { adminApi } from './admin-api';
 import { AuditPage } from './AuditPage';
 import { TopicsPage, LanguagesPage } from './CatalogPages';
 import { Dashboard, LiveVersion } from './Dashboard';
 import { ImportPage } from './ImportPage';
 import { BackupsPage } from './BackupsPage';
 import { LearnersPage } from './LearnersPage';
+import { NAV_ICONS, type NavIcon } from './NavIcons';
 import { SettingsPage } from './SettingsPage';
 import { TrashPage } from './TrashPage';
 import { NewTermPage } from './NewTermPage';
@@ -17,21 +20,61 @@ import { Loading } from './ui';
 import { UsagePage } from './UsagePage';
 import { UsersPage } from './UsersPage';
 
-const NAV = [
-  { to: '/admin', label: s.nav.dashboard, end: true },
-  { to: '/admin/terms', label: s.nav.terms },
-  { to: '/admin/topics', label: s.nav.topics },
-  { to: '/admin/languages', label: s.nav.languages },
-  { to: '/admin/import', label: s.nav.import },
-  { to: '/admin/users', label: s.nav.users },
-  { to: '/admin/learners', label: s.nav.learners },
-  { to: '/admin/usage', label: s.nav.usage },
-  { to: '/admin/backups', label: s.nav.backups },
-  { to: '/admin/audit', label: s.nav.audit },
-  // Trash sits near the end, just before Settings (D-075).
-  { to: '/admin/trash', label: s.nav.trash },
-  { to: '/admin/settings', label: s.nav.settings },
+type NavItem = {
+  to: string;
+  label: string;
+  icon: NavIcon;
+  end?: boolean;
+  status?: 'usage' | 'backups';
+};
+
+/**
+ * The menu in sections (D-194): the Dashboard, then Content, People and System, with Settings and the
+ * API docs apart at the end. Trash is with the content it holds.
+ */
+const NAV: { label: string | null; items: NavItem[] }[] = [
+  { label: null, items: [{ to: '/admin', label: s.nav.dashboard, icon: 'dashboard', end: true }] },
+  {
+    label: s.nav.groups.content,
+    items: [
+      { to: '/admin/terms', label: s.nav.terms, icon: 'terms' },
+      { to: '/admin/topics', label: s.nav.topics, icon: 'topics' },
+      { to: '/admin/languages', label: s.nav.languages, icon: 'languages' },
+      { to: '/admin/import', label: s.nav.import, icon: 'import' },
+      { to: '/admin/trash', label: s.nav.trash, icon: 'trash' },
+    ],
+  },
+  {
+    label: s.nav.groups.people,
+    items: [
+      { to: '/admin/users', label: s.nav.users, icon: 'users' },
+      { to: '/admin/learners', label: s.nav.learners, icon: 'learners' },
+    ],
+  },
+  {
+    label: s.nav.groups.system,
+    items: [
+      { to: '/admin/usage', label: s.nav.usage, icon: 'usage', status: 'usage' },
+      { to: '/admin/backups', label: s.nav.backups, icon: 'backups', status: 'backups' },
+      { to: '/admin/audit', label: s.nav.audit, icon: 'audit' },
+    ],
+  },
 ];
+
+type Attention = 'ok' | 'warn' | 'danger';
+
+/** A yellow or red dot after Usage or Backups when they need attention (nothing when all is well). */
+function StatusDot({ status }: { status: Attention | undefined }) {
+  if (!status || status === 'ok') return null;
+  return (
+    <span className="ms-auto flex items-center" data-testid="nav-dot">
+      <span
+        aria-hidden="true"
+        className={`h-2 w-2 rounded-full ${status === 'danger' ? 'bg-dontknow' : 'bg-hint'}`}
+      />
+    </span>
+  );
+}
 
 /**
  * The admin area (PRD §7, §9.7), lazy-loaded so learners never download it. Showing it only to
@@ -54,6 +97,21 @@ export function AdminApp() {
   const dashboardMatch = useMatch('/admin');
   const wide = editorMatch !== null && editorMatch.params.id !== 'new';
 
+  // The menu's dots: the same queries as the Dashboard's rows (cached, so no extra requests there).
+  const isAdmin = session.user?.role === 'admin';
+  const usage = useQuery({
+    queryKey: ['admin', 'usage'],
+    queryFn: adminApi.usage,
+    enabled: isAdmin,
+  });
+  const backups = useQuery({
+    queryKey: ['admin', 'backups'],
+    queryFn: adminApi.backups,
+    enabled: isAdmin,
+  });
+  const usageStatus = usage.data?.status;
+  const backupsStatus = backups.data?.status;
+
   if (session.loading) return <Loading />;
   if (session.user?.role !== 'admin') {
     return (
@@ -71,28 +129,61 @@ export function AdminApp() {
   }
 
   const link = ({ isActive }: { isActive: boolean }) =>
-    `flex min-h-11 items-center rounded-[10px] px-3 ${isActive ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'}`;
-  const nav = (
-    <nav aria-label={s.title} className="flex flex-col gap-1">
-      {NAV.map((item) => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          end={item.end ?? false}
-          className={link}
-          onClick={() => setMenuOpen(false)}
-        >
-          {item.label}
-        </NavLink>
-      ))}
-      <a
-        href="/api/admin/docs"
-        target="_blank"
-        rel="noopener"
-        className="flex min-h-11 items-center rounded-[10px] px-3 text-muted hover:text-text"
+    `flex min-h-10 items-center gap-3 rounded-[10px] px-3 ${isActive ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'}`;
+  const entry = (item: NavItem) => {
+    const status = item.status === 'usage' ? usageStatus : item.status ? backupsStatus : undefined;
+    const attention = status === 'warn' || status === 'danger' ? status : null;
+    return (
+      <NavLink
+        key={item.to}
+        to={item.to}
+        end={item.end ?? false}
+        className={link}
+        // The dot's meaning is in the link's name: "Backups (urgent)".
+        aria-label={attention ? `${item.label} (${s.nav.attention[attention]})` : undefined}
+        onClick={() => setMenuOpen(false)}
       >
-        {s.nav.docs} <span aria-hidden="true">&nbsp;↗</span>
-      </a>
+        {NAV_ICONS[item.icon]}
+        <span>{item.label}</span>
+        <StatusDot status={status} />
+      </NavLink>
+    );
+  };
+  const nav = (
+    <nav aria-label={s.title} className="flex flex-col gap-4">
+      {NAV.map((group, i) => (
+        <div
+          key={group.label ?? i}
+          role={group.label ? 'group' : undefined}
+          aria-label={group.label ?? undefined}
+          className="flex flex-col gap-0.5"
+        >
+          {group.label && (
+            <span
+              aria-hidden="true"
+              className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-text uppercase"
+            >
+              {group.label}
+            </span>
+          )}
+          {group.items.map(entry)}
+        </div>
+      ))}
+      {/* Settings and the API docs, apart at the end. */}
+      <div className="flex flex-col gap-0.5 border-t border-border pt-3">
+        {entry({ to: '/admin/settings', label: s.nav.settings, icon: 'settings' })}
+        <a
+          href="/api/admin/docs"
+          target="_blank"
+          rel="noopener"
+          className="flex min-h-10 items-center gap-3 rounded-[10px] px-3 text-muted hover:text-text"
+        >
+          {NAV_ICONS.docs}
+          <span>
+            {s.nav.docs} <span aria-hidden="true">&nbsp;↗</span>
+          </span>
+        </a>
+      </div>
     </nav>
   );
 
