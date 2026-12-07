@@ -58,7 +58,8 @@ export function DailyBars({
   const y = (v: number) => CHART_H - (v / top) * CHART_H;
   const shown = active === null ? null : history[active];
   return (
-    <figure className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1">
+    // mt-auto: at the bottom of its card, so charts side by side share one baseline.
+    <figure className="mt-auto grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1">
       {/* The scale, outside the SVG so the stretched chart never distorts its text. */}
       <div aria-hidden="true" className="relative text-end text-[11px] text-muted tabular-nums">
         <span className="invisible block h-0 overflow-hidden">{format(top)}</span>
