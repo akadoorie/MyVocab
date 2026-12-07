@@ -61,11 +61,25 @@ export const adminStrings = {
     title: 'Admins only',
     body: 'This area is only for FlipGloss admins.',
   },
+  /** "What is this?" tips (D-195). */
+  info: {
+    whatIs: (label: string) => `What is this? ${label}`,
+  },
   dashboard: {
-    /** The hourly job's line (FR-A2): "Hourly job: last run 12 min ago". */
-    hourlyJob: 'Hourly job',
+    /** The hourly maintenance line (FR-A2): "Hourly maintenance: OK · last run 12 min ago". */
+    hourlyJob: 'Hourly maintenance',
+    hourlyJobInfo:
+      'Runs every hour: empties the Trash, deletes expired counters, sign-in sessions and old audit entries (as the privacy page promises), finishes any unfinished card data, and saves the day’s numbers for Usage and Learners.',
     lastRun: (ago: string) => `last run ${ago}`,
     neverRun: 'not run yet',
+    /** Just deployed: the first run comes at the next full hour, so this isn't an alarm yet. */
+    waitingFirstRun: 'waiting for its first run (on the hour)',
+    /** The steps' names when one failed. */
+    steps: {
+      usage: 'Usage numbers',
+      learners: 'Learner numbers',
+      cleanup: 'clean-up',
+    } as Record<string, string | undefined>,
     minutesAgo: (n: number) => (n < 1 ? 'just now' : `${n} min ago`),
     hoursAgo: (n: number) => `${n} h ago`,
     failedSteps: (steps: string) => `failed: ${steps}`,
@@ -90,6 +104,32 @@ export const adminStrings = {
     trash: 'In Trash',
     limitEvents: 'Limit events (24 h)',
     byLanguage: 'Terms by language',
+    byLanguageInfo: 'Terms per language, translations included (Trash not counted).',
+    /** The boxes' tips. */
+    info: {
+      terms:
+        'Every term in every language, translations included (Trash not counted). Opens the Terms list.',
+      notCards:
+        'Terms set to Card: No: never shown as a card of their own; usually translations of a card.',
+      awaitingApproval: 'Terms added by an agent and not yet approved by an admin.',
+      missingTranslation: (lang: string) =>
+        `Terms with no ${lang} translation. A card without one can’t be practised into ${lang}.`,
+      noGloss: 'Terms with no gloss (a short explanation) in their own language.',
+      noHints: 'Terms without hints.',
+      multipleMeanings: 'Terms with more than one meaning; each meaning has its own card back.',
+      sampleSet:
+        'Terms in the Sample set: what guests practise without signing in. Opens the Terms list.',
+      users: 'All accounts, admins included. Opens Users.',
+      admins: 'Accounts with the admin role.',
+      trash:
+        'Deleted terms. They stay 1 day, then the hourly maintenance removes them for good. Opens Trash.',
+      limitEvents:
+        'How many times a learner or guest reached a usage limit in the last 24 hours. Opens the Audit log.',
+      usageRow:
+        'How close the app is to Cloudflare’s limits; names the meter nearest its limit. Opens Usage.',
+      backupsRow:
+        'Whether the daily backups and the monthly restore test are up to date. Opens Backups.',
+    },
   },
   /** The Usage page and the Dashboard's usage row (PRD §7.10, D-189). */
   usage: {
@@ -132,6 +172,20 @@ export const adminStrings = {
     errorsDetail: (typical: string, app: string, cloudflare: string) =>
       `typical day ${typical} · app ${app} · Cloudflare ${cloudflare}`,
     chart: (name: string) => `${name}, last 30 days`,
+    /** Each meter's tip (D-195). */
+    info: {
+      requests:
+        'Calls to the app’s server (static files like pages and images don’t count). Cloudflare limits them per day on Free, per month on Paid.',
+      rowsRead:
+        'Database rows read. Most come from starting practices, the home page and admin lists.',
+      rowsWritten: 'Database rows written: known marks, saved cards, counters and admin edits.',
+      dbSize: 'How much space the database takes, against Cloudflare’s limit for one database.',
+      cpu: 'Requests Cloudflare stopped for using too much processing time. Even one is worth a look.',
+      dbTime:
+        'How long the slowest 5% of database queries take today, judged against their usual time.',
+      errors:
+        'Requests that failed today: the app’s own errors plus failures inside Cloudflare, judged against a typical day.',
+    },
     noData: 'no data',
   },
   /** The Learners page (PRD §7.11, D-190): counts only. */
@@ -172,6 +226,16 @@ export const adminStrings = {
     restoreTestScope: 'latest content loaded into an empty database · monthly',
     timeTravel: 'Cloudflare restore points',
     timeTravelScope: (days: number) => `any minute in the last ${days} days`,
+    /** Each card's tip (D-195). */
+    info: {
+      content:
+        'Your terms, meanings, topics, languages and settings (no personal data), saved daily to the private content repository. Every version is kept, so even one deleted term can be found again.',
+      full: 'Everything, learner accounts and known words included, encrypted with your key and kept 30 days. Only your key can open it.',
+      restoreTest:
+        'Once a month the latest content backup is loaded into an empty database and checked table by table, to prove it can really be restored.',
+      timeTravel:
+        'Cloudflare’s own history of the database: it can be rolled back to any minute in this window, learner data included.',
+    },
     last: (when: string) => `Last: ${when}`,
     lastSuccess: (when: string) => `last success ${when}`,
     never: 'Never',

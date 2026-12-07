@@ -6,6 +6,7 @@ import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
 import { deployedText } from './Dashboard';
 import { ErrorState, Loading, PageTitle } from './ui';
+import { InfoTip } from './InfoTip';
 import { formatBytes, formatCount, StatusLabel } from './UsagePage';
 
 const b = s.backups;
@@ -51,18 +52,24 @@ function runLinks(run: BackupRunView) {
 function Card({
   title,
   scope,
+  info,
   status,
   children,
 }: {
   title: string;
   scope: string;
+  /** "What is this?" (D-195). */
+  info: string;
   status: Status;
   children: ReactNode;
 }) {
   return (
     <section className="flex flex-col gap-2 rounded-[14px] border border-border bg-surface p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h2 className="font-semibold">{title}</h2>
+        <h2 className="flex items-center gap-1.5 font-semibold">
+          {title}
+          <InfoTip label={title} text={info} />
+        </h2>
         <StatusLabel status={status} />
       </div>
       <p className="text-xs text-muted">{scope}</p>
@@ -130,7 +137,12 @@ export function BackupsPage() {
       </div>
       {!d.configured && <p className="text-sm text-hint">{b.notConfigured}</p>}
       <div className="grid gap-3 lg:grid-cols-2">
-        <Card title={b.content} scope={b.contentScope} status={kindStatus(d.content, 'danger')}>
+        <Card
+          title={b.content}
+          info={b.info.content}
+          scope={b.contentScope}
+          status={kindStatus(d.content, 'danger')}
+        >
           <LastLine
             view={d.content}
             extra={content ? (changesText(content) ?? undefined) : undefined}
@@ -153,7 +165,12 @@ export function BackupsPage() {
             </p>
           )}
         </Card>
-        <Card title={b.full} scope={b.fullScope} status={kindStatus(d.full, 'danger')}>
+        <Card
+          title={b.full}
+          info={b.info.full}
+          scope={b.fullScope}
+          status={kindStatus(d.full, 'danger')}
+        >
           <LastLine
             view={d.full}
             extra={
@@ -163,6 +180,7 @@ export function BackupsPage() {
         </Card>
         <Card
           title={b.restoreTest}
+          info={b.info.restoreTest}
           scope={b.restoreTestScope}
           status={kindStatus(d.restoreTest, 'warn')}
         >
@@ -170,6 +188,7 @@ export function BackupsPage() {
         </Card>
         <Card
           title={b.timeTravel}
+          info={b.info.timeTravel}
           scope={b.timeTravelScope(tt.retentionDays)}
           status={tt.status === 'ok' ? 'ok' : 'warn'}
         >

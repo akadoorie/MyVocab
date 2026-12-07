@@ -5,6 +5,7 @@ import { BackLink, useBackFrom } from '../../components/BackLink';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
 import { DailyBars, shortDay } from './DailyBars';
+import { InfoTip } from './InfoTip';
 import { ErrorState, Loading, PageTitle } from './ui';
 
 type Status = UsageMeterView['status'];
@@ -152,9 +153,12 @@ function MeterCard({ meter: m }: { meter: UsageMeterView }) {
       data-testid={`meter-${m.id}`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h2 className="font-semibold">
-          {u.names[m.id]}
-          {when && <span className="font-normal text-muted"> · {when}</span>}
+        <h2 className="flex items-center gap-1.5 font-semibold">
+          <span>
+            {u.names[m.id]}
+            {when && <span className="font-normal text-muted"> · {when}</span>}
+          </span>
+          <InfoTip label={u.names[m.id]} text={u.info[m.id]} />
         </h2>
         <StatusLabel status={m.status} />
       </div>

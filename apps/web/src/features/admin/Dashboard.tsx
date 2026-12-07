@@ -1,11 +1,12 @@
 import type { AdminStats } from '@myvocab/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AppVersion } from '../../components/AppVersion';
 import { backState } from '../../components/BackLink';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
+import { InfoTip } from './InfoTip';
 import { ErrorState, Loading, PageTitle } from './ui';
 import { meterSummary, StatusLabel } from './UsagePage';
 
@@ -17,28 +18,70 @@ const BUTTON_TILE =
   'rounded-[14px] border border-accent/60 bg-accent/20 shadow-md shadow-black/40 transition-colors hover:border-accent hover:bg-accent/30 active:translate-y-px active:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 const PLAIN_TILE = 'rounded-[14px] bg-surface/30';
 
-function Stat({ label, value, to }: { label: string; value: number; to?: string }) {
+function Stat({
+  label,
+  value,
+  to,
+  info,
+}: {
+  label: string;
+  value: number;
+  to?: string;
+  /** "What is this?" (D-195). */
+  info: string;
+}) {
   const body = (
     <>
       <span className="text-3xl font-semibold">{value}</span>
-      <span className="text-sm text-muted">{label}</span>
+      <span className="pe-6 text-sm text-muted">{label}</span>
     </>
   );
   const layout = 'relative flex flex-col gap-1 p-4';
+  // Bottom corner, beside the tile's link rather than in it (a button can't be inside a link).
+  const tip = <InfoTip label={label} text={info} align="end" className="absolute end-3 bottom-3" />;
   return to ? (
-    // The page it opens offers "← Back to Dashboard" (D-157).
-    <Link
-      to={to}
-      state={backState(s.nav.dashboard, '/admin')}
-      className={`${layout} ${BUTTON_TILE}`}
-    >
-      {body}
-      <span aria-hidden="true" className="absolute end-3 top-3 text-accent rtl:-scale-x-100">
-        →
-      </span>
-    </Link>
+    <div className="relative">
+      {/* The page it opens offers "← Back to Dashboard" (D-157). */}
+      <Link
+        to={to}
+        state={backState(s.nav.dashboard, '/admin')}
+        className={`${layout} h-full ${BUTTON_TILE}`}
+      >
+        {body}
+        <span aria-hidden="true" className="absolute end-3 top-3 text-accent rtl:-scale-x-100">
+          →
+        </span>
+      </Link>
+      {tip}
+    </div>
   ) : (
-    <div className={`${layout} ${PLAIN_TILE}`}>{body}</div>
+    <div className={`${layout} ${PLAIN_TILE}`}>
+      {body}
+      {tip}
+    </div>
+  );
+}
+
+/** A Dashboard row that opens a page, with its "What is this?" beside the link. */
+function RowWithTip({
+  children,
+  label,
+  info,
+}: {
+  children: ReactNode;
+  label: string;
+  info: string;
+}) {
+  return (
+    <div className="relative">
+      {children}
+      <InfoTip
+        label={label}
+        text={info}
+        align="end"
+        className="absolute end-10 top-1/2 -translate-y-1/2"
+      />
+    </div>
   );
 }
 
@@ -91,18 +134,20 @@ function UsageRow() {
   if (!head) return null;
   const summary = d.status === 'ok' ? s.usage.highest(meterSummary(head)) : meterSummary(head);
   return (
-    <Link
-      to="/admin/usage"
-      state={backState(s.nav.dashboard, '/admin')}
-      className={`flex flex-wrap items-center gap-x-2 px-4 py-3 text-sm ${BUTTON_TILE}`}
-      data-testid="usage-row"
-    >
-      <span>{s.usage.title}:</span> <StatusLabel status={d.status} />{' '}
-      <span className="text-muted">· {summary}</span>
-      <span aria-hidden="true" className="ms-auto text-accent rtl:-scale-x-100">
-        →
-      </span>
-    </Link>
+    <RowWithTip label={s.usage.title} info={s.dashboard.info.usageRow}>
+      <Link
+        to="/admin/usage"
+        state={backState(s.nav.dashboard, '/admin')}
+        className={`flex flex-wrap items-center gap-x-2 py-3 ps-4 pe-4 text-sm ${BUTTON_TILE}`}
+        data-testid="usage-row"
+      >
+        <span>{s.usage.title}:</span> <StatusLabel status={d.status} />{' '}
+        <span className="pe-8 text-muted">· {summary}</span>
+        <span aria-hidden="true" className="ms-auto text-accent rtl:-scale-x-100">
+          →
+        </span>
+      </Link>
+    </RowWithTip>
   );
 }
 
@@ -116,23 +161,25 @@ function BackupsRow() {
   if (!d) return null;
   const last = d.content.lastSuccess;
   return (
-    <Link
-      to="/admin/backups"
-      state={backState(s.nav.dashboard, '/admin')}
-      className={`flex flex-wrap items-center gap-x-2 px-4 py-3 text-sm ${BUTTON_TILE}`}
-      data-testid="backups-row"
-    >
-      <span>{s.backups.title}:</span> <StatusLabel status={d.status} />{' '}
-      <span className="text-muted">
-        ·{' '}
-        {last === null
-          ? s.backups.rowNever
-          : s.backups.rowContent(deployedText(new Date(last).toISOString()))}
-      </span>
-      <span aria-hidden="true" className="ms-auto text-accent rtl:-scale-x-100">
-        →
-      </span>
-    </Link>
+    <RowWithTip label={s.backups.title} info={s.dashboard.info.backupsRow}>
+      <Link
+        to="/admin/backups"
+        state={backState(s.nav.dashboard, '/admin')}
+        className={`flex flex-wrap items-center gap-x-2 py-3 ps-4 pe-4 text-sm ${BUTTON_TILE}`}
+        data-testid="backups-row"
+      >
+        <span>{s.backups.title}:</span> <StatusLabel status={d.status} />{' '}
+        <span className="pe-8 text-muted">
+          ·{' '}
+          {last === null
+            ? s.backups.rowNever
+            : s.backups.rowContent(deployedText(new Date(last).toISOString()))}
+        </span>
+        <span aria-hidden="true" className="ms-auto text-accent rtl:-scale-x-100">
+          →
+        </span>
+      </Link>
+    </RowWithTip>
   );
 }
 
@@ -145,9 +192,12 @@ const JOB_LATE_MS = 2 * 60 * 60_000;
  */
 export function HourlyJobLine({
   job,
+  deployedAt = null,
   now: fixedNow,
 }: {
   job: AdminStats['hourlyJob'];
+  /** When the running version was deployed (ISO): before its first run, the line only waits. */
+  deployedAt?: string | null;
   /** Tests: the time to judge it at. */
   now?: number;
 }) {
@@ -155,15 +205,24 @@ export function HourlyJobLine({
   const [openedAt] = useState(() => Date.now());
   const now = fixedNow ?? openedAt;
   const d = s.dashboard;
-  const late = !job || now - job.finishedAt > JOB_LATE_MS || job.failed.length > 0;
+  const deployed = deployedAt ? Date.parse(deployedAt) : NaN;
+  // Just deployed and no run since: the first one comes on the hour, so it's no alarm yet.
+  const waiting =
+    !Number.isNaN(deployed) && now - deployed < JOB_LATE_MS && (!job || job.finishedAt < deployed);
+  const late = !waiting && (!job || now - job.finishedAt > JOB_LATE_MS || job.failed.length > 0);
   const minutes = job ? Math.floor((now - job.finishedAt) / 60_000) : 0;
   const ago = minutes < 120 ? d.minutesAgo(minutes) : d.hoursAgo(Math.floor(minutes / 60));
+  const steps = job?.failed.map((step) => d.steps[step] ?? step).join(', ');
   return (
     <p className="flex flex-wrap items-center gap-x-2 px-1 text-sm" data-testid="hourly-job">
-      <span>{d.hourlyJob}:</span> <StatusLabel status={late ? 'danger' : 'ok'} />{' '}
+      <span className="inline-flex items-center gap-1">
+        {d.hourlyJob}:
+        <InfoTip label={d.hourlyJob} text={d.hourlyJobInfo} />
+      </span>{' '}
+      {!waiting && <StatusLabel status={late ? 'danger' : 'ok'} />}{' '}
       <span className={late ? 'text-dontknow' : 'text-muted'}>
-        · {job ? d.lastRun(ago) : d.neverRun}
-        {job && job.failed.length > 0 && ` · ${d.failedSteps(job.failed.join(', '))}`}
+        {waiting ? d.waitingFirstRun : <>· {job ? d.lastRun(ago) : d.neverRun}</>}
+        {!waiting && job && job.failed.length > 0 && ` · ${d.failedSteps(steps ?? '')}`}
       </span>
     </p>
   );
@@ -202,26 +261,71 @@ export function Dashboard() {
       </div>
       <UsageRow />
       <BackupsRow />
-      <HourlyJobLine job={d.hourlyJob} />
+      <HourlyJobLine job={d.hourlyJob} deployedAt={d.deployedAt} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label={s.dashboard.terms} value={d.terms.total} to="/admin/terms" />
-        <Stat label={s.dashboard.notCards} value={d.terms.notCards} />
-        <Stat label={s.dashboard.awaitingApproval} value={d.terms.awaitingApproval} />
+        <Stat
+          label={s.dashboard.terms}
+          value={d.terms.total}
+          to="/admin/terms"
+          info={s.dashboard.info.terms}
+        />
+        <Stat
+          label={s.dashboard.notCards}
+          value={d.terms.notCards}
+          info={s.dashboard.info.notCards}
+        />
+        <Stat
+          label={s.dashboard.awaitingApproval}
+          value={d.terms.awaitingApproval}
+          info={s.dashboard.info.awaitingApproval}
+        />
         {Object.entries(d.terms.missingTranslation).map(([code, n]) => (
-          <Stat key={code} label={s.dashboard.missingTranslation(name(code))} value={n} />
+          <Stat
+            key={code}
+            label={s.dashboard.missingTranslation(name(code))}
+            value={n}
+            info={s.dashboard.info.missingTranslation(name(code))}
+          />
         ))}
-        <Stat label={s.dashboard.noGloss} value={d.terms.noGloss} />
-        <Stat label={s.dashboard.noHints} value={d.terms.noHints} />
-        <Stat label={s.dashboard.multipleMeanings} value={d.terms.multipleMeanings} />
-        <Stat label={s.dashboard.sampleSet} value={d.terms.sampleSet} to="/admin/terms" />
-        <Stat label={s.dashboard.users} value={d.users.total} to="/admin/users" />
-        <Stat label={s.dashboard.admins} value={d.users.admins} />
-        <Stat label={s.dashboard.trash} value={d.trash} to="/admin/trash" />
-        <Stat label={s.dashboard.limitEvents} value={d.limitEvents24h} to="/admin/audit" />
+        <Stat label={s.dashboard.noGloss} value={d.terms.noGloss} info={s.dashboard.info.noGloss} />
+        <Stat label={s.dashboard.noHints} value={d.terms.noHints} info={s.dashboard.info.noHints} />
+        <Stat
+          label={s.dashboard.multipleMeanings}
+          value={d.terms.multipleMeanings}
+          info={s.dashboard.info.multipleMeanings}
+        />
+        <Stat
+          label={s.dashboard.sampleSet}
+          value={d.terms.sampleSet}
+          to="/admin/terms"
+          info={s.dashboard.info.sampleSet}
+        />
+        <Stat
+          label={s.dashboard.users}
+          value={d.users.total}
+          to="/admin/users"
+          info={s.dashboard.info.users}
+        />
+        <Stat label={s.dashboard.admins} value={d.users.admins} info={s.dashboard.info.admins} />
+        <Stat
+          label={s.dashboard.trash}
+          value={d.trash}
+          to="/admin/trash"
+          info={s.dashboard.info.trash}
+        />
+        <Stat
+          label={s.dashboard.limitEvents}
+          value={d.limitEvents24h}
+          to="/admin/audit"
+          info={s.dashboard.info.limitEvents}
+        />
       </div>
       <section className={`p-5 ${PLAIN_TILE}`}>
-        <h2 className="text-lg font-semibold">{s.dashboard.sampleByDirection}</h2>
-        <p className="mt-1 mb-3 text-sm text-muted">{s.dashboard.sampleByDirectionHelp}</p>
+        {/* Its explanation moved into the tip, like every other box (D-195). */}
+        <h2 className="mb-3 flex items-center gap-1.5 text-lg font-semibold">
+          {s.dashboard.sampleByDirection}
+          <InfoTip label={s.dashboard.sampleByDirection} text={s.dashboard.sampleByDirectionHelp} />
+        </h2>
         <ul className="grid max-w-sm gap-2">
           {d.terms.sampleByDirection.map((row) => (
             <li
@@ -240,7 +344,10 @@ export function Dashboard() {
       </section>
       {d.terms.byLang.length > 0 && (
         <section className={`p-5 ${PLAIN_TILE}`}>
-          <h2 className="mb-3 text-lg font-semibold">{s.dashboard.byLanguage}</h2>
+          <h2 className="mb-3 flex items-center gap-1.5 text-lg font-semibold">
+            {s.dashboard.byLanguage}
+            <InfoTip label={s.dashboard.byLanguage} text={s.dashboard.byLanguageInfo} />
+          </h2>
           <ul className="grid max-w-sm gap-2">
             {d.terms.byLang.map((row) => (
               <li key={row.lang} className="flex justify-between gap-3 text-sm">
