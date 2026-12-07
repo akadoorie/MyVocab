@@ -36,7 +36,7 @@ export function Field({
         </label>
         {isDefault && (
           <span
-            className={`${inRow ? 'max-md:hidden ' : ''}rounded-full bg-[rgba(155,130,255,0.16)] px-2 py-0.5 text-[11px] font-semibold tracking-wide text-[#c4b5ff] uppercase`}
+            className={`${inRow ? 'max-lg:hidden ' : ''}rounded-full bg-[rgba(155,130,255,0.16)] px-2 py-0.5 text-[11px] font-semibold tracking-wide whitespace-nowrap text-[#c4b5ff] uppercase`}
           >
             {strings.setup.defaultTag}
           </span>

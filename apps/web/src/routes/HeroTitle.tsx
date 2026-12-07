@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /** The slogan's look: a violet → pink → amber gradient clipped to the text (PRD §9.7, D-199). */
 // No kerning: the animated words are separate boxes, so the plain heading must match them.
-const BASE =
+export const HERO_TITLE_CLASS =
   'text-3xl leading-tight font-bold tracking-tight text-balance [font-kerning:none] md:text-5xl';
 const GRADIENT = 'slogan-gradient';
 /** The tries end at 2.25s and the shine at 2.95s; swap to plain text just after. */
@@ -50,13 +50,15 @@ export function HeroTitle({ text }: { text: string }) {
 
   if (done) {
     return (
-      <h1 className={`${BASE} ${GRADIENT} ${mode === 'fade' ? 'slogan-fade' : ''}`}>{text}</h1>
+      <h1 className={`${HERO_TITLE_CLASS} ${GRADIENT} ${mode === 'fade' ? 'slogan-fade' : ''}`}>
+        {text}
+      </h1>
     );
   }
   const words = text.split(' ');
   const last = words.length - 1;
   return (
-    <h1 ref={ref} className={`${BASE} relative`}>
+    <h1 ref={ref} className={`${HERO_TITLE_CLASS} relative`}>
       <span className="sr-only">{text}</span>
       <span aria-hidden="true">
         {words.map((word, w) => (

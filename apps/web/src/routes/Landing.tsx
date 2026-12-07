@@ -9,7 +9,17 @@ import { DEFAULT_IDLE_EXIT_MINUTES } from '../features/practice/useIdle';
 import { startGoogleSignIn, useHome, useSession } from '../lib/session';
 import { strings } from '../strings';
 import { ButtonGuide } from './ButtonGuide';
-import { HeroTitle } from './HeroTitle';
+import { HERO_TITLE_CLASS, HeroTitle } from './HeroTitle';
+import { SameHeight } from '../components/SameHeight';
+import { en } from '../strings.en';
+import { he } from '../strings.he';
+
+/** Each language with its direction, for the invisible copies that keep the size (D-201). */
+const LANGUAGES = [
+  { lang: 'en', dir: 'ltr', s: en },
+  { lang: 'he', dir: 'rtl', s: he },
+] as const;
+const SUBTITLE_CLASS = 'mt-1 text-xl font-semibold md:text-3xl';
 
 /**
  * Landing page (PRD FR-L1): hero, "How it works" and the start card. It never shows real
@@ -21,6 +31,7 @@ export function Landing() {
   // One request for the whole page (PRD §12.1); asked again each time the page opens, since the
   // counts change after a practice.
   const meta = useHome({ refetchOnMount: 'always' });
+  const idleMinutes = meta.data?.idleExitMinutes ?? DEFAULT_IDLE_EXIT_MINUTES;
   const retry = useAutoReload(meta.isError ? 'failed' : meta.data ? 'ok' : 'loading');
   // Once a day, when Home appears (opened, or back from the background): a newer version reloads
   // Home before anything is pressed (D-171).
@@ -78,12 +89,32 @@ export function Landing() {
       )}
       <div className="flex flex-col gap-6">
         <div>
-          <HeroTitle text={strings.landing.heroTitle} />
-          {strings.landing.heroSubtitle && (
-            <p className="mt-1 text-xl font-semibold text-[#ffb38a] md:text-3xl">
-              {strings.landing.heroSubtitle}
-            </p>
-          )}
+          {/* As tall as the tallest language's title and line under it, so switching the language
+              doesn't move the banner, the Start button or the card (D-201). */}
+          <SameHeight
+            shown={
+              <>
+                <HeroTitle text={strings.landing.heroTitle} />
+                {strings.landing.heroSubtitle && (
+                  <p className={`${SUBTITLE_CLASS} text-[#ffb38a]`}>
+                    {strings.landing.heroSubtitle}
+                  </p>
+                )}
+              </>
+            }
+            others={LANGUAGES.map(({ lang, dir, s }) => ({
+              lang,
+              dir,
+              node: (
+                <>
+                  <p className={HERO_TITLE_CLASS}>{s.landing.heroTitle}</p>
+                  {s.landing.heroSubtitle && (
+                    <p className={SUBTITLE_CLASS}>{s.landing.heroSubtitle}</p>
+                  )}
+                </>
+              ),
+            }))}
+          />
           {meta.data && (
             <RegisteredUsers home={meta.data} isAdmin={session.user?.role === 'admin'} />
           )}
@@ -91,33 +122,45 @@ export function Landing() {
         {session.isGuest && !session.loading && (
           // A light runs round the frame two or three times, then the frame keeps a soft glow (D-033).
           <p className="glass sign-in-glow px-4 py-3 text-sm text-muted">
-            <button
-              type="button"
-              onClick={startGoogleSignIn}
-              className="font-semibold text-accent underline underline-offset-2 hover:text-text"
-            >
-              {strings.landing.guestBannerLink}
-            </button>
-            {strings.landing.guestBannerRest}
+            <SameHeight
+              as="span"
+              shown={
+                <>
+                  <button
+                    type="button"
+                    onClick={startGoogleSignIn}
+                    className="font-semibold text-accent underline underline-offset-2 hover:text-text"
+                  >
+                    {strings.landing.guestBannerLink}
+                  </button>
+                  {strings.landing.guestBannerRest}
+                </>
+              }
+              others={LANGUAGES.map(({ lang, dir, s }) => ({
+                lang,
+                dir,
+                node: (
+                  <>
+                    <span className="font-semibold underline">{s.landing.guestBannerLink}</span>
+                    {s.landing.guestBannerRest}
+                  </>
+                ),
+              }))}
+            />
           </p>
         )}
         <section aria-labelledby="how-title" className="hidden md:block">
           <h2 id="how-title" className="heading-gradient mb-3 text-lg font-semibold">
             {strings.landing.howItWorks}
           </h2>
-          <ol className="space-y-3">
-            {strings.landing.steps.map((step, i) => (
-              <li key={step} className="flex items-start gap-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#3e2d7e] to-[#251a50] text-sm font-bold text-[#c4b5ff] shadow-[0_0_16px_rgba(109,76,255,0.35)]">
-                  {i + 1}
-                </span>
-                <span className="pt-0.5">{step}</span>
-              </li>
-            ))}
-          </ol>
-          <p className="mt-3 text-sm text-muted">
-            {strings.landing.idleNote(meta.data?.idleExitMinutes ?? DEFAULT_IDLE_EXIT_MINUTES)}
-          </p>
+          <SameHeight
+            shown={<HowSteps s={strings} idleMinutes={idleMinutes} />}
+            others={LANGUAGES.map(({ lang, dir, s }) => ({
+              lang,
+              dir,
+              node: <HowSteps s={s} idleMinutes={idleMinutes} />,
+            }))}
+          />
           <ButtonGuide isGuest={session.isGuest} headingId="buttons-title" />
         </section>
       </div>
@@ -145,17 +188,55 @@ export function Landing() {
         <h2 id="how-title-m" className="heading-gradient mb-3 text-lg font-semibold">
           {strings.landing.howItWorks}
         </h2>
-        <ol className="list-inside list-decimal space-y-2 text-muted">
-          {strings.landing.steps.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
-        <p className="mt-3 text-sm text-muted">
-          {strings.landing.idleNote(meta.data?.idleExitMinutes ?? DEFAULT_IDLE_EXIT_MINUTES)}
-        </p>
+        <SameHeight
+          shown={<HowSteps s={strings} idleMinutes={idleMinutes} compact />}
+          others={LANGUAGES.map(({ lang, dir, s }) => ({
+            lang,
+            dir,
+            node: <HowSteps s={s} idleMinutes={idleMinutes} compact />,
+          }))}
+        />
         <ButtonGuide isGuest={session.isGuest} headingId="buttons-title-m" />
       </section>
     </main>
+  );
+}
+
+/**
+ * "How it works": the steps and the idle note in one language (`compact`: the phone's plain list).
+ * Laid with the other languages' copies, so the button guide under it stays put (D-201).
+ */
+function HowSteps({
+  s,
+  idleMinutes,
+  compact = false,
+}: {
+  s: typeof strings;
+  idleMinutes: number;
+  compact?: boolean;
+}) {
+  return (
+    <>
+      {compact ? (
+        <ol className="list-inside list-decimal space-y-2 text-muted">
+          {s.landing.steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      ) : (
+        <ol className="space-y-3">
+          {s.landing.steps.map((step, i) => (
+            <li key={step} className="flex items-start gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#3e2d7e] to-[#251a50] text-sm font-bold text-[#c4b5ff] shadow-[0_0_16px_rgba(109,76,255,0.35)]">
+                {i + 1}
+              </span>
+              <span className="pt-0.5">{step}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="mt-3 text-sm text-muted">{s.landing.idleNote(idleMinutes)}</p>
+    </>
   );
 }
 

@@ -14,11 +14,14 @@ import { backState } from '../../components/BackLink';
 import { Button3D } from '../../components/Button3D';
 import { Field, Segmented } from '../../components/Field';
 import { SwapIcon } from '../../components/Icons';
+import { SameHeight } from '../../components/SameHeight';
 import { api } from '../../lib/api';
 import { startGoogleSignIn, type SessionState } from '../../lib/session';
 import { readFlag, writeFlag } from '../../lib/storage';
 import { DESKTOP_QUERY, useMediaQuery } from '../../lib/useMediaQuery';
 import { languageName, strings, topicName } from '../../strings';
+import { en } from '../../strings.en';
+import { he } from '../../strings.he';
 import { useDebounced } from './useDebounced';
 import { useStartPractice } from './useStartPractice';
 
@@ -243,7 +246,16 @@ export function StartCard({
       )}
       <div className="glass p-5 max-md:pt-4 md:p-7">
         <h2 id="start-title" className="mb-2 text-xl font-semibold">
-          {strings.setup.title}
+          {/* As tall in both languages (it wraps in English on the narrowest phones), so the
+              fields don't move when the language changes (D-201). */}
+          <SameHeight
+            as="span"
+            shown={strings.setup.title}
+            others={[
+              { lang: 'en', dir: 'ltr', node: en.setup.title },
+              { lang: 'he', dir: 'rtl', node: he.setup.title },
+            ]}
+          />
         </h2>
 
         {/* The count first, before the fields (D-060), with "Reset to defaults" beside it. */}
