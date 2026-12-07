@@ -39,3 +39,6 @@ Thumbs.db
 
 # The PRD lives in the private content repository (docs/PRD.md); never commit a copy here
 /PRD.md
+
+# Private keys (the age backup key) never belong here.
+*.key
