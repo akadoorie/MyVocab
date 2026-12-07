@@ -3,17 +3,9 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { adminStrings as s } from '../../strings-admin';
 import { useDebounced } from '../setup/useDebounced';
+import { deployedText } from './Dashboard';
 import { adminApi } from './admin-api';
-import {
-  ErrorState,
-  Field,
-  formatDateTime,
-  ghostButton,
-  inputClass,
-  Loading,
-  PageTitle,
-  IdBadge,
-} from './ui';
+import { ErrorState, Field, ghostButton, inputClass, Loading, PageTitle, IdBadge } from './ui';
 
 /** `/admin/audit` (FR-A70): read-only, filters, detail JSON. */
 export function AuditPage() {
@@ -105,11 +97,28 @@ export function AuditPage() {
       ) : entries.length === 0 ? (
         <p className="py-8 text-center text-muted">{s.audit.empty}</p>
       ) : (
-        <ul className="flex flex-col gap-2" aria-label={s.audit.title}>
-          {entries.map((e) => (
-            <AuditRow key={e.id} entry={e} />
-          ))}
-        </ul>
+        // The header row stays put while the entries scroll under it (as on the Import page).
+        <div className="max-h-[70dvh] overflow-auto rounded-[14px] border border-border bg-surface">
+          <table className="w-full text-left text-sm" aria-label={s.audit.title}>
+            <thead className="sticky top-0 z-10 bg-surface-2 text-muted">
+              <tr>
+                <th className="py-2 ps-3 pe-2 font-medium whitespace-nowrap">{s.audit.time}</th>
+                <th className="px-2 py-2 font-medium">{s.audit.actionColumn}</th>
+                <th className="px-2 py-2 font-medium">{s.audit.entityColumn}</th>
+                <th className="px-2 py-2 font-medium">{s.audit.idColumn}</th>
+                <th className="px-2 py-2 font-medium">{s.audit.actorColumn}</th>
+                <th className="py-2 ps-2 pe-3">
+                  <span className="sr-only">{s.audit.details}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map((e) => (
+                <AuditRow key={e.id} entry={e} />
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {list.hasNextPage && (
         <div className="flex justify-center">
@@ -127,47 +136,68 @@ export function AuditPage() {
   );
 }
 
+/** "amir" for "amir@gmail.com": the full address is the tooltip. */
+export function shortActor(email: string): string {
+  const at = email.indexOf('@');
+  return at > 0 ? email.slice(0, at) : email;
+}
+
 function AuditRow({ entry }: { entry: AuditEntryView }) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
+  const cell = 'px-2 py-2 align-top whitespace-nowrap first:ps-3 last:pe-3';
+  const id = entry.entityId;
   return (
-    <li className="rounded-[14px] border border-border bg-surface p-4">
-      <div className="flex flex-col gap-1 md:flex-row md:items-center md:gap-4">
-        <span className="text-sm text-muted md:w-44">{formatDateTime(entry.createdAt)}</span>
-        <span className="font-mono text-sm">{entry.action}</span>
-        <span className="flex items-center gap-1 text-sm text-muted">
-          {entry.entityType}
-          {entry.entityId &&
-            // Terms and meanings have UUIDs: small, grey and copyable (PRD §7).
-            (/^[0-9a-f]{8}-/.test(entry.entityId) ? (
-              <IdBadge id={entry.entityId} />
+    <>
+      <tr className="border-t border-border">
+        {/* "07/12/2026 10:09" (as the deploy time on the Dashboard), short enough for one table row. */}
+        <td className={`${cell} text-muted tabular-nums`}>
+          {deployedText(new Date(entry.createdAt).toISOString())}
+        </td>
+        <td className={`${cell} font-mono`}>{entry.action}</td>
+        <td className={`${cell} text-muted`}>{entry.entityType}</td>
+        <td className={`${cell} text-muted`}>
+          {id &&
+            // Terms and meanings have UUIDs: small, grey, on one line and copyable (PRD §7).
+            (/^[0-9a-f]{8}-/.test(id) ? (
+              <IdBadge id={id} nowrap />
             ) : (
-              ` #${entry.entityId}`
+              <span className="font-mono text-xs">{id}</span>
             ))}
-        </span>
-        <span className="truncate text-sm text-muted md:ml-auto">
-          {entry.actorEmail ?? entry.actorUserId ?? s.audit.system}
-        </span>
-        {entry.details !== null && (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={detailsId}
-            onClick={() => setOpen((v) => !v)}
-            className="text-sm text-accent"
-          >
-            {open ? s.audit.hideDetails : s.audit.details}
-          </button>
-        )}
-      </div>
+        </td>
+        <td className={`${cell} text-muted`}>
+          {entry.actorEmail ? (
+            <span title={entry.actorEmail}>{shortActor(entry.actorEmail)}</span>
+          ) : (
+            (entry.actorUserId ?? s.audit.system)
+          )}
+        </td>
+        <td className={cell}>
+          {entry.details !== null && (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={detailsId}
+              onClick={() => setOpen((v) => !v)}
+              className="text-accent"
+            >
+              {open ? s.audit.hideDetails : s.audit.details}
+            </button>
+          )}
+        </td>
+      </tr>
       {open && (
-        <pre
-          id={detailsId}
-          className="mt-3 max-h-96 overflow-auto rounded-[10px] bg-surface-2 p-3 text-xs"
-        >
-          {JSON.stringify(entry.details, null, 2)}
-        </pre>
+        <tr>
+          <td colSpan={6} className="px-3 pb-3">
+            <pre
+              id={detailsId}
+              className="max-h-96 overflow-auto rounded-[10px] bg-surface-2 p-3 text-xs"
+            >
+              {JSON.stringify(entry.details, null, 2)}
+            </pre>
+          </td>
+        </tr>
       )}
-    </li>
+    </>
   );
 }

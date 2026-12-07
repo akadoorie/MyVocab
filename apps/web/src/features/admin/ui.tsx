@@ -87,11 +87,12 @@ export function formatDateTime(ms: number): string {
  * A UUID, small, grey and copyable (PRD §7): the id in monospace with a ⧉ button that copies it
  * and confirms with a toast. Always shown in full; on a narrow screen it wraps instead of being cut.
  */
-export function IdBadge({ id }: { id: string }) {
+export function IdBadge({ id, nowrap = false }: { id: string; nowrap?: boolean }) {
   const toast = useToast();
   return (
     <span className="inline-flex max-w-full items-center gap-1 font-mono text-xs text-muted">
-      <span className="min-w-0 break-all" translate="no">
+      {/* nowrap: kept on one line (a table column), otherwise it breaks anywhere to fit. */}
+      <span className={nowrap ? 'whitespace-nowrap' : 'min-w-0 break-all'} translate="no">
         {id}
       </span>
       <button
