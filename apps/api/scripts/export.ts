@@ -32,7 +32,15 @@ import {
   vocabularyCsv,
   withoutPersonalData,
 } from './lib/export-data';
-import { apiDir, DB_NAME, localPersistFor, repoRoot, writeConfigCopy } from './lib/wrangler-config';
+import { d1HttpFromEnv } from './lib/d1-http';
+import {
+  apiDir,
+  DB_NAME,
+  localPersistFor,
+  repoRoot,
+  wranglerVars,
+  writeConfigCopy,
+} from './lib/wrangler-config';
 import { zip } from './lib/zip';
 
 const invokedFrom = process.env.INIT_CWD ?? process.cwd();
@@ -106,13 +114,19 @@ function filesUnder(dir: string, base = dir): { name: string; data: Uint8Array }
 }
 
 export async function runExport(args: ExportArgs, now = new Date()): Promise<string> {
-  const proxy = await getPlatformProxy<Env>({
-    configPath: configPath(args),
-    remoteBindings: !args.local,
-    ...(args.config ? { persist: localPersistFor(path.resolve(invokedFrom, args.config)) } : {}),
-  });
+  // In GitHub Actions (an API token, production): the D1 REST API, which needs D1 permissions only.
+  const http = args.local ? null : d1HttpFromEnv(wranglerVars().CF_D1_DATABASE_ID);
+  const proxy = http
+    ? null
+    : await getPlatformProxy<Env>({
+        configPath: configPath(args),
+        remoteBindings: !args.local,
+        ...(args.config
+          ? { persist: localPersistFor(path.resolve(invokedFrom, args.config)) }
+          : {}),
+      });
   try {
-    const d1 = proxy.env.DB;
+    const d1 = http ? http.asD1() : proxy!.env.DB;
 
     if (args.contentOnly) {
       const contentDir = path.resolve(repoRoot, process.env.CONTENT_DIR ?? '../MyVocab-Content');
@@ -175,7 +189,7 @@ export async function runExport(args: ExportArgs, now = new Date()): Promise<str
     // Without personal data, everything comes from plain reads (the monthly job needs no more).
     if (!personal) writeFileSync(schemaFile, await schemaSql(d1));
 
-    await proxy.dispose();
+    await proxy?.dispose();
     if (personal) wranglerExport(args, schemaFile, '--no-data');
     const dataFile = path.join(dir, 'sqlite', 'data.sql');
     if (personal) wranglerExport(args, dataFile, '--no-schema');
@@ -207,7 +221,7 @@ export async function runExport(args: ExportArgs, now = new Date()): Promise<str
     );
     return dir;
   } finally {
-    await proxy.dispose().catch(() => undefined);
+    await proxy?.dispose().catch(() => undefined);
   }
 }
 
