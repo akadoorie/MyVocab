@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { adminStrings as s } from '../../strings-admin';
 
-const CHART_H = 56;
+const CHART_H = 80;
 const BAR_W = 8;
 const GAP = 2;
 
@@ -11,9 +11,29 @@ export function shortDay(day: string): string {
 }
 
 /**
+ * The top of the scale: the highest value rounded up to a tidy number, so the axis reads 0 / 200 /
+ * 400 rather than 0 / 175 / 350. Whole-number series stay whole: up to 10 the top is the highest value
+ * (made even so its middle is a whole number too); above that 1, 2, 4, 6, 8 or 10 × a power of ten.
+ */
+export function scaleTop(max: number, whole: boolean): number {
+  if (max <= 0) return 1;
+  if (whole && max <= 10) return max === 1 ? 1 : Math.ceil(max / 2) * 2;
+  const pow = 10 ** Math.floor(Math.log10(max));
+  // Halves of these (0.5, 1, 2, 3, 4, 5) stay round, so the middle label is never rounded off.
+  return [1, 2, 4, 6, 8, 10].map((m) => m * pow).find((t) => t >= max)!;
+}
+
+/** The labelled lines: 0, the middle (when it's a whole number for a whole-number series) and the top. */
+export function scaleTicks(top: number, whole: boolean): number[] {
+  const mid = top / 2;
+  return !whole || Number.isInteger(mid) ? [0, mid, top] : [0, top];
+}
+
+/**
  * The last 30 days as thin bars (one series: no legend; the card's heading names it), for the Usage
- * and Learners pages. A `limit` line is drawn only when it's within reach of the bars, otherwise the
- * bars would be flat lines. Hover a bar for its day and value.
+ * and Learners pages, with a labelled scale on the start side so a bar's height reads at a glance. A
+ * `limit` line is drawn only when it's within reach of the bars, otherwise the bars would be flat
+ * lines. Hover a bar for its day and exact value.
  */
 export function DailyBars({
   label,
@@ -30,22 +50,47 @@ export function DailyBars({
   const [active, setActive] = useState<number | null>(null);
   const values = history.map((h) => h.value ?? 0);
   const max = Math.max(...values, 0);
+  const whole = values.every(Number.isInteger);
   const showLimit = limit !== null && limit <= max * 1.25;
-  const top = Math.max(max, showLimit ? limit : 0) || 1;
+  const top = Math.max(scaleTop(max, whole), showLimit ? limit : 0);
+  const ticks = scaleTicks(top, whole && Number.isInteger(top));
   const width = history.length * (BAR_W + GAP) - GAP;
   const y = (v: number) => CHART_H - (v / top) * CHART_H;
   const shown = active === null ? null : history[active];
   return (
-    <figure className="flex flex-col gap-1">
+    <figure className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1">
+      {/* The scale, outside the SVG so the stretched chart never distorts its text. */}
+      <div aria-hidden="true" className="relative text-end text-[11px] text-muted tabular-nums">
+        <span className="invisible block h-0 overflow-hidden">{format(top)}</span>
+        {ticks.map((t) => (
+          <span
+            key={t}
+            className="absolute end-0 -translate-y-1/2 leading-none"
+            style={{ top: `${(y(t) / CHART_H) * 100}%` }}
+          >
+            {format(t)}
+          </span>
+        ))}
+      </div>
       <svg
         viewBox={`0 0 ${width} ${CHART_H}`}
         preserveAspectRatio="none"
-        className="h-14 w-full"
+        className="h-20 w-full overflow-visible"
         role="img"
         aria-label={label}
         onMouseLeave={() => setActive(null)}
       >
-        <line x1={0} x2={width} y1={CHART_H - 0.5} y2={CHART_H - 0.5} className="stroke-border" />
+        {ticks.map((t) => (
+          <line
+            key={t}
+            x1={0}
+            x2={width}
+            y1={t === 0 ? CHART_H - 0.5 : y(t)}
+            y2={t === 0 ? CHART_H - 0.5 : y(t)}
+            className={t === 0 ? 'stroke-border' : 'stroke-border/50'}
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
         {history.map((h, i) => {
           const v = h.value ?? 0;
           const height = Math.max(v > 0 ? 1.5 : 0, CHART_H - y(v));
@@ -66,7 +111,7 @@ export function DailyBars({
                 width={BAR_W}
                 height={height}
                 rx={2}
-                className={i === active ? 'fill-accent' : 'fill-accent/60'}
+                className={i === active ? 'fill-chart-hover' : 'fill-chart'}
                 pointerEvents="none"
               />
             </g>
@@ -84,6 +129,7 @@ export function DailyBars({
           />
         )}
       </svg>
+      <span />
       <figcaption className="flex justify-between text-xs text-muted" aria-live="polite">
         <span>
           {shown

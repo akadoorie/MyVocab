@@ -16,6 +16,8 @@
   --color-dontknow: var(--dontknow);
   --color-hint: var(--hint);
   --color-stop: var(--stop);
+  --color-chart: var(--chart);
+  --color-chart-hover: var(--chart-hover);
   --font-sans: var(--font-sans);
 }
 

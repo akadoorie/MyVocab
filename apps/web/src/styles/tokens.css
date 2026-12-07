@@ -51,6 +51,10 @@
   --stop-ledge: #18122f;
   --stop-glow: transparent;
 
+  /* Admin chart bars only: the Usage page's warning is yellow (--hint), so the two never read alike. */
+  --chart: #f97316;
+  --chart-hover: #fdba74;
+
   --card-glow:
     0 0 0 1px rgba(109, 76, 255, 0.4), 0 0 32px rgba(109, 76, 255, 0.25),
     0 20px 50px rgba(0, 0, 0, 0.6);

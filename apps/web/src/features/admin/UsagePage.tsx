@@ -13,10 +13,10 @@ const u = s.usage;
 /** Status colours: the app's green / amber / red (always with the word beside them). */
 const TONE: Record<Status, string> = {
   ok: 'text-know',
-  warn: 'text-again',
+  warn: 'text-hint',
   danger: 'text-dontknow',
 };
-const FILL: Record<Status, string> = { ok: 'bg-know', warn: 'bg-again', danger: 'bg-dontknow' };
+const FILL: Record<Status, string> = { ok: 'bg-know', warn: 'bg-hint', danger: 'bg-dontknow' };
 
 /** "41,200", "0.9M", "25B". */
 export function formatCount(n: number): string {
@@ -101,8 +101,8 @@ export function UsagePage() {
           {updated && <> · {u.updated(updated)}</>}
         </p>
       </div>
-      {!d.connected && <p className="text-sm text-again">{u.notConnected}</p>}
-      {d.liveError && <p className="text-sm text-again">{u.liveError}</p>}
+      {!d.connected && <p className="text-sm text-hint">{u.notConnected}</p>}
+      {d.liveError && <p className="text-sm text-hint">{u.liveError}</p>}
       {d.extraCost !== null && d.extraCost > 0 && (
         <p className="text-sm font-medium">{u.extraCost(formatMoney(d.extraCost))}</p>
       )}
