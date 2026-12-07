@@ -123,7 +123,7 @@ describe('Usage page (FR-A80)', () => {
     render('/admin/usage', usage(days));
     const requests = await screen.findByTestId('meter-requests');
     expect(requests).toHaveTextContent('41,200/ 100,000 per day· 41%');
-    expect(requests).toHaveTextContent('→ ~82% by midnight UTC');
+    expect(requests).toHaveTextContent('on pace for 82% today');
     expect(requests).toHaveTextContent('busiest day: 41% (10/12)');
     expect(within(requests).getByText('Watch')).toBeVisible();
     expect(screen.getByTestId('meter-dbSize')).toHaveTextContent('38 MB/ 500 MB· 7.6%');
@@ -187,7 +187,7 @@ describe('Usage page (FR-A80)', () => {
     const requests = await screen.findByTestId('meter-requests');
     expect(requests).toHaveTextContent('API requests · this month');
     expect(requests).toHaveTextContent('9.5M/ 10M per month');
-    expect(requests).toHaveTextContent('extra ~$6.30');
+    expect(requests).toHaveTextContent('about $6.30 extra');
     expect(screen.getByText('Estimated extra cost this month: $6.30')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Plan: Workers Paid' })).toBeVisible();
   });

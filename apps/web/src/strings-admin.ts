@@ -157,14 +157,14 @@ export const adminStrings = {
     /** The limit's time frame, after the limit: "/ 100,000 per day". */
     per: { day: 'per day', month: 'per month' } as Record<string, string | undefined>,
     pace: {
-      day: (p: string) => `→ ~${p} by midnight UTC`,
-      month: (p: string) => `→ ~${p} by month end`,
+      day: (p: string) => `on pace for ${p} today`,
+      month: (p: string) => `on pace for ${p} this month`,
     },
-    to80: (days: string) => `80% in ~${days}`,
+    to80: (days: string) => `80% in about ${days}`,
     to80OverAYear: '80% in over a year',
     days: (n: number) => (n === 1 ? '1 day' : `${n} days`),
     peak: (p: string, day: string) => `busiest day: ${p} (${day})`,
-    cost: (amount: string) => `extra ~${amount}`,
+    cost: (amount: string) => `about ${amount} extra`,
     cpuDetail: (p50: string, p99: string, limit: string) =>
       `typical ${p50} · slowest 1% ${p99} · limit ${limit} per request`,
     dbTimeDetail: (typical: string) => `slowest 5% · typical ${typical}`,
