@@ -17,7 +17,7 @@ export const he: Strings = {
   languageNames: { en: 'אנגלית', he: 'עברית' },
   app: {
     name: 'FlipGloss',
-    tagline: 'ללמוד מילים וביטויים ביעילות ובחינם',
+    tagline: 'ללמוד מילים וביטויים ביעילות',
   },
   nav: {
     version: 'גרסה',
@@ -40,7 +40,7 @@ export const he: Strings = {
     maintenance: 'FlipGloss בתחזוקה כרגע.',
   },
   landing: {
-    heroTitle: 'ללמוד מילים וביטויים ביעילות ובחינם',
+    heroTitle: 'ללמוד מילים וביטויים ביעילות',
     heroSubtitle: 'מתאים לפסיכומטרי',
     howItWorks: 'איך זה עובד',
     steps: [
