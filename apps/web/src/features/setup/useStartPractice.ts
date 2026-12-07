@@ -17,6 +17,21 @@ export type PracticeStartNotice = { insufficient?: string };
 /** `started`: on the way to the practice; `empty`: no new cards for these choices; `failed`: see `error`. */
 export type StartResult = 'started' | 'empty' | 'failed';
 
+/**
+ * A guest's daily-limit message from the refusal's details (D-191): the limit, and when it starts
+ * again (the next UTC midnight) in the visitor's own clock, "today" when that is still today there.
+ */
+export function guestLimitMessage(details: unknown, now = new Date()): string {
+  const d = (details ?? {}) as { limit?: unknown; resetsAt?: unknown };
+  const limit = typeof d.limit === 'number' ? d.limit : null;
+  const reset = typeof d.resetsAt === 'string' ? new Date(d.resetsAt) : null;
+  if (!reset || Number.isNaN(reset.getTime()))
+    return strings.setup.guestDailyLimit(limit, null, false);
+  const two = (n: number) => String(n).padStart(2, '0');
+  const time = `${two(reset.getHours())}:${two(reset.getMinutes())}`;
+  return strings.setup.guestDailyLimit(limit, time, reset.toDateString() === now.toDateString());
+}
+
 function remainingOf(details: unknown): number {
   const remaining = (details as { remaining?: unknown } | undefined)?.remaining;
   return typeof remaining === 'number' ? remaining : 0;
@@ -44,7 +59,13 @@ export function useStartPractice({
     isGuest && (meta?.guest.enabled ?? false),
   );
   const [starting, setStarting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setErrorText] = useState<string | null>(null);
+  // A guest who reached the daily limit is offered Sign in under the message (D-191).
+  const [offerSignIn, setOfferSignIn] = useState(false);
+  const setError = (message: string | null) => {
+    setErrorText(message);
+    setOfferSignIn(false);
+  };
 
   async function start(
     choices: StartChoices,
@@ -142,9 +163,10 @@ export function useStartPractice({
       else if (e instanceof ApiError && e.code === 'UNAUTHORIZED' && !isGuest) {
         setError(strings.setup.sessionExpired);
         void queryClient.invalidateQueries({ queryKey: HOME_QUERY_KEY });
-      } else if (e instanceof ApiError && e.code === 'RATE_LIMITED')
-        setError(strings.setup.guestRateLimited);
-      else if (e instanceof ApiError && e.code === 'UNAUTHORIZED')
+      } else if (e instanceof ApiError && e.code === 'RATE_LIMITED') {
+        setError(guestLimitMessage(e.details));
+        setOfferSignIn(true);
+      } else if (e instanceof ApiError && e.code === 'UNAUTHORIZED')
         setError(strings.setup.guestsDisabled);
       // Maintenance: the admin's own message (written in any language), or ours.
       else if (e instanceof ApiError && e.code === 'FORBIDDEN')
@@ -156,5 +178,5 @@ export function useStartPractice({
     }
   }
 
-  return { start, starting, error, setError, containerRef };
+  return { start, starting, error, offerSignIn, setError, containerRef };
 }

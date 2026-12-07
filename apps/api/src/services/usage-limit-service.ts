@@ -17,6 +17,12 @@ export function dayPeriod(now: number): string {
   return `d:${new Date(now).toISOString().slice(0, 10)}`;
 }
 
+/** The next UTC midnight, when the day's counters start again, as an ISO time. */
+export function nextDayStart(now: number): string {
+  const d = new Date(now);
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)).toISOString();
+}
+
 /** HMAC-SHA256 of the IP: raw IPs are never stored (PRD §14.3). */
 export async function hashIp(ip: string, secret: string): Promise<string> {
   const key = await crypto.subtle.importKey(
@@ -47,15 +53,15 @@ export class UsageLimitService {
   ) {}
 
   /**
-   * Guests: `limit` practices per hour per hashed IP. Checks and counts the practice in one step,
-   * so parallel requests can't all pass the check before any is counted.
+   * Guests: `limit` practices per UTC day per hashed IP (D-191). Checks and counts the practice in
+   * one step, so parallel requests can't all pass the check before any is counted.
    */
   async consumeGuestPractice(ipHash: string, limit: number): Promise<LimitDecision> {
     const subject = `ip:${ipHash}`;
     const now = this.now();
-    const period = hourPeriod(now);
+    const period = dayPeriod(now);
     if (await this.usage.tryIncrement(subject, period, 1, limit, now)) return { allowed: true };
-    await this.recordBlock(subject, period, { kind: 'guest.practicesPerHour', limit });
+    await this.recordBlock(subject, period, { kind: 'guests.practicesPerDay', limit });
     return { allowed: false, remaining: 0 };
   }
 

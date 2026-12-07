@@ -225,14 +225,24 @@ describe('POST /api/practices (guest)', () => {
     expect(await count('audit_log')).toBe(0);
   });
 
-  it('enforces the hourly cap; only the first block writes a marker and an audit entry', async () => {
+  it('enforces the daily cap; only the first block writes a marker and an audit entry', async () => {
     mockTurnstile(true);
-    await setSetting('guests.practicesPerHour', 2);
+    await setSetting('guests.practicesPerDay', 2);
     expect((await postJson('/practices', guestBody)).status).toBe(200);
     expect((await postJson('/practices', guestBody)).status).toBe(200);
     const blocked = await postJson('/practices', guestBody);
     expect(blocked.status).toBe(429);
-    expect(await errorCode(blocked)).toBe('RATE_LIMITED');
+    const { error } = errorResponseSchema.parse(await blocked.json());
+    expect(error.code).toBe('RATE_LIMITED');
+    // The limit and the next UTC midnight, for the app's message (D-191).
+    expect(error.details).toEqual({
+      limit: 2,
+      resetsAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T00:00:00\.000Z$/),
+    });
+    const counters = await env.DB.prepare(`SELECT period FROM usage_counters`).all<{
+      period: string;
+    }>();
+    expect(counters.results.every((r) => r.period.startsWith('d:'))).toBe(true);
     const rowsAfterFirstBlock = await count('usage_counters');
     expect((await postJson('/practices', guestBody)).status).toBe(429);
     expect(await count('usage_counters')).toBe(rowsAfterFirstBlock); // later blocks write nothing

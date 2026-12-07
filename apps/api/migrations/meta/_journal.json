@@ -99,6 +99,13 @@
       "when": 1796588797281,
       "tag": "0013_learner_stats",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796627467390,
+      "tag": "0014_guest_daily_limit",
+      "breakpoints": true
     }
   ]
 }

@@ -177,7 +177,7 @@ function SettingsForm({
       <Group title={s.settings.groups.guests}>
         {bool('guests.enabled')}
         {num('guests.practiceSize')}
-        {num('guests.practicesPerHour')}
+        {num('guests.practicesPerDay')}
       </Group>
       <Group title={s.settings.groups.limits}>{num('users.cardsPerDay')}</Group>
       <Group title={s.settings.groups.home}>{num('stats.registeredUsersMin')}</Group>

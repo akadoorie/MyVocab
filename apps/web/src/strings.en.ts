@@ -118,8 +118,9 @@ export const en = {
         : 'You’ve reached today’s card limit. Come back tomorrow!',
     sessionExpired: 'Your session has ended. Please sign-in again.',
     /** The server's refusals, in the UI language (D-080). */
-    guestRateLimited:
-      'You passed the sample practices capacity. Wait some time and try again later, or Sign-in',
+    /** A guest's daily limit (D-191): `time` is when it starts again, in the visitor's time zone. */
+    guestDailyLimit: (limit: number | null, time: string | null, today: boolean) =>
+      `You’ve used today’s ${limit === null ? '' : `${limit} `}free practices. Sign in for more practices, or come back ${today ? 'later today' : 'tomorrow'}${time ? ` after ${time}` : ''}.`,
     guestsDisabled: 'Sign-in to start a practice.',
   },
   auth: {

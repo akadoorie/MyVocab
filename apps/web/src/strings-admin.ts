@@ -513,7 +513,7 @@ export const adminStrings = {
       'practice.maxSize': 'Cards per practice: maximum',
       'guests.enabled': 'Guests can start practices',
       'guests.practiceSize': 'Cards per guest practice',
-      'guests.practicesPerHour': 'Guest practices per hour (per network)',
+      'guests.practicesPerDay': 'Guest practices per day (per network)',
       'users.cardsPerDay': 'Cards per learner per day',
       'stats.registeredUsersMin': 'Show “Registered users” from',
       'saved.enabled': 'Saving cards',

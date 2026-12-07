@@ -22,7 +22,8 @@ export const settingsSchema = z.object({
   'practice.idleExitMinutes': z.number().int().min(5).max(480).default(60),
   'guests.enabled': z.boolean().default(true),
   'guests.practiceSize': z.number().int().min(1).max(50).default(5),
-  'guests.practicesPerHour': z.number().int().min(1).max(1000).default(10),
+  /** Per hashed network address, per UTC day (D-191). */
+  'guests.practicesPerDay': z.number().int().min(1).max(1000).default(10),
   'users.cardsPerDay': z.number().int().min(1).max(100000).default(500),
   /** "Registered users: N" shows on the home page from this count; admins always see it (D-082). */
   'stats.registeredUsersMin': z.number().int().min(0).max(1_000_000).default(100),

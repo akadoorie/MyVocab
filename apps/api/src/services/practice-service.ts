@@ -17,7 +17,7 @@ import { shuffle, type D1PracticePool, type PoolSelection } from '../repositorie
 import type { LanguageRepository, LanguageRow, TopicRepository } from '../repositories/interfaces';
 import type { PublicCache } from '../lib/public-cache';
 import type { SettingsService } from './settings-service';
-import type { UsageLimitService } from './usage-limit-service';
+import { nextDayStart, type UsageLimitService } from './usage-limit-service';
 
 export type Requester =
   | { kind: 'guest'; ipHash: string; ip: string | null }
@@ -160,12 +160,14 @@ export class PracticeService {
       }
       const decision = await this.deps.limits.consumeGuestPractice(
         requester.ipHash,
-        settings['guests.practicesPerHour'],
+        settings['guests.practicesPerDay'],
       );
       if (!decision.allowed) {
-        throw new RateLimitedError(
-          'You passed the sample practices capacity. Wait some time and try again later, or Sign-in',
-        );
+        // The app words the message in the visitor's language and time zone (D-191).
+        throw new RateLimitedError('Daily guest practice limit reached', {
+          limit: settings['guests.practicesPerDay'],
+          resetsAt: nextDayStart(this.now()),
+        });
       }
     } else if (!isAdmin) {
       // Saved-cards practices count toward the daily card limit too (§14.3).

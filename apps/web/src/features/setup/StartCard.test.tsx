@@ -6,6 +6,7 @@ import { ToastProvider } from '../../components/Toast';
 import { makeCard, META } from '../../test/fixtures';
 import { loadPractice } from '../practice/practice-storage';
 import { StartCard } from './StartCard';
+import { guestLimitMessage } from './useStartPractice';
 
 const guest = { user: null, isGuest: true, loading: false };
 const learner = {
@@ -267,23 +268,50 @@ describe('StartCard', () => {
     });
   });
 
-  it('shows server errors such as the hourly cap', async () => {
+  it('a guest past the daily limit gets a clear message and Sign in (D-191)', async () => {
+    const resetsAt = '2026-12-08T00:00:00.000Z';
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
       String(input).startsWith('/api/practices/counts')
         ? Response.json(countsOf(6))
         : Response.json(
-            { error: { code: 'RATE_LIMITED', message: 'Rate limited.' } },
+            {
+              error: {
+                code: 'RATE_LIMITED',
+                message: 'Daily guest practice limit reached',
+                details: { limit: 10, resetsAt },
+              },
+            },
             { status: 429 },
           ),
     );
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
-    // A guest sees our own words, at the introduction's size (D-118).
+    // A guest sees our own words, at the introduction's size (D-118), with the time in their clock.
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(
-      'You passed the sample practices capacity. Wait some time and try again later, or Sign-in',
+      'You’ve used today’s 10 free practices. Sign in for more practices, or come back',
     );
+    const reset = new Date(resetsAt);
+    const two = (n: number) => String(n).padStart(2, '0');
+    expect(alert).toHaveTextContent(`after ${two(reset.getHours())}:${two(reset.getMinutes())}.`);
     expect(alert).toHaveClass('text-lg');
+    // Sign in takes Start's place: Start would only be refused again.
+    expect(screen.getByRole('button', { name: 'Sign-in with Google' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+  });
+
+  it('the daily-limit message says "later today" or "tomorrow" by the visitor’s own date', () => {
+    const resetsAt = '2026-12-08T00:00:00.000Z';
+    const reset = new Date(resetsAt);
+    expect(guestLimitMessage({ limit: 10, resetsAt }, reset)).toContain(
+      'come back later today after',
+    );
+    expect(
+      guestLimitMessage({ limit: 10, resetsAt }, new Date(reset.getTime() - 2 * 86_400_000)),
+    ).toContain('come back tomorrow after');
+    expect(guestLimitMessage(undefined)).toBe(
+      'You’ve used today’s free practices. Sign in for more practices, or come back tomorrow.',
+    );
   });
 
   it('retries an unexpected failure: 1 s quietly, then twice "Refreshing in 2 seconds" (D-092)', async () => {

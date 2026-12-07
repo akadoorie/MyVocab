@@ -614,18 +614,18 @@ Admin settings (defaults, limits, switches), one row per setting. A missing row 
 
 ### `usage_counters`
 
-Counters per user or guest (cards served per day, saves, guest practices per hour), plus two shared daily totals for
+Counters per user or guest (cards served per day, saves, guest practices per day), plus two shared daily totals for
 the Learners page: `practices:learners` (practices started by signed-in learners) and `known:marks`. `WITHOUT ROWID`.
 **No links on purpose:** the subject is a user id or a hashed guest value (raw IP addresses are never stored), so it
 can't be a foreign key. The hourly job removes counters after 48 hours, except a learner's daily card counter
 (`user:<id>`, `d:…`), kept 31 days to count active learners over a month.
 
-| Column       | Type    | Notes                                                                                                                    |
-| ------------ | ------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `subject`    | text PK | Who is counted, for example `user:<id>`, `ip:<hash>`, `practices:learners`                                               |
-| `period`     | text PK | The day or hour, for example `d:2026-01-31`, `h:2026-01-31T14`. Indexed (`ix_usage_period`): one day across all subjects |
-| `count`      | integer |                                                                                                                          |
-| `updated_at` | time    |                                                                                                                          |
+| Column       | Type    | Notes                                                                                         |
+| ------------ | ------- | --------------------------------------------------------------------------------------------- |
+| `subject`    | text PK | Who is counted, for example `user:<id>`, `ip:<hash>`, `practices:learners`                    |
+| `period`     | text PK | The day, for example `d:2026-01-31`. Indexed (`ix_usage_period`): one day across all subjects |
+| `count`      | integer |                                                                                               |
+| `updated_at` | time    |                                                                                               |
 
 ### `usage_daily`
 

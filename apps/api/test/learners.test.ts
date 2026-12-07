@@ -63,6 +63,7 @@ describe('the shared daily counters (FR-A86)', () => {
     await counter('user:a', `d:${dayMinus(t, 40)}`, 5);
     await counter('practices:learners', `d:${dayMinus(t, 10)}`, 3);
     await counter('practices:learners', `d:${t}`, 3);
+    await counter('ip:x', `d:${dayMinus(t, 3)}`, 1);
     await counter('ip:x', `h:${dayMinus(t, 3)}T05`, 1);
     await counter('user:a', `saved:${dayMinus(t, 3)}`, 1);
     const c = createContainer(env.DB);
@@ -88,9 +89,9 @@ describe('the daily snapshot (FR-A86)', () => {
     await counter('user:a', `d:${y}`, 3);
     await counter('practices:learners', `d:${t}`, 2);
     await counter('known:marks', `d:${t}`, 4);
-    await counter('ip:h1', `h:${t}T05`, 1);
-    await counter('ip:h2', `h:${t}T07`, 2);
-    await counter('ip:h1', `h:${y}T23`, 1);
+    await counter('ip:h1', `d:${t}`, 1);
+    await counter('ip:h2', `d:${t}`, 2);
+    await counter('ip:h1', `d:${y}`, 1);
     // Not counted anywhere: a block marker.
     await counter('blocked:user:a', `d:${t}`, 1);
     await signIn('user', 'new@learners.test');

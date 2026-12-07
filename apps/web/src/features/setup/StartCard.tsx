@@ -55,6 +55,7 @@ export function StartCard({
     start: startPractice,
     starting,
     error,
+    offerSignIn,
     setError,
     containerRef,
   } = useStartPractice({
@@ -163,6 +164,11 @@ export function StartCard({
   const startButton = guestsDisabled ? (
     <Button3D size="lg" className="w-full" onClick={startGoogleSignIn}>
       {strings.setup.signInToStart}
+    </Button3D>
+  ) : offerSignIn ? (
+    // Today's guest practices are used (D-191): Start would only be refused again.
+    <Button3D size="lg" className="w-full" onClick={startGoogleSignIn}>
+      {strings.nav.signIn}
     </Button3D>
   ) : nothingLeft && choices.saved && !isGuest ? (
     <div className="rounded-[10px] border border-border bg-surface-2 p-4 text-center">

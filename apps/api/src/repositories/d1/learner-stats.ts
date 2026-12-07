@@ -49,11 +49,8 @@ export class D1LearnerStats {
         LEARNER_PRACTICES_SUBJECT,
       ),
       n(`SELECT sum(count) AS n FROM usage_counters WHERE period = ? AND subject LIKE 'user:%'`, d),
-      n(
-        `SELECT sum(count) AS n FROM usage_counters WHERE period >= ? AND period <= ? AND subject LIKE 'ip:%'`,
-        `h:${day}T00`,
-        `h:${day}T23`,
-      ),
+      // Guests' practices: their daily counters (D-191).
+      n(`SELECT sum(count) AS n FROM usage_counters WHERE period = ? AND subject LIKE 'ip:%'`, d),
       n(
         `SELECT sum(count) AS n FROM usage_counters WHERE period = ? AND subject = ?`,
         d,

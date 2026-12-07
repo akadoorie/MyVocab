@@ -168,6 +168,7 @@ export function Summary({
   newPracticeDisabled = false,
   startingLabel,
   error = null,
+  offerSignIn = false,
   turnstileRef,
   terms,
 }: {
@@ -188,6 +189,8 @@ export function Summary({
   startingLabel?: string;
   /** Why the next practice couldn't start (shown under the buttons). */
   error?: string | null;
+  /** A guest reached the daily limit: Sign in under the message (D-191). */
+  offerSignIn?: boolean;
   /** Where a guest's interactive security check may appear. */
   turnstileRef?: Ref<HTMLDivElement>;
 }) {
@@ -298,13 +301,22 @@ export function Summary({
           {/* A house, not the word (D-086). */}
           <HomeIcon className="h-6 w-6" />
         </Button3D>
-        <Button3D ref={focusRef} onClick={onNewPractice} disabled={starting || newPracticeDisabled}>
-          {/* As wide in both languages, so Home and New practice don't move when switching (D-128). */}
-          <SameWidth
-            shown={starting && startingLabel ? startingLabel : strings.summary.newPractice}
-            others={[en.summary.newPractice, he.summary.newPractice]}
-          />
-        </Button3D>
+        {offerSignIn ? (
+          // Today's guest practices are used (D-191): New practice would only be refused again.
+          <Button3D onClick={startGoogleSignIn}>{strings.nav.signIn}</Button3D>
+        ) : (
+          <Button3D
+            ref={focusRef}
+            onClick={onNewPractice}
+            disabled={starting || newPracticeDisabled}
+          >
+            {/* As wide in both languages, so Home and New practice don't move when switching (D-128). */}
+            <SameWidth
+              shown={starting && startingLabel ? startingLabel : strings.summary.newPractice}
+              others={[en.summary.newPractice, he.summary.newPractice]}
+            />
+          </Button3D>
+        )}
       </div>
       {turnstileRef && <div ref={turnstileRef} className="flex justify-center empty:hidden" />}
       {error && (

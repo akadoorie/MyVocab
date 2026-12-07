@@ -896,7 +896,7 @@ function FinishedScreen({ stored, ...rest }: FinishedProps) {
   const session = useSession();
   // The signed-in state now, not when the practice started (a guest may have signed in since).
   const isGuest = session.loading ? stored.isGuest : session.isGuest;
-  const { start, starting, error, setError, containerRef } = useStartPractice({
+  const { start, starting, error, offerSignIn, setError, containerRef } = useStartPractice({
     meta: meta.data,
     isGuest,
   });
@@ -924,6 +924,7 @@ function FinishedScreen({ stored, ...rest }: FinishedProps) {
       starting={starting}
       startingLabel={isGuest ? strings.setup.botCheck : strings.setup.starting}
       error={error}
+      offerSignIn={offerSignIn}
       turnstileRef={containerRef}
     />
   );
