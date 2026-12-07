@@ -241,13 +241,13 @@ export function StartCard({
           {turnstileAndError}
         </div>
       )}
-      <div className="glass p-5 md:p-7">
+      <div className="glass p-5 max-md:pt-4 md:p-7">
         <h2 id="start-title" className="mb-2 text-xl font-semibold">
           {strings.setup.title}
         </h2>
 
         {/* The count first, before the fields (D-060), with "Reset to defaults" beside it. */}
-        <div className="mb-4 flex min-h-6 items-center justify-between gap-3">
+        <div className="mb-4 flex min-h-6 items-center justify-between gap-3 max-md:mb-2">
           {availableLine}
           {differsFromDefaults(effective, defaults) && (
             <button
@@ -266,7 +266,7 @@ export function StartCard({
         {/* Phones and desktop alike: From ⇄ To on one line, Topic and Amount on the next (D-055).
             One grid for both lines, so Topic sits exactly under From and Amount under To, same
             widths; the switch column stays empty on the second line (D-056). */}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-x-2 gap-y-4 md:gap-x-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-x-2 gap-y-4 max-md:gap-y-2 md:gap-x-3">
           <Field label={strings.setup.source} inRow isDefault={defaultSet.has('sourceLang')}>
             {({ id, className }) => (
               <select
@@ -316,7 +316,7 @@ export function StartCard({
             )}
           </Field>
           {isSameLanguage(choices) && (
-            <p className="col-span-3 -mt-2 text-sm text-muted" role="note">
+            <p className="col-span-3 -mt-2 text-sm text-muted max-md:-mt-1" role="note">
               {strings.setup.sameLanguageNote}
             </p>
           )}
