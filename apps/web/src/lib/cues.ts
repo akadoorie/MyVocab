@@ -242,8 +242,9 @@ export function playStep(index: number): void {
   const f = STEP_NOTES[Math.max(0, Math.min(index, STEP_NOTES.length - 1))]!;
   try {
     const t = context.currentTime + 0.01;
-    tone(context, t, { f, dur: 0.18, vol: 0.11 });
-    tone(context, t, { f: f * 4, dur: 0.04, vol: 0.03 });
+    // Half the first level (D-214): soft taps, just above the generic click.
+    tone(context, t, { f, dur: 0.18, vol: 0.055 });
+    tone(context, t, { f: f * 4, dur: 0.04, vol: 0.015 });
   } catch {
     // No sound where the browser refuses.
   }
