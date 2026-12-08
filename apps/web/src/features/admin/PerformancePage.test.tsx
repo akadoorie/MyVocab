@@ -25,14 +25,14 @@ const DETAILS: AdminUsageDetails = {
   partial: false,
 };
 
-function render(details: AdminUsageDetails = DETAILS, connected = true) {
+function render(details: AdminUsageDetails = DETAILS, path = '/admin/performance') {
   const ranges: string[] = [];
   mockFetch(
     {
       'GET /api/admin/usage': () =>
         Response.json({
           ...buildUsageReport({ plan: 'free', now: NOW, days: [] }),
-          connected,
+          connected: details.connected,
           updatedAt: null,
           liveError: false,
         }),
@@ -44,13 +44,13 @@ function render(details: AdminUsageDetails = DETAILS, connected = true) {
     },
     ADMIN,
   );
-  renderRoutes([{ path: '/admin/*', element: <AdminApp /> }], ['/admin/usage']);
+  renderRoutes([{ path: '/admin/*', element: <AdminApp /> }], [path]);
   return ranges;
 }
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('Usage details (FR-A84b–c, D-218)', () => {
+describe('Performance (FR-A84b–c, D-218, D-220)', () => {
   it('the costliest statements with their share, the routes, and the burst limits hit', async () => {
     render();
     const queries = await screen.findByRole('table', { name: 'Costliest database statements' });
@@ -79,9 +79,28 @@ describe('Usage details (FR-A84b–c, D-218)', () => {
     expect(screen.getByText(/couldn’t be read from Cloudflare just now/)).toBeVisible();
   });
 
-  it('not shown when the analytics token is not set', async () => {
-    render(DETAILS, false);
-    await screen.findByText(/Not connected/);
-    expect(screen.queryByRole('heading', { name: 'Details' })).toBeNull();
+  it('without the analytics token: says so, no tables', async () => {
+    render({ ...DETAILS, connected: false });
+    expect(await screen.findByText(/Not connected/)).toBeVisible();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('its own page under Usage: the meters stay on Usage, whose rows-read card links here', async () => {
+    const ranges = render(DETAILS, '/admin/usage');
+    const link = await screen.findByRole('link', { name: 'See what reads them in Performance' });
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(ranges).toEqual([]);
+    const menu = within(screen.getAllByRole('group', { name: 'System' })[0]!);
+    expect(menu.getAllByRole('link').map((a) => a.textContent)).toEqual([
+      'Usage',
+      'Performance',
+      'Backups',
+      'Logs',
+      'Audit log',
+    ]);
+    fireEvent.click(link);
+    expect(await screen.findByRole('heading', { name: 'Performance', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('table', { name: 'API calls by route' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Back to Usage' })).toBeVisible();
   });
 });

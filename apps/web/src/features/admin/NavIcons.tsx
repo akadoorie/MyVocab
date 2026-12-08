@@ -85,6 +85,11 @@ export const NAV_ICONS = {
       <circle cx="12" cy="13.5" r="1.3" />
     </Icon>
   ),
+  performance: (
+    <Icon>
+      <path d="M3 12h4l2.5-6 4 12 2.5-6H21" />
+    </Icon>
+  ),
   backups: (
     <Icon>
       <ellipse cx="12" cy="5.5" rx="7.5" ry="2.5" />

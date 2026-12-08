@@ -6,7 +6,6 @@ import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
 import { DailyBars, shortDay } from './DailyBars';
 import { InfoTip } from './InfoTip';
-import { UsageDetails } from './UsageDetails';
 import { ErrorState, Loading, PageTitle } from './ui';
 
 type Status = UsageMeterView['status'];
@@ -122,7 +121,6 @@ export function UsagePage() {
           <MeterCard key={m.id} meter={m} />
         ))}
       </ul>
-      {d.connected && <UsageDetails />}
     </div>
   );
 }
@@ -194,6 +192,16 @@ function MeterCard({ meter: m }: { meter: UsageMeterView }) {
         format={(v) => value(m, v)}
         limit={m.period === 'day' ? m.limit : null}
       />
+      {/* What reads the rows (D-220): the Performance page's costliest statements. */}
+      {m.id === 'rowsRead' && (
+        <Link
+          to="/admin/performance"
+          state={backState(s.nav.usage, '/admin/usage')}
+          className="w-fit text-sm text-accent"
+        >
+          {u.rowsInPerformance}
+        </Link>
+      )}
       {/* The errors behind the numbers (D-216): the Logs page's last 3 days of problems. */}
       {m.id === 'errors' && (
         <Link

@@ -1,31 +1,33 @@
 import { USAGE_DETAIL_RANGES, type UsageDetailRange } from '@myvocab/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
+import { BackLink, useBackFrom } from '../../components/BackLink';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
 import { InfoTip } from './InfoTip';
-import { ErrorState, inputClass, Loading } from './ui';
+import { ErrorState, inputClass, Loading, PageTitle } from './ui';
 import { formatCount, formatMs } from './UsagePage';
 
-const t = s.usage.details;
+const t = s.performance;
 
 /**
- * Under the meters (PRD FR-A84b–c, D-218): which API calls are made and how fast, which database
- * statements read the most rows, and which burst limits refused requests. Today or the last 7 days.
+ * System → Performance (PRD FR-A84b–c, D-218, D-220), under Usage in the menu: what uses the plan
+ * and how fast it answers — which database statements read the most rows, which API calls are
+ * made and how fast, and which burst limits refused requests. Today or the last 7 days.
  */
-export function UsageDetails() {
+export function PerformancePage() {
   const rangeId = useId();
+  const back = useBackFrom();
   const [range, setRange] = useState<UsageDetailRange>('today');
   const details = useQuery({
     queryKey: ['admin', 'usage', 'details', range],
     queryFn: () => adminApi.usageDetails({ range }),
   });
   return (
-    <section className="flex flex-col gap-3" aria-labelledby={`${rangeId}-title`}>
+    <div className="flex flex-col gap-4">
+      {back && <BackLink text={s.nav.backTo(back.label)} className="text-sm" />}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={`${rangeId}-title`} className="text-lg font-semibold">
-          {t.title}
-        </h2>
+        <PageTitle>{t.title}</PageTitle>
         <label className="flex items-center gap-2 text-sm text-muted" htmlFor={rangeId}>
           {t.range}
           <select
@@ -46,6 +48,8 @@ export function UsageDetails() {
         <Loading />
       ) : details.isError ? (
         <ErrorState onRetry={() => void details.refetch()} />
+      ) : !details.data.connected ? (
+        <p className="text-sm text-hint">{t.notConnected}</p>
       ) : (
         <>
           {details.data.partial && <p className="text-sm text-hint">{t.partial}</p>}
@@ -95,7 +99,7 @@ export function UsageDetails() {
           />
         </>
       )}
-    </section>
+    </div>
   );
 }
 
