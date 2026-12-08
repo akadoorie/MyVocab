@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { silenceCues } from '../../lib/cues';
 
 /**
  * The "Practice completed" celebration (PRD FR-L32a): a burst of confetti and a short applause.
@@ -182,6 +183,7 @@ export { isSoundOn, useSoundSetting } from '../../lib/sound';
 export function useApplause(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
+    silenceCues(); // the applause takes the place of the last button's sound (D-207)
     const a = new Audio('/sounds/applause.wav');
     a.volume = 0.8;
     // A browser may still refuse (no recent tap); the confetti alone is fine then.

@@ -204,6 +204,7 @@ export function StartCard({
       className="w-full"
       disabled={starting || blockedByMaintenance}
       onClick={() => void start()}
+      data-sound="start"
     >
       {starting ? (isGuest ? strings.setup.botCheck : strings.setup.starting) : strings.setup.start}
     </Button3D>

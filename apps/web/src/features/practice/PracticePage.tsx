@@ -21,7 +21,9 @@ import { HomeIcon, LogoMark } from '../../components/Icons';
 import { ButtonBar } from './ButtonBar';
 import type { BookmarkState } from './card-view';
 import { FlipCard } from './FlipCard';
-import { GlassKnock, useUnlockKnockSound } from './GlassKnock';
+import { GlassKnock } from './GlassKnock';
+import { useUnlockSound } from '../../lib/audio';
+import { playCue, useButtonSounds, type Cue } from '../../lib/cues';
 import { useIdle } from './useIdle';
 import { useProgress } from './ProgressProvider';
 import { clearPractice, loadPractice, savePractice, type StoredPractice } from './practice-storage';
@@ -216,8 +218,10 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
     clearPractice();
     navigate('/', { replace: true });
   }, [store, navigate]);
-  // The knock's sound must be unlocked by a tap (iPhones): any tap in the practice does it.
-  useUnlockKnockSound();
+  // The sounds must be unlocked by a tap (iPhones): any tap in the practice does it. Every button
+  // sounds (D-207); the practice's own actions play their cue in `act`.
+  useUnlockSound();
+  useButtonSounds();
   const idle = useIdle({
     enabled: state.phase !== 'finished' && state.phase !== 'stopped',
     initialLastActivity: stored.lastActivity,
@@ -293,8 +297,25 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   const [flipLearned, setFlipLearned] = useState(isFlipLearned);
 
   const act = useCallback(
-    (type: PracticeActionType, swiped = false) => {
+    (type: PracticeActionType, swiped = false, auto = false) => {
       if (!canDispatch(state, type)) return;
+      // Each action's own sound (D-207), whether by button, key or swipe; none when Next moves on
+      // by itself after its countdown.
+      if (!auto) {
+        const cue = (
+          {
+            KNOW: 'know',
+            KNOW_AGAIN: 'knowAgain',
+            DONT_KNOW: 'dontKnow',
+            TOGGLE_HINTS: 'hint',
+            FLIP: 'flip',
+            NEXT: swiped ? 'swipeNext' : 'next',
+            BACK: swiped ? 'swipeBack' : 'back',
+            CONTINUE: 'start',
+          } as Partial<Record<PracticeActionType, Cue>>
+        )[type];
+        if (cue) playCue(cue);
+      }
       setSwipeHint(null);
       setFlipHint(null);
       // Flip used once (tap or key): no more Flip hints on this device (D-136).
@@ -400,6 +421,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   const [lockedTip, setLockedTip] = useState(false);
   const lockedTimer = useRef<number | undefined>(undefined);
   const showLocked = useCallback(() => {
+    playCue('locked');
     setLockedTip(true);
     window.clearTimeout(lockedTimer.current);
     lockedTimer.current = window.setTimeout(() => setLockedTip(false), LOCKED_TIP_MS);
@@ -412,6 +434,8 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   const blockedTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(blockedTimer.current), []);
   const nudgeOthers = useCallback(() => {
+    // The "no" sound of a blocked swipe or a button that is off (D-207), also without motion.
+    playCue('blocked');
     if (!motionAllowed()) return;
     window.clearTimeout(blockedTimer.current);
     // Drop the classes for a moment, so a nudge already playing starts over.
@@ -501,7 +525,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   // After "I don't know", Next counts down and moves on by itself; any tap, key or scroll stops
   // it (D-069). Only in the Revealed phase, not on a card reached with Back.
   const nextSeconds = stored.nextSeconds ?? DEFAULT_NEXT_SECONDS;
-  const next = useCountdown(nextSeconds, () => act('NEXT'), {
+  const next = useCountdown(nextSeconds, () => act('NEXT', false, true), {
     enabled: state.phase === 'revealed',
     paused: confirmLeave,
     resetKey: `${state.round}-${state.index}-${state.phase}`,

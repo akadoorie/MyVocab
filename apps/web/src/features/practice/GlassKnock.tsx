@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { isSoundOn } from './Celebration';
+import { awakeSound, sharedAudio, unlockSound, useUnlockSound } from '../../lib/audio';
 
 /** Three taps over about a second, then the card tilts for about 0.8 s (D-137). */
 export const KNOCK_TAP_TIMES_MS = [0, 330, 660] as const;
@@ -39,62 +40,10 @@ export function playTink(context: AudioContext, at: number): GainNode {
   return out;
 }
 
-/**
- * One audio context for the knock, made and unlocked during a tap. iPhones (and other browsers
- * with autoplay rules) only let a page play sound it started in response to a tap, and the knock
- * comes after two minutes without any: a context created then stays silent.
- */
-let sharedContext: AudioContext | null = null;
-
-function audioContextClass(): typeof AudioContext | undefined {
-  return (
-    window.AudioContext ??
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-  );
-}
-
-/** Called on a tap or key: creates (or wakes) the context and plays a silent sample to unlock it. */
-export function unlockKnockSound(): void {
-  const Ctx = audioContextClass();
-  if (!Ctx) return;
-  try {
-    sharedContext ??= new Ctx();
-    if (sharedContext.state !== 'running') void sharedContext.resume();
-    const silent = sharedContext.createBuffer(1, 1, 22050);
-    const source = sharedContext.createBufferSource();
-    source.buffer = silent;
-    source.connect(sharedContext.destination);
-    source.start(0);
-  } catch {
-    // No audio here: the knock is still seen.
-  }
-}
-
-/**
- * Unlocks the knock's sound on the practice's taps and keys. It keeps listening: a phone or browser
- * can put the audio back to sleep (app switched, phone locked, a call), and the next tap wakes it.
- */
-export function useUnlockKnockSound(): void {
-  useEffect(() => {
-    const events = ['touchend', 'click', 'keydown'] as const;
-    const unlock = () => {
-      if (sharedContext?.state !== 'running') unlockKnockSound();
-    };
-    for (const type of events) document.addEventListener(type, unlock, true);
-    return () => {
-      for (const type of events) document.removeEventListener(type, unlock, true);
-    };
-  }, []);
-}
-
-/**
- * The shared audio, if sound is on and it is awake now (else null). For sounds that follow a tap
- * right away, such as the round break's (D-177): nothing is queued on a sleeping context.
- */
-export function awakeSound(): AudioContext | null {
-  const context = sharedContext;
-  return isSoundOn() && context?.state === 'running' ? context : null;
-}
+/** The knock's names for the shared audio (D-176), kept for its callers and tests. */
+export const unlockKnockSound = unlockSound;
+export const useUnlockKnockSound = useUnlockSound;
+export { awakeSound };
 
 const wait = (ms: number) => new Promise<void>((done) => window.setTimeout(done, ms));
 const nextFrame = () => new Promise<void>((done) => window.requestAnimationFrame(() => done()));
@@ -105,7 +54,7 @@ const nextFrame = () => new Promise<void>((done) => window.requestAnimationFrame
  * Nothing is queued on a sleeping context, so a later tap can never play an old knock (D-176).
  */
 async function readyKnockSound(): Promise<AudioContext | null> {
-  const context = sharedContext;
+  const context = sharedAudio();
   if (!isSoundOn() || !context) return null;
   if (context.state !== 'running') {
     try {

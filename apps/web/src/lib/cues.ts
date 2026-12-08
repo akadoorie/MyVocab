@@ -1,0 +1,230 @@
+import { useEffect } from 'react';
+import { sharedAudio } from './audio';
+import { isSoundOn } from './sound';
+
+/**
+ * Short, quiet sounds for the buttons and swipes (D-207), made in the browser like the knock (Web
+ * Audio, no files). Each one matches what the button means: Next steps up, Back steps down, the
+ * green Know chimes, Don't know falls softly, a blocked move thuds "no". They follow the sound
+ * switch; admin screens are silent.
+ */
+export type Cue =
+  | 'tap'
+  | 'start'
+  | 'next'
+  | 'back'
+  | 'flip'
+  | 'hint'
+  | 'know'
+  | 'knowAgain'
+  | 'dontKnow'
+  | 'locked'
+  | 'swipeNext'
+  | 'swipeBack'
+  | 'blocked'
+  | 'soundOn';
+
+type Tone = { f: number; f2?: number; dur: number; vol: number; type?: OscillatorType };
+type Noise = {
+  f: number;
+  f2?: number;
+  dur: number;
+  vol: number;
+  filter?: BiquadFilterType;
+  q?: number;
+  attack?: number;
+};
+
+/** Where every cue plays, so a bigger sound (the round break, the applause) can cut them short. */
+let bus: GainNode | null = null;
+let noiseBuffer: AudioBuffer | null = null;
+/** Set when a cue plays during a click: the button's own cue, so the click adds no generic one. */
+let cuePlayed = false;
+
+function output(context: AudioContext): GainNode {
+  if (!bus || bus.context !== context) {
+    bus = context.createGain();
+    bus.connect(context.destination);
+  }
+  return bus;
+}
+
+function tone(context: AudioContext, t0: number, { f, f2, dur, vol, type = 'sine' }: Tone) {
+  const osc = context.createOscillator();
+  const gain = context.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(f, t0);
+  if (f2) osc.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.006);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain).connect(output(context));
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.05);
+}
+
+function noise(context: AudioContext, t0: number, n: Noise) {
+  if (!noiseBuffer || noiseBuffer.sampleRate !== context.sampleRate) {
+    noiseBuffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  const source = context.createBufferSource();
+  const filter = context.createBiquadFilter();
+  const gain = context.createGain();
+  source.buffer = noiseBuffer;
+  filter.type = n.filter ?? 'bandpass';
+  filter.Q.value = n.q ?? 1;
+  filter.frequency.setValueAtTime(n.f, t0);
+  if (n.f2) filter.frequency.exponentialRampToValueAtTime(n.f2, t0 + n.dur);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(n.vol, t0 + (n.attack ?? 0.004));
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + n.dur);
+  source.connect(filter).connect(gain).connect(output(context));
+  source.start(t0);
+  source.stop(t0 + n.dur + 0.05);
+}
+
+const tick = (c: AudioContext, t: number, f: number) => {
+  noise(c, t, { f: f * 2, dur: 0.03, vol: 0.22, q: 2 });
+  tone(c, t, { f, dur: 0.05, vol: 0.06 });
+};
+
+/** The sounds, at the agreed medium-low level (about the knock's). */
+const CUES: Record<Cue, (c: AudioContext, t: number) => void> = {
+  // A crisp tiny click, like a phone keyboard.
+  tap: (c, t) => noise(c, t, { f: 3200, dur: 0.022, vol: 0.25, q: 2.5, attack: 0.002 }),
+  // Three quick rising notes: "let's go".
+  start: (c, t) =>
+    [659, 880, 1319].forEach((f, i) =>
+      tone(c, t + i * 0.065, { f, dur: 0.18 + i * 0.05, vol: 0.08, type: 'triangle' }),
+    ),
+  // A light tick stepping up (Next) or down (Back), like turning a page.
+  next: (c, t) => {
+    tick(c, t, 1175);
+    tone(c, t + 0.045, { f: 1568, dur: 0.07, vol: 0.05 });
+  },
+  back: (c, t) => {
+    tick(c, t, 1175);
+    tone(c, t + 0.045, { f: 880, dur: 0.07, vol: 0.05 });
+  },
+  // A card flicked over.
+  flip: (c, t) => {
+    noise(c, t, { f: 1200, f2: 4200, dur: 0.11, vol: 0.2, q: 1.2 });
+    tone(c, t + 0.06, { f: 520, f2: 380, dur: 0.06, vol: 0.06, type: 'triangle' });
+  },
+  // A small sparkle: something revealed.
+  hint: (c, t) => {
+    tone(c, t, { f: 1760, dur: 0.22, vol: 0.06 });
+    tone(c, t + 0.06, { f: 2637, dur: 0.3, vol: 0.045 });
+  },
+  // Two bright notes: known for good.
+  know: (c, t) => {
+    tone(c, t, { f: 1319, dur: 0.2, vol: 0.09, type: 'triangle' });
+    tone(c, t + 0.09, { f: 1760, dur: 0.35, vol: 0.09, type: 'triangle' });
+  },
+  // One round marimba "pop": known for now, smaller than the green.
+  knowAgain: (c, t) => {
+    tone(c, t, { f: 784, dur: 0.22, vol: 0.13 });
+    tone(c, t, { f: 3136, dur: 0.05, vol: 0.03 });
+  },
+  // Two soft falling wooden notes: "later", not a "wrong" buzzer.
+  dontKnow: (c, t) => {
+    tone(c, t, { f: 440, dur: 0.14, vol: 0.12, type: 'triangle' });
+    tone(c, t + 0.09, { f: 349, dur: 0.2, vol: 0.11, type: 'triangle' });
+  },
+  // A dull soft click: locked.
+  locked: (c, t) => {
+    tone(c, t, { f: 210, dur: 0.08, vol: 0.14, type: 'triangle' });
+    noise(c, t, { f: 1500, dur: 0.025, vol: 0.12, q: 1.5 });
+  },
+  // An airy whoosh, rising for Next and falling for Back.
+  swipeNext: (c, t) => noise(c, t, { f: 500, f2: 2600, dur: 0.2, vol: 0.14, q: 0.8, attack: 0.05 }),
+  swipeBack: (c, t) => noise(c, t, { f: 2600, f2: 500, dur: 0.2, vol: 0.14, q: 0.8, attack: 0.05 }),
+  // Three soft thuds fading with the card's "no" shake.
+  blocked: (c, t) =>
+    (
+      [
+        [0, 0.16],
+        [0.13, 0.1],
+        [0.25, 0.06],
+      ] as const
+    ).forEach(([d, vol]) => tone(c, t + d, { f: 170, f2: 140, dur: 0.07, vol, type: 'triangle' })),
+  // A short two-note chime: sound is on.
+  soundOn: (c, t) => {
+    tone(c, t, { f: 1047, dur: 0.18, vol: 0.08 });
+    tone(c, t + 0.08, { f: 1568, dur: 0.3, vol: 0.07 });
+  },
+};
+
+/**
+ * Plays a cue if sound is on. A context still waking from this very tap gets a moment (iPhones);
+ * one that wakes later plays nothing, so a late tap never brings an old sound.
+ */
+export function playCue(cue: Cue): void {
+  const context = sharedAudio();
+  cuePlayed = true;
+  if (!isSoundOn() || !context) return;
+  const play = () => {
+    try {
+      CUES[cue](context, context.currentTime + 0.01);
+    } catch {
+      // No sound where the browser refuses.
+    }
+  };
+  if (context.state === 'running') return play();
+  const asked = performance.now();
+  void context
+    .resume()
+    .then(() => {
+      if (performance.now() - asked < 200) play();
+    })
+    .catch(() => undefined);
+}
+
+/** Cuts every cue short: a bigger sound (the round break, the applause) takes their place. */
+export function silenceCues(): void {
+  if (!bus) return;
+  bus.disconnect();
+  bus = null;
+}
+
+const CUE_NAMES = new Set<string>(Object.keys(CUES));
+
+/**
+ * Every button, link and dropdown clicked gets a sound: its `data-sound` (the nearest one, so a
+ * screen can say `data-sound="none"`), or the generic tap. The button is read as the click begins,
+ * since the page may redraw or disable it while handling the click (the sound switch's icon, Start);
+ * the sound plays after the page's own handlers, so a button that already played its cue (an
+ * answer in a practice, Flip, Next) adds nothing.
+ */
+export function useButtonSounds(): void {
+  useEffect(() => {
+    let pending: string | null = null;
+    const beforeClick = (e: MouseEvent) => {
+      cuePlayed = false;
+      const target = e.target instanceof Element ? e.target : null;
+      const control = target?.closest('button, a[href], select, summary, [role="button"]');
+      pending =
+        control && !control.matches(':disabled')
+          ? (control.closest('[data-sound]')?.getAttribute('data-sound') ?? 'tap')
+          : null;
+    };
+    const onClick = () => {
+      const named = pending;
+      pending = null;
+      if (cuePlayed || !named || named === 'none') return;
+      if (named === 'soundOn') {
+        if (isSoundOn()) playCue('soundOn'); // switched on: a preview; switched off: silence
+        return;
+      }
+      playCue(CUE_NAMES.has(named) ? (named as Cue) : 'tap');
+    };
+    document.addEventListener('click', beforeClick, true);
+    document.addEventListener('click', onClick);
+    return () => {
+      document.removeEventListener('click', beforeClick, true);
+      document.removeEventListener('click', onClick);
+    };
+  }, []);
+}

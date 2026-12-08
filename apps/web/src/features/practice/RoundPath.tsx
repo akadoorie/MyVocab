@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { strings } from '../../strings';
 import { awakeSound } from './GlassKnock';
+import { silenceCues } from '../../lib/cues';
 
 /**
  * The round path on the break between rounds (D-177): a dot for the round before, the round just
@@ -148,6 +149,7 @@ export function RoundPath({
       const context = awakeSound();
       if (context) {
         try {
+          silenceCues(); // the round's sound takes the place of the answer's (D-207)
           stopSound = playRoundSound(context);
         } catch {
           // No sound where the browser refuses: the path is still seen.

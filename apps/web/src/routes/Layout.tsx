@@ -1,4 +1,6 @@
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { useUnlockSound } from '../lib/audio';
+import { useButtonSounds } from '../lib/cues';
 import { AppVersion } from '../components/AppVersion';
 import { backState } from '../components/BackLink';
 import { LanguageSwitch } from '../components/LanguageSwitch';
@@ -14,6 +16,9 @@ import { he } from '../strings.he';
 
 /** Header, maintenance banner and footer around the regular pages (PRD §9.7). */
 export function Layout() {
+  // Sounds wake on the first tap (iPhones), and every button and link sounds (D-207).
+  useUnlockSound();
+  useButtonSounds();
   const session = useSession();
   const location = useLocation();
   const onHome = location.pathname === '/';
