@@ -191,7 +191,7 @@ export function SummaryTermsPanel({
                   onClick={() => setOpen(shown ? null : t.id)}
                   className="flex min-h-11 w-full flex-col items-stretch rounded-[10px] px-2 py-2 text-start hover:bg-white/5"
                 >
-                  {/* The term's row follows the term's language: an English term starts on the
+                  {/* The term's row follows the term's language (D-224): an English term starts on the
                       left in the Hebrew app too, its round on the other side. */}
                   <span
                     dir={t.card.direction.sourceDir}

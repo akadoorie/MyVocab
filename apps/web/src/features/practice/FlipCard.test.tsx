@@ -57,6 +57,25 @@ describe('FlipCard', () => {
     expect(hints).toHaveTextContent('Synonyms: a, b');
   });
 
+  it("Synonyms reads in the app's direction; the synonyms keep their language; hints don't move (D-224)", () => {
+    activateLocale('he');
+    render(
+      <FlipCard
+        card={makeCard(1, { extras: [{ hints: ['Hint for sample 1.'], synonyms: ['a', 'b'] }] })}
+        side="front"
+        hintsShown
+        onFlip={vi.fn()}
+      />,
+    );
+    const line = screen.getAllByTestId('card-synonyms')[0]!;
+    expect(line).toHaveAttribute('dir', 'rtl');
+    expect(line).toHaveTextContent('מילים נרדפות: a, b');
+    expect(line.querySelector('bdi')).toHaveAttribute('lang', 'en');
+    // The hints keep the term's direction.
+    expect(line.parentElement?.closest('[dir]')).toHaveAttribute('dir', 'ltr');
+    activateLocale('en');
+  });
+
   it('always shows hints on the back, or "Hint is not available"', () => {
     const { rerender } = render(
       <FlipCard card={makeCard(1)} side="back" hintsShown={false} onFlip={vi.fn()} />,

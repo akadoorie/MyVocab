@@ -353,23 +353,26 @@ const hasExtras = (card: CardView) =>
 /** One meaning's synonyms, then its hint sentences after a gap (D-050). */
 function MeaningExtras({
   term,
+  lang,
   hints,
   synonyms,
 }: {
   term: string;
+  /** The term's language, for the synonyms inside the app-language line. */
+  lang: string;
   hints: string[];
   synonyms: string[];
 }) {
   return (
     <>
       {synonyms.length > 0 && (
-        <p>
-          {/* The label a little brighter than the muted text around it. It is UI text inside a
-              line in the content's direction: isolated, with the colon outside it (D-080). */}
-          <bdi lang={strings.locale.lang} className="font-medium text-[#cdc6e6]">
-            {strings.card.synonyms}
-          </bdi>
-          : {synonyms.join(', ')}
+        // The line starts with an app label, so it reads in the app's language and direction
+        // (D-224): on the right in Hebrew. The synonyms are one isolated run in their own language
+        // and order; the hints under them stay in the term's direction.
+        <p lang={strings.locale.lang} dir={strings.locale.dir} data-testid="card-synonyms">
+          {/* The label a little brighter than the muted text around it. */}
+          <span className="font-medium text-[#cdc6e6]">{strings.card.synonyms}</span>:{' '}
+          <bdi lang={lang}>{synonyms.join(', ')}</bdi>
         </p>
       )}
       {hints.length > 0 && (
@@ -419,7 +422,12 @@ function Extras({ card }: { card: CardView }) {
               <li key={i} className="flex gap-2">
                 <span className="opacity-60">{i + 1}.</span>
                 <div className="min-w-0 flex-1 space-y-2">
-                  <MeaningExtras term={card.front.text} hints={e.hints} synonyms={e.synonyms} />
+                  <MeaningExtras
+                    term={card.front.text}
+                    lang={card.direction.langSource}
+                    hints={e.hints}
+                    synonyms={e.synonyms}
+                  />
                 </div>
               </li>
             ),
@@ -428,6 +436,7 @@ function Extras({ card }: { card: CardView }) {
       ) : (
         <MeaningExtras
           term={card.front.text}
+          lang={card.direction.langSource}
           hints={card.extras[0]?.hints ?? []}
           synonyms={card.extras[0]?.synonyms ?? []}
         />
