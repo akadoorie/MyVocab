@@ -40,6 +40,8 @@ type Noise = {
 /** Where every cue plays, so a bigger sound (the round break, the applause) can cut them short. */
 let bus: GainNode | null = null;
 let noiseBuffer: AudioBuffer | null = null;
+/** The context the noise was made on: a fresh context (D-211) makes its own. */
+let noiseOwner: AudioContext | null = null;
 /** Set when a cue plays during a click: the button's own cue, so the click adds no generic one. */
 let cuePlayed = false;
 
@@ -66,7 +68,8 @@ function tone(context: AudioContext, t0: number, { f, f2, dur, vol, type = 'sine
 }
 
 function noise(context: AudioContext, t0: number, n: Noise) {
-  if (!noiseBuffer || noiseBuffer.sampleRate !== context.sampleRate) {
+  if (!noiseBuffer || noiseOwner !== context) {
+    noiseOwner = context;
     noiseBuffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
     const data = noiseBuffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
