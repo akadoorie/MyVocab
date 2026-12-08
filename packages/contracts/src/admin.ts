@@ -496,6 +496,60 @@ export const adminUsageSchema = z.object({
 });
 export type AdminUsage = z.infer<typeof adminUsageSchema>;
 
+/** The Usage page's details (D-218): today, or the last 7 days (UTC). */
+export const USAGE_DETAIL_RANGES = ['today', '7d'] as const;
+export type UsageDetailRange = (typeof USAGE_DETAIL_RANGES)[number];
+
+export const adminUsageDetailsQuerySchema = z
+  .object({ range: z.enum(USAGE_DETAIL_RANGES).default('today') })
+  .strict();
+export type AdminUsageDetailsQuery = z.input<typeof adminUsageDetailsQuerySchema>;
+
+/** The burst limits (PRD §14.3), by the rule's short name. */
+export const BURST_RULES = ['practices', 'counts', 'auth', 'import', 'admin', 'me'] as const;
+export type BurstRule = (typeof BURST_RULES)[number];
+
+export const adminUsageDetailsSchema = z.object({
+  /** false when the analytics token isn't set. */
+  connected: z.boolean(),
+  /** The app's API calls by route pattern ("GET /api/practices/counts"), most called first. */
+  routes: z.array(
+    z.object({
+      route: z.string(),
+      calls: z.number(),
+      /** Median and 95th percentile of the time to answer (ms). */
+      p50Ms: z.number(),
+      p95Ms: z.number(),
+    }),
+  ),
+  /** The database statements that read the most rows (Cloudflare's per-query statistics). */
+  queries: z.array(
+    z.object({
+      /** The SQL text, values bound separately (no content). */
+      sql: z.string(),
+      calls: z.number(),
+      rowsRead: z.number(),
+      rowsWritten: z.number(),
+      /** Total time in the database (ms). */
+      durationMs: z.number(),
+    }),
+  ),
+  /** All rows read in the period, for each query's share. */
+  rowsReadTotal: z.number(),
+  /** Requests a burst limit refused, per rule (rules with none are left out). */
+  burst: z.array(
+    z.object({
+      rule: z.enum(BURST_RULES),
+      guest: z.number(),
+      registered: z.number(),
+      other: z.number(),
+    }),
+  ),
+  /** Something couldn't be read from Cloudflare just now (the rest is shown). */
+  partial: z.boolean(),
+});
+export type AdminUsageDetails = z.infer<typeof adminUsageDetailsSchema>;
+
 // ---------------------------------------------------------------------------------------------
 // Learners (PRD §7.11, FR-A85–A88): counts only, nothing about any one person.
 

@@ -158,27 +158,55 @@ describe('app events (D-192): Analytics Engine, no D1 write', () => {
   });
 });
 
-describe('each request is labelled guest or registered (D-215)', () => {
-  const run = async (path: string, cookie?: string) => {
-    const writes: { blobs?: string[] }[] = [];
+describe('each request is labelled guest or registered (D-215), with its route (D-218)', () => {
+  const run = async (
+    path: string,
+    init: RequestInit = {},
+    extraEnv: Record<string, unknown> = {},
+  ) => {
+    const writes: { blobs?: string[]; doubles?: number[] }[] = [];
     const events = { writeDataPoint: (p: { blobs?: string[] }) => void writes.push(p) };
-    await createApp().request(
-      `http://localhost/api${path}`,
-      cookie ? { headers: { Cookie: cookie } } : {},
-      { ...env, EVENTS: events },
-    );
-    return writes.map((w) => w.blobs?.join(':'));
+    await createApp().request(`http://localhost/api${path}`, init, {
+      ...env,
+      EVENTS: events,
+      ...extraEnv,
+    });
+    return writes;
   };
+  const blobs = async (path: string, cookie?: string) =>
+    (await run(path, cookie ? { headers: { Cookie: cookie } } : {})).map((w) => w.blobs?.join('|'));
 
-  it('a guest, a signed-in learner, an ended session; admin screens and /health are not counted', async () => {
+  it('a guest, a signed-in learner, an ended session, an admin screen; /health is not counted', async () => {
     const { cookie } = await signIn('user');
     const { cookie: admin } = await signIn('admin');
-    expect(await run('/home')).toEqual(['request:guest']);
-    expect(await run('/me', cookie)).toEqual(['request:registered']);
+    expect(await blobs('/home')).toEqual(['request|guest|GET /api/home|']);
+    expect(await blobs('/me', cookie)).toEqual(['request|registered|GET /api/me|']);
     // The session was checked and isn't there: a guest, whatever the cookie says.
-    expect(await run('/me', 'better-auth.session_token=gone.gone')).toEqual(['request:guest']);
-    expect(await run('/admin/stats', admin)).toEqual([]);
-    expect(await run('/health')).toEqual([]);
+    expect(await blobs('/me', 'better-auth.session_token=gone.gone')).toEqual([
+      'request|guest|GET /api/me|',
+    ]);
+    expect(await blobs('/admin/stats', admin)).toEqual(['request|other|GET /api/admin/stats|']);
+    expect(await blobs('/health')).toEqual([]);
+  });
+
+  it('the route pattern, never the real path; an unknown path is "other"; the time is a number', async () => {
+    const { cookie: admin } = await signIn('admin');
+    const [term] = await run('/admin/terms/00000000-0000-4000-8000-000000000001', {
+      headers: { Cookie: admin },
+    });
+    expect(term?.blobs?.[2]).toBe('GET /api/admin/terms/:id');
+    expect(term?.doubles?.[0]).toBeGreaterThanOrEqual(0);
+    expect((await blobs('/no-such-route'))[0]).toBe('request|guest|other|');
+  });
+
+  it('a burst refusal carries the rule that refused it', async () => {
+    const refuse = { limit: async () => ({ success: false }) };
+    const writes = await run(
+      '/practices/counts?langSource=en&langTarget=he',
+      {},
+      { RL_COUNTS: refuse },
+    );
+    expect(writes.map((w) => w.blobs?.[3])).toEqual(['counts']);
   });
 });
 

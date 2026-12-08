@@ -5,6 +5,7 @@ import { CloudflareEventCounts } from './lib/app-events';
 import { CloudflareUsageAnalytics } from './lib/cloudflare-analytics';
 import { CloudflareTimeTravel } from './lib/cloudflare-d1';
 import { CloudflareWorkerLogs } from './lib/cloudflare-logs';
+import { CloudflareUsageDetails } from './lib/usage-details';
 import { createPublicCache } from './lib/public-cache';
 import { D1AccountRepository } from './repositories/d1/accounts';
 import {
@@ -86,6 +87,14 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
         ? new CloudflareUsageAnalytics(config.CF_ACCOUNT_ID, config.CF_ANALYTICS_TOKEN)
         : null,
     events,
+    details:
+      config?.CF_ACCOUNT_ID && config.CF_ANALYTICS_TOKEN && config.CF_D1_DATABASE_ID
+        ? new CloudflareUsageDetails(
+            config.CF_ACCOUNT_ID,
+            config.CF_ANALYTICS_TOKEN,
+            config.CF_D1_DATABASE_ID,
+          )
+        : null,
     daily: new D1UsageDailyRepository(db, d1),
     settings,
     cache: createPublicCache((config?.PUBLIC_CACHE_SECONDS ?? 0) > 0 ? USAGE_CACHE_SECONDS : 0),

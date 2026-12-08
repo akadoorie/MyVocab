@@ -6,6 +6,7 @@ import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
 import { DailyBars, shortDay } from './DailyBars';
 import { InfoTip } from './InfoTip';
+import { UsageDetails } from './UsageDetails';
 import { ErrorState, Loading, PageTitle } from './ui';
 
 type Status = UsageMeterView['status'];
@@ -121,6 +122,7 @@ export function UsagePage() {
           <MeterCard key={m.id} meter={m} />
         ))}
       </ul>
+      {d.connected && <UsageDetails />}
     </div>
   );
 }

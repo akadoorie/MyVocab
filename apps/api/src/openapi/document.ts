@@ -5,6 +5,8 @@ import {
   adminLearnersSchema,
   adminBackupsSchema,
   adminLogsQuerySchema,
+  adminUsageDetailsQuerySchema,
+  adminUsageDetailsSchema,
   adminLogsSchema,
   backupReportSchema,
   adminStatsSchema,
@@ -217,6 +219,15 @@ export const ENDPOINTS: readonly Endpoint[] = [
     tag: 'Admin: dashboard',
     summary: 'Usage meters: Cloudflare account totals against the plan limits',
     response: adminUsageSchema,
+  },
+  {
+    method: 'get',
+    path: '/api/admin/usage/details',
+    tag: 'Admin: dashboard',
+    summary:
+      'Usage details: API calls by route, burst-limit refusals, the costliest database statements',
+    query: adminUsageDetailsQuerySchema,
+    response: adminUsageDetailsSchema,
   },
   {
     method: 'get',

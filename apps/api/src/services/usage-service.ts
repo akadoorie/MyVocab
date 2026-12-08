@@ -5,7 +5,9 @@ import {
   RETENTION_DAYS,
   type UsageAnalytics,
 } from '../lib/cloudflare-analytics';
+import type { AdminUsageDetails, UsageDetailRange } from '@myvocab/contracts';
 import type { EventCounts, EventDay } from '../lib/app-events';
+import type { UsageDetailsSource } from '../lib/usage-details';
 import type { PublicCache } from '../lib/public-cache';
 import type { UsageDailyRepository } from '../repositories/interfaces';
 import type { SettingsService } from './settings-service';
@@ -37,6 +39,8 @@ export class UsageService {
       analytics: UsageAnalytics | null;
       /** The app's own counted events (server errors); null when not connected. */
       events?: EventCounts | null;
+      /** Routes, burst refusals and the costliest statements (D-218); null when not connected. */
+      details?: UsageDetailsSource | null;
       daily: UsageDailyRepository;
       settings: SettingsService;
       cache: PublicCache;
@@ -83,6 +87,43 @@ export class UsageService {
       if (!days.includes(entry)) days.push(entry);
     }
     return this.deps.daily.upsert(days, now);
+  }
+
+  /**
+   * GET /api/admin/usage/details (FR-A84b–c, D-218): read from Cloudflare, kept a few minutes like
+   * today's numbers. A part that can't be read is left empty and `partial` says so.
+   */
+  async details(range: UsageDetailRange): Promise<AdminUsageDetails> {
+    const { details } = this.deps;
+    const empty = { routes: [], queries: [], rowsReadTotal: 0, burst: [], partial: false };
+    if (!details) return { connected: false, ...empty };
+    const today = utcDay(this.now());
+    const since = range === 'today' ? today : dayMinus(today, 6);
+    return this.deps.cache(`usage-details:${range}:${today}`, async () => {
+      const [routes, burst, queries] = await Promise.allSettled([
+        details.routes(since, today),
+        details.burst(since, today),
+        details.queries(since, today),
+      ]);
+      const failed = [routes, burst, queries].filter((r) => r.status === 'rejected');
+      for (const r of failed) {
+        console.error(
+          JSON.stringify({
+            level: 'error',
+            msg: 'usage details read failed',
+            name: (r.reason as Error).name,
+            message: analyticsMessage(r.reason),
+          }),
+        );
+      }
+      return {
+        connected: true,
+        routes: routes.status === 'fulfilled' ? routes.value : [],
+        burst: burst.status === 'fulfilled' ? burst.value : [],
+        ...(queries.status === 'fulfilled' ? queries.value : { queries: [], rowsReadTotal: 0 }),
+        partial: failed.length > 0,
+      };
+    });
   }
 
   /** GET /api/admin/usage (FR-A80). */

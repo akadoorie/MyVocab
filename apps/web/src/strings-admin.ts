@@ -142,6 +142,45 @@ export const adminStrings = {
       'Not connected: only the database size is measured. Set CF_ACCOUNT_ID and CF_ANALYTICS_TOKEN (README).',
     liveError: 'Cloudflare couldn’t be read just now: the stored numbers are shown.',
     extraCost: (amount: string) => `Estimated extra cost this month: ${amount}`,
+    /** Under the meters (D-218). */
+    details: {
+      title: 'Details',
+      range: 'Period',
+      ranges: { today: 'Today', '7d': 'Last 7 days' },
+      partial: 'Part of this couldn’t be read from Cloudflare just now.',
+      none: 'None.',
+      noRoutes: 'No calls counted yet.',
+      queries: 'Costliest database statements',
+      queriesInfo:
+        'The SQL statements that read the most rows, from Cloudflare’s own statistics. Rows read is the database’s tightest free limit, so this shows what to make cheaper first.',
+      statement: 'Statement',
+      calls: 'Calls',
+      rowsRead: 'Rows read',
+      share: 'Share',
+      rowsWritten: 'Rows written',
+      dbTime: 'DB time',
+      routes: 'API calls by route',
+      routesInfo:
+        'Every API call, by the route that answered it, with the typical (median) and slowest (95th percentile) time to answer.',
+      route: 'Route',
+      typical: 'Typical',
+      slowest: 'Slowest',
+      burst: 'Burst limits hit',
+      burstInfo:
+        'Requests refused by a per-minute limit. Daily limits are on the Dashboard. Learners hitting these often means a limit is too tight.',
+      rule: 'Limit',
+      guests: 'Guests',
+      registered: 'Registered',
+      other: 'Other',
+      rules: {
+        practices: 'Practices',
+        counts: 'Card counts',
+        auth: 'Sign-in',
+        import: 'Import',
+        admin: 'Admin',
+        me: 'Account',
+      },
+    },
     /** Under the Server errors card (D-216). */
     errorsInLogs: 'See the errors in Logs',
     /** The Dashboard row: "Usage: OK · highest: API requests 41% today". */

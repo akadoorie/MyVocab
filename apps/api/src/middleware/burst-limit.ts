@@ -1,10 +1,21 @@
 import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { AppEnv } from '../app';
+import type { BurstRule } from '@myvocab/contracts';
 import type { LIMITER_NAMES } from '../config';
 import { RateLimitedError } from './errors';
 
 type LimiterName = (typeof LIMITER_NAMES)[number];
+
+/** The rule's short name on the Usage page (D-218). */
+export const BURST_RULE: Record<LimiterName, BurstRule> = {
+  RL_PRACTICES: 'practices',
+  RL_COUNTS: 'counts',
+  RL_AUTH: 'auth',
+  RL_IMPORT: 'import',
+  RL_ADMIN: 'admin',
+  RL_ME: 'me',
+};
 
 /** Per-IP key: the hashed IP (the same HMAC as the usage counters), never the raw address. */
 export async function ipKey(c: Context<AppEnv>): Promise<string> {
@@ -32,8 +43,11 @@ export function burstLimit(
     const limiter = c.env[name] as RateLimit | undefined;
     if (limiter) {
       const { success } = await limiter.limit({ key: await key(c) });
-      if (!success)
+      if (!success) {
+        // Counted with the request's data point (D-218): which rule refused it.
+        c.set('burstRule', BURST_RULE[name]);
         throw new RateLimitedError('Too many requests. Please slow down and try again.');
+      }
     }
     await next();
   });

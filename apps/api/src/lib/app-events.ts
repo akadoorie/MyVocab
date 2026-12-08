@@ -41,6 +41,28 @@ export function recordEvent(
   }
 }
 
+/**
+ * One data point per API call (D-215, D-218): who (guest, registered or other: admin screens,
+ * backup reports, tests), the route pattern ("GET /api/terms/:id", never the real path), how long
+ * it took, and the burst limit that refused it, if one did. No IP, no user id, no content. The
+ * guest/registered split reads blob2 as before; the Usage page's details read blob3, blob4 and
+ * double1. Never throws.
+ */
+export function recordRequest(
+  dataset: AnalyticsEngineDataset | undefined,
+  call: { audience: Audience | 'other'; route: string; durationMs: number; rule?: string | null },
+): void {
+  try {
+    dataset?.writeDataPoint({
+      blobs: ['request', call.audience, call.route.slice(0, 200), call.rule ?? ''],
+      doubles: [Math.max(0, call.durationMs)],
+      indexes: ['request'],
+    });
+  } catch {
+    // A full dataset or a missing binding only loses a count.
+  }
+}
+
 export type EventDay = { day: string } & Partial<Record<AppEvent, number>> & {
     /** The same counts by audience, for events that carry one. */
     split?: Partial<Record<AppEvent, Partial<Record<Audience, number>>>>;

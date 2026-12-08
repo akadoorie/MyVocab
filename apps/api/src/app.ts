@@ -8,7 +8,8 @@ import {
 import { ALLOWED_AUTH_ROUTES, createAuth, toSessionUser, type Auth } from './auth/auth';
 import { withNeutralSignInRedirect } from './auth/sign-in-error';
 import { internalRoutes } from './routes/internal';
-import { recordEvent, type Audience } from './lib/app-events';
+import { matchedRoutes } from 'hono/route';
+import { recordEvent, recordRequest, type Audience } from './lib/app-events';
 import { loadConfig, type AppConfig } from './config';
 import { createContainer, type Container } from './container';
 import { parseOrThrow, readJson } from './lib/validate';
@@ -49,6 +50,8 @@ export type AppEnv = {
     audience: () => Audience | null;
     /** The admin making the request (set by requireAdmin, used for audit entries). */
     actor: Actor;
+    /** The burst limit that refused this request, if one did (D-218). */
+    burstRule?: string;
   };
 };
 
@@ -70,6 +73,19 @@ const SESSION_COOKIE = /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=/;
 const NOT_LEARNER_PATH = /^\/api\/(?:admin|internal|test)(?:\/|$)/;
 
 /** Builds the Hono app for /api/* (PRD §12). Static assets are served by Workers Assets. */
+/**
+ * "GET /api/terms/:id": the method and the pattern of the route that answered (never the real path,
+ * which can hold ids). Middleware is registered for every method ("ALL"); a request only middleware
+ * matched (a 404 for an unknown path) is "other". Exported for tests.
+ */
+export function routeOf(
+  method: string,
+  routes: readonly { method: string; path: string }[],
+): string {
+  const handler = routes.findLast((r) => r.method !== 'ALL');
+  return handler ? `${method} ${handler.path}` : 'other';
+}
+
 export function createApp() {
   const app = new Hono<AppEnv>().basePath('/api');
 
@@ -134,12 +150,17 @@ export function createApp() {
         ? null
         : (resolved ?? (hasSessionCookie ? 'registered' : 'guest'));
     c.set('audience', audience);
+    const started = Date.now();
     await next();
     for (const cookie of refreshedCookies) c.res.headers.append('Set-Cookie', cookie);
-    // Counted for the Usage page's split, without a D1 write (D-215). /health and /version answer
-    // before this, so they stay in "other" with the cron and the admin screens.
-    const who = audience();
-    if (who) recordEvent(c.env.EVENTS, 'request', who);
+    // One data point per call, without a D1 write (D-215, D-218): who, the route pattern, the time
+    // and a burst refusal. /health and /version answer before this and aren't counted.
+    recordRequest(c.env.EVENTS, {
+      audience: audience() ?? 'other',
+      route: routeOf(c.req.method, matchedRoutes(c)),
+      durationMs: Date.now() - started,
+      rule: c.get('burstRule') ?? null,
+    });
   });
   app.use('*', mutationGuard);
 

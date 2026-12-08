@@ -14,6 +14,7 @@ import {
   adminUserPatchSchema,
   auditQuerySchema,
   adminLogsQuerySchema,
+  adminUsageDetailsQuerySchema,
   topicCreateSchema,
   topicOrderSchema,
   topicPatchSchema,
@@ -63,6 +64,11 @@ export const adminRoutes = new Hono<AppEnv>()
 
   // Usage meters (PRD §7.10, FR-A80): Cloudflare account totals against the plan's limits.
   .get('/usage', async (c) => c.json(await c.get('container').usage.report()))
+  // Routes, burst refusals and the costliest database statements (FR-A84b–c, D-218).
+  .get('/usage/details', async (c) => {
+    const { range } = parseOrThrow(adminUsageDetailsQuerySchema, c.req.query());
+    return c.json(await c.get('container').usage.details(range));
+  })
   // Learner statistics (PRD §7.11, FR-A85): counts only.
   .get('/learners', async (c) => c.json(await c.get('container').learners.report()))
   .get('/backups', async (c) => c.json(await c.get('container').backups.report()))
