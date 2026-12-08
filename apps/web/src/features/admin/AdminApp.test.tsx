@@ -140,6 +140,21 @@ describe('AdminApp', () => {
     expect(screen.queryByText(/deployed:/)).toBeNull();
   });
 
+  it('top right: "← Home" (the app) on the Dashboard, "← Dashboard" on every other page', async () => {
+    const topBar = () => within(document.querySelector('header')!);
+    render('/admin', { 'GET /api/admin/stats': () => new Response(null, { status: 500 }) });
+    await waitFor(() =>
+      expect(topBar().getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/'),
+    );
+    cleanup();
+    render('/admin/terms', {});
+    await screen.findByRole('heading', { name: 'Terms', level: 1 });
+    expect(topBar().queryByRole('link', { name: 'Home' })).toBeNull();
+    fireEvent.click(topBar().getByRole('link', { name: 'Dashboard' }));
+    // On the Dashboard now: the button leads to the app again.
+    expect(await topBar().findByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+  });
+
   it('a page opened by a link offers "← Back to" the page it came from; Back returns there (D-157)', async () => {
     const row = {
       termId: HE_ID,

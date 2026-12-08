@@ -27,7 +27,7 @@ export const adminStrings = {
     /** Swagger, opened in a new tab (PRD §12.4). */
     docs: 'API docs',
     backToApp: 'Back to FlipGloss',
-    /** The admin area's way back to the app, top right as in a practice (D-077). */
+    /** The Dashboard's way back to the app, top right as in a practice (D-077); the other pages show "← Dashboard". */
     home: 'Home',
     menu: 'Admin menu',
     /** The phone menu button's visible text; its name stays "Admin menu" (D-077). */

@@ -1,6 +1,6 @@
 import { useCallback, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { NavLink, Route, Routes, ScrollRestoration, useMatch } from 'react-router';
+import { Link, NavLink, Route, Routes, ScrollRestoration, useMatch } from 'react-router';
 import { useSession } from '../../lib/session';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
@@ -200,7 +200,8 @@ export function AdminApp() {
       >
         Skip to content
       </a>
-      {/* One top bar on every screen (D-077): the title, and "← Home" top right as in a practice. */}
+      {/* One top bar on every screen (D-077): the title, and top right "← Home"
+          (to the app) on the Dashboard, "← Dashboard" on every other page. */}
       <header
         ref={topBar}
         className="page-bg flex items-center justify-between gap-3 border-b border-border px-4 py-3 md:sticky md:top-0 md:z-30 md:border-b-0 md:pt-6 md:pr-0 md:pb-2 md:pl-3"
@@ -213,12 +214,13 @@ export function AdminApp() {
           {dashboardMatch && <LiveVersion />}
         </div>
         <div className="flex items-center gap-2">
-          <a
-            href="/"
+          <Link
+            to={dashboardMatch ? '/' : '/admin'}
+            reloadDocument={!!dashboardMatch}
             className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-[10px] border border-border px-3 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent md:text-base"
           >
-            <span aria-hidden="true">←</span> {s.nav.home}
-          </a>
+            <span aria-hidden="true">←</span> {dashboardMatch ? s.nav.home : s.nav.dashboard}
+          </Link>
           <button
             type="button"
             aria-expanded={menuOpen}
