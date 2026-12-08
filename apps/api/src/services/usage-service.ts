@@ -10,6 +10,12 @@ import type { PublicCache } from '../lib/public-cache';
 import type { UsageDailyRepository } from '../repositories/interfaces';
 import type { SettingsService } from './settings-service';
 
+/**
+ * The hourly job's analytics call (D-217): a longer wait than the page's, and one more try.
+ * Cloudflare's analytics answered in ~0.2 s from outside but over 10 s right after midnight UTC.
+ */
+export const SNAPSHOT_TIMEOUT_MS = 20_000;
+
 /** Days of history the Usage page reads (30 shown, plus the month so far on the Paid plan). */
 const READ_DAYS = 31;
 
@@ -57,7 +63,9 @@ export class UsageService {
       let since = latest === null ? dayMinus(today, RETENTION_DAYS - 2) : dayMinus(today, 1);
       while (since <= today) {
         const until = minDay(dayMinus(since, -(MAX_QUERY_DAYS - 1)), today);
-        days.push(...(await analytics.daily(since, until)));
+        const [from, to] = [since, until];
+        const read = () => analytics.daily(from, to, { timeoutMs: SNAPSHOT_TIMEOUT_MS });
+        days.push(...(await read().catch(read)));
         since = dayMinus(until, -1);
       }
     }

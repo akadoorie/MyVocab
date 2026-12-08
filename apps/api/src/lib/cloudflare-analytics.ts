@@ -7,7 +7,7 @@ import type { UsageDay } from '@myvocab/core';
  */
 export interface UsageAnalytics {
   /** One entry per UTC day from `since` to `until` (inclusive, "YYYY-MM-DD"), days with data only. */
-  daily(since: string, until: string): Promise<UsageDay[]>;
+  daily(since: string, until: string, opts?: { timeoutMs?: number }): Promise<UsageDay[]>;
 }
 
 const ENDPOINT = 'https://api.cloudflare.com/client/v4/graphql';
@@ -107,7 +107,11 @@ export class CloudflareUsageAnalytics implements UsageAnalytics {
     private readonly fetcher: typeof fetch = (input, init) => fetch(input, init),
   ) {}
 
-  async daily(since: string, until: string): Promise<UsageDay[]> {
+  async daily(
+    since: string,
+    until: string,
+    opts: { timeoutMs?: number } = {},
+  ): Promise<UsageDay[]> {
     let res: Response;
     try {
       res = await this.fetcher(ENDPOINT, {
@@ -117,7 +121,7 @@ export class CloudflareUsageAnalytics implements UsageAnalytics {
           query: QUERY,
           variables: { account: this.accountId, since, until },
         }),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_MS),
       });
     } catch (error) {
       throw new AnalyticsError(`request failed: ${(error as Error).name}`);

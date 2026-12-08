@@ -31,6 +31,8 @@ type HourlyResult = {
   usageDaily: number | null;
   /** Learner statistics rows written; null when that step failed. */
   learnerDaily: number | null;
+  /** How long each step took (ms), to see which one grows (D-217). */
+  ms: { purge: number; derived: number; cleanup: number; usage: number; learners: number };
 };
 
 /**
@@ -84,8 +86,19 @@ export class MaintenanceService {
   }
 
   private async steps(now: number, failed: string[]): Promise<HourlyResult> {
+    const clock = this.deps.now ?? Date.now;
+    let mark = clock();
+    /** The time since the last call (ms): each step's duration. */
+    const lap = () => {
+      const t = clock();
+      const ms = t - mark;
+      mark = t;
+      return ms;
+    };
     const purged = await this.deps.terms.purgeExpired();
+    const purgeMs = lap();
     const rebuilt = await this.deps.derived.refreshPending();
+    const derivedMs = lap();
     const cutoff = now - USAGE_RETENTION_MS;
     // Periods sort as text: 'h:2026-11-16T14', 'd:2026-11-16', 'saved:2026-11-16'; each range
     // starts at its prefix, so the period index is used.
@@ -106,6 +119,7 @@ export class MaintenanceService {
       sql`DELETE FROM backup_runs WHERE at < ${now - BACKUP_RUN_RETENTION_MS}`,
     );
     await this.deps.db.run(sql`DELETE FROM verification WHERE expires_at < ${now}`);
+    const cleanupMs = lap();
     let usageDaily: number | null = 0;
     if (this.deps.usage) {
       try {
@@ -123,6 +137,7 @@ export class MaintenanceService {
         );
       }
     }
+    const usageMs = lap();
     let learnerDaily: number | null = 0;
     if (this.deps.learners) {
       try {
@@ -147,6 +162,13 @@ export class MaintenanceService {
       sessions: sessions.meta.changes,
       usageDaily,
       learnerDaily,
+      ms: {
+        purge: purgeMs,
+        derived: derivedMs,
+        cleanup: cleanupMs,
+        usage: usageMs,
+        learners: lap(),
+      },
     };
   }
 }

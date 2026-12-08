@@ -15,7 +15,7 @@ import { D1SettingsRepository } from '../src/repositories/d1/settings';
 import { D1UsageDailyRepository } from '../src/repositories/d1/usage-daily';
 import { MaintenanceService } from '../src/services/maintenance-service';
 import { SettingsService } from '../src/services/settings-service';
-import { UsageService } from '../src/services/usage-service';
+import { SNAPSHOT_TIMEOUT_MS, UsageService } from '../src/services/usage-service';
 import { authed, count, setSetting, signIn } from './helpers';
 
 const NOW = Date.parse('2026-12-10T12:00:00Z');
@@ -85,6 +85,22 @@ describe('the daily snapshot (FR-A83)', () => {
     expect(rows[0]!.value).toBe(10);
   });
 
+  it('waits longer than the page and tries once more when Cloudflare is slow (D-217)', async () => {
+    const timeouts: (number | undefined)[] = [];
+    let tries = 0;
+    const flaky: UsageAnalytics = {
+      daily: async (since, until, opts) => {
+        timeouts.push(opts?.timeoutMs);
+        if (++tries === 1) throw new AnalyticsError('request failed: TimeoutError');
+        return [{ day: until, requests: 7 }];
+      },
+    };
+    await service(flaky).snapshot(); // first run: several ranges; the first one needs a retry
+    expect(timeouts[0]).toBe(SNAPSHOT_TIMEOUT_MS);
+    expect(timeouts[1]).toBe(SNAPSHOT_TIMEOUT_MS);
+    expect((await stored('requests')).at(-1)).toEqual({ day: TODAY, value: 7 });
+  });
+
   it('stores the database size even without the analytics token', async () => {
     const written = await service(null).snapshot();
     expect(written).toBe(1);
@@ -107,6 +123,8 @@ describe('the daily snapshot (FR-A83)', () => {
     }).hourly();
     expect(result.usageDaily).toBeNull();
     expect(result).toHaveProperty('sessions');
+    // Each step's time is logged with the result, to see which one grows (D-217).
+    expect(Object.keys(result.ms)).toEqual(['purge', 'derived', 'cleanup', 'usage', 'learners']);
     // The client's own message is logged (it never holds the token or the account id).
     expect(JSON.stringify(spy.mock.calls)).toContain('HTTP 500');
     spy.mockRestore();
