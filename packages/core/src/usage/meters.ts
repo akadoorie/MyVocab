@@ -57,7 +57,18 @@ type Allowance = {
 const MB = 1_000_000;
 const GB = 1_000_000_000;
 
-/** Cloudflare's published limits (Workers and D1 pricing pages, checked 2026-12-06). */
+/**
+ * When PLAN_LIMITS were last compared with Cloudflare's pages (PLAN_LIMIT_SOURCES); the Usage page
+ * shows it. Cloudflare offers no API for the limits, so update both when they change.
+ */
+export const PLAN_LIMITS_CHECKED = '2026-12-06';
+/** Where Cloudflare publishes the limits of both plans. */
+export const PLAN_LIMIT_SOURCES = {
+  workers: 'https://developers.cloudflare.com/workers/platform/pricing/',
+  d1: 'https://developers.cloudflare.com/d1/platform/pricing/',
+} as const;
+
+/** Cloudflare's published limits (Workers and D1 pricing pages, checked PLAN_LIMITS_CHECKED). */
 export const PLAN_LIMITS: Record<
   CloudflarePlan,
   {

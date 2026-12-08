@@ -1,4 +1,5 @@
 import type { UsageMeterView } from '@myvocab/contracts';
+import { PLAN_LIMIT_SOURCES, PLAN_LIMITS_CHECKED } from '@myvocab/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { BackLink, backState, useBackFrom } from '../../components/BackLink';
@@ -79,6 +80,12 @@ export function StatusLabel({ status }: { status: Status }) {
   );
 }
 
+/** "2026-12-06" as "06/12/2026", as dates read elsewhere in the admin. */
+function shortDate(day: string): string {
+  const [y, m, d] = day.split('-');
+  return `${d}/${m}/${y}`;
+}
+
 /** `/admin/usage` (FR-A80–A84): every meter, its limit, forecasts and the last 30 days. */
 export function UsagePage() {
   const back = useBackFrom();
@@ -121,6 +128,23 @@ export function UsagePage() {
           <MeterCard key={m.id} meter={m} />
         ))}
       </ul>
+      {/* Where the limits come from (Cloudflare has no API for them) and when they were checked. */}
+      <p className="text-sm text-muted">
+        {u.limitsSource(shortDate(PLAN_LIMITS_CHECKED))}{' '}
+        {(['workers', 'd1'] as const).map((k, i) => (
+          <span key={k}>
+            {i > 0 && ' · '}
+            <a
+              href={PLAN_LIMIT_SOURCES[k]}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-accent underline underline-offset-2"
+            >
+              {u.limitsLink[k]} <span aria-hidden="true">↗</span>
+            </a>
+          </span>
+        ))}
+      </p>
     </div>
   );
 }

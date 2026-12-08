@@ -146,6 +146,9 @@ export const adminStrings = {
       'Not connected: only the database size is measured. Set CF_ACCOUNT_ID and CF_ANALYTICS_TOKEN (README).',
     liveError: 'Cloudflare couldn’t be read just now: the stored numbers are shown.',
     extraCost: (amount: string) => `Estimated extra cost this month: ${amount}`,
+    /** Under the meters: where the limits come from. */
+    limitsSource: (date: string) => `Limits as published by Cloudflare, checked ${date}:`,
+    limitsLink: { workers: 'Workers', d1: 'D1' },
     /** Under the Database rows read card (D-220). */
     rowsInPerformance: 'See what reads them in Performance',
     /** Under the Server errors card (D-216). */

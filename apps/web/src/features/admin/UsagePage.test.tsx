@@ -99,6 +99,21 @@ describe('Dashboard usage row (FR-A82)', () => {
 });
 
 describe('Usage page (FR-A80)', () => {
+  it("says where the limits come from and when they were checked (Cloudflare's pages)", async () => {
+    render('/admin/usage', usage([]));
+    expect(
+      await screen.findByText(/Limits as published by Cloudflare, checked 06\/12\/2026/),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Workers' })).toHaveAttribute(
+      'href',
+      'https://developers.cloudflare.com/workers/platform/pricing/',
+    );
+    expect(screen.getByRole('link', { name: 'D1' })).toHaveAttribute(
+      'href',
+      'https://developers.cloudflare.com/d1/platform/pricing/',
+    );
+  });
+
   it('shows each meter with its limit, forecasts and the last 30 days', async () => {
     const days: UsageDay[] = [
       ...Array.from({ length: 10 }, (_, i) => ({
