@@ -244,7 +244,7 @@ export function StartCard({
           {turnstileAndError}
         </div>
       )}
-      <div className="glass p-5 max-md:pt-4 md:p-7">
+      <div className="glass p-5 max-md:pt-4 lg:p-7">
         <h2 id="start-title" className="mb-2 text-xl font-semibold">
           {/* As tall in both languages (it wraps in English on the narrowest phones), so the
               fields don't move when the language changes (D-201). */}
@@ -278,7 +278,7 @@ export function StartCard({
         {/* Phones and desktop alike: From ⇄ To on one line, Topic and Amount on the next (D-055).
             One grid for both lines, so Topic sits exactly under From and Amount under To, same
             widths; the switch column stays empty on the second line (D-056). */}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-x-2 gap-y-4 max-md:gap-y-2 md:gap-x-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-x-2 gap-y-4 max-md:gap-y-2 lg:gap-x-3">
           <Field label={strings.setup.source} inRow isDefault={defaultSet.has('sourceLang')}>
             {({ id, className }) => (
               <select
@@ -344,7 +344,7 @@ export function StartCard({
                 <div className="relative">
                   <select
                     id={id}
-                    className={`${className} topic-select ps-9 max-md:pe-1 max-md:ps-8`}
+                    className={`${className} topic-select ps-9 max-lg:pe-1 max-lg:ps-8`}
                     value="sample"
                     onChange={() => {}}
                   >
@@ -374,7 +374,7 @@ export function StartCard({
                   <span
                     aria-hidden="true"
                     // At the start (left; right in Hebrew), the same lock and size as the Amount field's (D-052).
-                    className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-base leading-none max-md:start-2.5"
+                    className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-base leading-none max-lg:start-2.5"
                   >
                     🔒
                   </span>

@@ -22,7 +22,9 @@ export function Field({
   const className = [
     // A fixed height, so every start-card field lines up with its neighbours (D-056).
     'h-[50px] w-full min-w-0 rounded-[10px] bg-surface-2 px-3 text-base max-md:h-[46px]',
-    inRow ? 'max-md:px-2 max-md:text-sm' : '',
+    // Fields side by side: smaller text and padding up to the wide layout (phones and the
+    // tablet's narrow card), so a longer choice like the sample set isn't cut off.
+    inRow ? 'max-lg:px-2 max-lg:text-sm' : '',
     ' outline-none transition-colors',
     'focus-visible:ring-2 focus-visible:ring-accent',
     'text-text',

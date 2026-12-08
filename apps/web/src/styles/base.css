@@ -681,13 +681,15 @@ body {
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     font-size: 0.8rem;
   }
-  /* Phones: the field is narrow, so the message covers all of it, on one line (D-070). */
-  @media (max-width: 767px) {
+  /* Phones and the tablet's narrow card: the field is narrow, so the message covers all of it, on
+     one line (D-070, D-202). */
+  @media (max-width: 1023px) {
     .amount-tip {
       inset-inline-start: 0;
       max-width: none;
       justify-content: center;
       white-space: nowrap;
+      padding: 0 0.5rem;
     }
   }
 

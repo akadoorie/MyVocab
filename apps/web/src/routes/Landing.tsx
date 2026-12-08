@@ -66,7 +66,7 @@ export function Landing() {
   return (
     <main
       id="main"
-      className="mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 pb-10 md:grid-cols-2 md:items-start md:gap-12 md:pt-8"
+      className="mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 pb-10 md:grid-cols-2 md:items-start md:gap-8 md:pt-8 lg:gap-12"
     >
       {signInNotice && (
         <div
