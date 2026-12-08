@@ -297,25 +297,24 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   const [flipLearned, setFlipLearned] = useState(isFlipLearned);
 
   const act = useCallback(
-    (type: PracticeActionType, swiped = false, auto = false) => {
+    (type: PracticeActionType, swiped = false) => {
       if (!canDispatch(state, type)) return;
-      // Each action's own sound (D-207), whether by button, key or swipe; none when Next moves on
-      // by itself after its countdown.
-      if (!auto) {
-        const cue = (
-          {
-            KNOW: 'know',
-            KNOW_AGAIN: 'knowAgain',
-            DONT_KNOW: 'dontKnow',
-            TOGGLE_HINTS: 'hint',
-            FLIP: 'flip',
-            NEXT: swiped ? 'swipeNext' : 'next',
-            BACK: swiped ? 'swipeBack' : 'back',
-            CONTINUE: 'start',
-          } as Partial<Record<PracticeActionType, Cue>>
-        )[type];
-        if (cue) playCue(cue);
-      }
+      // Each action's own sound (D-207), whether by button, key or swipe; Next moving on by itself
+      // after its countdown sounds like a press on it too (D-209).
+      const cue = (
+        {
+          KNOW: 'know',
+          KNOW_AGAIN: 'knowAgain',
+          DONT_KNOW: 'dontKnow',
+          // Uncovering rises, covering again falls (D-210).
+          TOGGLE_HINTS: state.hintsShown ? 'hintCover' : 'hint',
+          FLIP: 'flip',
+          NEXT: swiped ? 'swipeNext' : 'next',
+          BACK: swiped ? 'swipeBack' : 'back',
+          CONTINUE: 'start',
+        } as Partial<Record<PracticeActionType, Cue>>
+      )[type];
+      if (cue) playCue(cue);
       setSwipeHint(null);
       setFlipHint(null);
       // Flip used once (tap or key): no more Flip hints on this device (D-136).
@@ -525,7 +524,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   // After "I don't know", Next counts down and moves on by itself; any tap, key or scroll stops
   // it (D-069). Only in the Revealed phase, not on a card reached with Back.
   const nextSeconds = stored.nextSeconds ?? DEFAULT_NEXT_SECONDS;
-  const next = useCountdown(nextSeconds, () => act('NEXT', false, true), {
+  const next = useCountdown(nextSeconds, () => act('NEXT'), {
     enabled: state.phase === 'revealed',
     paused: confirmLeave,
     resetKey: `${state.round}-${state.index}-${state.phase}`,

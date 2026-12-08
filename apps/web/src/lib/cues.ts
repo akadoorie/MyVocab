@@ -15,6 +15,7 @@ export type Cue =
   | 'back'
   | 'flip'
   | 'hint'
+  | 'hintCover'
   | 'know'
   | 'knowAgain'
   | 'dontKnow'
@@ -120,10 +121,15 @@ const CUES: Record<Cue, (c: AudioContext, t: number) => void> = {
     noise(c, t, { f: 1200, f2: 4200, dur: 0.11, vol: 0.2, q: 1.2 });
     tone(c, t + 0.06, { f: 520, f2: 380, dur: 0.06, vol: 0.06, type: 'triangle' });
   },
-  // A small sparkle: something revealed.
+  // A small sparkle: something revealed (rising) ...
   hint: (c, t) => {
     tone(c, t, { f: 1760, dur: 0.22, vol: 0.06 });
     tone(c, t + 0.06, { f: 2637, dur: 0.3, vol: 0.045 });
+  },
+  // ... and covered again: the same two notes falling (D-210).
+  hintCover: (c, t) => {
+    tone(c, t, { f: 2637, dur: 0.22, vol: 0.045 });
+    tone(c, t + 0.06, { f: 1760, dur: 0.3, vol: 0.06 });
   },
   // Two bright notes: known for good.
   know: (c, t) => {
