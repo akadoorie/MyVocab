@@ -100,43 +100,33 @@ describe('AdminApp', () => {
     expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeVisible();
   });
 
-  it('dashboard: the live version and when it was deployed, under the name in the top bar', async () => {
-    const stats = (deployedAt: string | null) => ({
-      terms: {
-        total: 3,
-        byLang: [],
-        notCards: 0,
-        awaitingApproval: 0,
-        missingTranslation: {},
-        noGloss: 0,
-        noHints: 0,
-        multipleMeanings: 0,
-        sampleSet: 0,
-        sampleByDirection: [],
-      },
-      users: { total: 1, admins: 1 },
-      trash: 0,
-      limitEvents24h: 0,
-      deployedAt,
-      version: deployedAt ? '1.250' : null,
+  it('every page: the live version and when it was deployed, under the name in the top bar (D-221)', async () => {
+    let reads = 0;
+    const version = (deployedAt: string | null) => () => {
+      reads += 1;
+      return Response.json({ version: deployedAt ? '1.250' : null, deployedAt });
+    };
+    const { router } = render('/admin/terms', {
+      'GET /api/version': version('2026-12-02T08:52:30.000Z'),
     });
-    render('/admin', {
-      'GET /api/admin/stats': () => Response.json(stats('2026-12-02T08:52:30.000Z')),
-    });
-    expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
     // Both from the server: "v1.250 (deployed: 02/12/2026 10:52)", in the admin's time zone.
-    const live = screen.getByTestId('live-version');
+    const live = await screen.findByTestId('live-version');
     expect(live).toHaveTextContent('v1.250');
     expect(live.closest('header')).not.toBeNull();
-    const time = document.querySelector('time');
+    const time = document.querySelector('header time');
     expect(time).toHaveAttribute('datetime', '2026-12-02T08:52:30.000Z');
     expect(time?.parentElement).toHaveTextContent(
       `(deployed: ${deployedText('2026-12-02T08:52:30.000Z')})`,
     );
     expect(deployedText('2026-12-02T08:52:30.000Z')).toMatch(/^02\/12\/2026 \d\d:\d\d$/);
+    // Moving between pages keeps the same line: read once, never removed.
+    await router.navigate('/admin/topics');
+    await router.navigate('/admin/users');
+    expect(screen.getByTestId('live-version')).toBe(live);
+    expect(reads).toBe(1);
     cleanup();
-    render('/admin', { 'GET /api/admin/stats': () => Response.json(stats(null)) });
-    expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+    render('/admin/terms', { 'GET /api/version': version(null) });
+    await waitFor(() => expect(reads).toBe(2));
     expect(screen.queryByText(/deployed:/)).toBeNull();
   });
 
@@ -190,8 +180,6 @@ describe('AdminApp', () => {
           users: { total: 1, admins: 1 },
           trash: 0,
           limitEvents24h: 0,
-          deployedAt: null,
-          version: null,
         }),
       'GET /api/admin/terms': () =>
         Response.json({ terms: [row], nextCursor: null, total: 1, pageSize: 50 }),
@@ -246,9 +234,9 @@ describe('AdminApp', () => {
           users: { total: 1, admins: 1 },
           trash: 0,
           limitEvents24h: 0,
-          deployedAt: '2026-12-02T08:52:30.000Z',
-          version: '1.250',
         }),
+      'GET /api/version': () =>
+        Response.json({ version: '1.250', deployedAt: '2026-12-02T08:52:30.000Z' }),
     });
     expect(await screen.findByText('This page is v1.249, but v1.250 is live.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Refresh' })).toBeVisible();

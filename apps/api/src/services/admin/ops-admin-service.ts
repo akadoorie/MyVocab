@@ -101,8 +101,8 @@ export class OpsAdminService {
     };
   }
 
-  /** The counts; the route adds the deployed version and when it was deployed. */
-  async stats(): Promise<Omit<AdminStats, 'deployedAt' | 'version'>> {
+  /** The Dashboard's counts. */
+  async stats(): Promise<AdminStats> {
     const languages = await this.deps.languages.listAll();
     const s = await this.deps.stats.stats(
       languages.filter((l) => l.isActive).map((l) => l.code),

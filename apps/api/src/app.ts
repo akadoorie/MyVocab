@@ -91,9 +91,14 @@ export function createApp() {
 
   app.use('*', apiHeaders);
   app.get('/health', (c) => c.json<HealthResponse>({ ok: true, version: APP_VERSION }));
-  // The deployed version (D-163): what the deploy set, as on the admin Dashboard; no database.
+  // The deployed version (D-163) and when it was deployed (D-221), for the logo and the admin top
+  // bar; no database.
   app.get('/version', (c) =>
-    c.json<VersionResponse>({ version: (c.env.APP_VERSION as string) || null }),
+    c.json<VersionResponse>({
+      // Typed as "" (its value in wrangler.jsonc); the deploy sets the real one.
+      version: (c.env.APP_VERSION as string) || null,
+      deployedAt: c.env.CF_VERSION_METADATA?.timestamp || null,
+    }),
   );
 
   app.use('*', async (c, next) => {

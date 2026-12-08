@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AppVersion } from '../../components/AppVersion';
 import { backState } from '../../components/BackLink';
+import { api } from '../../lib/api';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
 import { InfoTip } from './InfoTip';
@@ -93,18 +94,25 @@ export function deployedText(iso: string): string {
 }
 
 /**
+ * What is live (GET /api/version: no database, not counted). The top bar stays in place between
+ * admin pages, so it's read once per visit; opening the Dashboard reads it again (to notice a new
+ * deploy) and keeps showing the last answer meanwhile, so the line never blinks (D-221).
+ */
+export const liveVersionQuery = { queryKey: ['version'], queryFn: api.version } as const;
+
+/**
  * What is live, both from the server: the deployed version and when it was deployed, under the
- * name in the top bar on the Dashboard: "v1.293 (deployed: 05/12/2026 17:01)". Without a server
- * version (local), the page's own version, as on Home.
+ * name in the top bar on every admin page: "v1.293 (deployed: 05/12/2026 17:01)". Without a server
+ * version (local), the page's own version, as on Home. Its line is kept while it loads, so the
+ * top bar doesn't change height.
  */
 export function LiveVersion() {
-  const stats = useQuery({ queryKey: ['admin', 'stats'], queryFn: adminApi.stats });
-  const d = stats.data;
-  if (!d) return null;
-  const deployed = d.deployedAt && !Number.isNaN(Date.parse(d.deployedAt)) ? d.deployedAt : null;
+  const live = useQuery({ ...liveVersionQuery, staleTime: Infinity });
+  const d = live.data;
+  const deployed = d?.deployedAt && !Number.isNaN(Date.parse(d.deployedAt)) ? d.deployedAt : null;
   return (
-    <p className="flex flex-wrap items-baseline gap-x-1.5 text-xs font-normal text-muted">
-      {d.version ? (
+    <p className="flex min-h-4 flex-wrap items-baseline gap-x-1.5 text-xs font-normal text-muted">
+      {live.isPending ? null : d?.version ? (
         <span className="text-hint" data-testid="live-version">
           <span className="sr-only">{s.dashboard.liveVersion} </span>
           <span aria-hidden="true">v</span>
@@ -232,6 +240,8 @@ export function HourlyJobLine({
 export function Dashboard() {
   const stats = useQuery({ queryKey: ['admin', 'stats'], queryFn: adminApi.stats });
   const languages = useQuery({ queryKey: ['admin', 'languages'], queryFn: adminApi.languages });
+  // Read again on each visit: a deploy since the admin was opened shows here and in the top bar.
+  const live = useQuery(liveVersionQuery).data;
   if (stats.isError) return <ErrorState onRetry={() => void stats.refetch()} />;
   if (!stats.data) return <Loading />;
   const d = stats.data;
@@ -245,9 +255,9 @@ export function Dashboard() {
         <div className="flex flex-col gap-1">
           <PageTitle>{s.dashboard.title}</PageTitle>
           {/* This page was loaded before (or after) the version that is live: say so. */}
-          {d.version && pageVersion && d.version !== pageVersion && (
+          {live?.version && pageVersion && live.version !== pageVersion && (
             <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm text-again">
-              {s.dashboard.otherVersion(pageVersion, d.version)}
+              {s.dashboard.otherVersion(pageVersion, live.version)}
               <button
                 type="button"
                 className="cursor-pointer underline"
@@ -261,7 +271,7 @@ export function Dashboard() {
       </div>
       <UsageRow />
       <BackupsRow />
-      <HourlyJobLine job={d.hourlyJob} deployedAt={d.deployedAt} />
+      <HourlyJobLine job={d.hourlyJob} deployedAt={live?.deployedAt ?? null} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat
           label={s.dashboard.terms}

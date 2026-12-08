@@ -5,7 +5,8 @@ import { checkForUpdateDaily, localDay, reloadIfNewVersion } from './app-update'
 afterEach(() => vi.restoreAllMocks());
 
 describe('the logo reloads the app when another version is live (D-163)', () => {
-  const live = (version: string | null) => vi.spyOn(api, 'version').mockResolvedValue({ version });
+  const live = (version: string | null) =>
+    vi.spyOn(api, 'version').mockResolvedValue({ version, deployedAt: null });
 
   it('a different deployed version: reloads', async () => {
     live('1.300');
@@ -40,7 +41,8 @@ describe('the logo reloads the app when another version is live (D-163)', () => 
 describe('once a day, when Home appears (D-171)', () => {
   const KEY = 'myvocab.versionCheckedOn';
   afterEach(() => window.localStorage.removeItem(KEY));
-  const live = (version: string | null) => vi.spyOn(api, 'version').mockResolvedValue({ version });
+  const live = (version: string | null) =>
+    vi.spyOn(api, 'version').mockResolvedValue({ version, deployedAt: null });
 
   it('the first time on a new day: asks, and reloads when another version is live', async () => {
     window.localStorage.setItem(KEY, '2026-12-04');

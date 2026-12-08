@@ -27,7 +27,10 @@ describe('GET /api/version (D-163)', () => {
   it('returns the deployed version, null where the deploy did not set it, never cached', async () => {
     const res = await exports.default.fetch(`${BASE}/api/version`);
     expect(res.status).toBe(200);
-    expect(versionResponseSchema.parse(await res.json())).toEqual({ version: null });
+    const body = versionResponseSchema.parse(await res.json());
+    expect(body.version).toBeNull();
+    // When it was deployed (D-221): Cloudflare's version metadata, a date or null.
+    expect(body.deployedAt === null || !Number.isNaN(Date.parse(body.deployedAt))).toBe(true);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
   });
 });

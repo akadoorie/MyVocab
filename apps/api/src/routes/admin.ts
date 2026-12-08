@@ -53,14 +53,8 @@ export const adminRoutes = new Hono<AppEnv>()
   .use('*', requireAdmin)
   .use('*', burstLimit('RL_ADMIN', adminKey))
 
-  .get('/stats', async (c) =>
-    c.json({
-      ...(await c.get('container').admin.ops.stats()),
-      deployedAt: c.env.CF_VERSION_METADATA?.timestamp || null,
-      // Typed as "" (its value in wrangler.jsonc); the deploy sets the real one.
-      version: (c.env.APP_VERSION as string) || null,
-    }),
-  )
+  // The version and when it was deployed are on /api/version (D-221).
+  .get('/stats', async (c) => c.json(await c.get('container').admin.ops.stats()))
 
   // Usage meters (PRD §7.10, FR-A80): Cloudflare account totals against the plan's limits.
   .get('/usage', async (c) => c.json(await c.get('container').usage.report()))

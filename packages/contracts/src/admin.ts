@@ -441,10 +441,6 @@ export const adminStatsSchema = z.object({
   users: z.object({ total: z.number().int(), admins: z.number().int() }),
   trash: z.number().int(),
   limitEvents24h: z.number().int(),
-  /** When the running Worker version was deployed (ISO 8601), from Cloudflare; null if unknown. */
-  deployedAt: z.string().nullable(),
-  /** The deployed app version ("1.<commit count>", D-032); null if unknown (local). */
-  version: z.string().nullable(),
   /** The hourly job's last run (FR-A2): when, and which steps failed; null before the first. */
   hourlyJob: z
     .object({

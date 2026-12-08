@@ -187,6 +187,22 @@ describe('each request is labelled guest or registered (D-215), with its route (
     ]);
     expect(await blobs('/admin/stats', admin)).toEqual(['request|other|GET /api/admin/stats|']);
     expect(await blobs('/health')).toEqual([]);
+    expect(await blobs('/version')).toEqual([]);
+  });
+
+  it('/version: the deployed version and when it was deployed, for the admin top bar (D-221)', async () => {
+    const res = await createApp().request(
+      'http://localhost/api/version',
+      {},
+      {
+        ...env,
+        APP_VERSION: '1.400',
+        CF_VERSION_METADATA: { id: 'v', tag: '', timestamp: '2026-12-08T10:00:00.000Z' },
+      },
+    );
+    expect(await res.json()).toEqual({ version: '1.400', deployedAt: '2026-12-08T10:00:00.000Z' });
+    const local = await createApp().request('http://localhost/api/version', {}, env);
+    expect(await local.json()).toMatchObject({ version: null });
   });
 
   it('the route pattern, never the real path; an unknown path is "other"; the time is a number', async () => {

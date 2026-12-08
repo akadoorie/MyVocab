@@ -212,8 +212,8 @@ export function AdminApp() {
           <span className="font-semibold whitespace-nowrap md:text-lg">
             Flip<span className="text-accent">Gloss</span> · {s.title}
           </span>
-          {/* On the Dashboard, the live version and when it was deployed, under the name. */}
-          {dashboardMatch && <LiveVersion />}
+          {/* On every page, the live version and when it was deployed, under the name (D-221). */}
+          <LiveVersion />
         </div>
         <div className="flex items-center gap-2">
           <Link

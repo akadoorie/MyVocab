@@ -46,8 +46,6 @@ const STATS = {
   users: { total: 1, admins: 1 },
   trash: 0,
   limitEvents24h: 0,
-  deployedAt: null,
-  version: null,
 };
 
 function render(body: AdminBackups, path = '/admin/backups') {
