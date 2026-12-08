@@ -1301,26 +1301,19 @@ body {
      and sticks on the third try with a soft squash, then a faint shine runs across it. Each word
      carries its own slice of the slogan-wide gradient (--w/--h: the heading's size; --x/--y: the
      word's offset, set by HeroTitle). */
-  /* The slogan's and "How it works"'s colours (D-199): violet → pink → amber, in the reading
-     direction (mirrored on right-to-left pages). */
+  /* The slogan's colours (D-199): violet → pink → amber, in the reading direction (mirrored on
+     right-to-left pages). "How it works" is plain amber, the gradient's end (D-203). */
   :root {
     --slogan-gradient: linear-gradient(100deg in oklab, #b69bff 0%, #ff7ac8 55%, #ffc56b 100%);
-    --heading-gradient: linear-gradient(100deg in oklab, #ff7ac8, #ffc56b);
   }
   :root[dir='rtl'] {
     --slogan-gradient: linear-gradient(-100deg in oklab, #b69bff 0%, #ff7ac8 55%, #ffc56b 100%);
-    --heading-gradient: linear-gradient(-100deg in oklab, #ff7ac8, #ffc56b);
   }
-  .slogan-gradient,
-  .heading-gradient {
+  .slogan-gradient {
     background-image: var(--slogan-gradient);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-  }
-  .heading-gradient {
-    width: fit-content;
-    background-image: var(--heading-gradient);
   }
   .slogan-word {
     display: inline-block;

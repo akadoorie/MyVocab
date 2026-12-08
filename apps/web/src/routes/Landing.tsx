@@ -66,7 +66,7 @@ export function Landing() {
   return (
     <main
       id="main"
-      className="mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 pb-10 md:grid-cols-2 md:items-start md:gap-8 md:pt-8 lg:gap-12"
+      className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 pb-10 md:grid-cols-2 md:items-start md:gap-8 md:pt-8 lg:gap-12"
     >
       {signInNotice && (
         <div
@@ -150,7 +150,7 @@ export function Landing() {
           </p>
         )}
         <section aria-labelledby="how-title" className="hidden md:block">
-          <h2 id="how-title" className="heading-gradient mb-3 text-lg font-semibold">
+          <h2 id="how-title" className="mb-3 text-[#ffc56b] text-lg font-semibold">
             {strings.landing.howItWorks}
           </h2>
           <SameHeight
@@ -185,7 +185,7 @@ export function Landing() {
       </div>
 
       <section aria-labelledby="how-title-m" className="md:hidden">
-        <h2 id="how-title-m" className="heading-gradient mb-3 text-lg font-semibold">
+        <h2 id="how-title-m" className="mb-3 text-[#ffc56b] text-lg font-semibold">
           {strings.landing.howItWorks}
         </h2>
         <SameHeight
@@ -218,7 +218,7 @@ function HowSteps({
   return (
     <>
       {compact ? (
-        <ol className="list-inside list-decimal space-y-2 text-muted">
+        <ol className="list-inside list-decimal space-y-2">
           {s.landing.steps.map((step) => (
             <li key={step}>{step}</li>
           ))}
