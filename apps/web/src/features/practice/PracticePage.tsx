@@ -182,6 +182,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   );
   const confirmLeave = askedHome || backBlocker.state === 'blocked';
   const cardRef = useRef<HTMLDivElement>(null);
+  const knockBox = useRef<HTMLDivElement>(null);
   const counterRef = useRef<HTMLSpanElement>(null);
   const [roll, setRoll] = useState<KnowRoll | null>(null);
   const clearRoll = useCallback(() => setRoll(null), []);
@@ -810,35 +811,43 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
         ref={cardRef}
         className={`card-enter card-enter--${enterFrom} relative flex min-h-0 flex-1 flex-col md:h-[clamp(420px,58vh,600px)] md:flex-none`}
       >
-        {/* The swipe moves this inner box: the rise-in animation owns the outer one's transform.
+        {/* The knock's tilt and glow go on this box, not the outer one: taking its animation off
+            the outer box would replay the slide-in, so the card would slide out and back (D-225). */}
+        <div
+          ref={knockBox}
+          className="relative flex min-h-0 flex-1 flex-col"
+          data-testid="knock-box"
+        >
+          {/* The swipe moves this inner box: the rise-in animation owns the outer one's transform.
             Vertical drags stay with the page (touch-action: pan-y). */}
-        <div ref={setSwipeBox} className="relative flex min-h-0 flex-1 touch-pan-y flex-col">
-          <FlipCard
-            card={card}
-            side={state.side}
-            hintsShown={state.hintsShown}
-            onFlip={() => act('FLIP')}
-            onToggleHints={() => act('TOGGLE_HINTS')}
-            answer={shownAnswer}
-            // The same pop and tilt right after "I don't know" and on a card reached with Back (D-161).
-            answerAnimated
-            // The term flies to its chip on the back as the card turns, and back (D-162).
-            termAnimated
-            coverLearned={coverLearned}
-            onCoverLearned={learnCover}
-            pulse={!flipped && motionAllowed()}
-            trace={tracedCard?.startsWith(`${state.round}-${state.index}-`) ?? false}
-            nudging={
-              state.side === 'front' && flippedCard !== `${state.round}-${state.index}`
-                ? nudging
-                : null
-            }
-            bookmark={{ state: bookmarkState, onPress: toggleSave, message: bookmarkTip }}
-          />
+          <div ref={setSwipeBox} className="relative flex min-h-0 flex-1 touch-pan-y flex-col">
+            <FlipCard
+              card={card}
+              side={state.side}
+              hintsShown={state.hintsShown}
+              onFlip={() => act('FLIP')}
+              onToggleHints={() => act('TOGGLE_HINTS')}
+              answer={shownAnswer}
+              // The same pop and tilt right after "I don't know" and on a card reached with Back (D-161).
+              answerAnimated
+              // The term flies to its chip on the back as the card turns, and back (D-162).
+              termAnimated
+              coverLearned={coverLearned}
+              onCoverLearned={learnCover}
+              pulse={!flipped && motionAllowed()}
+              trace={tracedCard?.startsWith(`${state.round}-${state.index}-`) ?? false}
+              nudging={
+                state.side === 'front' && flippedCard !== `${state.round}-${state.index}`
+                  ? nudging
+                  : null
+              }
+              bookmark={{ state: bookmarkState, onPress: toggleSave, message: bookmarkTip }}
+            />
+          </div>
+          {knock !== null && (
+            <GlassKnock key={knock} card={knockBox} animate={motionAllowed()} onDone={endKnock} />
+          )}
         </div>
-        {knock !== null && (
-          <GlassKnock key={knock} card={cardRef} animate={motionAllowed()} onDone={endKnock} />
-        )}
         {swipeHint && (
           <SwipeHint
             key={swipeHint.key}

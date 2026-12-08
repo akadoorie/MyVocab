@@ -227,6 +227,41 @@ test('an idle practice knocks every 2 minutes and goes Home after 60, with no me
   await expect(page).toHaveURL(/\/$/);
 });
 
+test('the knock tilts the card and settles; the card does not slide out and back after it (D-225)', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto('/');
+  await page
+    .getByRole('region', { name: 'Configure a Practice loop' })
+    .getByRole('button', { name: 'Start' })
+    .click();
+  await expect(page.getByTestId('flip-card')).toBeVisible();
+  await page.waitForTimeout(800); // the card's slide-in is over
+  // Every animation that starts from now on, with the box it runs on.
+  await page.evaluate(() => {
+    const w = window as unknown as { starts: string[] };
+    w.starts = [];
+    document.addEventListener('animationstart', (e) => {
+      const el = e.target as HTMLElement;
+      const box = el.classList.contains('card-enter') ? 'card' : (el.dataset.testid ?? '');
+      w.starts.push(`${box}:${e.animationName}`);
+    });
+  });
+  const starts = () => page.evaluate(() => (window as unknown as { starts: string[] }).starts);
+  await page.clock.fastForward('02:01');
+  await expect(page.getByTestId('glass-knock')).toBeAttached();
+  // Real pauses between the steps, so the browser draws the tilt and its end.
+  await page.clock.fastForward(1100);
+  await page.waitForTimeout(200);
+  await page.clock.fastForward(900);
+  await expect(page.getByTestId('glass-knock')).toHaveCount(0);
+  await page.waitForTimeout(300);
+  const seen = await starts();
+  expect(seen).toContain('knock-box:knock-tilt');
+  expect(seen.filter((s) => s.startsWith('card:'))).toEqual([]);
+});
+
 test('the logo goes Home and asks which version is live, to reload when it changed (D-163)', async ({
   page,
 }) => {
