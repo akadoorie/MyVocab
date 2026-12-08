@@ -61,6 +61,8 @@ export function Layout() {
             to="/"
             // One word for screen readers too: the name's two halves are separate pieces of text.
             aria-label={strings.app.name}
+            // Tapped, its own sound with the animation it replays (D-208).
+            data-sound="logo"
             // Home as usual; when another version is live, the app reloads to get it (D-163). Not
             // for a click that opens a new tab or window: that one loads fresh anyway.
             onClick={(e) => {

@@ -160,6 +160,18 @@ describe('button sounds (D-207)', () => {
     expect(made.tones).toBe(3);
   });
 
+  it('the logo plays its swish and three twinkles instead of the click (D-208)', () => {
+    const view = render(
+      <Page>
+        <a href="/" data-sound="logo" onClick={(e) => e.preventDefault()}>
+          FlipGloss
+        </a>
+      </Page>,
+    );
+    fireEvent.click(view.getByText('FlipGloss'));
+    expect(made).toMatchObject({ tones: 6, noises: 2 });
+  });
+
   it('a bigger sound cuts the cues short', () => {
     playCue('dontKnow');
     silenceCues();

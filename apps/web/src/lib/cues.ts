@@ -22,7 +22,8 @@ export type Cue =
   | 'swipeNext'
   | 'swipeBack'
   | 'blocked'
-  | 'soundOn';
+  | 'soundOn'
+  | 'logo';
 
 type Tone = { f: number; f2?: number; dur: number; vol: number; type?: OscillatorType };
 type Noise = {
@@ -84,6 +85,12 @@ function noise(context: AudioContext, t0: number, n: Noise) {
   source.start(t0);
   source.stop(t0 + n.dur + 0.05);
 }
+
+/** A tiny glassy bell: a sine with a quieter, higher partial. */
+const bell = (c: AudioContext, t: number, f: number, vol: number, dur: number) => {
+  tone(c, t, { f, dur, vol });
+  tone(c, t, { f: f * 2.76, dur: dur * 0.5, vol: vol * 0.35 });
+};
 
 const tick = (c: AudioContext, t: number, f: number) => {
   noise(c, t, { f: f * 2, dur: 0.03, vol: 0.22, q: 2 });
@@ -150,6 +157,15 @@ const CUES: Record<Cue, (c: AudioContext, t: number) => void> = {
         [0.25, 0.06],
       ] as const
     ).forEach(([d, vol]) => tone(c, t + d, { f: 170, f2: 140, dur: 0.07, vol, type: 'triangle' })),
+  // The logo, tapped (D-208): a card swish while "Flip" turns over, then a tiny bell as each of
+  // "Gloss"'s three sparkles lights up (at 0.38, 0.5 and 0.72 s, D-206).
+  logo: (c, t) => {
+    noise(c, t + 0.05, { f: 900, f2: 3800, dur: 0.32, vol: 0.12, q: 1.1, attack: 0.08 });
+    noise(c, t + 0.42, { f: 3500, f2: 1200, dur: 0.22, vol: 0.07, q: 1.1, attack: 0.04 });
+    bell(c, t + 0.42, 2637, 0.06, 0.45);
+    bell(c, t + 0.56, 3136, 0.07, 0.55);
+    bell(c, t + 0.78, 3951, 0.05, 0.6);
+  },
   // A short two-note chime: sound is on.
   soundOn: (c, t) => {
     tone(c, t, { f: 1047, dur: 0.18, vol: 0.08 });
