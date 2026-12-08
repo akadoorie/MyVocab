@@ -4,6 +4,8 @@ import {
   adminLanguageListSchema,
   adminLearnersSchema,
   adminBackupsSchema,
+  adminLogsQuerySchema,
+  adminLogsSchema,
   backupReportSchema,
   adminStatsSchema,
   adminUsageSchema,
@@ -229,6 +231,15 @@ export const ENDPOINTS: readonly Endpoint[] = [
     tag: 'Admin: dashboard',
     summary: 'Backups: the last content, full and restore-test runs, and the oldest restore point',
     response: adminBackupsSchema,
+  },
+  {
+    method: 'get',
+    path: '/api/admin/logs',
+    tag: 'Admin: dashboard',
+    summary:
+      "Logs: the Worker's recent log lines from Cloudflare (no content), or one request's by cf-ray",
+    query: adminLogsQuerySchema,
+    response: adminLogsSchema,
   },
   {
     method: 'post',

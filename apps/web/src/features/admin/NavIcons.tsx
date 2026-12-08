@@ -92,6 +92,13 @@ export const NAV_ICONS = {
       <path d="M4.5 11.5v6c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-6" />
     </Icon>
   ),
+  logs: (
+    <Icon>
+      <path d="M4 6h16M4 10h10M4 14h16M4 18h8" />
+      <circle cx="18" cy="17" r="2.5" />
+      <path d="m19.8 18.8 1.7 1.7" />
+    </Icon>
+  ),
   audit: (
     <Icon>
       <rect x="5" y="4" width="14" height="17" rx="2" />

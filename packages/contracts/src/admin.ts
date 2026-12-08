@@ -629,6 +629,67 @@ export const adminBackupsSchema = z.object({
 export type AdminBackups = z.infer<typeof adminBackupsSchema>;
 
 // ---------------------------------------------------------------------------------------------
+// Logs (PRD §7.13, D-216): Cloudflare's Worker logs, read back with the analytics token
+// ---------------------------------------------------------------------------------------------
+
+/** How far back the Logs page reads (Cloudflare keeps 3 days on the Free plan). */
+export const LOG_RANGES = ['1h', '24h', '3d'] as const;
+export type LogRange = (typeof LOG_RANGES)[number];
+
+/** A Cloudflare request id (`cf-ray`), with or without the data centre: "8f3a1b2c4d5e6f70-TLV". */
+export const rayIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[0-9a-f]{16}(-[A-Z]{3})?$/i);
+
+export const adminLogsQuerySchema = z
+  .object({
+    range: z.enum(LOG_RANGES).default('24h'),
+    /** Only problems (server errors, logged errors, stopped requests); `false`: everything. */
+    problems: flag.default(true),
+    /** One request's lines, by its `cf-ray` (then range and problems don't apply). */
+    ray: rayIdSchema.optional(),
+  })
+  .strict();
+export type AdminLogsQuery = z.input<typeof adminLogsQuerySchema>;
+
+/**
+ * One log line, only fields without content: never IP, browser, country, query string or body.
+ * Absent fields are null.
+ */
+export const logEntrySchema = z.object({
+  /** When (ms). */
+  at: z.number(),
+  /** `fetch` for a request, `cron` for the hourly job. */
+  trigger: z.string().nullable(),
+  method: z.string().nullable(),
+  /** The URL's path only. */
+  path: z.string().nullable(),
+  status: z.number().int().nullable(),
+  /** `ok`, or why the request stopped (`exceededCpu`, `exception`, …). */
+  outcome: z.string().nullable(),
+  /** `log`, `info`, `warn`, `error` for lines the app writes; null for the request line. */
+  level: z.string().nullable(),
+  /** The line the app wrote (its own JSON: names, counts, ids). */
+  message: z.string().nullable(),
+  /** How long the request took (ms). */
+  durationMs: z.number().nullable(),
+  /** The request's `cf-ray`. */
+  ray: z.string().nullable(),
+});
+export type LogEntry = z.infer<typeof logEntrySchema>;
+
+export const adminLogsSchema = z.object({
+  /** false when the analytics token isn't configured. */
+  configured: z.boolean(),
+  /** Newest first. */
+  entries: z.array(logEntrySchema),
+  /** More lines matched than were returned: narrow the range or search a `cf-ray`. */
+  truncated: z.boolean(),
+});
+export type AdminLogs = z.infer<typeof adminLogsSchema>;
+
+// ---------------------------------------------------------------------------------------------
 // CSV import (PRD §8.3, FR-A60–61)
 // ---------------------------------------------------------------------------------------------
 

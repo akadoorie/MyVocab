@@ -17,6 +17,7 @@ export const adminStrings = {
     settings: 'Settings',
     usage: 'Usage',
     backups: 'Backups',
+    logs: 'Logs',
     /** The menu's section labels. */
     groups: { content: 'Content', people: 'People', system: 'System' },
     /** After Usage or Backups when they need attention (the dot's words, for screen readers). */
@@ -141,6 +142,8 @@ export const adminStrings = {
       'Not connected: only the database size is measured. Set CF_ACCOUNT_ID and CF_ANALYTICS_TOKEN (README).',
     liveError: 'Cloudflare couldn’t be read just now: the stored numbers are shown.',
     extraCost: (amount: string) => `Estimated extra cost this month: ${amount}`,
+    /** Under the Server errors card (D-216). */
+    errorsInLogs: 'See the errors in Logs',
     /** The Dashboard row: "Usage: OK · highest: API requests 41% today". */
     row: (status: string, summary: string) => `Usage: ${status} · ${summary}`,
     highest: (summary: string) => `highest: ${summary}`,
@@ -263,6 +266,31 @@ export const adminStrings = {
     /** The Dashboard row: "Backups: OK · content 07/12/2026 03:17". */
     rowContent: (when: string) => `content ${when}`,
     rowNever: 'content never backed up',
+  },
+  logs: {
+    title: 'Logs',
+    notConfigured:
+      'Not set up: needs the analytics token with Workers Observability: Read (README, owner setup step 15).',
+    range: 'Period',
+    ranges: { '1h': 'Last hour', '24h': 'Last 24 hours', '3d': 'Last 3 days' },
+    show: 'Show',
+    problems: 'Problems only',
+    all: 'Everything',
+    ray: 'cf-ray',
+    rayHint: 'e.g. 8f3a1b2c4d5e6f70-TLV',
+    rayInvalid: 'A cf-ray is 16 letters and digits, optionally followed by -ABC.',
+    clearRay: 'Clear',
+    time: 'Time',
+    request: 'Request',
+    status: 'Status',
+    detail: 'Detail',
+    cron: 'hourly job',
+    empty: 'Nothing in this period.',
+    emptyRay: 'No lines for this cf-ray in the last 3 days.',
+    truncated: (n: number) =>
+      `Showing the newest ${n}. Choose a shorter period or search a cf-ray.`,
+    /** A ray in a row: show only that request's lines. */
+    filterRay: 'Show only this request',
   },
   /** The copyable ids (UUIDs) shown small and grey (PRD §7). */
   id: {

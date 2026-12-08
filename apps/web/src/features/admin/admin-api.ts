@@ -11,6 +11,7 @@ import {
   adminUserSchema,
   auditListResponseSchema,
   adminBackupsSchema,
+  adminLogsSchema,
   bulkTopicsResponseSchema,
   errorResponseSchema,
   importReportSchema,
@@ -21,6 +22,7 @@ import {
   type AdminTermCreate,
   type AdminTermListQuery,
   type AdminTermPatch,
+  type AdminLogsQuery,
   type AdminUserPatch,
   type AuditQuery,
   type LanguageCreate,
@@ -88,6 +90,7 @@ export const adminApi = {
   usage: () => adminRequest('/usage', adminUsageSchema),
   learners: () => adminRequest('/learners', adminLearnersSchema),
   backups: () => adminRequest('/backups', adminBackupsSchema),
+  logs: (q: AdminLogsQuery) => adminRequest(`/logs${query(q)}`, adminLogsSchema),
 
   terms: (q: AdminTermListQuery) => adminRequest(`/terms${query(q)}`, adminTermListResponseSchema),
   term: (id: string) => adminRequest(`/terms/${id}`, adminTermSchema),

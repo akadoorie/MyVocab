@@ -10,6 +10,7 @@ import { Dashboard, LiveVersion } from './Dashboard';
 import { ImportPage } from './ImportPage';
 import { BackupsPage } from './BackupsPage';
 import { LearnersPage } from './LearnersPage';
+import { LogsPage } from './LogsPage';
 import { NAV_ICONS, type NavIcon } from './NavIcons';
 import { SettingsPage } from './SettingsPage';
 import { TrashPage } from './TrashPage';
@@ -56,6 +57,7 @@ const NAV: { label: string | null; items: NavItem[] }[] = [
     items: [
       { to: '/admin/usage', label: s.nav.usage, icon: 'usage', status: 'usage' },
       { to: '/admin/backups', label: s.nav.backups, icon: 'backups', status: 'backups' },
+      { to: '/admin/logs', label: s.nav.logs, icon: 'logs' },
       { to: '/admin/audit', label: s.nav.audit, icon: 'audit' },
     ],
   },
@@ -257,6 +259,7 @@ export function AdminApp() {
             <Route path="usage" element={<UsagePage />} />
             <Route path="backups" element={<BackupsPage />} />
             <Route path="learners" element={<LearnersPage />} />
+            <Route path="logs" element={<LogsPage />} />
             <Route path="audit" element={<AuditPage />} />
             <Route path="*" element={<Dashboard />} />
           </Routes>

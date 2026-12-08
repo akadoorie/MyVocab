@@ -4,6 +4,7 @@ import { createDb, type Db } from './db/client';
 import { CloudflareEventCounts } from './lib/app-events';
 import { CloudflareUsageAnalytics } from './lib/cloudflare-analytics';
 import { CloudflareTimeTravel } from './lib/cloudflare-d1';
+import { CloudflareWorkerLogs } from './lib/cloudflare-logs';
 import { createPublicCache } from './lib/public-cache';
 import { D1AccountRepository } from './repositories/d1/accounts';
 import {
@@ -42,6 +43,7 @@ import { SettingsService } from './services/settings-service';
 import { LearnerStatsService } from './services/learner-stats-service';
 import { UsageLimitService } from './services/usage-limit-service';
 import { UsageService } from './services/usage-service';
+import { LogsService } from './services/logs-service';
 
 export type ContainerConfig = Pick<
   AppConfig,
@@ -103,6 +105,11 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
     cache: createPublicCache((config?.PUBLIC_CACHE_SECONDS ?? 0) > 0 ? 3600 : 0),
     configured: Boolean(config?.BACKUP_REPORT_SECRET),
   });
+  const logs = new LogsService(
+    config?.CF_ACCOUNT_ID && config.CF_ANALYTICS_TOKEN
+      ? new CloudflareWorkerLogs(config.CF_ACCOUNT_ID, config.CF_ANALYTICS_TOKEN)
+      : null,
+  );
   const terms = new TermAdminService({
     terms: termRepo,
     graph,
@@ -158,6 +165,7 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
     usage,
     learners,
     backups,
+    logs,
     maintenance: new MaintenanceService({ db, terms, derived, usage, learners }),
     accounts: new AccountService({ accounts: new D1AccountRepository(db) }),
     practices: new PracticeService({

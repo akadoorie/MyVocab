@@ -357,7 +357,8 @@ plans (Workers Free, D1, Turnstile, Zero Trust ≤ 50 users, GitHub Free).
     ```
     For local development put the same two lines in `apps/api/.dev.vars`; tests never use them. In the admin
     Settings, set **Cloudflare plan** to match your account. Without the token the Usage page shows the
-    database size only.
+    database size only. For the admin **Logs** page, add **Account → Workers Observability → Read**
+    to the same token (edit the token → **+ Add more**; its value stays the same).
 16. **Backups** (optional; the admin Backups page): the private content repository's `Backups` workflow
     makes the daily backups and reports each run to the app. Its header lists the secrets it needs.
     The app needs one of them as well, plus **Account → D1 → Read** added to the step 15 token (for the
@@ -393,6 +394,24 @@ pnpm exec wrangler d1 time-travel restore myvocab-prod --timestamp=2026-11-16T14
 The restore prints a bookmark of the state you replaced, so you can undo it with
 `--bookmark=<that bookmark>`. For vocabulary only, you can also re-import a snapshot with
 `pnpm db:seed -- --file <snapshot.csv> --remote` (imports only add).
+
+## Logs and troubleshooting
+
+| Where                                                     | What it shows                                                                                                                  |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Admin **Logs** page                                       | The Worker logs below, read from Cloudflare: problems or everything, last hour to 3 days, or one request by `cf-ray` (step 15) |
+| Cloudflare dashboard → Workers & Pages → `myvocab` → Logs | Every request, unhandled errors, the hourly cron result and backup/maintenance failures; kept ~3 days on the free plan         |
+| `cd apps/api && pnpm exec wrangler tail myvocab`          | The same, live (nothing from the past): useful while reproducing a problem                                                     |
+| Admin **Usage**, **Audit log** and **Backups** pages      | Daily API calls and server errors, admin actions and limit events, backup runs: _when_, not _why_                              |
+| GitHub → Actions (or `gh run view <id> --log-failed`)     | CI, deploy and backup workflow runs                                                                                            |
+| Browser DevTools → Console / Network                      | Errors in the page itself, which never reach the server; each `/api` call's status                                             |
+
+Worker logs never contain term text or request bodies. An unhandled error is logged as
+`{ name, method, path, requestId }`, where `requestId` is the request's **`cf-ray`**: an ID Cloudflare
+gives every request and returns as a response header (e.g. `cf-ray: 8f3a1b2c4d5e6f70-TLV`; the suffix
+is the Cloudflare data centre). It holds no personal data. To trace a failure: DevTools → Network →
+the failing `/api/...` call → Response Headers → copy `cf-ray`, then paste it into the admin Logs
+page (or search the Cloudflare Logs for it) within ~3 days.
 
 ## Free-tier limits to watch
 

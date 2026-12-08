@@ -13,6 +13,7 @@ import {
   adminUserListQuerySchema,
   adminUserPatchSchema,
   auditQuerySchema,
+  adminLogsQuerySchema,
   topicCreateSchema,
   topicOrderSchema,
   topicPatchSchema,
@@ -65,6 +66,11 @@ export const adminRoutes = new Hono<AppEnv>()
   // Learner statistics (PRD §7.11, FR-A85): counts only.
   .get('/learners', async (c) => c.json(await c.get('container').learners.report()))
   .get('/backups', async (c) => c.json(await c.get('container').backups.report()))
+  // Worker logs (PRD §7.13, D-216): read from Cloudflare, content-free fields only.
+  .get('/logs', async (c) => {
+    const q = parseOrThrow(adminLogsQuerySchema, c.req.query());
+    return c.json(await c.get('container').logs.report(q));
+  })
 
   // Swagger (PRD §12.4): the document and the page, behind both admin locks.
   .get('/openapi.json', (c) => c.json(openApiDocument()))

@@ -1,7 +1,7 @@
 import type { UsageMeterView } from '@myvocab/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { BackLink, useBackFrom } from '../../components/BackLink';
+import { BackLink, backState, useBackFrom } from '../../components/BackLink';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
 import { DailyBars, shortDay } from './DailyBars';
@@ -192,6 +192,16 @@ function MeterCard({ meter: m }: { meter: UsageMeterView }) {
         format={(v) => value(m, v)}
         limit={m.period === 'day' ? m.limit : null}
       />
+      {/* The errors behind the numbers (D-216): the Logs page's last 3 days of problems. */}
+      {m.id === 'errors' && (
+        <Link
+          to="/admin/logs?range=3d"
+          state={backState(s.nav.usage, '/admin/usage')}
+          className="w-fit text-sm text-accent"
+        >
+          {u.errorsInLogs}
+        </Link>
+      )}
     </li>
   );
 }
