@@ -1449,6 +1449,6 @@ describe('AdminApp', () => {
     render('/admin/settings', { 'GET /api/admin/settings': () => Response.json({}) });
     const field = await screen.findByLabelText('Cloudflare plan');
     expect(field).toHaveAccessibleDescription(/changes nothing in Cloudflare/);
-    expect(field).toHaveAccessibleDescription(/restore points on Backups go \(7 or 30 days\)/);
+    expect(field).toHaveAccessibleDescription(/so Usage and Backups use its limits/);
   });
 });

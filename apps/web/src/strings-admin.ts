@@ -903,7 +903,7 @@ export const adminStrings = {
       'saved.dailyChangesMax':
         'Saves and removals per learner per day, so a script can’t use up the daily writes.',
       'cloudflare.plan':
-        'The plan your Cloudflare account is on. Changing it here changes nothing in Cloudflare (the plan is changed in the Cloudflare dashboard); it tells the admin which limits apply: the Usage meters and their warnings (Free: daily limits; Workers Paid: monthly ones, with the estimated extra cost), and how far back the restore points on Backups go (7 or 30 days). Keep it the same as your account.',
+        'Set it to your Cloudflare plan, so Usage and Backups use its limits. It changes nothing in Cloudflare.',
     },
     groups: {
       defaults: 'Start card defaults',
