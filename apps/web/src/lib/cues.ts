@@ -219,37 +219,33 @@ const CUE_NAMES = new Set<string>(Object.keys(CUES));
 /**
  * Every button, link and dropdown clicked gets a sound: its `data-sound` (the nearest one, so a
  * screen can say `data-sound="none"`), or the generic tap. The button is read as the click begins,
- * since the page may redraw or disable it while handling the click (the sound switch's icon, Start);
- * the sound plays after the page's own handlers, so a button that already played its cue (an
- * answer in a practice, Flip, Next) adds nothing.
+ * since the page may redraw or disable it while handling the click (the sound switch's icon,
+ * Start). The sound plays just after the click is handled, so a button that played its own cue (an
+ * answer in a practice, Flip, Next) adds nothing; and it doesn't depend on the click reaching the
+ * document, which a button that stops it (the bookmark) or a page that redraws everything (the
+ * language switch) would prevent (D-212).
  */
 export function useButtonSounds(): void {
   useEffect(() => {
-    let pending: string | null = null;
     const beforeClick = (e: MouseEvent) => {
       cuePlayed = false;
       const target = e.target instanceof Element ? e.target : null;
       const control = target?.closest('button, a[href], select, summary, [role="button"]');
-      pending =
+      const named =
         control && !control.matches(':disabled')
           ? (control.closest('[data-sound]')?.getAttribute('data-sound') ?? 'tap')
           : null;
-    };
-    const onClick = () => {
-      const named = pending;
-      pending = null;
-      if (cuePlayed || !named || named === 'none') return;
-      if (named === 'soundOn') {
-        if (isSoundOn()) playCue('soundOn'); // switched on: a preview; switched off: silence
-        return;
-      }
-      playCue(CUE_NAMES.has(named) ? (named as Cue) : 'tap');
+      if (!named || named === 'none') return;
+      window.setTimeout(() => {
+        if (cuePlayed) return;
+        if (named === 'soundOn') {
+          if (isSoundOn()) playCue('soundOn'); // switched on: a preview; switched off: silence
+          return;
+        }
+        playCue(CUE_NAMES.has(named) ? (named as Cue) : 'tap');
+      }, 0);
     };
     document.addEventListener('click', beforeClick, true);
-    document.addEventListener('click', onClick);
-    return () => {
-      document.removeEventListener('click', beforeClick, true);
-      document.removeEventListener('click', onClick);
-    };
+    return () => document.removeEventListener('click', beforeClick, true);
   }, []);
 }

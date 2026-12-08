@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { useState } from 'react';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { unlockSound } from './audio';
@@ -49,6 +49,12 @@ class FakeAudioContext {
 vi.stubGlobal('AudioContext', FakeAudioContext);
 afterAll(() => vi.unstubAllGlobals());
 
+/** A click, then the moment after it when the button's sound plays. */
+async function tap(el: Element) {
+  fireEvent.click(el);
+  await act(() => new Promise((done) => setTimeout(done, 0)));
+}
+
 function Page({ children }: { children: React.ReactNode }) {
   useButtonSounds();
   return <>{children}</>;
@@ -63,17 +69,17 @@ beforeEach(() => {
 });
 
 describe('button sounds (D-207)', () => {
-  it('a button with no sound of its own plays the generic click', () => {
+  it('a button with no sound of its own plays the generic click', async () => {
     const view = render(
       <Page>
         <button type="button">Reset</button>
       </Page>,
     );
-    fireEvent.click(view.getByText('Reset'));
+    await tap(view.getByText('Reset'));
     expect(made).toMatchObject({ tones: 0, noises: 1 });
   });
 
-  it('a button names its sound with data-sound', () => {
+  it('a button names its sound with data-sound', async () => {
     const view = render(
       <Page>
         <button type="button" data-sound="start">
@@ -81,11 +87,11 @@ describe('button sounds (D-207)', () => {
         </button>
       </Page>,
     );
-    fireEvent.click(view.getByText('Start'));
+    await tap(view.getByText('Start'));
     expect(made).toMatchObject({ tones: 3, noises: 0 }); // three rising notes
   });
 
-  it('a button that plays its own cue gets no extra click', () => {
+  it('a button that plays its own cue gets no extra click', async () => {
     const view = render(
       <Page>
         <button type="button" onClick={() => playCue('know')}>
@@ -93,11 +99,11 @@ describe('button sounds (D-207)', () => {
         </button>
       </Page>,
     );
-    fireEvent.click(view.getByText('I know'));
+    await tap(view.getByText('I know'));
     expect(made).toMatchObject({ tones: 2, noises: 0 }); // the two bright notes only
   });
 
-  it('nothing under data-sound="none", nothing from a disabled button', () => {
+  it('nothing under data-sound="none", nothing from a disabled button', async () => {
     const view = render(
       <Page>
         <div data-sound="none">
@@ -108,24 +114,24 @@ describe('button sounds (D-207)', () => {
         </button>
       </Page>,
     );
-    fireEvent.click(view.getByText('Admin'));
-    fireEvent.click(view.getByText('Off'));
+    await tap(view.getByText('Admin'));
+    await tap(view.getByText('Off'));
     expect(made).toMatchObject({ tones: 0, noises: 0 });
   });
 
-  it('follows the sound switch: silent when sound is off', () => {
+  it('follows the sound switch: silent when sound is off', async () => {
     setSoundOn(false);
     const view = render(
       <Page>
         <button type="button">Reset</button>
       </Page>,
     );
-    fireEvent.click(view.getByText('Reset'));
+    await tap(view.getByText('Reset'));
     playCue('swipeNext');
     expect(made).toMatchObject({ tones: 0, noises: 0 });
   });
 
-  it('the sound switch chimes when turned on, and stays silent when turned off', () => {
+  it('the sound switch chimes when turned on, and stays silent when turned off', async () => {
     const view = render(
       <Page>
         <button type="button" data-sound="soundOn" onClick={() => setSoundOn(false)}>
@@ -136,13 +142,13 @@ describe('button sounds (D-207)', () => {
         </button>
       </Page>,
     );
-    fireEvent.click(view.getByText('Off'));
+    await tap(view.getByText('Off'));
     expect(made.tones).toBe(0);
-    fireEvent.click(view.getByText('On'));
+    await tap(view.getByText('On'));
     expect(made.tones).toBe(2);
   });
 
-  it('a button the page disables or redraws during its click still sounds', () => {
+  it('a button the page disables or redraws during its click still sounds', async () => {
     function Starting() {
       const [busy, setBusy] = useState(false);
       return (
@@ -156,11 +162,11 @@ describe('button sounds (D-207)', () => {
         <Starting />
       </Page>,
     );
-    fireEvent.click(view.getByText('Start'));
+    await tap(view.getByText('Start'));
     expect(made.tones).toBe(3);
   });
 
-  it('the logo plays its swish and three twinkles instead of the click (D-208)', () => {
+  it('the logo plays its swish and three twinkles instead of the click (D-208)', async () => {
     const view = render(
       <Page>
         <a href="/" data-sound="logo" onClick={(e) => e.preventDefault()}>
@@ -168,11 +174,32 @@ describe('button sounds (D-207)', () => {
         </a>
       </Page>,
     );
-    fireEvent.click(view.getByText('FlipGloss'));
+    await tap(view.getByText('FlipGloss'));
     expect(made).toMatchObject({ tones: 6, noises: 2 });
   });
 
-  it('a bigger sound cuts the cues short', () => {
+  it('sounds even when the button stops the click or the page redraws everything (D-212)', async () => {
+    function Redraw() {
+      const [n, setN] = useState(0);
+      return (
+        <Page key={n}>
+          <button type="button" onClick={(e) => e.stopPropagation()}>
+            Save
+          </button>
+          <button type="button" onClick={() => setN((x) => x + 1)}>
+            עב
+          </button>
+        </Page>
+      );
+    }
+    const view = render(<Redraw />);
+    await tap(view.getByText('Save'));
+    expect(made.noises).toBe(1);
+    await tap(view.getByText('עב'));
+    expect(made.noises).toBe(2);
+  });
+
+  it('a bigger sound cuts the cues short', async () => {
     playCue('dontKnow');
     silenceCues();
     expect(made.busCut).toBe(1);

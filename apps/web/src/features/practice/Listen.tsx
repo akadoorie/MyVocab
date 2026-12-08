@@ -54,6 +54,8 @@ export function ListenButton({ text }: { text: string }) {
     <button
       type="button"
       data-listen
+      // The voice is its sound: no click before it (D-212).
+      data-sound="none"
       aria-label={strings.card.listen}
       title={`${strings.card.listen} (L)`}
       onClick={(e) => {
