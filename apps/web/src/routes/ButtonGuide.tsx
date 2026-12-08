@@ -35,7 +35,7 @@ export function ButtonGuide({ isGuest, headingId }: { isGuest: boolean; headingI
   ] as const;
   return (
     <section aria-labelledby={headingId} className="mt-6">
-      <h3 id={headingId} className="mb-3 font-semibold">
+      <h3 id={headingId} className="mb-3 font-semibold text-[#ffc56b]">
         {strings.landing.buttonsTitle}
       </h3>
       <ul className="space-y-3">
