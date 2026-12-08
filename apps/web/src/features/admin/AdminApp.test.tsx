@@ -1444,4 +1444,11 @@ describe('AdminApp', () => {
       'The largest number allowed in the choices above. Settings won’t save if a choice is bigger.',
     );
   });
+
+  it('settings: "Cloudflare plan" says it changes nothing in Cloudflare, only the limits shown', async () => {
+    render('/admin/settings', { 'GET /api/admin/settings': () => Response.json({}) });
+    const field = await screen.findByLabelText('Cloudflare plan');
+    expect(field).toHaveAccessibleDescription(/changes nothing in Cloudflare/);
+    expect(field).toHaveAccessibleDescription(/restore points on Backups go \(7 or 30 days\)/);
+  });
 });

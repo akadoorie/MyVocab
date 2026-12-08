@@ -205,6 +205,7 @@ function SettingsForm({
           error={errors['cloudflare.plan']}
           value={draft['cloudflare.plan']}
           onChange={(v) => set('cloudflare.plan', v as Settings['cloudflare.plan'])}
+          hint={s.settings.hints['cloudflare.plan']}
           options={[
             ['free', s.settings.plans.free],
             ['paid', s.settings.plans.paid],
@@ -321,11 +322,14 @@ function SelectField({
   options,
   group,
   error,
+  hint,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
+  /** A short help text under the field. */
+  hint?: string | undefined;
   options: [string, string][];
   /** More options under a heading, after the others (the real topics, D-040). */
   group?: { label: string; options: [string, string][] } | undefined;
@@ -341,6 +345,7 @@ function SelectField({
         id={fieldId}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        aria-describedby={hint ? `${fieldId}-hint` : undefined}
         className={inputClass}
       >
         {options.map(([v, l]) => (
@@ -358,6 +363,11 @@ function SelectField({
           </optgroup>
         )}
       </select>
+      {hint && (
+        <p id={`${fieldId}-hint`} className="text-sm text-muted">
+          {hint}
+        </p>
+      )}
       {error && <p className="text-sm text-dontknow">{error}</p>}
     </div>
   );
