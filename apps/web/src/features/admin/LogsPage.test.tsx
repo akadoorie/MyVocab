@@ -108,6 +108,16 @@ describe('Logs page (PRD §7.13, D-216)', () => {
     expect(screen.queryByRole('columnheader', { name: 'Detail' })).toBeNull();
   });
 
+  it('Refresh reads the list again and shows when it was read', async () => {
+    const urls = render({ configured: true, truncated: false, entries: [line()] });
+    await screen.findByText('POST /api/me/known');
+    expect(screen.getByTestId('logs-updated')).toHaveTextContent(/^updated \d\d:\d\d:\d\d$/);
+    const before = urls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await vi.waitFor(() => expect(urls.length).toBe(before + 1));
+    expect(urls.at(-1)).toBe('?range=24h');
+  });
+
   it('says when the list was cut', async () => {
     render({ configured: true, truncated: true, entries: [line()] });
     expect(await screen.findByText(/Showing the newest 1/)).toBeVisible();

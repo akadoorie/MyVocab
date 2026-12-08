@@ -291,6 +291,8 @@ export const adminStrings = {
       `Showing the newest ${n}. Choose a shorter period or search a cf-ray.`,
     /** A ray in a row: show only that request's lines. */
     filterRay: 'Show only this request',
+    refresh: 'Refresh',
+    updated: (time: string) => `updated ${time}`,
   },
   /** The copyable ids (UUIDs) shown small and grey (PRD §7). */
   id: {

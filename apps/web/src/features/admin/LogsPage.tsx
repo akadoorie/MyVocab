@@ -63,7 +63,25 @@ export function LogsPage() {
   return (
     <div className="flex flex-col gap-4">
       {back && <BackLink text={s.nav.backTo(back.label)} className="text-sm" />}
-      <PageTitle>{l.title}</PageTitle>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageTitle>{l.title}</PageTitle>
+        {/* Read on demand (D-216): the list never changes by itself while it's being read. */}
+        <div className="flex items-center gap-3">
+          {logs.dataUpdatedAt > 0 && (
+            <span className="text-sm text-muted tabular-nums" data-testid="logs-updated">
+              {l.updated(timeText(logs.dataUpdatedAt))}
+            </span>
+          )}
+          <button
+            type="button"
+            className={ghostButton}
+            disabled={!rayValid || logs.isFetching}
+            onClick={() => void logs.refetch()}
+          >
+            {logs.isFetching && !logs.isPending ? s.common.loading : l.refresh}
+          </button>
+        </div>
+      </div>
       <div className="grid grid-cols-2 gap-3 rounded-[14px] border border-border bg-surface p-4 lg:grid-cols-[auto_auto_1fr]">
         <Field id={ids.range} label={l.range}>
           <select
@@ -165,6 +183,11 @@ export function LogsPage() {
       )}
     </div>
   );
+}
+
+/** "17:35:02": when the list was read. */
+function timeText(ms: number): string {
+  return new Date(ms).toLocaleTimeString('en-GB', { hour12: false });
 }
 
 /** Red for a server error, a logged error or a stopped request. */
