@@ -96,6 +96,7 @@ describe('Performance (FR-A84b–c, D-218, D-220)', () => {
       'Performance',
       'Backups',
       'Logs',
+      'Secrets',
       'Audit log',
     ]);
     fireEvent.click(link);

@@ -11,6 +11,7 @@ import {
   adminUserSchema,
   auditListResponseSchema,
   adminBackupsSchema,
+  adminSecretsSchema,
   adminLogsSchema,
   adminUsageDetailsSchema,
   bulkTopicsResponseSchema,
@@ -92,6 +93,7 @@ export const adminApi = {
   usage: () => adminRequest('/usage', adminUsageSchema),
   learners: () => adminRequest('/learners', adminLearnersSchema),
   backups: () => adminRequest('/backups', adminBackupsSchema),
+  secrets: () => adminRequest('/secrets', adminSecretsSchema),
   usageDetails: (q: AdminUsageDetailsQuery) =>
     adminRequest(`/usage/details${query(q)}`, adminUsageDetailsSchema),
   logs: (q: AdminLogsQuery) => adminRequest(`/logs${query(q)}`, adminLogsSchema),

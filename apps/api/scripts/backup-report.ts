@@ -9,11 +9,14 @@
  * only; exits non-zero when the app refuses the report, so the workflow shows it.
  *
  * Environment: BACKUP_REPORT_SECRET (required), BACKUP_REPORT_URL (default: APP_URL in
- * wrangler.jsonc), GITHUB_REPOSITORY and GITHUB_RUN_ID (set by GitHub Actions).
+ * wrangler.jsonc), GITHUB_REPOSITORY and GITHUB_RUN_ID (set by GitHub Actions). With
+ * CLOUDFLARE_API_TOKEN (and CLOUDFLARE_ACCOUNT_ID), the job's token: its expiry goes with the
+ * report, for the Secrets page (D-223); a failed check only leaves it out.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { backupReportSchema, type BackupReport } from '@myvocab/contracts';
+import { backupReportSchema, type BackupReport, type TokenExpiry } from '@myvocab/contracts';
+import { checkToken } from '../src/lib/cloudflare-token';
 import { signReport } from '../src/lib/report-signature';
 import { wranglerVars } from './lib/wrangler-config';
 
@@ -64,12 +67,14 @@ export function buildReport(args: {
   commit?: string;
   repo?: string;
   runId?: string;
+  tokenExpires?: TokenExpiry;
 }): BackupReport {
   const report: Record<string, unknown> = { kind: args.kind, status: args.status };
   if (args.repo) report.repo = args.repo;
   if (args.runId) report.runId = args.runId;
   if (args.commit) report.commit = args.commit;
   if (args.size !== undefined) report.sizeBytes = args.size;
+  if (args.tokenExpires) report.tokenExpires = args.tokenExpires;
   if (args.status === 'ok' && args.snapshot) {
     const manifest = JSON.parse(
       readFileSync(path.join(args.snapshot, 'manifest.json'), 'utf8'),
@@ -107,8 +112,18 @@ async function main() {
   if (!secret) throw new Error('BACKUP_REPORT_SECRET is not set');
   const base = process.env.BACKUP_REPORT_URL || wranglerVars().APP_URL;
   if (!base) throw new Error('No report URL (BACKUP_REPORT_URL or APP_URL in wrangler.jsonc)');
+  const token = process.env.CLOUDFLARE_API_TOKEN;
+  const tokenExpires = token
+    ? await checkToken(token, process.env.CLOUDFLARE_ACCOUNT_ID || undefined).catch(
+        (err: unknown) => {
+          console.log(`Token expiry not checked: ${err instanceof Error ? err.message : 'error'}`);
+          return undefined;
+        },
+      )
+    : undefined;
   const report = buildReport({
     ...parseArgs(process.argv.slice(2)),
+    tokenExpires,
     repo: process.env.GITHUB_REPOSITORY,
     runId: process.env.GITHUB_RUN_ID,
   });

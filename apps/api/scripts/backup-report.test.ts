@@ -72,4 +72,10 @@ describe('backup report (PRD §7.12)', () => {
       status: 'failed',
     });
   });
+
+  it("carries the job's token expiry when it was checked, even with a failure (D-223)", () => {
+    expect(
+      buildReport({ kind: 'full', status: 'failed', tokenExpires: '2027-12-01T00:00:00Z' }),
+    ).toEqual({ kind: 'full', status: 'failed', tokenExpires: '2027-12-01T00:00:00Z' });
+  });
 });

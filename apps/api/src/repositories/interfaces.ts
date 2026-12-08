@@ -257,6 +257,8 @@ export interface BackupRunRepository {
   since(since: number): Promise<(BackupRunView & { kind: BackupKind })[]>;
   /** The newest successful run of each kind, whenever it was. */
   lastSuccess(): Promise<Partial<Record<BackupKind, number>>>;
+  /** The newest runs of every kind, whenever they were, newest first (the Secrets page, D-223). */
+  latest(limit: number): Promise<(BackupRunView & { kind: BackupKind })[]>;
   /** Rows of the content tables now. */
   contentCounts(): Promise<Record<string, number>>;
 }

@@ -4,6 +4,7 @@ import {
   adminLanguageListSchema,
   adminLearnersSchema,
   adminBackupsSchema,
+  adminSecretsSchema,
   adminLogsQuerySchema,
   adminUsageDetailsQuerySchema,
   adminUsageDetailsSchema,
@@ -242,6 +243,13 @@ export const ENDPOINTS: readonly Endpoint[] = [
     tag: 'Admin: dashboard',
     summary: 'Backups: the last content, full and restore-test runs, and the oldest restore point',
     response: adminBackupsSchema,
+  },
+  {
+    method: 'get',
+    path: '/api/admin/secrets',
+    tag: 'Admin: dashboard',
+    summary: 'Secrets: whether each is set and, for tokens, when it expires (values never shown)',
+    response: adminSecretsSchema,
   },
   {
     method: 'get',

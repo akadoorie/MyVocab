@@ -19,9 +19,10 @@ export const adminStrings = {
     performance: 'Performance',
     backups: 'Backups',
     logs: 'Logs',
+    secrets: 'Secrets',
     /** The menu's section labels. */
     groups: { content: 'Content', people: 'People', system: 'System' },
-    /** After Usage or Backups when they need attention (the dot's words, for screen readers). */
+    /** After Usage, Backups or Secrets when they need attention (the dot’s words, for screen readers). */
     attention: { warn: 'needs a look', danger: 'urgent' },
     audit: 'Audit log',
     import: 'Import',
@@ -131,6 +132,8 @@ export const adminStrings = {
         'How close the app is to Cloudflare’s limits; names the meter nearest its limit. Opens Usage.',
       backupsRow:
         'Whether the daily backups and the monthly restore test are up to date. Opens Backups.',
+      secretsRow:
+        'Whether every secret is set and how long until the next Cloudflare token expires. Opens Secrets.',
     },
   },
   /** The Usage page and the Dashboard's usage row (PRD §7.10, D-189). */
@@ -308,6 +311,218 @@ export const adminStrings = {
       import: 'Import',
       admin: 'Admin',
       me: 'Account',
+    },
+  },
+  /**
+   * System → Secrets (D-223): each token, secret and key, why it exists, how to renew it, what
+   * renewing does and what happens if it expires. Values are never shown.
+   */
+  secrets: {
+    title: 'Secrets',
+    kinds: { token: 'Token', secret: 'Secret', key: 'Key' },
+    head: {
+      kind: 'Kind',
+      variable: 'Variable',
+      name: 'Name',
+      why: 'Why it exists',
+      how: 'How to renew',
+      effect: 'Effect of renewing',
+      ifExpires: 'If it expires',
+      status: 'Status',
+      renew: 'Renew',
+    },
+    /** The Status column. */
+    expiresOn: (date: string, days: number) =>
+      days > 0 ? `Expires ${date} · in ${days} day${days === 1 ? '' : 's'}` : `Expired ${date}`,
+    noEndDate: 'No end date',
+    inactive: 'Expired or disabled',
+    missing: 'Missing',
+    set: 'Set',
+    inGitHub: 'In GitHub',
+    checked: (when: string) => `checked ${when}`,
+    unknown: {
+      analyticsToken: 'Couldn’t be checked just now',
+      deployToken: 'Shows after the next deploy',
+      backupReadToken: 'Shows after the next backup',
+      backupExportToken: 'Shows after the next backup',
+    } as Record<string, string>,
+    doesntExpire: 'Doesn’t expire. Renew only if it leaked.',
+    /** The Renew column. */
+    open: (place: string) => `Open ${place}`,
+    places: {
+      cloudflare: 'Cloudflare',
+      google: 'Google',
+      turnstile: 'Turnstile',
+      github: 'GitHub',
+    },
+    generate: 'Generate',
+    generated: 'New value (copy it now; it isn’t kept)',
+    copy: 'Copy',
+    copied: 'Copied',
+    /** Links inside the steps. */
+    links: {
+      worker: 'Worker settings',
+      appEnv: 'GitHub environments',
+      contentSecrets: 'Content repository secrets',
+      contentEnv: 'Content repository environments',
+      backupsRun: 'Run Backups',
+    },
+    row: (status: string, summary: string) => `Secrets: ${status} · ${summary}`,
+    rowNext: (name: string, days: number) =>
+      days > 0 ? `${name} expires in ${days} day${days === 1 ? '' : 's'}` : `${name} has expired`,
+    rowMissing: (name: string) => `${name} is missing`,
+    rowAllSet: 'all set',
+    /** Settings that look like secrets but aren't. */
+    notSecrets:
+      'Not secrets, so not listed: TURNSTILE_SITE_KEY, GOOGLE_CLIENT_ID, CF_ACCESS_AUD, CF_ACCESS_TEAM_DOMAIN, the account and database ids. The workflows use no personal GitHub token: GitHub gives each run its own.',
+    items: {
+      analyticsToken: {
+        name: 'Analytics token',
+        why: 'Lets the admin read Usage, Performance, Logs and the restore points from Cloudflare.',
+        how: [
+          ['Cloudflare → My Profile → API Tokens → this token → ⋯ → Edit.'],
+          ['Under TTL, set the end date about a year ahead → Continue to summary → Update token.'],
+          ['The value stays the same: nothing to paste. Open this page again to see the new date.'],
+          [
+            'If it leaked: Roll it instead, and paste the new value into CF_ANALYTICS_TOKEN.',
+            'worker',
+          ],
+        ],
+        effect: 'None: the value stays the same.',
+        ifExpires:
+          'Usage, Performance and Logs say “Not connected” and the hourly usage snapshot stops. Learners aren’t affected.',
+      },
+      deployToken: {
+        name: 'Deploy token',
+        why: 'Lets GitHub apply database changes and deploy the app after a push.',
+        how: [
+          ['Cloudflare → My Profile → API Tokens → this token → ⋯ → Edit.'],
+          ['Under TTL, set the end date about a year ahead → Continue to summary → Update token.'],
+          ['The value stays the same. The new date shows here after the next deploy.'],
+          [
+            'If it leaked: Roll it instead, and paste the new value into the production environment’s CLOUDFLARE_API_TOKEN.',
+            'appEnv',
+          ],
+        ],
+        effect: 'None: the value stays the same.',
+        ifExpires:
+          'Pushes stop deploying: the site stays on its last version. Learners aren’t affected.',
+      },
+      backupReadToken: {
+        name: 'Backup read token',
+        why: 'Lets the daily backup read the content (no personal data) from the database.',
+        how: [
+          ['Cloudflare → My Profile → API Tokens → this token → ⋯ → Edit.'],
+          ['Under TTL, set the end date about a year ahead → Continue to summary → Update token.'],
+          [
+            'The value stays the same. The new date shows here after the next backup (daily, or run it now).',
+            'backupsRun',
+          ],
+          [
+            'If it leaked: Roll it instead, and paste the new value into CLOUDFLARE_D1_READ_TOKEN.',
+            'contentSecrets',
+          ],
+        ],
+        effect: 'None: the value stays the same.',
+        ifExpires: 'The daily content backup fails and Backups turns red.',
+      },
+      backupExportToken: {
+        name: 'Backup export token',
+        why: 'Lets the daily backup export everything, learner data included, to encrypt it. It can change the database, so it lives only in a protected environment.',
+        how: [
+          ['Cloudflare → My Profile → API Tokens → this token → ⋯ → Edit.'],
+          ['Under TTL, set the end date about a year ahead → Continue to summary → Update token.'],
+          [
+            'The value stays the same. The new date shows here after the next backup (daily, or run it now).',
+            'backupsRun',
+          ],
+          [
+            'If it leaked: Roll it instead, and paste the new value into the backups environment’s CLOUDFLARE_D1_EXPORT_TOKEN.',
+            'contentEnv',
+          ],
+        ],
+        effect: 'None: the value stays the same.',
+        ifExpires:
+          'The encrypted full backup fails and Backups turns red. After 30 days no full backup is left to restore from.',
+      },
+      authSecret: {
+        name: 'Sign-in secret',
+        why: 'Signs the sign-in sessions, so they can’t be forged.',
+        how: [
+          ['Generate a new value.'],
+          ['Paste it into BETTER_AUTH_SECRET (Variables and Secrets → Edit → Deploy).', 'worker'],
+        ],
+        effect: 'Everyone is signed out and signs in again.',
+      },
+      practiceSecret: {
+        name: 'Practice secret',
+        why: 'Signs each practice, so its results (known terms, saved cards) can’t be forged.',
+        how: [
+          ['Generate a new value.'],
+          [
+            'Paste it into PRACTICE_TOKEN_SECRET (Variables and Secrets → Edit → Deploy).',
+            'worker',
+          ],
+        ],
+        effect:
+          'A practice open at that moment can’t save its results; the learner starts a new one.',
+      },
+      guestSecret: {
+        name: 'Guest-count secret',
+        why: 'Turns a guest’s IP address into a code, so the daily practice limit is counted without keeping the IP.',
+        how: [
+          ['Generate a new value.'],
+          ['Paste it into USAGE_HASH_SECRET (Variables and Secrets → Edit → Deploy).', 'worker'],
+        ],
+        effect: 'Today’s guest counts start over: guests can practise their daily amount again.',
+      },
+      reportSecret: {
+        name: 'Backup report secret',
+        why: 'Signs the backup jobs’ reports to the Backups page, so no one else can send one.',
+        how: [
+          ['Generate a new value.'],
+          ['Paste it into BACKUP_REPORT_SECRET (Variables and Secrets → Edit → Deploy).', 'worker'],
+          [
+            'Paste the same value into the content repository’s BACKUP_REPORT_SECRET.',
+            'contentSecrets',
+          ],
+          ['Run Backups by hand: Backups turns green.', 'backupsRun'],
+        ],
+        effect: 'Reports sent between the two pastes are refused; nothing else.',
+      },
+      googleSecret: {
+        name: 'Google client secret',
+        why: 'Lets the app finish “Sign in with Google”.',
+        how: [
+          ['Google Cloud → APIs & Services → Credentials → the OAuth client → Add secret.'],
+          ['Paste it into GOOGLE_CLIENT_SECRET (Variables and Secrets → Edit → Deploy).', 'worker'],
+          ['Sign in with Google once to check, then disable and delete the old secret in Google.'],
+        ],
+        effect: 'None: nobody is signed out.',
+      },
+      turnstileSecret: {
+        name: 'Bot-check secret key',
+        why: 'Checks Cloudflare’s invisible bot test (Turnstile) when a guest starts a practice.',
+        how: [
+          ['Cloudflare → Turnstile → this widget → Settings → Rotate secret key.'],
+          ['Paste it into TURNSTILE_SECRET_KEY (Variables and Secrets → Edit → Deploy).', 'worker'],
+        ],
+        effect:
+          'Guests can’t start a practice until the new value is in the Worker: paste it right away.',
+      },
+      backupKey: {
+        name: 'Backup encryption key',
+        why: 'Encrypts the full backups. Only its public half is in GitHub; the private half is kept offline by the owner.',
+        how: [
+          [
+            'Only if the private half is lost or exposed: make a new pair with age-keygen -pq=false and keep it offline.',
+          ],
+          ['Put the new public half (age1…) into BACKUP_AGE_RECIPIENT.', 'contentSecrets'],
+          ['Keep the old private half 30 days: the older backups still need it.'],
+        ],
+        effect:
+          'New backups need the new private half; older ones the old one, until they age out (30 days).',
+      },
     },
   },
   logs: {

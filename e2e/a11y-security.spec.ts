@@ -86,6 +86,7 @@ test('signed-in and admin pages: no accessibility violations', async ({
     ['/admin/settings', 'Settings'],
     ['/admin/import', 'CSV import'],
     ['/admin/audit', 'Audit log'],
+    ['/admin/secrets', 'Secrets'],
   ] as const) {
     await page.goto(path);
     await expect(page.getByRole('heading', { name: ready, exact: true })).toBeVisible();

@@ -104,6 +104,12 @@ export const NAV_ICONS = {
       <path d="m19.8 18.8 1.7 1.7" />
     </Icon>
   ),
+  secrets: (
+    <Icon>
+      <circle cx="8" cy="15" r="4" />
+      <path d="m11 12 8.5-8.5M16 7l2.5 2.5M18.5 4.5 21 7" />
+    </Icon>
+  ),
   audit: (
     <Icon>
       <rect x="5" y="4" width="14" height="17" rx="2" />

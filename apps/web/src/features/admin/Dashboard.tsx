@@ -1,4 +1,4 @@
-import type { AdminStats } from '@myvocab/contracts';
+import type { AdminSecrets, AdminStats } from '@myvocab/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -191,6 +191,48 @@ function BackupsRow() {
   );
 }
 
+/**
+ * The secrets row (D-223): a missing secret first, else the token that expires soonest, else
+ * "all set". Its own query (the menu's dot shares it).
+ */
+export function secretsSummary(d: AdminSecrets, now: number): string {
+  const t = s.secrets;
+  const missing = d.secrets.find((v) => v.set === false);
+  if (missing) return t.rowMissing(t.items[missing.id].name);
+  const dated = d.secrets
+    .flatMap((v) => {
+      if (v.expires === 'inactive') return [{ id: v.id, at: now }];
+      if (!v.expires || v.expires === 'never') return [];
+      return [{ id: v.id, at: Date.parse(v.expires) }];
+    })
+    .sort((a, b) => a.at - b.at)[0];
+  if (!dated) return t.rowAllSet;
+  return t.rowNext(t.items[dated.id].name, Math.ceil((dated.at - now) / 86_400_000));
+}
+
+function SecretsRow() {
+  const q = useQuery({ queryKey: ['admin', 'secrets'], queryFn: adminApi.secrets });
+  const [now] = useState(() => Date.now());
+  const d = q.data;
+  if (!d) return null;
+  return (
+    <RowWithTip label={s.secrets.title} info={s.dashboard.info.secretsRow}>
+      <Link
+        to="/admin/secrets"
+        state={backState(s.nav.dashboard, '/admin')}
+        className={`flex flex-wrap items-center gap-x-2 py-3 ps-4 pe-4 text-sm ${BUTTON_TILE}`}
+        data-testid="secrets-row"
+      >
+        <span>{s.secrets.title}:</span> <StatusLabel status={d.status} />{' '}
+        <span className="pe-8 text-muted">· {secretsSummary(d, now)}</span>
+        <span aria-hidden="true" className="ms-auto text-accent rtl:-scale-x-100">
+          →
+        </span>
+      </Link>
+    </RowWithTip>
+  );
+}
+
 /** The hourly job is late after this long (it runs every hour). */
 const JOB_LATE_MS = 2 * 60 * 60_000;
 
@@ -271,6 +313,7 @@ export function Dashboard() {
       </div>
       <UsageRow />
       <BackupsRow />
+      <SecretsRow />
       <HourlyJobLine job={d.hourlyJob} deployedAt={live?.deployedAt ?? null} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat

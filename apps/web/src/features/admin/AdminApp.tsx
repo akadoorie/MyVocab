@@ -12,6 +12,7 @@ import { BackupsPage } from './BackupsPage';
 import { LearnersPage } from './LearnersPage';
 import { LogsPage } from './LogsPage';
 import { PerformancePage } from './PerformancePage';
+import { SecretsPage } from './SecretsPage';
 import { NAV_ICONS, type NavIcon } from './NavIcons';
 import { SettingsPage } from './SettingsPage';
 import { TrashPage } from './TrashPage';
@@ -27,7 +28,7 @@ type NavItem = {
   label: string;
   icon: NavIcon;
   end?: boolean;
-  status?: 'usage' | 'backups';
+  status?: 'usage' | 'backups' | 'secrets';
 };
 
 /**
@@ -60,6 +61,7 @@ const NAV: { label: string | null; items: NavItem[] }[] = [
       { to: '/admin/performance', label: s.nav.performance, icon: 'performance' },
       { to: '/admin/backups', label: s.nav.backups, icon: 'backups', status: 'backups' },
       { to: '/admin/logs', label: s.nav.logs, icon: 'logs' },
+      { to: '/admin/secrets', label: s.nav.secrets, icon: 'secrets', status: 'secrets' },
       { to: '/admin/audit', label: s.nav.audit, icon: 'audit' },
     ],
   },
@@ -67,7 +69,7 @@ const NAV: { label: string | null; items: NavItem[] }[] = [
 
 type Attention = 'ok' | 'warn' | 'danger';
 
-/** A yellow or red dot after Usage or Backups when they need attention (nothing when all is well). */
+/** A yellow or red dot after Usage, Backups or Secrets when they need attention (nothing when all is well). */
 function StatusDot({ status }: { status: Attention | undefined }) {
   if (!status || status === 'ok') return null;
   return (
@@ -99,7 +101,9 @@ export function AdminApp() {
   // The term editor uses more of a wide screen: editing on the left, the preview on the right (D-141).
   const editorMatch = useMatch('/admin/terms/:id');
   const dashboardMatch = useMatch('/admin');
-  const wide = editorMatch !== null && editorMatch.params.id !== 'new';
+  // Secrets: a table of nine columns on a wide screen (D-223).
+  const secretsMatch = useMatch('/admin/secrets');
+  const wide = (editorMatch !== null && editorMatch.params.id !== 'new') || secretsMatch !== null;
 
   // The menu's dots: the same queries as the Dashboard's rows (cached, so no extra requests there).
   const isAdmin = session.user?.role === 'admin';
@@ -113,8 +117,16 @@ export function AdminApp() {
     queryFn: adminApi.backups,
     enabled: isAdmin,
   });
-  const usageStatus = usage.data?.status;
-  const backupsStatus = backups.data?.status;
+  const secrets = useQuery({
+    queryKey: ['admin', 'secrets'],
+    queryFn: adminApi.secrets,
+    enabled: isAdmin,
+  });
+  const statuses = {
+    usage: usage.data?.status,
+    backups: backups.data?.status,
+    secrets: secrets.data?.status,
+  };
 
   if (session.loading) return <Loading />;
   if (session.user?.role !== 'admin') {
@@ -135,7 +147,7 @@ export function AdminApp() {
   const link = ({ isActive }: { isActive: boolean }) =>
     `flex min-h-10 items-center gap-3 rounded-[10px] px-3 ${isActive ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'}`;
   const entry = (item: NavItem) => {
-    const status = item.status === 'usage' ? usageStatus : item.status ? backupsStatus : undefined;
+    const status = item.status ? statuses[item.status] : undefined;
     const attention = status === 'warn' || status === 'danger' ? status : null;
     return (
       <NavLink
@@ -265,6 +277,7 @@ export function AdminApp() {
             <Route path="backups" element={<BackupsPage />} />
             <Route path="learners" element={<LearnersPage />} />
             <Route path="logs" element={<LogsPage />} />
+            <Route path="secrets" element={<SecretsPage />} />
             <Route path="audit" element={<AuditPage />} />
             <Route path="*" element={<Dashboard />} />
           </Routes>

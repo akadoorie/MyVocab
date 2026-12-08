@@ -16,6 +16,16 @@ export const CONTENT_TABLES = [
   'app_settings',
 ] as const;
 
+function toRun(r: typeof backupRuns.$inferSelect): BackupRunView & { kind: BackupKind } {
+  return {
+    ...(r.details as Omit<BackupRunView, 'at' | 'status' | 'runId'>),
+    kind: r.kind,
+    status: r.status,
+    ...(r.runId ? { runId: r.runId } : {}),
+    at: r.at,
+  };
+}
+
 export class D1BackupRunRepository implements BackupRunRepository {
   constructor(
     private readonly db: Db,
@@ -37,13 +47,18 @@ export class D1BackupRunRepository implements BackupRunRepository {
       .where(gte(backupRuns.at, since))
       .orderBy(desc(backupRuns.at))
       .all();
-    return rows.map((r) => ({
-      ...(r.details as Omit<BackupRunView, 'at' | 'status' | 'runId'>),
-      kind: r.kind,
-      status: r.status,
-      ...(r.runId ? { runId: r.runId } : {}),
-      at: r.at,
-    }));
+    return rows.map(toRun);
+  }
+
+  async latest(limit: number): Promise<(BackupRunView & { kind: BackupKind })[]> {
+    // A few hundred rows at most (90 days of runs are kept).
+    const rows = await this.db
+      .select()
+      .from(backupRuns)
+      .orderBy(desc(backupRuns.at))
+      .limit(limit)
+      .all();
+    return rows.map(toRun);
   }
 
   async lastSuccess(): Promise<Partial<Record<BackupKind, number>>> {

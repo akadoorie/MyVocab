@@ -61,6 +61,10 @@
     "CF_D1_DATABASE_ID": "c5805b60-82e9-4bac-bc5a-401690221579",
     // The app version ("1.<commit count>", D-032): set by the deploy (--var), empty elsewhere.
     "APP_VERSION": "",
+    // For the Secrets page (D-223), set by the deploy (--var), empty elsewhere: the deploy token's
+    // expiry as Cloudflare answered it, and this repository on GitHub ("owner/name").
+    "DEPLOY_TOKEN_EXPIRES": "",
+    "APP_REPO": "",
   },
 
   "observability": { "enabled": true },

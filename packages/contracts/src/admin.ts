@@ -611,6 +611,18 @@ export const BACKUP_KINDS = ['content', 'full', 'restoreTest'] as const;
 export type BackupKind = (typeof BACKUP_KINDS)[number];
 
 const count = z.number().int().min(0).max(1_000_000_000);
+
+/**
+ * A Cloudflare API token's expiry, as Cloudflare's "verify token" answers it (D-223): the date
+ * (ISO 8601, UTC), `never` (no end date), or `inactive` (expired, disabled or refused).
+ */
+export const tokenExpirySchema = z.union([
+  z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/),
+  z.literal('never'),
+  z.literal('inactive'),
+]);
+export type TokenExpiry = z.infer<typeof tokenExpirySchema>;
+
 /** What the workflow sends (POST /api/internal/backups): numbers, ids and a status, never content. */
 export const backupReportSchema = z
   .object({
@@ -636,6 +648,8 @@ export const backupReportSchema = z
     tables: z.record(z.string().regex(/^[a-z_]{1,64}$/), count).optional(),
     /** Content compared with the previous snapshot, by id. */
     changes: z.object({ added: count, edited: count, deleted: count }).strict().optional(),
+    /** The expiry of the Cloudflare token the job used (content: D1 read; full: D1 export). */
+    tokenExpires: tokenExpirySchema.optional(),
   })
   .strict();
 export type BackupReport = z.infer<typeof backupReportSchema>;
@@ -779,3 +793,87 @@ export const importReportSchema = z.object({
   batches: z.number().int(),
 });
 export type ImportReportView = z.infer<typeof importReportSchema>;
+
+// ---------------------------------------------------------------------------------------------
+// Secrets (D-223): what each token, secret and key is for, where it lives, and when it expires.
+// Values are never read back or shown.
+
+/** `token`: issued by a service, with permissions and often an end date. `secret`: a random value
+ * the owner makes. `key`: issued by a service under a fixed name, or an encryption key. */
+export const SECRET_KINDS = ['token', 'secret', 'key'] as const;
+export type SecretKind = (typeof SECRET_KINDS)[number];
+
+/**
+ * Where a secret lives: `worker` (the Worker's Variables and Secrets), `appEnv` (this repository's
+ * `production` environment on GitHub), `contentRepo` / `contentEnv` (the content repository's
+ * secrets / its `backups` environment), or two places at once.
+ */
+export type SecretPlace =
+  'worker' | 'appEnv' | 'contentRepo' | 'contentEnv' | 'workerAndContent' | 'contentAndOffline';
+
+/** Every secret the app and its workflows use, tokens first (they expire). */
+export const SECRETS = [
+  { id: 'analyticsToken', kind: 'token', variable: 'CF_ANALYTICS_TOKEN', place: 'worker' },
+  { id: 'deployToken', kind: 'token', variable: 'CLOUDFLARE_API_TOKEN', place: 'appEnv' },
+  {
+    id: 'backupReadToken',
+    kind: 'token',
+    variable: 'CLOUDFLARE_D1_READ_TOKEN',
+    place: 'contentRepo',
+  },
+  {
+    id: 'backupExportToken',
+    kind: 'token',
+    variable: 'CLOUDFLARE_D1_EXPORT_TOKEN',
+    place: 'contentEnv',
+  },
+  { id: 'authSecret', kind: 'secret', variable: 'BETTER_AUTH_SECRET', place: 'worker' },
+  { id: 'practiceSecret', kind: 'secret', variable: 'PRACTICE_TOKEN_SECRET', place: 'worker' },
+  { id: 'guestSecret', kind: 'secret', variable: 'USAGE_HASH_SECRET', place: 'worker' },
+  {
+    id: 'reportSecret',
+    kind: 'secret',
+    variable: 'BACKUP_REPORT_SECRET',
+    place: 'workerAndContent',
+  },
+  { id: 'googleSecret', kind: 'key', variable: 'GOOGLE_CLIENT_SECRET', place: 'worker' },
+  { id: 'turnstileSecret', kind: 'key', variable: 'TURNSTILE_SECRET_KEY', place: 'worker' },
+  {
+    id: 'backupKey',
+    kind: 'key',
+    variable: 'BACKUP_AGE_RECIPIENT',
+    place: 'contentAndOffline',
+  },
+] as const satisfies readonly {
+  id: string;
+  kind: SecretKind;
+  variable: string;
+  place: SecretPlace;
+}[];
+export type SecretId = (typeof SECRETS)[number]['id'];
+export const SECRET_IDS = SECRETS.map((s) => s.id) as [SecretId, ...SecretId[]];
+
+/** A secret's state: `unknown` while an expiry hasn't been reported yet. */
+export const secretStatusSchema = z.enum(['ok', 'warn', 'danger', 'unknown']);
+export type SecretStatus = z.infer<typeof secretStatusSchema>;
+
+export const secretViewSchema = z.object({
+  id: z.enum(SECRET_IDS),
+  /** Whether the Worker has it; null where the app can't see it (GitHub, offline). */
+  set: z.boolean().nullable(),
+  /** Tokens only: their expiry, or null while it isn't known (not reported yet, or unreadable). */
+  expires: tokenExpirySchema.nullable().optional(),
+  /** Tokens only: when the expiry was read (ms); null when it never was. */
+  checkedAt: z.number().int().nullable().optional(),
+  status: secretStatusSchema,
+});
+export type SecretView = z.infer<typeof secretViewSchema>;
+
+export const adminSecretsSchema = z.object({
+  /** The worst of the secrets (unknown counts as OK): the menu's dot and the Dashboard's row. */
+  status: meterStatusSchema,
+  secrets: z.array(secretViewSchema),
+  /** The GitHub repositories ("owner/name"), for links; null while unknown. */
+  repos: z.object({ app: z.string().nullable(), content: z.string().nullable() }),
+});
+export type AdminSecrets = z.infer<typeof adminSecretsSchema>;

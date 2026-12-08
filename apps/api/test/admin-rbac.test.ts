@@ -31,6 +31,7 @@ describe('admin RBAC in development/test (lock 1)', () => {
       ['GET', '/admin/usage'],
       ['GET', '/admin/learners'],
       ['GET', '/admin/backups'],
+      ['GET', '/admin/secrets'],
       ['GET', '/admin/logs'],
       ['GET', '/admin/usage/details'],
       ['GET', '/admin/terms/00000000-0000-4000-8000-000000000001'],

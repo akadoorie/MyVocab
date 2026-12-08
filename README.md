@@ -314,6 +314,8 @@ plans (Workers Free, D1, Turnstile, Zero Trust ≤ 50 users, GitHub Free).
    ```
    Random strings: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
    (If the Worker doesn't exist yet, `wrangler secret put` offers to create it.)
+   Later, every token, secret and key, why it exists, when it expires and how to renew it are on the admin's
+   **System → Secrets** page (values are never shown there).
 7. **Cloudflare Access** (Zero Trust dashboard; choose a team name on first visit, e.g.
    `myvocab` → team domain `myvocab.cloudflareaccess.com`):
    - Settings → Authentication → Login methods: enable **One-time PIN**.

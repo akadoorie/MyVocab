@@ -12,6 +12,8 @@ interface __BaseEnv_Env {
 	CF_VERSION_METADATA: WorkerVersionMetadata;
 	ASSETS: Fetcher;
 	APP_VERSION: "";
+	DEPLOY_TOKEN_EXPIRES: "";
+	APP_REPO: "";
 	ENVIRONMENT: string;
 	APP_URL: string;
 	TURNSTILE_SITE_KEY: string;
@@ -42,7 +44,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "APP_VERSION" | "ENVIRONMENT" | "APP_URL" | "TURNSTILE_SITE_KEY" | "CF_ACCESS_TEAM_DOMAIN" | "CF_ACCESS_AUD" | "BETTER_AUTH_SECRET" | "GOOGLE_CLIENT_ID" | "GOOGLE_CLIENT_SECRET" | "ADMIN_EMAILS" | "TURNSTILE_SECRET_KEY" | "USAGE_HASH_SECRET" | "PRACTICE_TOKEN_SECRET" | "CF_ACCOUNT_ID" | "CF_ANALYTICS_TOKEN" | "CF_D1_DATABASE_ID" | "BACKUP_REPORT_SECRET">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "APP_VERSION" | "DEPLOY_TOKEN_EXPIRES" | "APP_REPO" | "ENVIRONMENT" | "APP_URL" | "TURNSTILE_SITE_KEY" | "CF_ACCESS_TEAM_DOMAIN" | "CF_ACCESS_AUD" | "BETTER_AUTH_SECRET" | "GOOGLE_CLIENT_ID" | "GOOGLE_CLIENT_SECRET" | "ADMIN_EMAILS" | "TURNSTILE_SECRET_KEY" | "USAGE_HASH_SECRET" | "PRACTICE_TOKEN_SECRET" | "CF_ACCOUNT_ID" | "CF_ANALYTICS_TOKEN" | "CF_D1_DATABASE_ID" | "BACKUP_REPORT_SECRET">> {}
 }
 declare module "*.txt" {
 	const value: string;

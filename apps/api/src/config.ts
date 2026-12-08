@@ -52,6 +52,16 @@ const envSchema = z
      * it reports are refused and the Backups page says it isn't set up; the app is unaffected.
      */
     BACKUP_REPORT_SECRET: z.string().default(''),
+    /**
+     * Set by the deploy (D-223): the deploy token's expiry as Cloudflare answered it (a date,
+     * `never`, `inactive` or `unknown`), and this repository on GitHub ("owner/name"), for the
+     * Secrets page. Empty elsewhere.
+     */
+    DEPLOY_TOKEN_EXPIRES: z.string().default(''),
+    APP_REPO: z
+      .string()
+      .regex(/^([\w.-]{1,100}\/[\w.-]{1,100})?$/)
+      .default(''),
   })
   .superRefine((env, ctx) => {
     if (env.ENVIRONMENT === 'test') {

@@ -45,6 +45,8 @@ import { LearnerStatsService } from './services/learner-stats-service';
 import { UsageLimitService } from './services/usage-limit-service';
 import { UsageService } from './services/usage-service';
 import { LogsService } from './services/logs-service';
+import { SecretsService } from './services/secrets-service';
+import { checkToken } from './lib/cloudflare-token';
 
 export type ContainerConfig = Pick<
   AppConfig,
@@ -57,7 +59,12 @@ export type ContainerConfig = Pick<
   Partial<
     Pick<
       AppConfig,
-      'CF_ACCOUNT_ID' | 'CF_ANALYTICS_TOKEN' | 'CF_D1_DATABASE_ID' | 'BACKUP_REPORT_SECRET'
+      | 'CF_ACCOUNT_ID'
+      | 'CF_ANALYTICS_TOKEN'
+      | 'CF_D1_DATABASE_ID'
+      | 'BACKUP_REPORT_SECRET'
+      | 'DEPLOY_TOKEN_EXPIRES'
+      | 'APP_REPO'
     >
   >;
 
@@ -173,6 +180,18 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
     },
     usage,
     learners,
+    /** The Secrets page (D-223): the route hands over what only the Worker's env knows. */
+    secrets: (env: { workerHas: (variable: string) => boolean; deployedAt: number | null }) =>
+      new SecretsService({
+        workerHas: env.workerHas,
+        checkAnalytics:
+          config?.CF_ACCOUNT_ID && config.CF_ANALYTICS_TOKEN
+            ? () => checkToken(config.CF_ANALYTICS_TOKEN!, config.CF_ACCOUNT_ID)
+            : null,
+        deploy: { expires: config?.DEPLOY_TOKEN_EXPIRES ?? '', at: env.deployedAt },
+        runs: new D1BackupRunRepository(db, d1),
+        appRepo: config?.APP_REPO || null,
+      }),
     backups,
     logs,
     maintenance: new MaintenanceService({ db, terms, derived, usage, learners }),

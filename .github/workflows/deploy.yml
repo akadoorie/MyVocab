@@ -108,11 +108,41 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+      - name: The deploy token's expiry
+        id: token
+        # For the admin's Secrets page (D-223): Cloudflare's free "verify token" answer (a token of
+        # My Profile, else of the account). Only the date leaves this step; it never fails the deploy.
+        run: |
+          verify() { curl -fsS --max-time 15 -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "$1" 2>/dev/null; }
+          body="$(verify https://api.cloudflare.com/client/v4/user/tokens/verify ||
+            verify "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/tokens/verify" || true)"
+          expires="$(printf '%s' "${body}" | node -e '
+            let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
+              let b = {}; try { b = JSON.parse(s); } catch {}
+              const r = b.result ?? {};
+              console.log(b.success !== true ? "unknown" : r.status !== "active" ? "inactive" : r.expires_on || "never");
+            });' 2>/dev/null || true)"
+          case "${expires}" in
+            never|inactive) ;;
+            [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*Z) ;;
+            *) expires=unknown ;;
+          esac
+          echo "Deploy token expiry: ${expires}"
+          echo "expires=${expires}" >> "${GITHUB_OUTPUT}"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
       - name: Deploy the Worker
         working-directory: apps/api
-        # The same version as the SPA it serves, so the admin dashboard can tell them apart.
-        run: pnpm exec wrangler deploy --var "APP_VERSION:$APP_VERSION"
+        # The same version as the SPA it serves, so the admin dashboard can tell them apart; the
+        # token's expiry and this repository's name for the Secrets page (D-223).
+        run: >-
+          pnpm exec wrangler deploy --var "APP_VERSION:$APP_VERSION"
+          --var "DEPLOY_TOKEN_EXPIRES:$DEPLOY_TOKEN_EXPIRES" --var "APP_REPO:$APP_REPO"
         env:
           APP_VERSION: ${{ needs.checks.outputs.version }}
+          DEPLOY_TOKEN_EXPIRES: ${{ steps.token.outputs.expires }}
+          APP_REPO: ${{ github.repository }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

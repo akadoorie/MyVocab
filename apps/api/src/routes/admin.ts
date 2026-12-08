@@ -66,6 +66,16 @@ export const adminRoutes = new Hono<AppEnv>()
   // Learner statistics (PRD §7.11, FR-A85): counts only.
   .get('/learners', async (c) => c.json(await c.get('container').learners.report()))
   .get('/backups', async (c) => c.json(await c.get('container').backups.report()))
+  // Secrets (D-223): what each is for and when it expires; values are never read back.
+  .get('/secrets', async (c) => {
+    const config = c.get('config') as unknown as Record<string, unknown>;
+    const deployed = Date.parse(c.env.CF_VERSION_METADATA?.timestamp ?? '');
+    const secrets = c.get('container').secrets({
+      workerHas: (variable) => typeof config[variable] === 'string' && config[variable] !== '',
+      deployedAt: Number.isNaN(deployed) ? null : deployed,
+    });
+    return c.json(await secrets.report());
+  })
   // Worker logs (PRD §7.13, D-216): read from Cloudflare, content-free fields only.
   .get('/logs', async (c) => {
     const q = parseOrThrow(adminLogsQuerySchema, c.req.query());
