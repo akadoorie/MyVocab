@@ -172,10 +172,13 @@ export const adminStrings = {
     errorsDetail: (typical: string, app: string, cloudflare: string) =>
       `typical day ${typical} · app ${app} · Cloudflare ${cloudflare}`,
     chart: (name: string) => `${name}, last 30 days`,
+    /** The requests and errors meters' split (D-215). */
+    split: { guest: 'Guests', registered: 'Registered', other: 'Other' },
+    notSplit: 'not split',
     /** Each meter's tip (D-195). */
     info: {
       requests:
-        'Calls to the app’s server (static files like pages and images don’t count). Cloudflare limits them per day on Free, per month on Paid.',
+        'Calls to the app’s server (static files like pages and images don’t count). Cloudflare limits them per day on Free, per month on Paid. Other: admin screens, the hourly job and health checks.',
       rowsRead:
         'Database rows read. Most come from starting practices, the home page and admin lists.',
       rowsWritten: 'Database rows written: known marks, saved cards, counters and admin edits.',
@@ -184,7 +187,7 @@ export const adminStrings = {
       dbTime:
         'How long the slowest 5% of database queries take today, judged against their usual time.',
       errors:
-        'Requests that failed today: the app’s own errors plus failures inside Cloudflare, judged against a typical day.',
+        'Requests that failed today: the app’s own errors plus failures inside Cloudflare, judged against a typical day. Other: admin screens and Cloudflare’s failures.',
     },
     noData: 'no data',
   },

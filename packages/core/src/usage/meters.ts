@@ -27,6 +27,15 @@ export const USAGE_METRICS = [
   'cfErrors',
   /** Requests the app answered with a 500 (counted by the app itself, Analytics Engine). */
   'serverErrors',
+  /**
+   * The split by who called (D-215), counted by the app (Analytics Engine): API requests and 500s
+   * from guests and from registered learners. The rest of a total is "other" (admin screens, the
+   * hourly job, health checks, Cloudflare's own failures). Missing on days before the labels.
+   */
+  'requestsGuest',
+  'requestsRegistered',
+  'serverErrorsGuest',
+  'serverErrorsRegistered',
 ] as const;
 export type UsageMetric = (typeof USAGE_METRICS)[number];
 
@@ -34,13 +43,7 @@ export type UsageMetric = (typeof USAGE_METRICS)[number];
 export type UsageDay = { day: string } & Partial<Record<UsageMetric, number>>;
 
 export type MeterId =
-  | 'requests'
-  | 'rowsRead'
-  | 'rowsWritten'
-  | 'dbSize'
-  | 'cpu'
-  | 'dbTime'
-  | 'errors';
+  'requests' | 'rowsRead' | 'rowsWritten' | 'dbSize' | 'cpu' | 'dbTime' | 'errors';
 export type MeterStatus = 'ok' | 'warn' | 'danger';
 
 type Allowance = {
@@ -137,9 +140,16 @@ export type Meter = {
   extraCost: number | null;
   /** Extra numbers: CPU (typical and slowest 1%), response time (typical value it's judged by). */
   detail: Record<string, number | null>;
+  /**
+   * The value's guest and registered parts (D-215), for the requests and errors meters on days
+   * the split was counted; the rest of the value is "other".
+   */
+  split?: UsageSplit | null;
   /** The last 30 days, today last. */
-  history: { day: string; value: number | null }[];
+  history: ({ day: string; value: number | null } & { split?: UsageSplit | null })[];
 };
+
+export type UsageSplit = { guest: number; registered: number };
 
 export type UsageReport = {
   plan: CloudflarePlan;
@@ -230,6 +240,31 @@ export function buildUsageReport({ plan, now, days }: UsageInput): UsageReport {
     Array.from({ length: n }, (_, i) => dayMinus(today, n - 1 - i + from));
   const historyOf = (m: UsageMetric) =>
     lastDays(HISTORY_DAYS).map((day) => ({ day, value: get(day, m) }));
+  /** The guest / registered split of a meter (D-215); null on a day it wasn't counted. */
+  const SPLIT_METRICS = {
+    requests: ['requestsGuest', 'requestsRegistered'],
+    errors: ['serverErrorsGuest', 'serverErrorsRegistered'],
+  } as const;
+  const splitOn = (day: string, of: keyof typeof SPLIT_METRICS): UsageSplit | null => {
+    const [g, r] = SPLIT_METRICS[of];
+    const guest = get(day, g);
+    const registered = get(day, r);
+    return guest === null && registered === null
+      ? null
+      : { guest: guest ?? 0, registered: registered ?? 0 };
+  };
+  /** The split summed over days; null when none of them was counted. */
+  const splitOver = (days: readonly string[], of: keyof typeof SPLIT_METRICS): UsageSplit | null =>
+    days.reduce<UsageSplit | null>((sum, day) => {
+      const d = splitOn(day, of);
+      if (d === null) return sum;
+      return {
+        guest: (sum?.guest ?? 0) + d.guest,
+        registered: (sum?.registered ?? 0) + d.registered,
+      };
+    }, null);
+  const withSplit = <H extends { day: string }>(history: H[], of: keyof typeof SPLIT_METRICS) =>
+    history.map((h) => ({ ...h, split: splitOn(h.day, of) }));
   /** Full days before today with a value, oldest first (for trends and baselines). */
   const fullDays = (m: UsageMetric, n: number) =>
     lastDays(n, 1)
@@ -247,7 +282,7 @@ export function buildUsageReport({ plan, now, days }: UsageInput): UsageReport {
   const allowanceMeter = (id: 'requests' | 'rowsRead' | 'rowsWritten'): Meter => {
     const a = limits[id];
     const todayValue = get(today, id) ?? 0;
-    const history = historyOf(id);
+    const history = id === 'requests' ? withSplit(historyOf(id), 'requests') : historyOf(id);
     const series = fullDays(id, TREND_DAYS);
     if (a.period === 'day') {
       const percent = pct(todayValue, a.limit);
@@ -272,6 +307,7 @@ export function buildUsageReport({ plan, now, days }: UsageInput): UsageReport {
         peak: top ? { day: top.day, percent: pct(top.value, a.limit) } : null,
         extraCost: null,
         detail: {},
+        ...(id === 'requests' ? { split: splitOn(today, 'requests') } : {}),
         history,
       };
     }
@@ -293,6 +329,7 @@ export function buildUsageReport({ plan, now, days }: UsageInput): UsageReport {
       peak: null,
       extraCost: over * (a.overagePerUnit ?? 0),
       detail: {},
+      ...(id === 'requests' ? { split: splitOver(lastDays(dayOfMonth), 'requests') } : {}),
       history,
     };
   };
@@ -415,7 +452,11 @@ export function buildUsageReport({ plan, now, days }: UsageInput): UsageReport {
       server: get(today, 'serverErrors'),
       cloudflare: get(today, 'cfErrors'),
     },
-    history: lastDays(HISTORY_DAYS).map((day) => ({ day, value: errorsOn(day) })),
+    split: splitOn(today, 'errors'),
+    history: withSplit(
+      lastDays(HISTORY_DAYS).map((day) => ({ day, value: errorsOn(day) })),
+      'errors',
+    ),
   };
 
   const meters = [

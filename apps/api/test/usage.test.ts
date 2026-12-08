@@ -124,7 +124,7 @@ describe('the report (FR-A80)', () => {
     const free = await service(analytics).report();
     const requests = free.meters.find((m) => m.id === 'requests')!;
     expect(requests).toMatchObject({ value: 60_000, limit: 100_000, status: 'danger' });
-    expect(requests.history.at(-2)).toEqual({ day: dayMinus(TODAY, 1), value: 1_000 });
+    expect(requests.history.at(-2)).toEqual({ day: dayMinus(TODAY, 1), value: 1_000, split: null });
     expect(free).toMatchObject({ plan: 'free', connected: true, liveError: false });
     expect(free.updatedAt).toBe(new Date(NOW).toISOString());
 

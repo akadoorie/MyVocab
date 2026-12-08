@@ -89,7 +89,7 @@ describe('buildUsageReport (Free plan)', () => {
     // +1,000 a day from 10,000 → 80,000 in 70 days.
     expect(m.daysTo80).toBe(70);
     expect(m.history).toHaveLength(30);
-    expect(m.history.at(-1)).toEqual({ day: TODAY, value: 500 });
+    expect(m.history.at(-1)).toEqual({ day: TODAY, value: 500, split: null });
   });
 
   it('measures the database size against one database limit', () => {
@@ -194,6 +194,37 @@ describe('buildUsageReport (Free plan)', () => {
         'errors',
       ).status;
     expect([quiet(4), quiet(5), quiet(20)]).toEqual(['ok', 'warn', 'danger']);
+  });
+});
+
+describe('the guest / registered split (D-215)', () => {
+  it('requests and errors carry the split per day; a day before the labels has none', () => {
+    const days: UsageDay[] = [
+      { day: dayMinus(TODAY, 2), requests: 100, serverErrors: 2 },
+      {
+        day: dayMinus(TODAY, 1),
+        requests: 200,
+        requestsGuest: 120,
+        requestsRegistered: 70,
+        serverErrors: 3,
+        cfErrors: 1,
+        serverErrorsGuest: 2,
+        serverErrorsRegistered: 0,
+      },
+      { day: TODAY, requests: 50, requestsGuest: 30, requestsRegistered: 15 },
+    ];
+    const r = buildUsageReport({ plan: 'free', now: NOON, days });
+    const requests = meter(r, 'requests');
+    expect(requests.split).toEqual({ guest: 30, registered: 15 });
+    expect(requests.history.at(-2)?.split).toEqual({ guest: 120, registered: 70 });
+    expect(requests.history.at(-3)?.split).toBeNull();
+    const errors = meter(r, 'errors');
+    expect(errors.history.at(-2)).toMatchObject({ value: 4, split: { guest: 2, registered: 0 } });
+    // Meters without a split carry none.
+    expect(meter(r, 'rowsRead').split).toBeUndefined();
+    // The Paid plan's month: the counted days summed.
+    const paid = meter(buildUsageReport({ plan: 'paid', now: NOON, days }), 'requests');
+    expect(paid.split).toEqual({ guest: 150, registered: 85 });
   });
 });
 

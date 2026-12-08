@@ -71,8 +71,10 @@ export const errorHandler: ErrorHandler = (err, c) => {
     if (err.details !== undefined) body.error.details = err.details;
     return errorJson(c, err.status, body);
   }
-  // Counted for the Usage page's errors meter, without a D1 write (D-192).
-  recordEvent(c.env.EVENTS, 'server_error');
+  // Counted for the Usage page's errors meter, without a D1 write (D-192), labelled guest,
+  // registered or other (D-215).
+  const audience = (c.get('audience') as (() => 'guest' | 'registered' | null) | undefined)?.();
+  recordEvent(c.env.EVENTS, 'server_error', audience ?? 'other');
   // Content-free structured log: no bodies, no card text, no SQL (PRD §15 Observability).
   console.error(
     JSON.stringify({

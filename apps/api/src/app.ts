@@ -8,7 +8,7 @@ import {
 import { ALLOWED_AUTH_ROUTES, createAuth, toSessionUser, type Auth } from './auth/auth';
 import { withNeutralSignInRedirect } from './auth/sign-in-error';
 import { internalRoutes } from './routes/internal';
-import { recordEvent } from './lib/app-events';
+import { recordEvent, type Audience } from './lib/app-events';
 import { loadConfig, type AppConfig } from './config';
 import { createContainer, type Container } from './container';
 import { parseOrThrow, readJson } from './lib/validate';
@@ -41,6 +41,12 @@ export type AppEnv = {
     currentUserFresh: () => Promise<SessionUser | null>;
     /** Who is calling: resolved lazily (and once) per request. */
     requester: () => Promise<Requester>;
+    /**
+     * Guest or registered, for the Usage page's split (D-215); null for admin screens and system
+     * calls. No lookup of its own: the session's answer when this request already resolved it,
+     * otherwise whether the sign-in cookie is present.
+     */
+    audience: () => Audience | null;
     /** The admin making the request (set by requireAdmin, used for audit entries). */
     actor: Actor;
   };
@@ -60,6 +66,8 @@ function once<T>(fn: () => T): () => T {
 
 /** Better Auth's session cookie (plain on http://localhost, `__Secure-` prefixed on https). */
 const SESSION_COOKIE = /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=/;
+/** Calls that are neither a guest's nor a learner's (D-215): admin screens, backup reports, tests. */
+const NOT_LEARNER_PATH = /^\/api\/(?:admin|internal|test)(?:\/|$)/;
 
 /** Builds the Hono app for /api/* (PRD §12). Static assets are served by Workers Assets. */
 export function createApp() {
@@ -84,20 +92,28 @@ export function createApp() {
 
     // A rolling session refresh (at most daily) comes back as a Set-Cookie: pass it on.
     const refreshedCookies: string[] = [];
+    const hasSessionCookie = SESSION_COOKIE.test(c.req.header('Cookie') ?? '');
+    /** The session's answer, once this request has asked for it. */
+    let resolved: Audience | null = null;
     const session = (fresh: boolean) =>
       once(async () => {
-        // Guests have no session cookie: don't even build Better Auth for them.
-        if (!SESSION_COOKIE.test(c.req.header('Cookie') ?? '')) return null;
-        const { headers, response } = await c
-          .get('auth')()
-          .api.getSession({
-            headers: c.req.raw.headers,
-            returnHeaders: true,
-            ...(fresh ? { query: { disableCookieCache: true } } : {}),
-          });
-        refreshedCookies.push(...headers.getSetCookie());
-        return response ? toSessionUser(response.user, config.ownerEmails) : null;
+        const user = await lookUp(fresh);
+        resolved = user ? 'registered' : 'guest';
+        return user;
       });
+    const lookUp = async (fresh: boolean) => {
+      // Guests have no session cookie: don't even build Better Auth for them.
+      if (!hasSessionCookie) return null;
+      const { headers, response } = await c
+        .get('auth')()
+        .api.getSession({
+          headers: c.req.raw.headers,
+          returnHeaders: true,
+          ...(fresh ? { query: { disableCookieCache: true } } : {}),
+        });
+      refreshedCookies.push(...headers.getSetCookie());
+      return response ? toSessionUser(response.user, config.ownerEmails) : null;
+    };
     c.set('currentUser', session(false));
     c.set('currentUserFresh', session(true));
     c.set(
@@ -113,8 +129,17 @@ export function createApp() {
         };
       }),
     );
+    const audience = (): Audience | null =>
+      NOT_LEARNER_PATH.test(c.req.path)
+        ? null
+        : (resolved ?? (hasSessionCookie ? 'registered' : 'guest'));
+    c.set('audience', audience);
     await next();
     for (const cookie of refreshedCookies) c.res.headers.append('Set-Cookie', cookie);
+    // Counted for the Usage page's split, without a D1 write (D-215). /health and /version answer
+    // before this, so they stay in "other" with the cron and the admin screens.
+    const who = audience();
+    if (who) recordEvent(c.env.EVENTS, 'request', who);
   });
   app.use('*', mutationGuard);
 

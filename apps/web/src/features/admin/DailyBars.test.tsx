@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { DailyBars, scaleTicks, scaleTop } from './DailyBars';
+import { DailyBars, scaleTicks, scaleTop, splitParts } from './DailyBars';
 
 describe('the daily chart’s scale', () => {
   it('rounds the top up to a tidy number; whole-number series keep whole ticks', () => {
@@ -29,5 +29,37 @@ describe('the daily chart’s scale', () => {
       (el) => el.textContent,
     );
     expect(labels).toEqual(['0', '200', '400']);
+  });
+
+  it('a split series stacks guests, registered and other, with a legend (D-215)', () => {
+    const history = [
+      { day: '2026-12-06', value: 100, split: null },
+      { day: '2026-12-07', value: 200, split: { guest: 120, registered: 70 } },
+    ];
+    const { container } = render(
+      <DailyBars label="Requests" history={history} format={(n) => String(n)} />,
+    );
+    expect(screen.getByText('Guests')).toBeVisible();
+    expect(screen.getByText('Registered')).toBeVisible();
+    expect(screen.getByText('Other')).toBeVisible();
+    // The day before the labels is all "other"; the split day has all three parts.
+    const parts = [...container.querySelectorAll('[data-part]')].map((el) =>
+      el.getAttribute('data-part'),
+    );
+    expect(parts).toEqual(['other', 'guest', 'registered', 'other']);
+    const columns = container.querySelectorAll('rect[fill="transparent"]');
+    fireEvent.mouseEnter(columns[1]!);
+    expect(screen.getByText('07/12: 200 · guests 120 · registered 70 · other 10')).toBeVisible();
+    fireEvent.mouseEnter(columns[0]!);
+    expect(screen.getByText('06/12: 100 · not split')).toBeVisible();
+  });
+
+  it('the counted parts never draw past the total', () => {
+    expect(splitParts(10, { guest: 8, registered: 5 })).toEqual({
+      guest: 8,
+      registered: 2,
+      other: 0,
+    });
+    expect(splitParts(10, null)).toBeNull();
   });
 });

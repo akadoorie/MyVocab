@@ -6,6 +6,8 @@
  * Cloudflare's SQL API with the analytics token.
  */
 export const APP_EVENTS = [
+  /** One per API call by a guest or a registered learner (labelled, D-215); not admin or system. */
+  'request',
   'server_error',
   'signin_error',
   'signin_refused',
@@ -16,16 +18,33 @@ export type AppEvent = (typeof APP_EVENTS)[number];
 /** The dataset's name (wrangler.jsonc `analytics_engine_datasets`). */
 export const EVENTS_DATASET = 'myvocab_events';
 
-/** Writes one data point; never throws (counting must not break a request). */
-export function recordEvent(dataset: AnalyticsEngineDataset | undefined, event: AppEvent): void {
+/**
+ * Who a request came from, for the Usage page's split (D-215): a guest or a registered learner.
+ * `other` is everything else (admin screens, the backup reports, tests); only its errors are counted.
+ */
+export const AUDIENCES = ['guest', 'registered'] as const;
+export type Audience = (typeof AUDIENCES)[number];
+
+/**
+ * Writes one data point; never throws (counting must not break a request). The audience is a label
+ * only (guest or registered), never who the person is.
+ */
+export function recordEvent(
+  dataset: AnalyticsEngineDataset | undefined,
+  event: AppEvent,
+  audience?: Audience | 'other',
+): void {
   try {
-    dataset?.writeDataPoint({ blobs: [event], indexes: [event] });
+    dataset?.writeDataPoint({ blobs: audience ? [event, audience] : [event], indexes: [event] });
   } catch {
     // A full dataset or a missing binding only loses a count.
   }
 }
 
-export type EventDay = { day: string } & Partial<Record<AppEvent, number>>;
+export type EventDay = { day: string } & Partial<Record<AppEvent, number>> & {
+    /** The same counts by audience, for events that carry one. */
+    split?: Partial<Record<AppEvent, Partial<Record<Audience, number>>>>;
+  };
 
 export interface EventCounts {
   /** Counts per UTC day from `since` to `until` (inclusive, "YYYY-MM-DD"), days with events only. */
@@ -49,10 +68,11 @@ export class CloudflareEventCounts implements EventCounts {
     // Days are checked above, so they can't change the query. _sample_interval undoes sampling.
     const query =
       `SELECT toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day, blob1 AS event, ` +
+      `blob2 AS audience, ` +
       `SUM(_sample_interval) AS n FROM ${EVENTS_DATASET} ` +
       `WHERE timestamp >= toDateTime('${since} 00:00:00') ` +
       `AND timestamp < toDateTime('${until} 00:00:00') + INTERVAL '1' DAY ` +
-      `GROUP BY day, event FORMAT JSON`;
+      `GROUP BY day, event, audience FORMAT JSON`;
     let res: Response;
     try {
       res = await this.fetcher(ENDPOINT(this.accountId), {
@@ -66,15 +86,23 @@ export class CloudflareEventCounts implements EventCounts {
     }
     if (!res.ok) throw new Error(`events: HTTP ${res.status}`);
     const body = (await res.json().catch(() => null)) as {
-      data?: { day: string; event: string; n: number | string }[];
+      data?: { day: string; event: string; audience?: string; n: number | string }[];
     } | null;
     const days = new Map<string, EventDay>();
     const known = new Set<string>(APP_EVENTS);
+    const audiences = new Set<string>(AUDIENCES);
     for (const r of body?.data ?? []) {
       if (!known.has(r.event)) continue;
       const day = String(r.day).slice(0, 10);
+      const event = r.event as AppEvent;
+      const n = Number(r.n);
       const entry = days.get(day) ?? days.set(day, { day }).get(day)!;
-      entry[r.event as AppEvent] = Number(r.n);
+      entry[event] = (entry[event] ?? 0) + n;
+      if (r.audience && audiences.has(r.audience)) {
+        const split = (entry.split ??= {});
+        const byAudience = (split[event] ??= {});
+        byAudience[r.audience as Audience] = (byAudience[r.audience as Audience] ?? 0) + n;
+      }
     }
     return [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
   }

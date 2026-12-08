@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { adminStrings as s } from '../../strings-admin';
 
 const CHART_H = 80;
@@ -29,9 +29,36 @@ export function scaleTicks(top: number, whole: boolean): number[] {
   return !whole || Number.isInteger(mid) ? [0, mid, top] : [0, top];
 }
 
+type Split = { guest: number; registered: number };
+type Day = { day: string; value: number | null; split?: Split | null };
+
+/**
+ * A day's bar in its three parts (D-215): guests at the bottom, registered above, "other" on top.
+ * The total is Cloudflare's; the counted parts never draw past it.
+ */
+export function splitParts(value: number, split: Split | null | undefined) {
+  if (!split) return null;
+  const guest = Math.min(split.guest, value);
+  const registered = Math.min(split.registered, value - guest);
+  return { guest, registered, other: value - guest - registered };
+}
+
+const PART_FILL = {
+  guest: 'fill-chart-guest',
+  registered: 'fill-chart-registered',
+  other: 'fill-chart-other',
+};
+const PART_BG = {
+  guest: 'bg-chart-guest',
+  registered: 'bg-chart-registered',
+  other: 'bg-chart-other',
+};
+const PARTS = ['guest', 'registered', 'other'] as const;
+
 /**
  * The last 30 days as thin bars (one series: no legend; the card's heading names it), for the Usage
- * and Learners pages, with a labelled scale on the start side so a bar's height reads at a glance. A
+ * and Learners pages. A series with a guest / registered split (D-215) is drawn in three stacked
+ * colours, with a legend under it; with a labelled scale on the start side so a bar's height reads at a glance. A
  * `limit` line is drawn only when it's within reach of the bars, otherwise the bars would be flat
  * lines. Hover a bar for its day and exact value.
  */
@@ -43,11 +70,13 @@ export function DailyBars({
 }: {
   /** The chart's accessible name. */
   label: string;
-  history: { day: string; value: number | null }[];
+  history: Day[];
   format: (value: number) => string;
   limit?: number | null;
 }) {
   const [active, setActive] = useState<number | null>(null);
+  const clipId = useId();
+  const stacked = history.some((h) => h.split);
   const values = history.map((h) => h.value ?? 0);
   const max = Math.max(...values, 0);
   const whole = values.every(Number.isInteger);
@@ -95,6 +124,44 @@ export function DailyBars({
         {history.map((h, i) => {
           const v = h.value ?? 0;
           const height = Math.max(v > 0 ? 1.5 : 0, CHART_H - y(v));
+          const x = i * (BAR_W + GAP);
+          if (stacked) {
+            // Days before the split was counted are all "other".
+            const parts = splitParts(v, h.split) ?? { guest: 0, registered: 0, other: v };
+            let base = CHART_H;
+            return (
+              <g key={h.day} className={i === active ? 'brightness-125' : undefined}>
+                <clipPath id={`${clipId}-${i}`}>
+                  <rect x={x} y={CHART_H - height} width={BAR_W} height={height} rx={2} />
+                </clipPath>
+                <rect
+                  x={x}
+                  y={0}
+                  width={BAR_W + GAP}
+                  height={CHART_H}
+                  fill="transparent"
+                  onMouseEnter={() => setActive(i)}
+                />
+                <g clipPath={`url(#${clipId}-${i})`} pointerEvents="none">
+                  {PARTS.map((p) => {
+                    const part = v > 0 ? (parts[p] / v) * height : 0;
+                    base -= part;
+                    return part > 0 ? (
+                      <rect
+                        key={p}
+                        data-part={p}
+                        x={x}
+                        y={base}
+                        width={BAR_W}
+                        height={part}
+                        className={PART_FILL[p]}
+                      />
+                    ) : null;
+                  })}
+                </g>
+              </g>
+            );
+          }
           return (
             <g key={h.day}>
               {/* The hit area is the whole column, taller than the bar. */}
@@ -131,14 +198,38 @@ export function DailyBars({
         )}
       </svg>
       <span />
-      <figcaption className="flex justify-between text-xs text-muted" aria-live="polite">
+      <figcaption className="flex justify-between gap-2 text-xs text-muted" aria-live="polite">
         <span>
           {shown
-            ? `${shortDay(shown.day)}: ${shown.value === null ? s.usage.noData : format(shown.value)}`
+            ? `${shortDay(shown.day)}: ${shown.value === null ? s.usage.noData : format(shown.value)}${stacked ? splitText(shown, format) : ''}`
             : shortDay(history[0]?.day ?? '')}
         </span>
-        <span>{shortDay(history.at(-1)?.day ?? '')}</span>
+        {!(shown && stacked) && <span>{shortDay(history.at(-1)?.day ?? '')}</span>}
       </figcaption>
+      {stacked && (
+        <>
+          <span />
+          <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+            {PARTS.map((p) => (
+              <li key={p} className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className={`inline-block h-2 w-2 rounded-sm ${PART_BG[p]}`}
+                />
+                {s.usage.split[p]}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </figure>
   );
+}
+
+/** " · guests 700 · registered 480 · other 60", or " · not split" for a day before the labels. */
+function splitText(d: Day, format: (value: number) => string): string {
+  if (d.value === null) return '';
+  const parts = splitParts(d.value, d.split);
+  if (!parts) return ` · ${s.usage.notSplit}`;
+  return PARTS.map((p) => ` · ${s.usage.split[p].toLowerCase()} ${format(parts[p])}`).join('');
 }

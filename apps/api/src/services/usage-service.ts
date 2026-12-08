@@ -66,7 +66,7 @@ export class UsageService {
       // fills what it has).
       const since =
         (await this.deps.daily.latestDay()) === null ? dayMinus(today, 89) : dayMinus(today, 1);
-      mergeErrors(days, await this.deps.events.daily(since, today));
+      mergeEvents(days, await this.deps.events.daily(since, today));
     }
     const size = await this.deps.daily.databaseSize();
     if (size !== null) {
@@ -102,7 +102,7 @@ export class UsageService {
           };
           if (this.deps.events) {
             const fresh = [day];
-            mergeErrors(fresh, await this.deps.events.daily(today, today));
+            mergeEvents(fresh, await this.deps.events.daily(today, today));
           }
           return { at: new Date(now).toISOString(), day };
         });
@@ -130,12 +130,25 @@ export class UsageService {
   }
 }
 
-/** Adds the app's counted 500s to the days as `serverErrors` (days without one get 0). */
-function mergeErrors(days: UsageDay[], events: readonly EventDay[]): void {
-  const byDay = new Map(events.map((e) => [e.day, e.server_error ?? 0]));
-  for (const d of days) d.serverErrors = byDay.get(d.day) ?? 0;
-  for (const [day, n] of byDay) {
-    if (!days.some((d) => d.day === day)) days.push({ day, serverErrors: n });
+/**
+ * Adds the app's counted events to the days: its 500s as `serverErrors` (days without one get 0),
+ * and the guest / registered split of requests and 500s (D-215). The split is set only on days with
+ * labelled requests, so a day from before the labels stays "not split" rather than 0.
+ */
+export function mergeEvents(days: UsageDay[], events: readonly EventDay[]): void {
+  const byDay = new Map(events.map((e) => [e.day, e]));
+  const entry = (day: string) => days.find((d) => d.day === day) ?? days[days.push({ day }) - 1]!;
+  for (const d of days) d.serverErrors = byDay.get(d.day)?.server_error ?? 0;
+  for (const e of events) {
+    const d = entry(e.day);
+    d.serverErrors = e.server_error ?? 0;
+    const requests = e.split?.request;
+    if (!requests) continue;
+    const errors = e.split?.server_error;
+    d.requestsGuest = requests.guest ?? 0;
+    d.requestsRegistered = requests.registered ?? 0;
+    d.serverErrorsGuest = errors?.guest ?? 0;
+    d.serverErrorsRegistered = errors?.registered ?? 0;
   }
 }
 

@@ -54,6 +54,11 @@
   /* Admin chart bars only: the Usage page's warning is yellow (--hint), so the two never read alike. */
   --chart: #f97316;
   --chart-hover: #fdba74;
+  /* The Usage page's split (D-215): checked for colour-blind separation on the surface. Other is a
+     quiet neutral, so the two counted groups stand out. */
+  --chart-guest: #0891d2;
+  --chart-registered: #ea580c;
+  --chart-other: #5a5080;
 
   --card-glow:
     0 0 0 1px rgba(109, 76, 255, 0.4), 0 0 32px rgba(109, 76, 255, 0.25),

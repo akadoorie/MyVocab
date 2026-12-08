@@ -461,6 +461,7 @@ export type AdminStats = z.infer<typeof adminStatsSchema>;
 // Usage (PRD §7.10, FR-A80–A84): the meters, built by @myvocab/core buildUsageReport.
 
 const meterStatusSchema = z.enum(['ok', 'warn', 'danger']);
+const usageSplitSchema = z.object({ guest: z.number(), registered: z.number() });
 export const usageMeterSchema = z.object({
   id: z.enum(['requests', 'rowsRead', 'rowsWritten', 'dbSize', 'cpu', 'dbTime', 'errors']),
   status: meterStatusSchema,
@@ -473,7 +474,11 @@ export const usageMeterSchema = z.object({
   peak: z.object({ day: z.string(), percent: z.number() }).nullable(),
   extraCost: z.number().nullable(),
   detail: z.record(z.string(), z.number().nullable()),
-  history: z.array(z.object({ day: z.string(), value: z.number().nullable() })),
+  /** Guest and registered parts of the value (requests, errors; D-215); the rest is "other". */
+  split: usageSplitSchema.nullish(),
+  history: z.array(
+    z.object({ day: z.string(), value: z.number().nullable(), split: usageSplitSchema.nullish() }),
+  ),
 });
 export type UsageMeterView = z.infer<typeof usageMeterSchema>;
 export const adminUsageSchema = z.object({

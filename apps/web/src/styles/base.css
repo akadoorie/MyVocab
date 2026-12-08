@@ -18,6 +18,9 @@
   --color-stop: var(--stop);
   --color-chart: var(--chart);
   --color-chart-hover: var(--chart-hover);
+  --color-chart-guest: var(--chart-guest);
+  --color-chart-registered: var(--chart-registered);
+  --color-chart-other: var(--chart-other);
   --font-sans: var(--font-sans);
 }
 
