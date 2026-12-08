@@ -663,13 +663,13 @@ body {
   }
 
   /* The guest amount message inside the Amount field, on desktop (D-044): on its right side,
-     leaving the lock and the number visible. */
+     leaving the number visible. */
   .amount-tip {
     position: absolute;
     top: 0;
     inset-inline-end: 0;
     bottom: 0;
-    max-width: calc(100% - 3.5rem);
+    max-width: calc(100% - 2.5rem);
     /* Next to Topic the field is half as wide: the message may take two short lines. */
     line-height: 1.2;
     display: flex;
@@ -1257,6 +1257,16 @@ body {
   .mini-btn.is-locked {
     filter: brightness(0.55) saturate(0.85);
   }
+  /* The guests' locked start-card fields (Topic, Cards per practice): hung on the box's top edge at
+     the end (right; left in Hebrew), away from the label above the start (D-204); above the guest
+     message too. */
+  .field__lock {
+    z-index: 1;
+    top: -8px;
+    inset-inline-end: 10px;
+    width: 16px;
+    height: 16px;
+  }
   .mini-btn__lock {
     top: -6px;
     right: 6px;
@@ -1272,6 +1282,22 @@ body {
     border: 1px solid rgba(139, 108, 255, 0.28);
     border-radius: var(--radius-card);
     box-shadow: var(--card-shadow);
+  }
+
+  /* The start card's dropdowns draw their own arrow (D-204): iPhone Safari's built-in drawing
+     can ignore the inner spacing, which put the guests' lock over "Sample set". Without it the
+     spacing is ours on every browser; the list that opens is still the phone's own picker. The
+     arrow sits at the end (left in Hebrew); --chev-end is its distance from the edge. */
+  .field-select {
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a79fc6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-size: 10px 6px;
+    background-position: right var(--chev-end, 12px) center;
+  }
+  :root[dir='rtl'] .field-select {
+    background-position: left var(--chev-end, 12px) center;
   }
 
   /* The Topic dropdowns (D-038, D-041, D-064): desktop browsers draw the open list with the

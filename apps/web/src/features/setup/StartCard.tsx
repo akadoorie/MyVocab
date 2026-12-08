@@ -13,7 +13,7 @@ import { Link } from 'react-router';
 import { backState } from '../../components/BackLink';
 import { Button3D } from '../../components/Button3D';
 import { Field, Segmented } from '../../components/Field';
-import { SwapIcon } from '../../components/Icons';
+import { LockIcon, SwapIcon } from '../../components/Icons';
 import { SameHeight } from '../../components/SameHeight';
 import { api } from '../../lib/api';
 import { startGoogleSignIn, type SessionState } from '../../lib/session';
@@ -25,6 +25,8 @@ import { he } from '../../strings.he';
 import { useDebounced } from './useDebounced';
 import { useStartPractice } from './useStartPractice';
 
+/** The dropdowns' own arrow (D-204): room for it at the end, closer to the edge in the narrow card. */
+const SELECT = 'field-select pe-7 max-lg:pe-5 max-lg:[--chev-end:6px]';
 const GUEST_TOAST_FLAG = 'myvocab.guestAmountToast';
 /** How long the guest message stays over the Cards per practice field (D-045, D-070). */
 const AMOUNT_TIP_MS = 2000;
@@ -283,7 +285,7 @@ export function StartCard({
             {({ id, className }) => (
               <select
                 id={id}
-                className={className}
+                className={`${className} ${SELECT}`}
                 value={choices.sourceLang}
                 onChange={(e) => set('sourceLang', e.target.value)}
               >
@@ -315,7 +317,7 @@ export function StartCard({
             {({ id, className }) => (
               <select
                 id={id}
-                className={className}
+                className={`${className} ${SELECT}`}
                 value={choices.targetLang}
                 onChange={(e) => set('targetLang', e.target.value)}
               >
@@ -335,6 +337,7 @@ export function StartCard({
           <Field
             label={strings.setup.topic}
             inRow
+            locked={isGuest}
             isDefault={isGuest || (defaultSet.has('topicId') && !choices.sample && !choices.saved)}
           >
             {({ id, className }) =>
@@ -344,13 +347,13 @@ export function StartCard({
                 <div className="relative">
                   <select
                     id={id}
-                    className={`${className} topic-select ps-9 max-lg:pe-1 max-lg:ps-8`}
+                    className={`${className} ${SELECT} topic-select`}
                     value="sample"
                     onChange={() => {}}
                   >
                     <option value="sample" className="topic-special">
                       {/* No count here: it's the "N cards available" line above, and the
-                          narrow phone field (with its lock) has no room for both (D-065). */}
+                          narrow phone field has no room for both (D-065). */}
                       {strings.setup.sampleSet}
                     </option>
                     <option value="" disabled className="topic-special">
@@ -371,18 +374,16 @@ export function StartCard({
                       </option>
                     ))}
                   </select>
-                  <span
-                    aria-hidden="true"
-                    // At the start (left; right in Hebrew), the same lock and size as the Amount field's (D-052).
-                    className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-base leading-none max-lg:start-2.5"
-                  >
-                    🔒
+                  {/* Hung on the box's top edge, not beside the text, so the text keeps the
+                      whole width and nothing is drawn over it (D-204). */}
+                  <span className="lock-badge field__lock" aria-hidden="true">
+                    <LockIcon />
                   </span>
                 </div>
               ) : (
                 <select
                   id={id}
-                  className={`${className} topic-select`}
+                  className={`${className} ${SELECT} topic-select`}
                   value={
                     choices.sample ? 'sample' : choices.saved ? 'saved' : (choices.topicId ?? '')
                   }
@@ -426,7 +427,12 @@ export function StartCard({
           </Field>
           {/* Amount sits next to Topic, where Type used to be (D-046), under To. */}
           <div className="col-start-3">
-            <Field label={strings.setup.amount} inRow isDefault={defaultSet.has('size')}>
+            <Field
+              label={strings.setup.amount}
+              inRow
+              locked={isGuest}
+              isDefault={defaultSet.has('size')}
+            >
               {({ id }) =>
                 isGuest ? (
                   <div className="relative">
@@ -437,9 +443,12 @@ export function StartCard({
                       onClick={showGuestMessage}
                       className="flex h-[50px] w-full items-center gap-2 rounded-[10px] border border-border bg-surface-2 px-3 text-text max-md:h-[46px]"
                     >
-                      <span aria-hidden="true">🔒</span>
                       <span className="font-semibold">{meta.guest.practiceSize}</span>
                     </button>
+                    {/* The same hanging lock as Topic's (D-204). */}
+                    <span className="lock-badge field__lock" aria-hidden="true">
+                      <LockIcon />
+                    </span>
                     {/* The message covers the field itself (D-044, D-070). */}
                     <div aria-live="polite">
                       {amountTip && (

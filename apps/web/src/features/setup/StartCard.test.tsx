@@ -121,7 +121,8 @@ describe('StartCard', () => {
     setup();
     for (const label of ['From', 'To', 'Topic'])
       expect(field(label)).toHaveAttribute('data-default', 'true');
-    expect(screen.getAllByText('Default')).toHaveLength(4); // From, To, Topic, Amount (no Type, D-046)
+    // From and To; a guest's Topic and Amount are locked, with no tag (no Type, D-046; D-204).
+    expect(screen.getAllByText('Default')).toHaveLength(2);
     expect(
       await screen.findByText(
         (_, el) => el?.tagName === 'P' && el.textContent === '6 cards available',

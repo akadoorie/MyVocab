@@ -5,17 +5,20 @@ import { strings } from '../strings';
  * A labeled start-card field with the default/selected styling (PRD FR-L3, §9.5): a default value
  * looks chosen (same background and bright text) with a subtle outline and a "Default" tag; a value
  * the user changed gets the violet outline. `inRow` fields share their line with another on phones,
- * so they drop the tag there and use a slimmer padding and text.
+ * so they drop the tag there and use a slimmer padding and text. A `locked` field (a guest's Topic
+ * and Cards per practice) shows no tag: it can't be changed, and its lock hangs on the box where the tag would be (D-204).
  */
 export function Field({
   label,
   isDefault,
   inRow = false,
+  locked = false,
   children,
 }: {
   label: string;
   isDefault: boolean;
   inRow?: boolean;
+  locked?: boolean;
   children: (props: { id: string; className: string }) => ReactNode;
 }) {
   const id = useId();
@@ -36,7 +39,7 @@ export function Field({
         <label htmlFor={id} className="text-sm font-medium whitespace-nowrap text-muted">
           {label}
         </label>
-        {isDefault && (
+        {isDefault && !locked && (
           <span
             className={`${inRow ? 'max-lg:hidden ' : ''}rounded-full bg-[rgba(155,130,255,0.16)] px-2 py-0.5 text-[11px] font-semibold tracking-wide whitespace-nowrap text-[#c4b5ff] uppercase`}
           >
