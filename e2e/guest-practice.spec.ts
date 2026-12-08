@@ -38,7 +38,8 @@ test('a guest starts with the defaults and plays a practice to the summary', asy
     topicDisabled: true,
     enabled: 1,
   });
-  await expect(startCard.getByText('Default')).toHaveCount(4); // From, To, Topic, Amount
+  // From and To; the locked Topic and Cards per practice show their lock instead (D-204).
+  await expect(startCard.getByText('Default')).toHaveCount(2);
   await expect(startCard.getByText(/cards? available/)).toBeVisible();
 
   // The sign-in message appears once automatically, and again when tapping the locked amount.

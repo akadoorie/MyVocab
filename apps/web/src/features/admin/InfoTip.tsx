@@ -57,7 +57,7 @@ export function InfoTip({
             e.stopPropagation();
             setOpen((v) => !v);
           }}
-          className="grid h-5 w-5 cursor-help place-items-center rounded-full text-muted hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+          className="-m-0.5 grid h-6 w-6 cursor-help place-items-center rounded-full text-muted hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
         >
           <svg
             viewBox="0 0 24 24"
