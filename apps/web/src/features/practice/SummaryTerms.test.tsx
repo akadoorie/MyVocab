@@ -86,6 +86,20 @@ describe('the summary’s term lists (D-178)', () => {
     ]);
   });
 
+  it("each term's row follows the term's language, not the app's (left for English in Hebrew)", () => {
+    const { learned } = summaryTerms([{ id: termIdOf(1), round: 2 }], cards);
+    render(
+      <div dir="rtl">
+        <SummaryTermsPanel title="למדתי כאן" terms={learned} showRounds onClose={vi.fn()} />
+      </div>,
+    );
+    expect(screen.getByTestId('summary-term-row')).toHaveAttribute(
+      'dir',
+      learned[0]!.card.direction.sourceDir,
+    );
+    expect(learned[0]!.card.direction.sourceDir).toBe('ltr');
+  });
+
   it('opens with its top and sides on the tiles, whatever its length (D-182)', () => {
     const tiles = document.createElement('div');
     document.body.appendChild(tiles);

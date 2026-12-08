@@ -191,10 +191,15 @@ export function SummaryTermsPanel({
                   onClick={() => setOpen(shown ? null : t.id)}
                   className="flex min-h-11 w-full flex-col items-stretch rounded-[10px] px-2 py-2 text-start hover:bg-white/5"
                 >
-                  <span className="flex items-center justify-between gap-3">
+                  {/* The term's row follows the term's language: an English term starts on the
+                      left in the Hebrew app too, its round on the other side. */}
+                  <span
+                    dir={t.card.direction.sourceDir}
+                    className="flex items-center justify-between gap-3"
+                    data-testid="summary-term-row"
+                  >
                     <span
                       lang={t.card.direction.langSource}
-                      dir={t.card.direction.sourceDir}
                       className="min-w-0 font-medium break-words"
                     >
                       {t.text}
