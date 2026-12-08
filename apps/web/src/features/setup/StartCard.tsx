@@ -22,6 +22,7 @@ import { DESKTOP_QUERY, useMediaQuery } from '../../lib/useMediaQuery';
 import { languageName, strings, topicName } from '../../strings';
 import { en } from '../../strings.en';
 import { he } from '../../strings.he';
+import { playCue, playStep } from '../../lib/cues';
 import { useDebounced } from './useDebounced';
 import { useStartPractice } from './useStartPractice';
 
@@ -56,6 +57,8 @@ export function StartCard({
   const isGuest = session.isGuest;
   const isAdmin = session.user?.role === 'admin';
   const isDesktop = useMediaQuery(DESKTOP_QUERY, true);
+  /** The last key pressed on the Topic box, and where it stood then (its sounds, D-213). */
+  const topicKey = useRef<{ key: string; at: number; index: number } | null>(null);
   const {
     start: startPractice,
     starting,
@@ -388,8 +391,23 @@ export function StartCard({
                   value={
                     choices.sample ? 'sample' : choices.saved ? 'saved' : (choices.topicId ?? '')
                   }
+                  onKeyDown={(e) => {
+                    const at = Date.now();
+                    topicKey.current = { key: e.key, at, index: e.currentTarget.selectedIndex };
+                  }}
                   onChange={(e) => {
                     const v = e.target.value;
+                    // Arrow keys on the closed box step through the list with a tick up or down;
+                    // anything else is a topic picked (D-213). The phone's own picker reports only
+                    // the final choice.
+                    const k = topicKey.current;
+                    const stepped =
+                      k !== null &&
+                      Date.now() - k.at < 150 && // the arrow's own change comes at once
+                      (k.key === 'ArrowUp' || k.key === 'ArrowDown');
+                    if (stepped)
+                      playCue(e.target.selectedIndex < k.index ? 'topicUp' : 'topicDown');
+                    else playCue('topicPicked');
                     setError(null);
                     setChoices(({ sample: _sample, saved: _saved, ...c }) =>
                       v === 'sample'
@@ -475,7 +493,11 @@ export function StartCard({
                     label={strings.setup.amount}
                     isDefault={defaultSet.has('size')}
                     value={effective.size}
-                    onChange={(v) => set('size', v)}
+                    onChange={(v) => {
+                      // A note per value, rising with the number (D-213).
+                      playStep(meta.sizeOptions.indexOf(v));
+                      set('size', v);
+                    }}
                     options={meta.sizeOptions.map((n) => ({
                       value: n,
                       label: String(n),

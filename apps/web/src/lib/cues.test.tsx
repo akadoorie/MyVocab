@@ -2,7 +2,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import { useState } from 'react';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { unlockSound } from './audio';
-import { playCue, silenceCues, useButtonSounds } from './cues';
+import { playCue, playStep, silenceCues, useButtonSounds } from './cues';
 import { setSoundOn } from './sound';
 
 // A stand-in for the browser's audio: counts the tones (oscillators) and the clicks and swishes
@@ -197,6 +197,33 @@ describe('button sounds (D-207)', () => {
     expect(made.noises).toBe(1);
     await tap(view.getByText('עב'));
     expect(made.noises).toBe(2);
+  });
+
+  it('Cards per practice: a note per value, higher for more cards (D-213)', async () => {
+    const freqs: number[] = [];
+    const real = FakeAudioContext.prototype.createOscillator;
+    FakeAudioContext.prototype.createOscillator = function (this: FakeAudioContext) {
+      const osc = real.call(this);
+      osc.frequency.setValueAtTime = ((f: number) => void freqs.push(f)) as never;
+      return osc;
+    };
+    playStep(0);
+    playStep(4);
+    FakeAudioContext.prototype.createOscillator = real;
+    expect(freqs[0]).toBeLessThan(freqs[2]!); // 10 lower than 50 (two tones per note)
+  });
+
+  it('a click right after a choice (a dropdown closing) adds no click', async () => {
+    const view = render(
+      <Page>
+        <select aria-label="Topic">
+          <option>A</option>
+        </select>
+      </Page>,
+    );
+    playCue('topicPicked');
+    await tap(view.getByLabelText('Topic'));
+    expect(made.noises).toBe(0); // only the bell's tones
   });
 
   it('a bigger sound cuts the cues short', async () => {

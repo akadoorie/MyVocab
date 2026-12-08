@@ -24,7 +24,10 @@ export type Cue =
   | 'swipeBack'
   | 'blocked'
   | 'soundOn'
-  | 'logo';
+  | 'logo'
+  | 'topicUp'
+  | 'topicDown'
+  | 'topicPicked';
 
 type Tone = { f: number; f2?: number; dur: number; vol: number; type?: OscillatorType };
 type Noise = {
@@ -44,6 +47,8 @@ let noiseBuffer: AudioBuffer | null = null;
 let noiseOwner: AudioContext | null = null;
 /** Set when a cue plays during a click: the button's own cue, so the click adds no generic one. */
 let cuePlayed = false;
+/** When a cue last played: a dropdown's click just after its choice (closing it) adds no click. */
+let lastCueAt = -Infinity;
 
 function output(context: AudioContext): GainNode {
   if (!bus || bus.context !== context) {
@@ -175,6 +180,20 @@ const CUES: Record<Cue, (c: AudioContext, t: number) => void> = {
     bell(c, t + 0.56, 3136, 0.07, 0.55);
     bell(c, t + 0.78, 3951, 0.05, 0.6);
   },
+  // The Topic dropdown (D-213): a soft tick per arrow-key step, lower going up the list and
+  // higher going down; a warm bell with a quiet echo when a topic is picked.
+  topicUp: (c, t) => {
+    noise(c, t, { f: 2600, dur: 0.02, vol: 0.16, q: 2.5, attack: 0.002 });
+    tone(c, t, { f: 1110, dur: 0.04, vol: 0.04 });
+  },
+  topicDown: (c, t) => {
+    noise(c, t, { f: 3600, dur: 0.02, vol: 0.16, q: 2.5, attack: 0.002 });
+    tone(c, t, { f: 1480, dur: 0.04, vol: 0.04 });
+  },
+  topicPicked: (c, t) => {
+    bell(c, t, 1319, 0.08, 0.7);
+    bell(c, t + 0.16, 1319, 0.025, 0.5);
+  },
   // A short two-note chime: sound is on.
   soundOn: (c, t) => {
     tone(c, t, { f: 1047, dur: 0.18, vol: 0.08 });
@@ -189,6 +208,7 @@ const CUES: Record<Cue, (c: AudioContext, t: number) => void> = {
 export function playCue(cue: Cue): void {
   const context = sharedAudio();
   cuePlayed = true;
+  lastCueAt = performance.now();
   if (!isSoundOn() || !context) return;
   const play = () => {
     try {
@@ -205,6 +225,28 @@ export function playCue(cue: Cue): void {
       if (performance.now() - asked < 200) play();
     })
     .catch(() => undefined);
+}
+
+/** The notes of "Cards per practice", rising (C, D, E, G, A, then on up the same scale). */
+const STEP_NOTES = [1047, 1175, 1319, 1568, 1760, 2093, 2349, 2637];
+
+/**
+ * "Cards per practice" (D-213): a short xylophone note for the option at `index`, higher for more
+ * cards, so dragging the pill across plays a quick run up or down.
+ */
+export function playStep(index: number): void {
+  const context = sharedAudio();
+  cuePlayed = true;
+  lastCueAt = performance.now();
+  if (!isSoundOn() || !context || context.state !== 'running') return;
+  const f = STEP_NOTES[Math.max(0, Math.min(index, STEP_NOTES.length - 1))]!;
+  try {
+    const t = context.currentTime + 0.01;
+    tone(context, t, { f, dur: 0.18, vol: 0.11 });
+    tone(context, t, { f: f * 4, dur: 0.04, vol: 0.03 });
+  } catch {
+    // No sound where the browser refuses.
+  }
 }
 
 /** Cuts every cue short: a bigger sound (the round break, the applause) takes their place. */
@@ -238,6 +280,7 @@ export function useButtonSounds(): void {
       if (!named || named === 'none') return;
       window.setTimeout(() => {
         if (cuePlayed) return;
+        if (control?.tagName === 'SELECT' && performance.now() - lastCueAt < 150) return;
         if (named === 'soundOn') {
           if (isSoundOn()) playCue('soundOn'); // switched on: a preview; switched off: silence
           return;
