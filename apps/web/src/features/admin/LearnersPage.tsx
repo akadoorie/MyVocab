@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { backState, BackLink, useBackFrom } from '../../components/BackLink';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
-import { DailyBars, shortDay } from './DailyBars';
+import { CHART_CARD, DailyBars, shortDay } from './DailyBars';
 import { ErrorState, Loading, PageTitle } from './ui';
 import { formatCount } from './UsagePage';
 
@@ -48,16 +48,15 @@ function StatCard({ stat, extra }: { stat: LearnerStatView; extra: string | null
   const notes = [l.week(formatCount(stat.week)), l.month(formatCount(stat.month))];
   if (extra) notes.push(extra);
   return (
-    <li
-      className="flex flex-col gap-2 rounded-[14px] border border-border bg-surface p-4"
-      data-testid={`stat-${stat.id}`}
-    >
-      <h2 className="font-semibold">{name}</h2>
-      <p className="flex flex-wrap items-baseline gap-x-2">
-        <span className="text-2xl font-semibold">{formatCount(stat.today)}</span>
-        <span className="text-sm text-muted">{l.today}</span>
-      </p>
-      <p className="text-sm text-muted">{notes.join(' · ')}</p>
+    <li className={CHART_CARD} data-testid={`stat-${stat.id}`}>
+      <div className="flex flex-col gap-2">
+        <h2 className="font-semibold">{name}</h2>
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-2xl font-semibold">{formatCount(stat.today)}</span>
+          <span className="text-sm text-muted">{l.today}</span>
+        </p>
+        <p className="text-sm text-muted">{notes.join(' · ')}</p>
+      </div>
       <DailyBars label={s.usage.chart(name)} history={stat.history} format={formatCount} />
     </li>
   );

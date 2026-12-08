@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { BackLink, backState, useBackFrom } from '../../components/BackLink';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
-import { DailyBars, shortDay } from './DailyBars';
+import { CHART_CARD, DailyBars, shortDay } from './DailyBars';
 import { InfoTip } from './InfoTip';
 import { ErrorState, Loading, PageTitle } from './ui';
 
@@ -148,70 +148,70 @@ function MeterCard({ meter: m }: { meter: UsageMeterView }) {
   }
 
   return (
-    <li
-      className="flex flex-col gap-2 rounded-[14px] border border-border bg-surface p-4"
-      data-testid={`meter-${m.id}`}
-    >
-      {/* The status stays top right on every card; a long title wraps beside it, with the period
+    <li className={CHART_CARD} data-testid={`meter-${m.id}`}>
+      <div className="flex flex-col gap-2">
+        {/* The status stays top right on every card; a long title wraps beside it, with the period
           and the ⓘ kept together at its end. */}
-      <div className="flex items-baseline justify-between gap-x-3">
-        <h2 className="min-w-0 flex-1 font-semibold">
-          {u.names[m.id]}
-          {when && <span className="font-normal text-muted">{' ·'}</span>}{' '}
-          <span className="whitespace-nowrap">
-            {when && <span className="font-normal text-muted">{when} </span>}
-            <InfoTip label={u.names[m.id]} text={u.info[m.id]} />
-          </span>
-        </h2>
-        <StatusLabel status={m.status} />
-      </div>
-      <p className="flex flex-wrap items-baseline gap-x-2">
-        <span className="text-2xl font-semibold">{value(m, m.value)}</span>
-        {m.limit !== null && (
-          <span className="text-sm text-muted">
-            / {value(m, m.limit)}
-            {u.per[m.period] && ` ${u.per[m.period]}`}
-          </span>
-        )}
-        {m.percent !== null && (
-          <span className="text-sm text-muted">· {formatPercent(m.percent)}</span>
-        )}
-      </p>
-      {m.percent !== null && (
-        <div className="h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
-          <div
-            className={`h-full rounded-full ${FILL[m.status]}`}
-            style={{ width: `${Math.min(100, Math.max(m.percent, m.percent > 0 ? 1 : 0))}%` }}
-          />
+        <div className="flex items-baseline justify-between gap-x-3">
+          <h2 className="min-w-0 flex-1 font-semibold">
+            {u.names[m.id]}
+            {when && <span className="font-normal text-muted">{' ·'}</span>}{' '}
+            <span className="whitespace-nowrap">
+              {when && <span className="font-normal text-muted">{when} </span>}
+              <InfoTip label={u.names[m.id]} text={u.info[m.id]} />
+            </span>
+          </h2>
+          <StatusLabel status={m.status} />
         </div>
-      )}
-      {notes.length > 0 && <p className="text-sm text-muted">{notes.join(' · ')}</p>}
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-2xl font-semibold">{value(m, m.value)}</span>
+          {m.limit !== null && (
+            <span className="text-sm text-muted">
+              / {value(m, m.limit)}
+              {u.per[m.period] && ` ${u.per[m.period]}`}
+            </span>
+          )}
+          {m.percent !== null && (
+            <span className="text-sm text-muted">· {formatPercent(m.percent)}</span>
+          )}
+        </p>
+        {m.percent !== null && (
+          <div className="h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+            <div
+              className={`h-full rounded-full ${FILL[m.status]}`}
+              style={{ width: `${Math.min(100, Math.max(m.percent, m.percent > 0 ? 1 : 0))}%` }}
+            />
+          </div>
+        )}
+        {notes.length > 0 && <p className="text-sm text-muted">{notes.join(' · ')}</p>}
+      </div>
       <DailyBars
         label={u.chart(u.names[m.id])}
         history={m.history}
         format={(v) => value(m, v)}
         limit={m.period === 'day' ? m.limit : null}
+        footer={
+          m.id === 'rowsRead' ? (
+            // What reads the rows (D-220): the Performance page's costliest statements.
+            <Link
+              to="/admin/performance"
+              state={backState(s.nav.usage, '/admin/usage')}
+              className="w-fit text-sm text-accent"
+            >
+              {u.rowsInPerformance}
+            </Link>
+          ) : m.id === 'errors' ? (
+            // The errors behind the numbers (D-216): the Logs page's last 3 days of problems.
+            <Link
+              to="/admin/logs?range=3d"
+              state={backState(s.nav.usage, '/admin/usage')}
+              className="w-fit text-sm text-accent"
+            >
+              {u.errorsInLogs}
+            </Link>
+          ) : undefined
+        }
       />
-      {/* What reads the rows (D-220): the Performance page's costliest statements. */}
-      {m.id === 'rowsRead' && (
-        <Link
-          to="/admin/performance"
-          state={backState(s.nav.usage, '/admin/usage')}
-          className="w-fit text-sm text-accent"
-        >
-          {u.rowsInPerformance}
-        </Link>
-      )}
-      {/* The errors behind the numbers (D-216): the Logs page's last 3 days of problems. */}
-      {m.id === 'errors' && (
-        <Link
-          to="/admin/logs?range=3d"
-          state={backState(s.nav.usage, '/admin/usage')}
-          className="w-fit text-sm text-accent"
-        >
-          {u.errorsInLogs}
-        </Link>
-      )}
     </li>
   );
 }

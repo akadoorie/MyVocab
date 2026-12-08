@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { adminStrings as s } from '../../strings-admin';
 
 const CHART_H = 80;
@@ -56,6 +56,14 @@ const PART_BG = {
 const PARTS = ['guest', 'registered', 'other'] as const;
 
 /**
+ * A card holding a chart, in a grid of cards (D-222): three rows shared with the cards beside it
+ * (subgrid), so side by side the charts' zero lines are on one line whatever is above or below
+ * them. Its children: the text above the chart, then DailyBars (the chart, then what's under it).
+ */
+export const CHART_CARD =
+  'row-span-3 grid grid-rows-subgrid gap-y-2 rounded-[14px] border border-border bg-surface p-4';
+
+/**
  * The last 30 days as thin bars (one series: no legend; the card's heading names it), for the Usage
  * and Learners pages. A series with a guest / registered split (D-215) is drawn in three stacked
  * colours, with a legend under it; with a labelled scale on the start side so a bar's height reads at a glance. A
@@ -67,12 +75,15 @@ export function DailyBars({
   history,
   format,
   limit = null,
+  footer,
 }: {
   /** The chart's accessible name. */
   label: string;
   history: Day[];
   format: (value: number) => string;
   limit?: number | null;
+  /** Under the chart, after the legend: a link. Its own row of the card (CHART_CARD). */
+  footer?: ReactNode;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const clipId = useId();
@@ -87,142 +98,147 @@ export function DailyBars({
   const y = (v: number) => CHART_H - (v / top) * CHART_H;
   const shown = active === null ? null : history[active];
   return (
-    // mt-auto: at the bottom of its card, so charts side by side share one baseline.
-    <figure className="mt-auto grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1">
-      {/* The scale, outside the SVG so the stretched chart never distorts its text. */}
-      <div aria-hidden="true" className="relative text-end text-[11px] text-muted tabular-nums">
-        <span className="invisible block h-0 overflow-hidden">{format(top)}</span>
-        {ticks.map((t) => (
-          <span
-            key={t}
-            className="absolute end-0 -translate-y-1/2 leading-none"
-            style={{ top: `${(y(t) / CHART_H) * 100}%` }}
-          >
-            {format(t)}
-          </span>
-        ))}
-      </div>
-      <svg
-        viewBox={`0 0 ${width} ${CHART_H}`}
-        preserveAspectRatio="none"
-        className="h-20 w-full overflow-visible"
-        role="img"
-        aria-label={label}
-        onMouseLeave={() => setActive(null)}
-      >
-        {ticks.map((t) => (
-          <line
-            key={t}
-            x1={0}
-            x2={width}
-            y1={t === 0 ? CHART_H - 0.5 : y(t)}
-            y2={t === 0 ? CHART_H - 0.5 : y(t)}
-            className={t === 0 ? 'stroke-border' : 'stroke-border/50'}
-            vectorEffect="non-scaling-stroke"
-          />
-        ))}
-        {history.map((h, i) => {
-          const v = h.value ?? 0;
-          const height = Math.max(v > 0 ? 1.5 : 0, CHART_H - y(v));
-          const x = i * (BAR_W + GAP);
-          if (stacked) {
-            // Days before the split was counted are all "other".
-            const parts = splitParts(v, h.split) ?? { guest: 0, registered: 0, other: v };
-            let base = CHART_H;
+    <>
+      {/* Top of its row of the card (CHART_CARD): charts side by side start on one line, so their
+        zero lines match; pt-2 keeps the top label (half above the chart) off the text above. */}
+      <figure className="grid grid-cols-[auto_minmax(0,1fr)] content-start gap-x-2 gap-y-1 pt-2">
+        {/* The scale, outside the SVG so the stretched chart never distorts its text. */}
+        <div aria-hidden="true" className="relative text-end text-[11px] text-muted tabular-nums">
+          <span className="invisible block h-0 overflow-hidden">{format(top)}</span>
+          {ticks.map((t) => (
+            <span
+              key={t}
+              className="absolute end-0 -translate-y-1/2 leading-none"
+              style={{ top: `${(y(t) / CHART_H) * 100}%` }}
+            >
+              {format(t)}
+            </span>
+          ))}
+        </div>
+        <svg
+          viewBox={`0 0 ${width} ${CHART_H}`}
+          preserveAspectRatio="none"
+          className="h-20 w-full overflow-visible"
+          role="img"
+          aria-label={label}
+          onMouseLeave={() => setActive(null)}
+        >
+          {ticks.map((t) => (
+            <line
+              key={t}
+              x1={0}
+              x2={width}
+              y1={t === 0 ? CHART_H - 0.5 : y(t)}
+              y2={t === 0 ? CHART_H - 0.5 : y(t)}
+              className={t === 0 ? 'stroke-border' : 'stroke-border/50'}
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+          {history.map((h, i) => {
+            const v = h.value ?? 0;
+            const height = Math.max(v > 0 ? 1.5 : 0, CHART_H - y(v));
+            const x = i * (BAR_W + GAP);
+            if (stacked) {
+              // Days before the split was counted are all "other".
+              const parts = splitParts(v, h.split) ?? { guest: 0, registered: 0, other: v };
+              let base = CHART_H;
+              return (
+                <g key={h.day} className={i === active ? 'brightness-125' : undefined}>
+                  <clipPath id={`${clipId}-${i}`}>
+                    <rect x={x} y={CHART_H - height} width={BAR_W} height={height} rx={2} />
+                  </clipPath>
+                  <rect
+                    x={x}
+                    y={0}
+                    width={BAR_W + GAP}
+                    height={CHART_H}
+                    fill="transparent"
+                    onMouseEnter={() => setActive(i)}
+                  />
+                  <g clipPath={`url(#${clipId}-${i})`} pointerEvents="none">
+                    {PARTS.map((p) => {
+                      const part = v > 0 ? (parts[p] / v) * height : 0;
+                      base -= part;
+                      return part > 0 ? (
+                        <rect
+                          key={p}
+                          data-part={p}
+                          x={x}
+                          y={base}
+                          width={BAR_W}
+                          height={part}
+                          className={PART_FILL[p]}
+                        />
+                      ) : null;
+                    })}
+                  </g>
+                </g>
+              );
+            }
             return (
-              <g key={h.day} className={i === active ? 'brightness-125' : undefined}>
-                <clipPath id={`${clipId}-${i}`}>
-                  <rect x={x} y={CHART_H - height} width={BAR_W} height={height} rx={2} />
-                </clipPath>
+              <g key={h.day}>
+                {/* The hit area is the whole column, taller than the bar. */}
                 <rect
-                  x={x}
+                  x={i * (BAR_W + GAP)}
                   y={0}
                   width={BAR_W + GAP}
                   height={CHART_H}
                   fill="transparent"
                   onMouseEnter={() => setActive(i)}
                 />
-                <g clipPath={`url(#${clipId}-${i})`} pointerEvents="none">
-                  {PARTS.map((p) => {
-                    const part = v > 0 ? (parts[p] / v) * height : 0;
-                    base -= part;
-                    return part > 0 ? (
-                      <rect
-                        key={p}
-                        data-part={p}
-                        x={x}
-                        y={base}
-                        width={BAR_W}
-                        height={part}
-                        className={PART_FILL[p]}
-                      />
-                    ) : null;
-                  })}
-                </g>
+                <rect
+                  x={i * (BAR_W + GAP)}
+                  y={CHART_H - height}
+                  width={BAR_W}
+                  height={height}
+                  rx={2}
+                  className={i === active ? 'fill-chart-hover' : 'fill-chart'}
+                  pointerEvents="none"
+                />
               </g>
             );
-          }
-          return (
-            <g key={h.day}>
-              {/* The hit area is the whole column, taller than the bar. */}
-              <rect
-                x={i * (BAR_W + GAP)}
-                y={0}
-                width={BAR_W + GAP}
-                height={CHART_H}
-                fill="transparent"
-                onMouseEnter={() => setActive(i)}
-              />
-              <rect
-                x={i * (BAR_W + GAP)}
-                y={CHART_H - height}
-                width={BAR_W}
-                height={height}
-                rx={2}
-                className={i === active ? 'fill-chart-hover' : 'fill-chart'}
-                pointerEvents="none"
-              />
-            </g>
-          );
-        })}
-        {showLimit && (
-          <line
-            x1={0}
-            x2={width}
-            y1={y(limit)}
-            y2={y(limit)}
-            className="stroke-dontknow"
-            strokeDasharray="4 3"
-            vectorEffect="non-scaling-stroke"
-          />
-        )}
-      </svg>
-      <span />
-      <figcaption className="flex justify-between gap-2 text-xs text-muted" aria-live="polite">
-        <span>
-          {shown
-            ? `${shortDay(shown.day)}: ${shown.value === null ? s.usage.noData : format(shown.value)}${stacked ? splitText(shown, format) : ''}`
-            : shortDay(history[0]?.day ?? '')}
-        </span>
-        {!(shown && stacked) && <span>{shortDay(history.at(-1)?.day ?? '')}</span>}
-      </figcaption>
-      {stacked && (
-        <>
-          <span />
-          <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-            {PARTS.map((p) => (
-              <li key={p} className="inline-flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className={`inline-block h-2 w-2 rounded-sm ${PART_BG[p]}`}
-                />
-                {s.usage.split[p]}
-              </li>
-            ))}
-          </ul>
-        </>
+          })}
+          {showLimit && (
+            <line
+              x1={0}
+              x2={width}
+              y1={y(limit)}
+              y2={y(limit)}
+              className="stroke-dontknow"
+              strokeDasharray="4 3"
+              vectorEffect="non-scaling-stroke"
+            />
+          )}
+        </svg>
+        <span />
+        <figcaption className="flex justify-between gap-2 text-xs text-muted" aria-live="polite">
+          <span>
+            {shown
+              ? `${shortDay(shown.day)}: ${shown.value === null ? s.usage.noData : format(shown.value)}${stacked ? splitText(shown, format) : ''}`
+              : shortDay(history[0]?.day ?? '')}
+          </span>
+          {!(shown && stacked) && <span>{shortDay(history.at(-1)?.day ?? '')}</span>}
+        </figcaption>
+      </figure>
+      {(stacked || footer) && (
+        <div className="flex flex-col gap-2">
+          {stacked && (
+            <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+              {PARTS.map((p) => (
+                <li key={p} className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className={`inline-block h-2 w-2 rounded-sm ${PART_BG[p]}`}
+                  />
+                  {s.usage.split[p]}
+                </li>
+              ))}
+            </ul>
+          )}
+          {footer}
+        </div>
       )}
-    </figure>
+    </>
   );
 }
 

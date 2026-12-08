@@ -214,3 +214,43 @@ test('CSV import: a dry run with errors and warnings, then a commit', async ({
   await page.getByLabel('Search').fill(`csv-ok-${suffix}`);
   await expect(page.getByRole('link', { name: new RegExp(`csv-ok-${suffix}`) })).toBeVisible();
 });
+
+test('charts side by side share their zero line, whatever is above or below them (D-222)', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'one column on phones');
+  await page.request.post('/api/test/session', {
+    data: { role: 'admin', email: `e2e-charts-${testInfo.project.name}@example.test` },
+    headers: { Origin: baseURL! },
+  });
+  // The bottom of each chart, by row of cards (cards whose tops match are side by side).
+  const baselines = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('main li svg[role="img"]')].map((svg) => {
+        const card = svg.closest('li')!.getBoundingClientRect();
+        return {
+          row: Math.round(card.top),
+          bottom: Math.round(svg.getBoundingClientRect().bottom),
+        };
+      }),
+    );
+  const sameInEachRow = (charts: { row: number; bottom: number }[]) => {
+    const rows = new Map<number, number[]>();
+    for (const c of charts) rows.set(c.row, [...(rows.get(c.row) ?? []), c.bottom]);
+    const pairs = [...rows.values()].filter((b) => b.length > 1);
+    expect(pairs.length).toBeGreaterThan(0);
+    for (const bottoms of pairs) expect(new Set(bottoms).size).toBe(1);
+  };
+  for (const path of ['/admin/usage', '/admin/learners']) {
+    await page.goto(path);
+    await expect(page.locator('main li svg[role="img"]').first()).toBeVisible();
+    sameInEachRow(await baselines());
+    // A longer text above one chart (as with a wrapped note) moves both, not one.
+    await page.evaluate(() => {
+      const top = document.querySelector('main li > div')!;
+      top.insertAdjacentHTML('beforeend', '<p>one more line</p><p>and another</p>');
+    });
+    sameInEachRow(await baselines());
+  }
+});
