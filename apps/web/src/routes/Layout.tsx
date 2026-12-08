@@ -86,6 +86,9 @@ export function Layout() {
                 <span className="logo-spark logo-spark--2" aria-hidden="true">
                   ✦
                 </span>
+                <span className="logo-spark logo-spark--3" aria-hidden="true">
+                  ✦
+                </span>
               </span>
             </span>
           </Link>
