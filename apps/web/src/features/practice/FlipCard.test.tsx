@@ -203,7 +203,7 @@ describe('FlipCard', () => {
     expect(boxes[1]).toHaveTextContent(/^2\s*Synonyms: alt\s*•?\s*Second hint\.$/);
   });
 
-  it('a meaning with nothing to show still gets its box, with "Synonyms: –" (D-227)', () => {
+  it('no meaning has synonyms: no Synonyms lines; an empty meaning\'s box shows "–" (D-227)', () => {
     render(
       <FlipCard
         card={makeCard(1, {
@@ -225,10 +225,8 @@ describe('FlipCard', () => {
       />,
     );
     const boxes = within(screen.getByTestId('front-hints')).getAllByTestId('meaning-extras');
-    expect(boxes.map((b) => b.textContent)).toEqual([
-      '1Synonyms: –none•Only hint.',
-      '2Synonyms: –none',
-    ]);
+    expect(boxes.map((b) => b.textContent)).toEqual(['1•Only hint.', '2–none']);
+    expect(screen.queryByTestId('card-synonyms')).not.toBeInTheDocument();
   });
 
   it('one meaning: no box, and no Synonyms line without synonyms', () => {

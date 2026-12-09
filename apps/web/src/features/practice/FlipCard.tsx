@@ -397,10 +397,19 @@ function useTermFlight(props: {
 const hasExtras = (card: CardView) =>
   card.extras.some((e) => e.hints.length > 0 || e.synonyms.length > 0);
 
+/** "–" for nothing to show, read as "none" (D-227). */
+const Dash = () => (
+  <>
+    <span aria-hidden="true">–</span>
+    <span className="sr-only">{strings.card.noSynonyms}</span>
+  </>
+);
+
 /**
  * One meaning's synonyms, then its hint sentences (D-050). On its own (one meaning) a gap separates
- * them (D-051); in a meaning's box (`boxed`, D-227) the box spaces them, and the Synonyms line is
- * always there, with "–" when the meaning has none, so every box reads the same way.
+ * them (D-051); in a meaning's box (`boxed`, D-227) the box spaces them, and when any meaning of
+ * the card has synonyms (`allSynonymsLines`) every box has the Synonyms line, with "–" when the
+ * meaning has none, so the boxes read the same way.
  */
 function MeaningExtras({
   term,
@@ -408,6 +417,7 @@ function MeaningExtras({
   hints,
   synonyms,
   boxed = false,
+  allSynonymsLines = false,
 }: {
   term: string;
   /** The term's language, for the synonyms inside the app-language line. */
@@ -415,8 +425,9 @@ function MeaningExtras({
   hints: string[];
   synonyms: string[];
   boxed?: boolean;
+  allSynonymsLines?: boolean;
 }) {
-  const synonymsLine = synonyms.length > 0 || boxed;
+  const synonymsLine = synonyms.length > 0 || allSynonymsLines;
   return (
     <>
       {synonymsLine && (
@@ -432,14 +443,7 @@ function MeaningExtras({
         >
           {/* The label a little brighter than the muted text around it. */}
           <span className="font-medium text-[#cdc6e6]">{strings.card.synonyms}</span>:{' '}
-          {synonyms.length > 0 ? (
-            <bdi lang={lang}>{synonyms.join(', ')}</bdi>
-          ) : (
-            <>
-              <span aria-hidden="true">–</span>
-              <span className="sr-only">{strings.card.noSynonyms}</span>
-            </>
-          )}
+          {synonyms.length > 0 ? <bdi lang={lang}>{synonyms.join(', ')}</bdi> : <Dash />}
         </p>
       )}
       {hints.length > 0 && (
@@ -475,11 +479,13 @@ function MeaningExtras({
 /**
  * The hints area: each meaning's synonyms and hints. With two or more meanings each one, even an
  * empty one, gets a softly tinted box with its number in a round badge, like the card back (D-227),
- * so it is clear which hints belong to which meaning.
+ * so it is clear which hints belong to which meaning. The Synonyms lines appear only when some
+ * meaning has synonyms; without any, an empty box shows just "–".
  */
 function Extras({ card }: { card: CardView }) {
   if (!hasExtras(card)) return <p className="text-muted">{strings.card.noHints}</p>;
   const numbered = card.back.meanings.length > 1;
+  const anySynonyms = card.extras.some((e) => e.synonyms.length > 0);
   return (
     <div
       lang={card.direction.langSource}
@@ -504,7 +510,13 @@ function Extras({ card }: { card: CardView }) {
                   hints={e.hints}
                   synonyms={e.synonyms}
                   boxed
+                  allSynonymsLines={anySynonyms}
                 />
+                {!anySynonyms && e.hints.length === 0 && (
+                  <p>
+                    <Dash />
+                  </p>
+                )}
               </div>
             </li>
           ))}

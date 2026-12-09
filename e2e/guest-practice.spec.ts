@@ -292,12 +292,12 @@ test('two meanings: a box per meaning in the hints, each gloss paired with its t
   }
   await expect(front).toHaveText('sample-word-2');
 
-  // Front: one tinted box per meaning, each with its Synonyms line ("–" here: none), a size below
-  // the hint sentences.
+  // Front: one tinted box per meaning. Meaning 1 has a synonym, so every box has its Synonyms
+  // line ("–" for meaning 2, which has none), a size below the hint sentences.
   await page.keyboard.press('h');
   const boxes = page.getByTestId('front-hints').getByTestId('meaning-extras');
   await expect(boxes).toHaveCount(2);
-  await expect(boxes.nth(0)).toContainText(/^1\s*Synonyms: –/);
+  await expect(boxes.nth(0)).toContainText(/^1\s*Synonyms: sample-synonym-2/);
   await expect(boxes.nth(1)).toContainText(/^2\s*Synonyms: –/);
   const size = (el: Element) => parseFloat(getComputedStyle(el).fontSize);
   const synonymsPx = await boxes.nth(0).getByTestId('card-synonyms').evaluate(size);

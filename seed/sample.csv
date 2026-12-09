@@ -1,7 +1,7 @@
 meaning,lang,text,card,sample,topics,gloss_en,gloss_he,literal_en,literal_he,hints,other_synonyms
 m1,en,sample-word-1,true,true,home,Synthetic gloss for sample word one,,,,Synthetic hint sentence for sample word one.,sample-synonym-1
 m1,he,מילה-לדוגמה-1,false,,,,,,,,
-m2a,en,sample-word-2,true,true,home,First synthetic meaning of sample word two,פירוש לדוגמה למשמעות הראשונה של מילה 2,,,Synthetic hint one for word two.,
+m2a,en,sample-word-2,true,true,home,First synthetic meaning of sample word two,פירוש לדוגמה למשמעות הראשונה של מילה 2,,,Synthetic hint one for word two.,sample-synonym-2
 m2a,he,מילה-לדוגמה-2א,false,,,,,,,,
 m2b,en,sample-word-2,,,,Second synthetic meaning of sample word two,פירוש לדוגמה למשמעות השנייה של מילה 2,,,Synthetic hint two for word two.,
 m2b,he,מילה-לדוגמה-2ב,false,,,,,,,,
