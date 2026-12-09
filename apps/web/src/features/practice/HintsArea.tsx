@@ -45,6 +45,9 @@ function allInView(area: HTMLElement, scroll: HTMLElement) {
  *
  * Hints whose words are all in view and clear of the Flip button get no scrollbar, no room after the last
  * line and no fade around Flip (`data-fits`, D-231).
+ *
+ * Where the system's scrollbar floats over the page and hides itself (phones, some Macs), the area
+ * draws its own, always there while it can scroll (`data-own-bar`, D-232).
  */
 export function HintsArea({
   children,
@@ -58,6 +61,7 @@ export function HintsArea({
 }) {
   const areaRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const thumbRef = useRef<HTMLSpanElement>(null);
   const [more, setMore] = useState(false);
   const [scrolls, setScrolls] = useState(false);
 
@@ -68,16 +72,29 @@ export function HintsArea({
     const update = () => {
       setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 2);
       setScrolls(el.scrollHeight > el.clientHeight + 2);
+      const thumb = thumbRef.current;
+      const range = el.scrollHeight - el.clientHeight;
+      if (!thumb || range <= 0) return;
+      const share = el.clientHeight / el.scrollHeight;
+      // Clamped: iOS scrolls a little past both ends and springs back.
+      const at = Math.min(1, Math.max(0, el.scrollTop / range));
+      thumb.style.height = `${share * 100}%`;
+      thumb.style.top = `${at * (1 - share) * 100}%`;
     };
     const fit = () => {
       // Measured as if they fit (no scrollbar taking width, at the top), so the result never
       // depends on the one before.
       const { scrollTop } = el;
+      area.removeAttribute('data-own-bar');
       area.toggleAttribute('data-fits', true);
       if (scrollTop > 0) el.scrollTop = 0;
       if (!allInView(area, el)) {
         area.removeAttribute('data-fits');
         if (scrollTop > 0) el.scrollTop = scrollTop;
+        // A scrollbar that takes no width is one that floats and hides itself.
+        const floats = el.offsetWidth === el.clientWidth;
+        const overflows = el.scrollHeight > el.clientHeight + 2;
+        area.toggleAttribute('data-own-bar', !locked && overflows && floats);
       }
       update();
     };
@@ -95,7 +112,7 @@ export function HintsArea({
       resized?.disconnect();
       changed?.disconnect();
     };
-  }, []);
+  }, [locked]);
 
   return (
     <div
@@ -111,6 +128,9 @@ export function HintsArea({
           : {})}
       >
         <div>{children}</div>
+      </div>
+      <div className="hints-area__bar" aria-hidden="true">
+        <span ref={thumbRef} />
       </div>
     </div>
   );

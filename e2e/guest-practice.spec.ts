@@ -378,7 +378,8 @@ test('two meanings: a box per meaning in the hints, each gloss paired with its t
 /**
  * The hints scroll only when they don't fit or some words are behind Flip (D-231): tried with the
  * open card's last hint at several lengths, then short again. Scrolled to the end, every word
- * is clear of Flip.
+ * is clear of Flip. While they scroll, the area's own bar is there (the test browser's scrollbar
+ * hides itself, like a phone's), above Flip, and reaches its end with the hints (D-232).
  */
 async function expectScrollOnlyWhenNeeded(page: Page, side: 'front' | 'back') {
   const seen: boolean[] = [];
@@ -411,13 +412,26 @@ async function expectScrollOnlyWhenNeeded(page: Page, side: 'front' | 'back') {
         const scrolls = scroll.scrollHeight > scroll.clientHeight;
         scroll.scrollTop = scroll.scrollHeight;
         const clearAtEnd = clear();
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const track = root.querySelector('.hints-area__bar')!.getBoundingClientRect();
+        const thumb = root.querySelector('.hints-area__bar > span')!.getBoundingClientRect();
+        const bar = {
+          shown: track.height > 0,
+          clear: track.bottom <= flip.top || track.right <= flip.left,
+          gapAtEnd: Math.abs(track.bottom - thumb.bottom),
+        };
         scroll.scrollTop = 0;
-        return { clearAtTop, clearAtEnd, scrolls };
+        return { clearAtTop, clearAtEnd, scrolls, bar };
       },
       [side, words] as const,
     );
     expect(at.clearAtEnd).toBe(true);
     if (!at.clearAtTop) expect(at.scrolls).toBe(true);
+    expect(at.bar.shown).toBe(at.scrolls);
+    if (at.scrolls) {
+      expect(at.bar.clear).toBe(true);
+      expect(at.bar.gapAtEnd).toBeLessThan(1.5);
+    }
     seen.push(at.scrolls);
   }
   expect(seen.at(-2)).toBe(true);

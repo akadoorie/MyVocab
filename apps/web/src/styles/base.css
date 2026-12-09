@@ -441,6 +441,41 @@ body {
   .hints-area.is-locked .hints-area__scroll {
     overflow: hidden;
   }
+  /* The area's own scrollbar, where the system's hides itself (phones, D-232): always there while the
+     area can scroll, in the gap the hints leave at the end side, so it covers no text. */
+  .hints-area__bar {
+    position: absolute;
+    inset-block: 2px;
+    inset-inline-end: 0;
+    display: none;
+    width: 5px;
+    border-radius: 999px;
+    background: rgba(155, 130, 255, 0.16);
+    pointer-events: none;
+  }
+  .hints-area__bar > span {
+    position: absolute;
+    inset-inline: 0;
+    border-radius: inherit;
+    background: rgba(155, 130, 255, 0.7);
+  }
+  .hints-area[data-own-bar] .hints-area__bar {
+    display: block;
+  }
+  .hints-area[data-own-bar] .hints-area__scroll {
+    scrollbar-width: none;
+  }
+  .hints-area[data-own-bar] .hints-area__scroll::-webkit-scrollbar {
+    display: none;
+  }
+  /* On the right it ends above the Flip button; on the left (right-to-left) it takes the full height.
+     Not :dir(): the build turns it into a list of languages. */
+  .flip-card .hints-area__bar {
+    bottom: var(--flip-row);
+  }
+  [dir='rtl'] .flip-card .hints-area__bar {
+    bottom: 2px;
+  }
   /* While there is more below, the last lines fade out (the text itself, so no box shows). */
   .hints-area.has-more .hints-area__scroll {
     mask-image: linear-gradient(180deg, #000 calc(100% - 2.25rem), transparent);

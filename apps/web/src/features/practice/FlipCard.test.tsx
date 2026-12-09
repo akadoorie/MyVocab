@@ -925,12 +925,15 @@ describe("a gloss card's gloss: one line first, then it wraps at the compact siz
 
 describe('the hints area scrolls only when it has to (D-231)', () => {
   /** jsdom has no layout: an area 200px tall, its hints `height`px, and Flip from y = 150 down. */
-  function fakeHints(height: number) {
+  function fakeHints(height: number, barWidth = 0) {
     const rect = (top: number, bottom: number) =>
       ({ top, bottom, left: 0, right: 100, width: 100, height: bottom - top }) as DOMRect;
     const spies = [
       vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200),
       vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(height),
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(height + 50),
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100),
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100 - barWidth),
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
         this: Element,
       ) {
@@ -969,6 +972,24 @@ describe('the hints area scrolls only when it has to (D-231)', () => {
     render(<FlipCard card={twoMeanings} side="back" hintsShown onFlip={vi.fn()} />);
     for (const side of ['front', 'back'] as const)
       expect(face(side).querySelector('.hints-area')!.hasAttribute('data-fits')).toBe(fits);
+    restore();
+  });
+
+  it.each([
+    ['a scrollbar that floats and hides itself (phones): the area draws its own', 260, 0, true],
+    ["a scrollbar that takes width (desktop): the system's stays", 260, 10, false],
+    ['nothing to scroll: none', 120, 0, false],
+  ])('%s (D-232)', (_name, height, barWidth, own) => {
+    const restore = fakeHints(height, barWidth);
+    const { rerender } = render(
+      <FlipCard card={twoMeanings} side="front" hintsShown={false} onFlip={vi.fn()} />,
+    );
+    const has = (side: 'front' | 'back') =>
+      face(side).querySelector('.hints-area')!.hasAttribute('data-own-bar');
+    expect(has('back')).toBe(own);
+    expect(has('front')).toBe(false); // covered, the hints don't scroll
+    rerender(<FlipCard card={twoMeanings} side="front" hintsShown onFlip={vi.fn()} />);
+    expect(has('front')).toBe(own);
     restore();
   });
 });
