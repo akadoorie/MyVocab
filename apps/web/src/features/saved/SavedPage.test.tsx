@@ -1,5 +1,5 @@
 import type { SavedCard } from '@myvocab/contracts';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { homeFor } from '../../test/fixtures';
 import { mockFetch, renderRoutes, TEST_USER } from '../../test/render';
@@ -39,7 +39,12 @@ function setup(routes: Parameters<typeof mockFetch>[0], user?: Parameters<typeof
 }
 
 beforeEach(() => window.localStorage.clear());
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+const REMOVE = 'Remove “sample-saved” from saved cards';
+const UNDO = 'Undo: keep “sample-saved”';
 
 describe('SavedPage (FR-L84)', () => {
   it('asks guests to sign-in', async () => {
@@ -58,12 +63,66 @@ describe('SavedPage (FR-L84)', () => {
     expect(screen.getByText('1 saved card')).toBeVisible();
   });
 
-  it('removes a card at once', async () => {
+  it('a removed card stays 7 s with Undo, then goes and the server is told (D-233)', async () => {
     const remove = vi.fn(() => Response.json({ saved: false }));
     setup({ 'GET /api/me/saved': () => page(), [`DELETE /api/me/saved/${ONE}`]: remove });
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove from saved cards' }));
-    await waitFor(() => expect(remove).toHaveBeenCalled());
-    expect(await screen.findByText('Removed from saved cards')).toBeVisible();
+    const bookmark = await screen.findByRole('button', { name: REMOVE });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(bookmark);
+    expect(screen.getByRole('status')).toHaveTextContent('Removed');
+    expect(screen.getByText('sample-saved')).toBeVisible();
+    // Undo takes the bookmark's place, and the keyboard's focus with it; and back.
+    const undo = screen.getByRole('button', { name: UNDO });
+    expect(undo).toHaveFocus();
+    fireEvent.click(undo);
+    expect(screen.getByRole('button', { name: REMOVE })).toHaveFocus();
+    await act(() => vi.advanceTimersByTimeAsync(8000));
+    expect(remove).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: REMOVE }));
+    await act(() => vi.advanceTimersByTimeAsync(6500));
+    expect(remove).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('sample-saved')).toBeNull();
+    expect(screen.getByText('No saved cards yet')).toBeVisible();
+  });
+
+  it('leaving the page or hiding the tab sends a waiting removal at once (D-233)', async () => {
+    const remove = vi.fn(() => Response.json({ saved: false }));
+    setup({ 'GET /api/me/saved': () => page(), [`DELETE /api/me/saved/${ONE}`]: remove });
+    fireEvent.click(await screen.findByRole('button', { name: REMOVE }));
+    expect(remove).not.toHaveBeenCalled();
+    cleanup();
+    await waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
+
+    setup({ 'GET /api/me/saved': () => page(), [`DELETE /api/me/saved/${ONE}`]: remove });
+    fireEvent.click(await screen.findByRole('button', { name: REMOVE }));
+    fireEvent(window, new Event('pagehide'));
+    await waitFor(() => expect(remove).toHaveBeenCalledTimes(2));
+  });
+
+  it('a removal that fails brings the card back and says so', async () => {
+    setup({
+      'GET /api/me/saved': () => page(),
+      [`DELETE /api/me/saved/${ONE}`]: () => new Response(null, { status: 500 }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: REMOVE }));
+    fireEvent(window, new Event('pagehide'));
+    expect(await screen.findByText('Couldn’t remove the card. Please try again.')).toBeVisible();
+    expect(screen.getByRole('button', { name: REMOVE })).toBeVisible();
+  });
+
+  it('the Cards view keeps a removed card’s place, with Undo (D-233)', async () => {
+    setup({ 'GET /api/me/saved': () => page() });
+    fireEvent.click(await screen.findByRole('button', { name: 'Cards' }));
+    fireEvent.click(await screen.findByTestId('bookmark'));
+    expect(screen.queryByTestId('flip-card')).toBeNull();
+    const undo = screen.getByRole('button', { name: UNDO });
+    expect(undo).toHaveFocus();
+    fireEvent.click(undo);
+    expect(screen.getByTestId('flip-card')).toBeInTheDocument();
+    expect(screen.getByTestId('bookmark')).toHaveFocus();
   });
 
   it('the Cards view shows flippable cards with the bookmark, and is remembered', async () => {

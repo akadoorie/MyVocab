@@ -2,10 +2,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { emphasizeHint, hasBoldMarks } from '@myvocab/core';
 import { adminStrings as s } from '../../strings-admin';
 import { useReportDraft } from './preview-drafts';
+import { UNDO_MS } from '../../lib/undo';
 import { useCopyText } from './ui';
-
-/** How long a delete can be undone: long enough to notice the mistake and reach Undo (D-174). */
-export const UNDO_MS = 7000;
 
 /** Focuses the in-place edit input once, when it appears (a stable ref, so typing doesn't refocus). */
 const focusOnMount = (el: HTMLInputElement | null) => el?.focus();

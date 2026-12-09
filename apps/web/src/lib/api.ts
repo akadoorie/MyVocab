@@ -118,10 +118,11 @@ export const api = {
 
   // Saved cards (FR-L80–86)
   savedList: (q: TermListQuery) => request(`/me/saved?${listQuery(q)}`, savedListResponseSchema),
-  removeSaved: (termId: string, langTarget: string) =>
+  /** `keepalive` when the page hides. */
+  removeSaved: (termId: string, langTarget: string, keepalive = false) =>
     request(
       `/me/saved/${termId}?${new URLSearchParams({ langTarget })}`,
       deleteSavedResponseSchema,
-      { method: 'DELETE' },
+      { method: 'DELETE', keepalive },
     ),
 };

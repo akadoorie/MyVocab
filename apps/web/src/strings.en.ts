@@ -177,8 +177,11 @@ export const en = {
     viewList: 'List',
     viewCards: 'Cards',
     view: 'View',
-    remove: 'Remove from saved cards',
-    removed: 'Removed from saved cards',
+    removeLabel: (text: string) => `Remove “${text}” from saved cards`,
+    /** In the row for 7 s after a removal, with Undo (D-233). */
+    removed: 'Removed',
+    undo: 'Undo',
+    undoLabel: (text: string) => `Undo: keep “${text}”`,
     removeFailed: 'Couldn’t remove the card. Please try again.',
     savedOn: (date: string) => `Saved ${date}`,
     loadFailed: 'Couldn’t load your saved cards.',

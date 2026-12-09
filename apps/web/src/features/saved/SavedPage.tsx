@@ -1,16 +1,17 @@
 import type { SavedCard, TermListFilter, TermListSort } from '@myvocab/contracts';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useState } from 'react';
+import { BookmarkIcon } from '../../components/Icons';
 import { SignInPrompt } from '../../components/SignInPrompt';
-import { useToast } from '../../components/Toast';
 import { api } from '../../lib/api';
-import { HOME_QUERY_KEY, useHome, useSession } from '../../lib/session';
+import { useHome, useSession } from '../../lib/session';
 import { readJson, writeJson } from '../../lib/storage';
 import { dateLocale, languageName, strings, topicName } from '../../strings';
 import { backText, type CardView } from '../practice/card-view';
 import { FlipCard } from '../practice/FlipCard';
 import { useProgress } from '../practice/ProgressProvider';
 import { useDebounced } from '../setup/useDebounced';
+import { useFocusSwap, useRemovals } from './use-removals';
 
 /** "My saved cards" (FR-L84, `/saved`). */
 export function SavedPage() {
@@ -37,9 +38,8 @@ const selectClass =
   'min-h-11 w-full rounded-[10px] border border-border bg-surface-2 px-3 text-base focus-visible:ring-2 focus-visible:ring-accent outline-none';
 
 function SavedList() {
-  const queryClient = useQueryClient();
-  const toast = useToast();
   const progress = useProgress();
+  const removals = useRemovals();
   const home = useHome();
   const ids = { search: useId(), direction: useId(), topic: useId(), sort: useId() };
   const [search, setSearch] = useState('');
@@ -74,19 +74,15 @@ function SavedList() {
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
   });
-  const cards = list.data?.pages.flatMap((p) => p.cards) ?? [];
-  const total = list.data?.pages[0]?.total ?? 0;
-
-  // Removing is sent at once and works while saving is paused (FR-L81).
-  const remove = useMutation({
-    mutationFn: (c: SavedCard) => api.removeSaved(c.termId, c.langTarget),
-    onSuccess: () => {
-      toast.show({ message: strings.saved.removed });
-      void queryClient.invalidateQueries({ queryKey: ['saved'] });
-      void queryClient.invalidateQueries({ queryKey: ['counts'] });
-      void queryClient.invalidateQueries({ queryKey: HOME_QUERY_KEY });
-    },
-    onError: () => toast.show({ message: strings.saved.removeFailed }),
+  const loaded = list.data?.pages.flatMap((p) => p.cards) ?? [];
+  // A removed card keeps its place until it can't be undone; then it goes at once, before the
+  // list is read again (D-233). Removing works while saving is paused (FR-L81).
+  const cards = loaded.filter((c) => removals.stateOf(c) !== 'sent');
+  const total = (list.data?.pages[0]?.total ?? 0) - (loaded.length - cards.length);
+  const actions = (c: SavedCard): CardActions => ({
+    removed: removals.stateOf(c) === 'removed',
+    onRemove: () => removals.remove(c),
+    onUndo: () => removals.undo(c),
   });
 
   const languages = home.data?.languages ?? [];
@@ -99,10 +95,6 @@ function SavedList() {
           : strings.known.directionOption(languageName(from), languageName(to)),
     })),
   );
-  const nameOf = (code: string) => {
-    const l = languages.find((x) => x.code === code);
-    return l ? languageName(l) : code.toUpperCase();
-  };
 
   return (
     <>
@@ -209,13 +201,7 @@ function SavedList() {
       ) : view === 'list' ? (
         <ul className="mt-4 flex flex-col gap-3" aria-label={strings.saved.title}>
           {cards.map((c) => (
-            <SavedRow
-              key={rowKey(c)}
-              card={c}
-              languageName={nameOf}
-              busy={remove.isPending}
-              onRemove={() => remove.mutate(c)}
-            />
+            <SavedRow key={rowKey(c)} card={c} {...actions(c)} />
           ))}
         </ul>
       ) : (
@@ -224,7 +210,7 @@ function SavedList() {
           aria-label={strings.saved.title}
         >
           {cards.map((c) => (
-            <SavedTile key={rowKey(c)} card={c} onRemove={() => remove.mutate(c)} />
+            <SavedTile key={rowKey(c)} card={c} {...actions(c)} />
           ))}
         </ul>
       )}
@@ -275,58 +261,91 @@ function Select({
   );
 }
 
-function SavedRow({
-  card,
-  languageName,
-  busy,
-  onRemove,
-}: {
-  card: SavedCard;
-  languageName: (code: string) => string;
-  busy: boolean;
-  onRemove: () => void;
-}) {
-  const date = new Date(card.savedAt).toLocaleDateString(dateLocale(), { dateStyle: 'medium' });
+type CardActions = { removed: boolean; onRemove: () => void; onUndo: () => void };
+
+/** In the bookmark's place while a removal can be undone. */
+function UndoButton({ text, onPress }: { text: string; onPress: () => void }) {
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 rounded-[14px] border border-border bg-surface p-4">
+    <button
+      type="button"
+      aria-label={strings.saved.undoLabel(text)}
+      onClick={onPress}
+      className="undo min-h-11 shrink-0 rounded-[8px] px-3 text-sm font-semibold text-accent hover:bg-surface-2 hover:text-text"
+    >
+      {strings.saved.undo}
+    </button>
+  );
+}
+
+function SavedRow({ card, removed, onRemove, onUndo }: { card: SavedCard } & CardActions) {
+  const { ref, acted } = useFocusSwap(removed);
+  const date = new Date(card.savedAt).toLocaleDateString(dateLocale(), { dateStyle: 'medium' });
+  const fade = removed ? 'opacity-50' : '';
+  return (
+    <li
+      ref={ref}
+      className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-[14px] border border-border py-3.5 ps-4 pe-2 ${removed ? 'border-dashed' : 'bg-surface'}`}
+    >
       <div className="min-w-0">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <div className={fade}>
           <bdi dir={card.dir} lang={card.lang} className="text-lg font-semibold break-words">
             {card.text}
           </bdi>
-          <span className="text-xs text-muted">{languageName(card.lang)}</span>
+          <p className="mt-0.5 text-sm">
+            <span className="text-muted">
+              {card.lang.toUpperCase()} → {card.langTarget.toUpperCase()}:{' '}
+            </span>
+            <bdi dir={card.targetDir} lang={card.langTarget}>
+              {card.card ? backText(card.card) : strings.known.noAnswer}
+            </bdi>
+          </p>
         </div>
-        <p className="mt-1 text-sm">
-          <span className="text-muted">
-            {card.lang.toUpperCase()} → {card.langTarget.toUpperCase()}:{' '}
-          </span>
-          <bdi dir={card.targetDir} lang={card.langTarget}>
-            {card.card ? backText(card.card) : strings.known.noAnswer}
-          </bdi>
-        </p>
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+        <div className="mt-2 flex min-h-5 flex-wrap items-center gap-2 text-xs">
           {card.topics.map((t) => (
-            <span key={t.id} className="rounded-full bg-surface-2 px-2 py-0.5 text-muted">
+            <span key={t.id} className={`rounded-full bg-surface-2 px-2 py-0.5 text-muted ${fade}`}>
               {topicName(t)}
             </span>
           ))}
-          <span className="text-muted">{strings.saved.savedOn(date)}</span>
+          {removed ? (
+            <span role="status">{strings.saved.removed}</span>
+          ) : (
+            <span className="text-muted">{strings.saved.savedOn(date)}</span>
+          )}
         </div>
       </div>
-      <button
-        type="button"
-        onClick={onRemove}
-        disabled={busy}
-        className="min-h-11 rounded-[10px] border border-border px-3 text-sm hover:border-dontknow"
-      >
-        {strings.saved.remove}
-      </button>
+      <div className="-mt-1.5">
+        {removed ? (
+          <UndoButton
+            text={card.text}
+            onPress={() => {
+              acted();
+              onUndo();
+            }}
+          />
+        ) : (
+          <button
+            type="button"
+            aria-label={strings.saved.removeLabel(card.text)}
+            title={strings.card.unsaveCard}
+            onClick={() => {
+              acted();
+              onRemove();
+            }}
+            className="bookmark flex h-11 w-11 items-center justify-center rounded-full text-hint hover:bg-surface-2"
+          >
+            <span className="h-[22px] w-[22px]">
+              <BookmarkIcon filled />
+            </span>
+          </button>
+        )}
+      </div>
     </li>
   );
 }
 
 /** The Cards view: a flippable card in its saved direction, hints on request, the bookmark to remove. */
-function SavedTile({ card, onRemove }: { card: SavedCard; onRemove: () => void }) {
+function SavedTile({ card, removed, onRemove, onUndo }: { card: SavedCard } & CardActions) {
+  const { ref, acted } = useFocusSwap(removed);
   const [side, setSide] = useState<'front' | 'back'>('front');
   const [hintsShown, setHintsShown] = useState(false);
   if (!card.card) return null;
@@ -341,16 +360,44 @@ function SavedTile({ card, onRemove }: { card: SavedCard; onRemove: () => void }
     saved: true,
   };
   return (
-    <li className="flex h-[26rem] flex-col">
-      <FlipCard
-        card={view}
-        side={side}
-        termAnimated
-        hintsShown={hintsShown}
-        onFlip={() => setSide((v) => (v === 'front' ? 'back' : 'front'))}
-        onToggleHints={() => setHintsShown((v) => !v)}
-        bookmark={{ state: 'saved', onPress: onRemove }}
-      />
+    <li ref={ref} className="flex h-[26rem] flex-col">
+      {removed ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[22px] border border-dashed border-border p-4 text-center">
+          <bdi
+            dir={card.dir}
+            lang={card.lang}
+            className="max-w-full text-2xl font-semibold break-words opacity-50"
+          >
+            {card.text}
+          </bdi>
+          <span role="status" className="text-sm">
+            {strings.saved.removed}
+          </span>
+          <UndoButton
+            text={card.text}
+            onPress={() => {
+              acted();
+              onUndo();
+            }}
+          />
+        </div>
+      ) : (
+        <FlipCard
+          card={view}
+          side={side}
+          termAnimated
+          hintsShown={hintsShown}
+          onFlip={() => setSide((v) => (v === 'front' ? 'back' : 'front'))}
+          onToggleHints={() => setHintsShown((v) => !v)}
+          bookmark={{
+            state: 'saved',
+            onPress: () => {
+              acted();
+              onRemove();
+            },
+          }}
+        />
+      )}
     </li>
   );
 }

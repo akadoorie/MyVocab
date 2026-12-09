@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
-import { UNDO_MS } from './ListEditor';
+import { UNDO_MS } from '../../lib/undo';
 import { useReportDraft } from './preview-drafts';
 import { ghostButton, inputClass, useCopyText } from './ui';
 

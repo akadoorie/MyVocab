@@ -124,8 +124,13 @@ test('Know and save → one request at Home → My known terms and My saved card
   await expect(page.getByText('No known terms yet')).toBeVisible();
   expect(await available(page.request, 'en', 'he')).toBe(enHe);
   await openMenuLink(page, 'My saved cards', /\/saved$/);
+  // Still in the Cards view. Undo brings the card back; removed again, it goes after 7 s (D-233).
   await page.getByTestId('bookmark').click();
-  await expect(page.getByText('No saved cards yet')).toBeVisible();
+  await page.getByRole('button', { name: `Undo: keep “${known}”` }).click();
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await page.getByRole('button', { name: `Remove “${known}” from saved cards` }).click();
+  await expect(page.getByRole('button', { name: `Undo: keep “${known}”` })).toBeVisible();
+  await expect(page.getByText('No saved cards yet')).toBeVisible({ timeout: 10_000 });
 });
 
 test('the account page shows the user and the privacy page explains what is stored', async ({
