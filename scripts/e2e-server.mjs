@@ -1,18 +1,19 @@
 /**
  * Starts the app for Playwright (PRD §17): builds the SPA, creates a fresh local D1 with only the
- * synthetic seed/sample.csv (never real vocabulary), then runs `wrangler dev` on port 8788 with
- * test configuration.
+ * synthetic seed/sample.csv (never real vocabulary), then runs `wrangler dev` with test
+ * configuration on the port from scripts/e2e-port.mjs (8788 in the main folder).
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { e2ePort } from './e2e-port.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = path.join(root, 'apps', 'api');
 const persistTo = path.join(apiDir, '.wrangler', 'e2e-state');
 const shell = process.platform === 'win32';
-const PORT = process.env.E2E_PORT ?? '8788';
+const PORT = e2ePort(root);
 
 const quoteForShell = (arg) => (shell ? `"${arg}"` : arg);
 

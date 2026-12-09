@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
+import { e2ePort, repoRoot } from './scripts/e2e-port.mjs';
 
-const PORT = process.env.E2E_PORT ?? '8788';
+// Each copy of the repo (main folder, worktrees a, b, …) gets its own port; see scripts/e2e-port.mjs.
+const PORT = e2ePort(repoRoot);
 
 // E2E on mobile (390×844) and desktop (1280×800) viewports, against `wrangler dev` with synthetic
 // data only (PRD §17).
