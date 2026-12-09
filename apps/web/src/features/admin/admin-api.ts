@@ -32,6 +32,7 @@ import {
   type NewMeaning,
   type SettingsUpdate,
 } from '@myvocab/contracts';
+import type { CardLabelKey } from '@myvocab/core';
 import { z } from 'zod';
 import { ApiError } from '../../lib/api';
 
@@ -183,8 +184,11 @@ export const adminApi = {
     adminRequest(`/languages/${code}`, adminLanguageListSchema, json('PATCH', { isActive })),
   createLanguage: (body: LanguageCreate) =>
     adminRequest('/languages', adminLanguageListSchema, json('POST', body)),
-  renameLanguage: (code: string, body: { name: string; nativeName: string }) =>
-    adminRequest(`/languages/${code}`, adminLanguageListSchema, json('PATCH', body)),
+  /** Rename, or change its card labels (D-229). */
+  updateLanguage: (
+    code: string,
+    body: { name: string; nativeName: string; labels: Record<CardLabelKey, string> },
+  ) => adminRequest(`/languages/${code}`, adminLanguageListSchema, json('PATCH', body)),
 
   users: (q: { q?: string; cursor?: string }) =>
     adminRequest(`/users${query(q)}`, adminUserListResponseSchema),

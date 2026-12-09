@@ -1,9 +1,17 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { activateLocale } from '../../strings';
-import { makeCard } from '../../test/fixtures';
+import { makeCard, META } from '../../test/fixtures';
+import { CardLabelsProvider } from './card-labels';
 import type { CardView } from './card-view';
 import { FlipCard } from './FlipCard';
+
+/** Each language's card labels, as the home data gives them (D-229). */
+const Labels = ({ children }: { children: ReactNode }) => (
+  <CardLabelsProvider languages={META.languages}>{children}</CardLabelsProvider>
+);
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: Labels });
 
 const face = (side: 'front' | 'back') =>
   document.querySelector(`.flip-card__${side}`) as HTMLElement;
@@ -57,9 +65,10 @@ describe('FlipCard', () => {
     expect(hints).toHaveTextContent('Synonyms: a, b');
   });
 
-  it("Synonyms reads in the app's direction; the synonyms keep their language; hints don't move (D-224)", () => {
+  it("the hints area's labels are in the term's language, whatever the app's language (D-229)", () => {
+    // An English term in the Hebrew app: "Synonyms", in the term's direction.
     activateLocale('he');
-    render(
+    const view = render(
       <FlipCard
         card={makeCard(1, { extras: [{ hints: ['Hint for sample 1.'], synonyms: ['a', 'b'] }] })}
         side="front"
@@ -67,13 +76,67 @@ describe('FlipCard', () => {
         onFlip={vi.fn()}
       />,
     );
-    const line = screen.getAllByTestId('card-synonyms')[0]!;
-    expect(line).toHaveAttribute('dir', 'rtl');
-    expect(line).toHaveTextContent('מילים נרדפות: a, b');
-    expect(line.querySelector('bdi')).toHaveAttribute('lang', 'en');
-    // The hints keep the term's direction.
-    expect(line.parentElement?.closest('[dir]')).toHaveAttribute('dir', 'ltr');
+    let line = screen.getAllByTestId('card-synonyms')[0]!;
+    expect(line).toHaveTextContent('Synonyms: a, b');
+    expect(line.closest('[dir]')).toHaveAttribute('dir', 'ltr');
     activateLocale('en');
+
+    // A Hebrew term in the English app: its labels in Hebrew, right to left.
+    const hebrew = {
+      langSource: 'he',
+      langTarget: 'en',
+      sourceDir: 'rtl',
+      targetDir: 'ltr',
+    } as const;
+    view.rerender(
+      <FlipCard
+        card={makeCard(2, {
+          direction: hebrew,
+          extras: [{ hints: ['רמז.'], synonyms: ['א', 'ב'] }],
+        })}
+        side="front"
+        hintsShown
+        onFlip={vi.fn()}
+      />,
+    );
+    line = screen.getAllByTestId('card-synonyms')[0]!;
+    expect(line).toHaveTextContent('מילים נרדפות: א, ב');
+    expect(line.closest('[dir]')).toHaveAttribute('dir', 'rtl');
+    expect(line.closest('[lang]')).toHaveAttribute('lang', 'he');
+
+    view.rerender(
+      <FlipCard
+        card={makeCard(3, { direction: hebrew, extras: [{ hints: [], synonyms: [] }] })}
+        side="back"
+        hintsShown={false}
+        onFlip={vi.fn()}
+      />,
+    );
+    const none = within(screen.getByTestId('back-hints')).getByText('אין רמז לכרטיסיה הזו');
+    expect(none).toHaveAttribute('dir', 'rtl');
+    // The back's labels are in the answer's language: English here.
+    expect(face('back')).toHaveTextContent('Translation');
+  });
+
+  it('a language without its own labels shows the English ones (D-229)', () => {
+    rtlRender(
+      <CardLabelsProvider
+        languages={[...META.languages, { code: 'ar', labels: { synonyms: 'مرادفات' } }]}
+      >
+        <FlipCard
+          card={makeCard(1, {
+            direction: { langSource: 'ar', langTarget: 'he', sourceDir: 'rtl', targetDir: 'rtl' },
+            extras: [{ hints: ['تلميح.'], synonyms: ['أ'] }],
+          })}
+          side="back"
+          hintsShown={false}
+          onFlip={vi.fn()}
+        />
+      </CardLabelsProvider>,
+    );
+    expect(screen.getByTestId('back-hints')).toHaveTextContent('مرادفات: أ');
+    expect(screen.getByTestId('back-hints')).not.toHaveTextContent('Synonyms');
+    expect(face('back')).toHaveTextContent('תרגום');
   });
 
   it('always shows hints on the back, or "Hint is not available"', () => {

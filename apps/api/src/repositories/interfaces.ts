@@ -1,4 +1,4 @@
-import type { LanguageInfo, TextDir, UsageDay } from '@myvocab/core';
+import type { CardLabelsDraft, LanguageInfo, TextDir, UsageDay } from '@myvocab/core';
 import type { BackupKind, BackupReport, BackupRunView } from '@myvocab/contracts';
 
 /**
@@ -13,6 +13,8 @@ export type LanguageRow = LanguageInfo & {
   nativeName: string;
   isActive: boolean;
   sortOrder: number;
+  /** Its own card labels (D-229); null = not written. */
+  labels: CardLabelsDraft;
 };
 
 export interface LanguageRepository {
@@ -143,12 +145,24 @@ export interface AdminTopicRepository {
   reorder(ids: readonly number[], actor: Actor, now: number): Promise<void>;
 }
 
-export type LanguageChanges = Partial<{ name: string; nativeName: string; isActive: boolean }>;
+export type LanguageChanges = Partial<{
+  name: string;
+  nativeName: string;
+  isActive: boolean;
+  labels: Partial<CardLabelsDraft>;
+}>;
 
 export interface AdminLanguageRepository {
   /** Inserts an inactive language at the end of the order (D-027); false if the code exists. */
   create(
-    input: { code: string; name: string; nativeName: string; dir: TextDir; script: string },
+    input: {
+      code: string;
+      name: string;
+      nativeName: string;
+      dir: TextDir;
+      script: string;
+      labels: CardLabelsDraft;
+    },
     actor: Actor,
     now: number,
   ): Promise<boolean>;

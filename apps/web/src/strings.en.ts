@@ -296,22 +296,10 @@ export const en = {
   },
   card: {
     /*
-     * The labels of a card's answer are in the ANSWER's language, not the UI's (D-097):
-     * FlipCard takes them from the English or the Hebrew strings by the answer's language.
+     * The card's own labels (Translation, Gloss, Literally, Synonyms, …) are in the card's languages,
+     * not the UI's: each language keeps them in the database (D-229; card-labels.tsx).
      */
-    /** The target-language terms on a meaning (PRD §9.3). */
-    translation: 'Translation',
-    /** The translation is also the word-for-word one (D-133); the label breaks before the brackets. */
-    translationAlsoLiteral: 'Translation\n(also literally)',
-    /** One short word, so the label column stays narrow and the answer gets the width (D-159). */
-    gloss: 'Gloss',
-    literal: 'Literally',
     hints: 'Hints',
-    /** Shown with a colon after it, outside the label, so it lands right in either direction. */
-    synonyms: 'Synonyms',
-    /** Read by screen readers for the "–" of a meaning without synonyms (D-227). */
-    noSynonyms: 'none',
-    noHints: 'Hint is not available',
     multipleMeanings: 'Multiple meanings',
     /** The bookmark (FR-L80–83). */
     /** The speaker on an English term or answer (D-184). */

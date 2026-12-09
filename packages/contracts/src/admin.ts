@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { dirSchema, intIdSchema, langCodeSchema, topicRefSchema, uuidSchema } from './common';
+import {
+  cardLabelsDraftSchema,
+  cardLabelsInputSchema,
+  dirSchema,
+  intIdSchema,
+  langCodeSchema,
+  topicRefSchema,
+  uuidSchema,
+} from './common';
 
 /**
  * Admin API contracts (PRD §12.4). Content limits (lengths, list sizes, duplicates, own language)
@@ -316,6 +324,8 @@ export const adminLanguageSchema = z.object({
   script: z.string(),
   isActive: z.boolean(),
   sortOrder: z.number().int(),
+  /** Its own card labels (D-229); null = the English one is shown. */
+  labels: cardLabelsDraftSchema,
 });
 export type AdminLanguage = z.infer<typeof adminLanguageSchema>;
 export const adminLanguageListSchema = z.object({ languages: z.array(adminLanguageSchema) });
@@ -333,16 +343,21 @@ export const languageCreateSchema = z
     nativeName: languageName,
     dir: dirSchema,
     script: scriptCodeSchema,
+    labels: cardLabelsInputSchema.optional(),
   })
   .strict();
 export type LanguageCreate = z.infer<typeof languageCreateSchema>;
 
-/** PATCH /api/admin/languages/:code: activate, or rename (the code, direction and script stay). */
+/**
+ * PATCH /api/admin/languages/:code: activate, rename or change its card labels (D-229); the code,
+ * direction and script stay.
+ */
 export const languagePatchSchema = z
   .object({
     isActive: z.boolean().optional(),
     name: languageName.optional(),
     nativeName: languageName.optional(),
+    labels: cardLabelsInputSchema.optional(),
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change');

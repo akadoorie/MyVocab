@@ -1,4 +1,5 @@
 import type { AdminLanguage, SessionUser } from '@myvocab/contracts';
+import { EMPTY_CARD_LABELS } from '@myvocab/core';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockFetch, renderRoutes, TEST_USER } from '../../test/render';
@@ -97,6 +98,7 @@ describe('TopicsPage add form (FR-A30)', () => {
 });
 
 describe('LanguagesPage (FR-A35, D-027)', () => {
+  const EMPTY_LABEL_TEXTS = Object.fromEntries(Object.keys(EMPTY_CARD_LABELS).map((k) => [k, '']));
   const LANGS: AdminLanguage[] = [
     {
       code: 'en',
@@ -105,6 +107,7 @@ describe('LanguagesPage (FR-A35, D-027)', () => {
       dir: 'ltr',
       script: 'Latn',
       isActive: true,
+      labels: EMPTY_CARD_LABELS,
       sortOrder: 1,
     },
     {
@@ -114,6 +117,7 @@ describe('LanguagesPage (FR-A35, D-027)', () => {
       dir: 'rtl',
       script: 'Hebr',
       isActive: true,
+      labels: EMPTY_CARD_LABELS,
       sortOrder: 2,
     },
   ];
@@ -131,7 +135,15 @@ describe('LanguagesPage (FR-A35, D-027)', () => {
             'isActive' | 'sortOrder'
           >;
           posts.push(body);
-          languages = [...languages, { ...body, isActive: false, sortOrder: 3 }];
+          languages = [
+            ...languages,
+            {
+              ...body,
+              labels: { ...EMPTY_CARD_LABELS, ...body.labels },
+              isActive: false,
+              sortOrder: 3,
+            },
+          ];
           return Response.json({ languages }, { status: 201 });
         },
         'PATCH /api/admin/languages/he': (init, url) => {
@@ -168,7 +180,15 @@ describe('LanguagesPage (FR-A35, D-027)', () => {
     fireEvent.click(screen.getByRole('button', { name: '+ Add language' }));
     await waitFor(() =>
       expect(posts).toEqual([
-        { code: 'ar', name: 'Arabic', nativeName: 'العربية', dir: 'rtl', script: 'Arab' },
+        {
+          code: 'ar',
+          name: 'Arabic',
+          nativeName: 'العربية',
+          dir: 'rtl',
+          script: 'Arab',
+          // Its card labels come with the preset (D-229).
+          labels: expect.objectContaining({ synonyms: 'مرادفات', noHints: 'لا يتوفر تلميح' }),
+        },
       ]),
     );
     const row = (await screen.findByText('Arabic')).closest('li')!;
@@ -198,16 +218,28 @@ describe('LanguagesPage (FR-A35, D-027)', () => {
     expect(add).toBeEnabled();
   });
 
-  it('renames a language', async () => {
+  it('renames a language and saves its card labels, typed in its direction (D-229)', async () => {
     const { patches } = setupLanguages();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Hebrew' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Name (in English)' }), {
       target: { value: 'Modern Hebrew' },
     });
+    const synonyms = screen.getByRole('textbox', { name: 'Synonyms' });
+    // An empty label shows the English one it falls back to.
+    expect(synonyms).toHaveAttribute('placeholder', 'Synonyms');
+    expect(synonyms).toHaveAttribute('dir', 'rtl');
+    fireEvent.change(synonyms, { target: { value: 'מילים נרדפות' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
-      expect(patches.map((p) => p.body)).toEqual([{ name: 'Modern Hebrew', nativeName: 'עברית' }]),
+      expect(patches.map((p) => p.body)).toEqual([
+        {
+          name: 'Modern Hebrew',
+          nativeName: 'עברית',
+          labels: { ...EMPTY_LABEL_TEXTS, synonyms: 'מילים נרדפות' },
+        },
+      ]),
     );
     expect(await screen.findByText('Modern Hebrew')).toBeVisible();
+    expect(await screen.findByText('Language saved')).toBeVisible();
   });
 });

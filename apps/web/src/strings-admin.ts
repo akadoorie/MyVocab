@@ -858,7 +858,19 @@ export const adminStrings = {
     add: 'Add language',
     adding: 'Adding…',
     added: (name: string) => `${name} added (inactive)`,
-    renamed: 'Language renamed',
+    saved: 'Language saved',
+    /** The card's labels in this language (D-229); an empty one shows the English placeholder. */
+    cardLabels: 'Card labels',
+    cardLabelsHelp: 'Shown on cards in this language. Empty = the English label.',
+    labelFields: {
+      translation: 'Translation',
+      translationAlsoLiteral: 'Translation, also literally',
+      gloss: 'Gloss',
+      literal: 'Literally',
+      synonyms: 'Synonyms',
+      noSynonyms: 'None (read for “–”)',
+      noHints: 'No hints',
+    },
   },
   users: {
     title: 'Users',

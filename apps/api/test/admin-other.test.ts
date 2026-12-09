@@ -239,6 +239,67 @@ describe('languages (FR-A35)', () => {
     }
   });
 
+  it('keeps card labels per language: given on create, changed by PATCH, blank = English (D-229)', async () => {
+    type Labels = Record<string, string | null>;
+    const created = await req('/admin/languages', {
+      method: 'POST',
+      json: { ...ARABIC, labels: { translation: ' الترجمة ', synonyms: 'مرادفات', gloss: '  ' } },
+    });
+    const listed = await created.json<{ languages: (Lang & { labels: Labels })[] }>();
+    expect(listed.languages.find((l) => l.code === 'ar')?.labels).toEqual({
+      translation: 'الترجمة',
+      translationAlsoLiteral: null,
+      gloss: null,
+      literal: null,
+      synonyms: 'مرادفات',
+      noSynonyms: null,
+      noHints: null,
+    });
+    // The migration wrote today's English and Hebrew texts.
+    expect(listed.languages.find((l) => l.code === 'he')?.labels).toMatchObject({
+      translationAlsoLiteral: 'תרגום\n(גם מילולית)',
+      synonyms: 'מילים נרדפות',
+    });
+
+    const patched = await req('/admin/languages/ar', {
+      method: 'PATCH',
+      json: { labels: { translationAlsoLiteral: ' الترجمة \n\n (حرفيًا أيضًا) ', synonyms: '' } },
+    });
+    const ar = (await patched.json<{ languages: (Lang & { labels: Labels })[] }>()).languages.find(
+      (l) => l.code === 'ar',
+    );
+    expect(ar?.labels).toMatchObject({
+      translation: 'الترجمة',
+      translationAlsoLiteral: 'الترجمة\n(حرفيًا أيضًا)',
+      synonyms: null,
+    });
+    expect(
+      (
+        await req('/admin/languages/ar', {
+          method: 'PATCH',
+          json: { labels: { gloss: 'x'.repeat(61) } },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (await req('/admin/languages/ar', { method: 'PATCH', json: { labels: { other: 'x' } } }))
+        .status,
+    ).toBe(400);
+    expect(await actions()).toEqual(['language.create', 'language.update']);
+
+    // Learners get every label filled: the language's own, else the English one.
+    await req('/admin/languages/ar', { method: 'PATCH', json: { isActive: true } });
+    const home = await (
+      await api('/home')
+    ).json<{ languages: { code: string; labels: Record<string, string> }[] }>();
+    expect(home.languages.find((l) => l.code === 'ar')?.labels).toMatchObject({
+      translation: 'الترجمة',
+      synonyms: 'Synonyms',
+      noHints: 'Hint is not available',
+    });
+    expect(home.languages.find((l) => l.code === 'he')?.labels.gloss).toBe('פירוש');
+  });
+
   it('an inactive language can be edited, imported and previewed, but stays hidden from learners', async () => {
     await addArabic();
     const id = await termId('fx-word-1');

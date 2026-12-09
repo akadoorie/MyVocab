@@ -119,6 +119,15 @@ export const languages = sqliteTable(
     script: text('script').notNull(),
     isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
     sortOrder: integer('sort_order').notNull().default(0),
+    // The card's labels in this language (D-229); null = the English default. The back's labels come
+    // from the target language, the hints area's from the source language.
+    labelTranslation: text('label_translation'),
+    labelTranslationAlsoLiteral: text('label_translation_also_literal'),
+    labelGloss: text('label_gloss'),
+    labelLiteral: text('label_literal'),
+    labelSynonyms: text('label_synonyms'),
+    labelNoSynonyms: text('label_no_synonyms'),
+    labelNoHints: text('label_no_hints'),
   },
   () => [check('ck_languages_dir', sql`dir IN ('ltr','rtl')`)],
 );

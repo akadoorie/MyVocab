@@ -1,4 +1,5 @@
 import type { AdminTerm, SessionUser } from '@myvocab/contracts';
+import { EMPTY_CARD_LABELS } from '@myvocab/core';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockFetch, renderRoutes, TEST_USER } from '../../test/render';
@@ -49,6 +50,7 @@ const LANGUAGES = {
       dir: 'ltr',
       script: 'Latn',
       isActive: true,
+      labels: EMPTY_CARD_LABELS,
       sortOrder: 0,
     },
     {
@@ -58,6 +60,7 @@ const LANGUAGES = {
       dir: 'rtl',
       script: 'Hebr',
       isActive: true,
+      labels: EMPTY_CARD_LABELS,
       sortOrder: 1,
     },
   ],
@@ -1288,6 +1291,7 @@ describe('AdminApp', () => {
           dir: 'rtl',
           script: 'Arab',
           isActive: false,
+          labels: EMPTY_CARD_LABELS,
           sortOrder: 2,
         },
       ],

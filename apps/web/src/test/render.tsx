@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router';
 import { vi } from 'vitest';
 import { ToastProvider } from '../components/Toast';
+import { HomeCardLabels } from '../features/practice/card-labels';
 import { homeFor } from './fixtures';
 
 export const TEST_USER: SessionUser = {
@@ -46,9 +47,12 @@ export function renderRoutes(
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const router = createMemoryRouter(routes, { initialEntries });
+  // As in main.tsx: the card labels come from the home data (D-229).
   const tree = (
     <ToastProvider>
-      <RouterProvider router={router} />
+      <HomeCardLabels>
+        <RouterProvider router={router} />
+      </HomeCardLabels>
     </ToastProvider>
   );
   render(<QueryClientProvider client={client}>{wrap ? wrap(tree) : tree}</QueryClientProvider>);

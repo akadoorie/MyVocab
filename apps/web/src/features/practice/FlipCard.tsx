@@ -1,10 +1,9 @@
-import { emphasizeHint, type CardAnswer, type CardSide } from '@myvocab/core';
+import { emphasizeHint, type CardAnswer, type CardLabels, type CardSide } from '@myvocab/core';
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { BookmarkIcon, FlipIcon, LockIcon } from '../../components/Icons';
 import { PracticeButton } from './ButtonBar';
 import { strings } from '../../strings';
-import { en, type Strings } from '../../strings.en';
-import { he } from '../../strings.he';
+import { useCardLabels } from './card-labels';
 import { HintsArea } from './HintsArea';
 import { HintsCover } from './HintsCover';
 import { ListenButton, listenText } from './Listen';
@@ -93,10 +92,6 @@ function useFitText(part: RefObject<HTMLDivElement | null>, oneLineFirst = false
   }, [part, oneLineFirst]);
 }
 
-/** The answer's labels, in the answer's language (D-097): Hebrew for a Hebrew answer, else English. */
-type AnswerLabels = Strings['card'];
-const answerLabels = (lang: string): AnswerLabels => (lang === 'he' ? he.card : en.card);
-
 /**
  * One line of the card back (D-097): its label at the start (right for Hebrew), then its text; the
  * meaning's number, in a round badge (D-227), goes before the first line of each meaning when there
@@ -168,7 +163,8 @@ const LONG_SIZE =
  * (D-227).
  */
 function Back({ card, tid }: { card: CardView; tid: (id: string) => string | undefined }) {
-  const labels = answerLabels(card.direction.langTarget);
+  // The back's labels are in the answer's language (D-097, D-229), whatever the app's language.
+  const labels = useCardLabels()(card.direction.langTarget);
   const { back } = card;
   const numbered = back.meanings.length > 1;
   const long = back.meanings.some((m) => (m.gloss?.length ?? 0) > 60);
@@ -397,11 +393,11 @@ function useTermFlight(props: {
 const hasExtras = (card: CardView) =>
   card.extras.some((e) => e.hints.length > 0 || e.synonyms.length > 0);
 
-/** "–" for nothing to show, read as "none" (D-227). */
-const Dash = () => (
+/** "–" for nothing to show, read as "none" in the hints' language (D-227, D-229). */
+const Dash = ({ none }: { none: string }) => (
   <>
     <span aria-hidden="true">–</span>
-    <span className="sr-only">{strings.card.noSynonyms}</span>
+    <span className="sr-only">{none}</span>
   </>
 );
 
@@ -413,15 +409,15 @@ const Dash = () => (
  */
 function MeaningExtras({
   term,
-  lang,
+  labels,
   hints,
   synonyms,
   boxed = false,
   allSynonymsLines = false,
 }: {
   term: string;
-  /** The term's language, for the synonyms inside the app-language line. */
-  lang: string;
+  /** The term's language's card labels (D-229). */
+  labels: CardLabels;
   hints: string[];
   synonyms: string[];
   boxed?: boolean;
@@ -431,19 +427,13 @@ function MeaningExtras({
   return (
     <>
       {synonymsLine && (
-        // The line starts with an app label, so it reads in the app's language and direction
-        // (D-224): on the right in Hebrew. The synonyms are one isolated run in their own language
-        // and order; the hints under them stay in the term's direction. A size below the hints
-        // (D-227).
-        <p
-          lang={strings.locale.lang}
-          dir={strings.locale.dir}
-          className="text-[0.9375rem]"
-          data-testid="card-synonyms"
-        >
+        // In the term's language and direction, like the hints, whatever the app's language
+        // (D-229): "Synonyms" on the left for English, מילים נרדפות on the right for Hebrew. A
+        // size below the hints (D-227).
+        <p className="text-[0.9375rem]" data-testid="card-synonyms">
           {/* The label a little brighter than the muted text around it. */}
-          <span className="font-medium text-[#cdc6e6]">{strings.card.synonyms}</span>:{' '}
-          {synonyms.length > 0 ? <bdi lang={lang}>{synonyms.join(', ')}</bdi> : <Dash />}
+          <span className="font-medium text-[#cdc6e6]">{labels.synonyms}</span>:{' '}
+          {synonyms.length > 0 ? synonyms.join(', ') : <Dash none={labels.noSynonyms} />}
         </p>
       )}
       {hints.length > 0 && (
@@ -483,7 +473,15 @@ function MeaningExtras({
  * meaning has synonyms; without any, an empty box shows just "–".
  */
 function Extras({ card }: { card: CardView }) {
-  if (!hasExtras(card)) return <p className="text-muted">{strings.card.noHints}</p>;
+  // The hints area's labels are in the term's language (D-229).
+  const labels = useCardLabels()(card.direction.langSource);
+  if (!hasExtras(card)) {
+    return (
+      <p lang={card.direction.langSource} dir={card.direction.sourceDir} className="text-muted">
+        {labels.noHints}
+      </p>
+    );
+  }
   const numbered = card.back.meanings.length > 1;
   const anySynonyms = card.extras.some((e) => e.synonyms.length > 0);
   return (
@@ -506,7 +504,7 @@ function Extras({ card }: { card: CardView }) {
               <div className="min-w-0 flex-1 space-y-1.5">
                 <MeaningExtras
                   term={card.front.text}
-                  lang={card.direction.langSource}
+                  labels={labels}
                   hints={e.hints}
                   synonyms={e.synonyms}
                   boxed
@@ -514,7 +512,7 @@ function Extras({ card }: { card: CardView }) {
                 />
                 {!anySynonyms && e.hints.length === 0 && (
                   <p>
-                    <Dash />
+                    <Dash none={labels.noSynonyms} />
                   </p>
                 )}
               </div>
@@ -524,7 +522,7 @@ function Extras({ card }: { card: CardView }) {
       ) : (
         <MeaningExtras
           term={card.front.text}
-          lang={card.direction.langSource}
+          labels={labels}
           hints={card.extras[0]?.hints ?? []}
           synonyms={card.extras[0]?.synonyms ?? []}
         />

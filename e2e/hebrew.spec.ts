@@ -97,3 +97,33 @@ test('on touch in Hebrew, the swipes match the buttons: left is Next, right is B
   await swipe(page, 160);
   await expect(progress).toHaveText(/כרטיסיה 1\/5/);
 });
+
+test("the card's labels follow its languages, not the app's: English hints, Hebrew answer labels (D-229)", async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page
+    .getByRole('region', { name: 'הגדרת לולאת תרגול' })
+    .getByRole('button', { name: 'התחלה' })
+    .click();
+  // The Sample set's five cards all come up in round 1; go to sample-word-2 (it has a synonym).
+  const front = page.getByTestId('front-text');
+  await expect(front).toBeVisible();
+  for (let n = 1; n <= 5 && (await front.textContent())?.trim() !== 'sample-word-2'; n++) {
+    await page.keyboard.press('d');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('progress')).toHaveText(new RegExp(`כרטיסיה ${n + 1}/5`));
+  }
+  await expect(front).toHaveText('sample-word-2');
+
+  // An English term: its hints' labels in English, left to right, in the Hebrew app.
+  await page.keyboard.press('h');
+  const line = page.getByTestId('front-hints').getByTestId('card-synonyms').first();
+  await expect(line).toContainText('Synonyms: sample-synonym-2');
+  expect(await line.evaluate((el) => getComputedStyle(el).direction)).toBe('ltr');
+
+  // A Hebrew answer: the back's labels in Hebrew (from the languages table).
+  await page.keyboard.press('f');
+  await expect(page.getByTestId('flip-card')).toHaveAttribute('data-side', 'back');
+  await expect(page.getByTestId('back-meaning-1')).toContainText('תרגום');
+});

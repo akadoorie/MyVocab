@@ -6,7 +6,7 @@ import {
   type PracticeCounts,
   type StartPracticeResponse,
 } from '@myvocab/contracts';
-import { resolveStartDefaults } from '@myvocab/core';
+import { resolveCardLabels, resolveStartDefaults } from '@myvocab/core';
 import { Hono } from 'hono';
 import type { AppEnv } from '../app';
 import { parseOrThrow, readJson } from '../lib/validate';
@@ -28,6 +28,7 @@ export const publicRoutes = new Hono<AppEnv>()
         accounts.registeredUsers(),
       ]);
       const activeLangs = langs.filter((l) => l.isActive);
+      const english = langs.find((l) => l.code === 'en');
       const activeCats = cats.filter((x) => x.isActive);
       const defaults = resolveStartDefaults({
         settings: {
@@ -45,11 +46,13 @@ export const publicRoutes = new Hono<AppEnv>()
         isGuest: false,
       });
       return {
-        languages: activeLangs.map(({ code, name, nativeName, dir }) => ({
+        languages: activeLangs.map(({ code, name, nativeName, dir, labels }) => ({
           code,
           name,
           nativeName,
           dir,
+          // English where the language has none, from the English row's own (D-229).
+          labels: resolveCardLabels(labels, english?.labels),
         })),
         topics: activeCats.map(({ id, slug, name, nameHe }) => ({ id, slug, name, nameHe })),
         defaults: {

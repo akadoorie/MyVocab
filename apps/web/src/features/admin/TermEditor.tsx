@@ -32,6 +32,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
 import { ApiError } from '../../lib/api';
 import { adminStrings as s } from '../../strings-admin';
+import { CardLabelsProvider } from '../practice/card-labels';
 import type { CardView } from '../practice/card-view';
 import { FlipCard } from '../practice/FlipCard';
 import { adminApi, errorMessage } from './admin-api';
@@ -1839,7 +1840,12 @@ function Preview({
           {unsaved ? <span className="preview-unsaved">{s.editor.previewUnsaved}</span> : ''}
         </p>
       </div>
-      {card && <PreviewSides key={target.code} card={card} />}
+      {card && (
+        // The card labels as they are saved now, inactive languages included (D-229).
+        <CardLabelsProvider languages={languages}>
+          <PreviewSides key={target.code} card={card} />
+        </CardLabelsProvider>
+      )}
     </section>
   );
 }

@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 import { Button3D } from '../../components/Button3D';
 import { useToast } from '../../components/Toast';
+import { HOME_QUERY_KEY } from '../../lib/session';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi, errorMessage, fieldErrors } from './admin-api';
 import { ErrorState, inputClass, Loading, PageTitle } from './ui';
@@ -74,7 +75,8 @@ function SettingsForm({
       setBase(saved);
       setDraft(toDraft(saved));
       queryClient.setQueryData(['admin', 'settings'], saved);
-      void queryClient.invalidateQueries({ queryKey: ['meta'] });
+      // The learners' settings (maintenance, practice sizes, …) come with the home data.
+      void queryClient.invalidateQueries({ queryKey: HOME_QUERY_KEY });
       toast.show({ message: s.settings.saved });
     } catch (e) {
       setError(e);

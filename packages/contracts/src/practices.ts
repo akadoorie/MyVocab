@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { ReadyCard } from '@myvocab/core';
 import {
+  cardLabelsSchema,
   dirSchema as dir,
   intIdSchema,
   langCodeSchema as langCode,
@@ -29,7 +30,16 @@ export const countsQuerySchema = z.object({ langSource: langCode, langTarget: la
 
 /** GET /api/home: everything the home page needs, in one response (PRD §12.1). */
 export const homeResponseSchema = z.object({
-  languages: z.array(z.object({ code: langCode, name: z.string(), nativeName: z.string(), dir })),
+  languages: z.array(
+    z.object({
+      code: langCode,
+      name: z.string(),
+      nativeName: z.string(),
+      dir,
+      /** The card's labels in this language, English where it has none (D-229). */
+      labels: cardLabelsSchema,
+    }),
+  ),
   topics: z.array(topicRefSchema.extend({ slug: z.string() })),
   defaults: z.object({
     langSource: langCode,

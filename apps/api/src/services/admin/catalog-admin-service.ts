@@ -1,5 +1,5 @@
 import type { AdminTopic, AdminLanguage, LanguageCreate, LanguagePatch } from '@myvocab/contracts';
-import { isSupportedScript } from '@myvocab/core';
+import { EMPTY_CARD_LABELS, isSupportedScript, type CardLabelKey } from '@myvocab/core';
 import { ConflictError, NotFoundError, ValidationError } from '../../middleware/errors';
 import type {
   Actor,
@@ -182,6 +182,7 @@ export class CatalogAdminService {
       script: l.script,
       isActive: l.isActive,
       sortOrder: l.sortOrder,
+      labels: l.labels,
     }));
   }
 
@@ -204,12 +205,19 @@ export class CatalogAdminService {
         reason: 'duplicate',
       });
     if (all.some((l) => l.code === input.code)) throw taken();
-    const created = await this.deps.adminLanguages.create(input, actor, this.now());
+    const created = await this.deps.adminLanguages.create(
+      { ...input, labels: { ...EMPTY_CARD_LABELS, ...input.labels } },
+      actor,
+      this.now(),
+    );
     if (!created) throw taken();
     return this.listLanguages();
   }
 
-  /** Activate / deactivate or rename. At least one language stays active (the start card needs one). */
+  /**
+   * Activate / deactivate, rename, or change card labels (D-229; only the ones that differ are
+   * written). At least one language stays active (the start card needs one).
+   */
   async updateLanguage(code: string, patch: LanguagePatch, actor: Actor): Promise<AdminLanguage[]> {
     const all = await this.deps.languages.listAll();
     const language = all.find((l) => l.code === code);
@@ -219,6 +227,12 @@ export class CatalogAdminService {
       const value = patch[key];
       if (value !== undefined && value !== language[key]) Object.assign(changes, { [key]: value });
     }
+    const labels = Object.fromEntries(
+      Object.entries(patch.labels ?? {}).filter(
+        ([key, value]) => value !== undefined && value !== language.labels[key as CardLabelKey],
+      ),
+    );
+    if (Object.keys(labels).length > 0) changes.labels = labels;
     if (Object.keys(changes).length === 0) return this.listLanguages();
     if (changes.isActive === false && all.filter((l) => l.isActive).length <= 1) {
       throw new ConflictError('At least one language must stay active');

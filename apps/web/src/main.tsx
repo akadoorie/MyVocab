@@ -11,6 +11,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';
 import { ToastProvider } from './components/Toast';
+import { HomeCardLabels } from './features/practice/card-labels';
 import { ProgressProvider } from './features/practice/ProgressProvider';
 import { initLocale, LocaleProvider } from './lib/locale';
 import { installStaleBuildReload } from './lib/stale-build';
@@ -35,7 +36,9 @@ createRoot(root).render(
       <ProgressProvider>
         <ToastProvider>
           <LocaleProvider router={router}>
-            <RouterProvider router={router} />
+            <HomeCardLabels>
+              <RouterProvider router={router} />
+            </HomeCardLabels>
           </LocaleProvider>
         </ToastProvider>
       </ProgressProvider>

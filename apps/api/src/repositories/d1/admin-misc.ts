@@ -1,4 +1,4 @@
-import type { TextDir } from '@myvocab/core';
+import type { CardLabelsDraft, TextDir } from '@myvocab/core';
 import { and, count, eq, sql, type SQL } from 'drizzle-orm';
 import { AFTER_ONE_CHANGE, auditInsert, runBatch } from '../../db/batch';
 import type { Db } from '../../db/client';
@@ -19,6 +19,7 @@ import type {
   LanguageChanges,
   StatsRepository,
 } from '../interfaces';
+import { labelColumns } from './languages';
 import { likePattern } from './shared';
 
 type Statement = SQL | { toSQL(): { sql: string; params: unknown[] } };
@@ -241,14 +242,26 @@ export class D1AdminLanguageRepository implements AdminLanguageRepository {
   ) {}
 
   async create(
-    input: { code: string; name: string; nativeName: string; dir: TextDir; script: string },
+    input: {
+      code: string;
+      name: string;
+      nativeName: string;
+      dir: TextDir;
+      script: string;
+      labels: CardLabelsDraft;
+    },
     actor: Actor,
     now: number,
   ): Promise<boolean> {
+    const l = input.labels;
     const [result] = await runBatch(this.d1, [
-      sql`INSERT INTO languages (code, name, native_name, dir, script, is_active, sort_order)
+      sql`INSERT INTO languages (code, name, native_name, dir, script, is_active, sort_order,
+                                 label_translation, label_translation_also_literal, label_gloss,
+                                 label_literal, label_synonyms, label_no_synonyms, label_no_hints)
           SELECT ${input.code}, ${input.name}, ${input.nativeName}, ${input.dir}, ${input.script}, 0,
-                 COALESCE((SELECT MAX(sort_order) FROM languages), 0) + 1
+                 COALESCE((SELECT MAX(sort_order) FROM languages), 0) + 1,
+                 ${l.translation}, ${l.translationAlsoLiteral}, ${l.gloss}, ${l.literal},
+                 ${l.synonyms}, ${l.noSynonyms}, ${l.noHints}
           WHERE NOT EXISTS (SELECT 1 FROM languages WHERE code = ${input.code})`,
       auditInsert(
         {
@@ -271,8 +284,12 @@ export class D1AdminLanguageRepository implements AdminLanguageRepository {
     actor: Actor,
     now: number,
   ): Promise<boolean> {
+    const { labels, ...rest } = changes;
     const [result] = await runBatch(this.d1, [
-      this.db.update(languages).set(changes).where(eq(languages.code, code)),
+      this.db
+        .update(languages)
+        .set({ ...rest, ...(labels ? labelColumns(labels) : {}) })
+        .where(eq(languages.code, code)),
       auditInsert(
         {
           actor,

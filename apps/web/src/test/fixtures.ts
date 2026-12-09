@@ -1,4 +1,5 @@
 import type { HomeResponse, SessionUser } from '@myvocab/contracts';
+import { DEFAULT_CARD_LABELS, type CardLabels } from '@myvocab/core';
 import type { CardView } from '../features/practice/card-view';
 
 // Synthetic test data only.
@@ -24,10 +25,21 @@ export function makeCard(n: number, over: Partial<CardView> = {}): CardView {
   };
 }
 
+/** The Hebrew card labels, as the migration wrote them (D-229). */
+export const HE_CARD_LABELS: CardLabels = {
+  translation: 'תרגום',
+  translationAlsoLiteral: 'תרגום\n(גם מילולית)',
+  gloss: 'פירוש',
+  literal: 'מילולית',
+  synonyms: 'מילים נרדפות',
+  noSynonyms: 'אין',
+  noHints: 'אין רמז לכרטיסיה הזו',
+};
+
 export const META: HomeResponse = {
   languages: [
-    { code: 'en', name: 'English', nativeName: 'English', dir: 'ltr' },
-    { code: 'he', name: 'Hebrew', nativeName: 'עברית', dir: 'rtl' },
+    { code: 'en', name: 'English', nativeName: 'English', dir: 'ltr', labels: DEFAULT_CARD_LABELS },
+    { code: 'he', name: 'Hebrew', nativeName: 'עברית', dir: 'rtl', labels: HE_CARD_LABELS },
   ],
   topics: [{ id: 1, slug: 'home', name: 'Home', nameHe: 'בית' }],
   defaults: { langSource: 'en', langTarget: 'he', topicId: null, size: 10 },

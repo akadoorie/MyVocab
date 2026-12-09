@@ -5,8 +5,14 @@ import {
   type AdminLanguage,
   type LanguageCreate,
 } from '@myvocab/contracts';
-import { isSupportedScript } from '@myvocab/core';
+import {
+  CARD_LABEL_KEYS,
+  DEFAULT_CARD_LABELS,
+  isSupportedScript,
+  type CardLabelKey,
+} from '@myvocab/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { HOME_QUERY_KEY } from '../../lib/session';
 import { useId, useRef, useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
@@ -55,7 +61,7 @@ export function TopicsPage() {
   const done = (message: string) => {
     toast.show({ message });
     void queryClient.invalidateQueries({ queryKey: ['admin', 'topics'] });
-    void queryClient.invalidateQueries({ queryKey: ['meta'] });
+    void queryClient.invalidateQueries({ queryKey: HOME_QUERY_KEY });
   };
   const fail = (e: unknown) =>
     toast.show({ message: errorMessage(e, s.common.genericError), durationMs: 8000 });
@@ -425,10 +431,12 @@ export function LanguagesPage() {
     code: string;
     name: string;
     nativeName: string;
+    labels: Record<CardLabelKey, string>;
   } | null>(null);
   const applied = (data: { languages: AdminLanguage[] }) => {
     queryClient.setQueryData(['admin', 'languages'], data);
-    void queryClient.invalidateQueries({ queryKey: ['meta'] });
+    // The learners' languages and card labels come with the home data.
+    void queryClient.invalidateQueries({ queryKey: HOME_QUERY_KEY });
   };
   const fail = (e: unknown) =>
     toast.show({ message: errorMessage(e, s.common.genericError), durationMs: 8000 });
@@ -438,13 +446,13 @@ export function LanguagesPage() {
     onSuccess: applied,
     onError: fail,
   });
-  const rename = useMutation({
-    mutationFn: (v: { code: string; name: string; nativeName: string }) =>
-      adminApi.renameLanguage(v.code, { name: v.name, nativeName: v.nativeName }),
+  const save = useMutation({
+    mutationFn: (v: NonNullable<typeof editing>) =>
+      adminApi.updateLanguage(v.code, { name: v.name, nativeName: v.nativeName, labels: v.labels }),
     onSuccess: (data) => {
       applied(data);
       setEditing(null);
-      toast.show({ message: s.languages.renamed });
+      toast.show({ message: s.languages.saved });
     },
     onError: fail,
   });
@@ -471,8 +479,8 @@ export function LanguagesPage() {
                     className="flex flex-1 flex-wrap gap-2"
                     onSubmit={(e) => {
                       e.preventDefault();
-                      rename.mutate({
-                        code: l.code,
+                      save.mutate({
+                        ...editing,
                         name: editing.name.trim(),
                         nativeName: editing.nativeName.trim(),
                       });
@@ -496,11 +504,17 @@ export function LanguagesPage() {
                       onChange={(e) => setEditing({ ...editing, nativeName: e.target.value })}
                       className={`${inputClass} md:w-56`}
                     />
+                    <CardLabelFields
+                      lang={l.code}
+                      dir={l.dir}
+                      labels={editing.labels}
+                      onChange={(labels) => setEditing({ ...editing, labels })}
+                    />
                     <button
                       type="submit"
                       className={ghostButton}
                       disabled={
-                        !editing.name.trim() || !editing.nativeName.trim() || rename.isPending
+                        !editing.name.trim() || !editing.nativeName.trim() || save.isPending
                       }
                     >
                       {s.common.save}
@@ -540,7 +554,14 @@ export function LanguagesPage() {
                     className={ghostButton}
                     aria-label={`${s.common.edit} ${l.name}`}
                     onClick={() =>
-                      setEditing({ code: l.code, name: l.name, nativeName: l.nativeName })
+                      setEditing({
+                        code: l.code,
+                        name: l.name,
+                        nativeName: l.nativeName,
+                        labels: Object.fromEntries(
+                          CARD_LABEL_KEYS.map((k) => [k, l.labels[k] ?? '']),
+                        ) as Record<CardLabelKey, string>,
+                      })
                     }
                   >
                     {s.common.edit}
@@ -553,6 +574,66 @@ export function LanguagesPage() {
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * A language's card labels (D-229), typed in its own direction. An empty field shows the English
+ * label as its placeholder, and the card shows that label. "Translation, also literally" is two
+ * lines, so the label column stays narrow.
+ */
+function CardLabelFields({
+  lang,
+  dir,
+  labels,
+  onChange,
+}: {
+  lang: string;
+  dir: 'ltr' | 'rtl';
+  labels: Record<CardLabelKey, string>;
+  onChange: (labels: Record<CardLabelKey, string>) => void;
+}) {
+  const baseId = useId();
+  return (
+    <fieldset className="flex basis-full flex-col gap-2 rounded-[12px] border border-border p-3">
+      <legend className="px-1 text-sm font-medium">{s.languages.cardLabels}</legend>
+      <p className="text-xs text-muted">{s.languages.cardLabelsHelp}</p>
+      <div className="grid grid-cols-1 gap-x-3 gap-y-2 md:grid-cols-2">
+        {CARD_LABEL_KEYS.map((key) => {
+          const id = `${baseId}-${key}`;
+          const props = {
+            id,
+            lang,
+            dir,
+            autoComplete: 'off',
+            maxLength: 60,
+            value: labels[key],
+            placeholder: DEFAULT_CARD_LABELS[key],
+            className: inputClass,
+          };
+          return (
+            <div key={key} className="flex flex-col gap-1">
+              <label htmlFor={id} className="text-xs text-muted">
+                {s.languages.labelFields[key]}
+              </label>
+              {key === 'translationAlsoLiteral' ? (
+                <textarea
+                  {...props}
+                  rows={2}
+                  className={`${inputClass} resize-none`}
+                  onChange={(e) => onChange({ ...labels, [key]: e.target.value })}
+                />
+              ) : (
+                <input
+                  {...props}
+                  onChange={(e) => onChange({ ...labels, [key]: e.target.value })}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
 

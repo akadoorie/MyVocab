@@ -365,7 +365,8 @@ export async function schemaVersion(d1: D1Database): Promise<string | null> {
 }
 
 const TABLE_NOTES: Record<string, string> = {
-  languages: 'Languages (data-driven). `dir` is the text direction, `script` the ISO 15924 script.',
+  languages:
+    "Languages (data-driven). `dir` is the text direction, `script` the ISO 15924 script. `label_*` are the card's labels in this language (null = the English one is shown).",
   topics: 'Topics. Terms link to them through `term_topics`.',
   terms:
     'One row per term (a word, expression or idiom in one language), with a UUID. `literal` is `{ "<lang>": [entries] }` (word for word); `literal_same_as_translation` lists the languages whose translation is also literal. `is_card` = shown in practices; `awaiting_approval` = added by an agent, not yet approved. `deleted_at` set = in Trash.',
@@ -447,7 +448,9 @@ export async function exportReadme(
     '',
     '```sql',
     'CREATE TABLE languages (code text PRIMARY KEY, name text NOT NULL, native_name text NOT NULL,',
-    '  dir text NOT NULL, script text NOT NULL, is_active boolean NOT NULL, sort_order int NOT NULL);',
+    '  dir text NOT NULL, script text NOT NULL, is_active boolean NOT NULL, sort_order int NOT NULL,',
+    '  label_translation text, label_translation_also_literal text, label_gloss text, label_literal text,',
+    '  label_synonyms text, label_no_synonyms text, label_no_hints text);',
     'CREATE TABLE topics (id int PRIMARY KEY, slug text UNIQUE NOT NULL, name text NOT NULL, name_he text,',
     '  is_active boolean NOT NULL, sort_order int NOT NULL, excludes_topic_id int,',
     '  created_at bigint, updated_at bigint);',
@@ -474,8 +477,10 @@ export async function exportReadme(
     'await db.connect();',
     "const rows = (t) => JSON.parse(readFileSync(`json/${t}.json`, 'utf8'));",
     "for (const l of rows('languages'))",
-    "  await db.query('INSERT INTO languages VALUES ($1,$2,$3,$4,$5,$6,$7)',",
-    '    [l.code, l.name, l.native_name, l.dir, l.script, l.is_active === 1, l.sort_order]);',
+    "  await db.query('INSERT INTO languages VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)',",
+    '    [l.code, l.name, l.native_name, l.dir, l.script, l.is_active === 1, l.sort_order, l.label_translation,',
+    '     l.label_translation_also_literal, l.label_gloss, l.label_literal, l.label_synonyms, l.label_no_synonyms,',
+    '     l.label_no_hints]);',
     "for (const c of rows('topics'))",
     "  await db.query('INSERT INTO topics VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',",
     '    [c.id, c.slug, c.name, c.name_he, c.is_active === 1, c.sort_order, c.excludes_topic_id, c.created_at, c.updated_at]);',
