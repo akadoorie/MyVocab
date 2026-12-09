@@ -129,6 +129,18 @@ function SettingsForm({
         <PageTitle>{s.settings.title}</PageTitle>
         {actions}
       </div>
+      {/* First: the switch needed fast in an incident. */}
+      <Group title={s.settings.groups.maintenance}>
+        {bool('maintenance.enabled')}
+        <TextField
+          id="maintenance.message"
+          label={label('maintenance.message')}
+          error={errors['maintenance.message']}
+          value={draft['maintenance.message']}
+          onChange={(v) => set('maintenance.message', v)}
+          maxLength={280}
+        />
+      </Group>
       <Group title={s.settings.groups.defaults}>
         <SelectField
           id="defaults.sourceLang"
@@ -179,39 +191,36 @@ function SettingsForm({
         {num('guests.practiceSize')}
         {num('guests.practicesPerDay')}
       </Group>
-      <Group title={s.settings.groups.limits}>{num('users.cardsPerDay')}</Group>
-      <Group title={s.settings.groups.home}>{num('stats.registeredUsersMin')}</Group>
-      <Group title={s.settings.groups.maintenance}>
-        {bool('maintenance.enabled')}
-        <TextField
-          id="maintenance.message"
-          label={label('maintenance.message')}
-          error={errors['maintenance.message']}
-          value={draft['maintenance.message']}
-          onChange={(v) => set('maintenance.message', v)}
-          maxLength={280}
-        />
-      </Group>
-      <Group title={s.settings.groups.saved}>
+      {/* Everything a signed-in learner is limited by, with the saved-cards switch (D-226). */}
+      <Group title={s.settings.groups.learners}>
+        {num('users.cardsPerDay')}
         {bool('saved.enabled')}
         {num('saved.limitDefault')}
         {num('saved.dailyChangesMax')}
       </Group>
-      <Group title={s.settings.groups.trash}>{num('trash.retentionHours')}</Group>
-      <Group title={s.settings.groups.usage}>
-        <SelectField
-          id="cloudflare.plan"
-          label={label('cloudflare.plan')}
-          error={errors['cloudflare.plan']}
-          value={draft['cloudflare.plan']}
-          onChange={(v) => set('cloudflare.plan', v as Settings['cloudflare.plan'])}
-          hint={s.settings.hints['cloudflare.plan']}
-          options={[
-            ['free', s.settings.plans.free],
-            ['paid', s.settings.plans.paid],
-          ]}
-        />
-      </Group>
+      {/* One-field groups side by side on wide screens, so they don't each take a full row. */}
+      <div className="grid gap-4 md:grid-cols-3">
+        <Group single title={s.settings.groups.home}>
+          {num('stats.registeredUsersMin')}
+        </Group>
+        <Group single title={s.settings.groups.trash}>
+          {num('trash.retentionHours')}
+        </Group>
+        <Group single title={s.settings.groups.usage}>
+          <SelectField
+            id="cloudflare.plan"
+            label={label('cloudflare.plan')}
+            error={errors['cloudflare.plan']}
+            value={draft['cloudflare.plan']}
+            onChange={(v) => set('cloudflare.plan', v as Settings['cloudflare.plan'])}
+            hint={s.settings.hints['cloudflare.plan']}
+            options={[
+              ['free', s.settings.plans.free],
+              ['paid', s.settings.plans.paid],
+            ]}
+          />
+        </Group>
+      </div>
       {error !== null && (
         <p role="alert" className="text-sm text-dontknow">
           {errorMessage(error, s.common.genericError)}
@@ -222,9 +231,20 @@ function SettingsForm({
   );
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+function Group({
+  title,
+  children,
+  single = false,
+}: {
+  title: string;
+  children: ReactNode;
+  /** One field in a narrow box: one column instead of two. */
+  single?: boolean;
+}) {
   return (
-    <fieldset className="grid gap-4 rounded-[14px] border border-border bg-surface p-5 md:grid-cols-2">
+    <fieldset
+      className={`grid content-start gap-4 rounded-[14px] border border-border bg-surface p-5 ${single ? '' : 'md:grid-cols-2'}`}
+    >
       <legend className="px-1 text-lg font-semibold">{title}</legend>
       {children}
     </fieldset>
