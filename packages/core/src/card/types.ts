@@ -32,7 +32,7 @@ export type ReadyCard = {
     meanings: CardBackMeaning[];
     /** The term's literal translation into the target language (translation cards only). */
     literal: string[];
-    /** The literal translation is the same as the translation: "Translation (also literally)". */
+    /** The literal translation is the same as the translation: "Trans. + literal". */
     literalSameAsTranslation: boolean;
   };
   /** One per meaning on the card back, in the same order. */

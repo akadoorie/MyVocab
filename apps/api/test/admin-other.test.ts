@@ -255,22 +255,26 @@ describe('languages (FR-A35)', () => {
       noSynonyms: null,
       noHints: null,
     });
-    // The migration wrote today's English and Hebrew texts.
+    // The migrations wrote the English and Hebrew texts (the shorter ones, D-230).
+    expect(listed.languages.find((l) => l.code === 'en')?.labels).toMatchObject({
+      translation: 'Trans.',
+      translationAlsoLiteral: 'Trans.\n+ literal',
+    });
     expect(listed.languages.find((l) => l.code === 'he')?.labels).toMatchObject({
-      translationAlsoLiteral: 'תרגום\n(גם מילולית)',
+      translationAlsoLiteral: 'תרגום\n+ מילולית',
       synonyms: 'מילים נרדפות',
     });
 
     const patched = await req('/admin/languages/ar', {
       method: 'PATCH',
-      json: { labels: { translationAlsoLiteral: ' الترجمة \n\n (حرفيًا أيضًا) ', synonyms: '' } },
+      json: { labels: { translationAlsoLiteral: ' الترجمة \n\n + حرفيًا ', synonyms: '' } },
     });
     const ar = (await patched.json<{ languages: (Lang & { labels: Labels })[] }>()).languages.find(
       (l) => l.code === 'ar',
     );
     expect(ar?.labels).toMatchObject({
       translation: 'الترجمة',
-      translationAlsoLiteral: 'الترجمة\n(حرفيًا أيضًا)',
+      translationAlsoLiteral: 'الترجمة\n+ حرفيًا',
       synonyms: null,
     });
     expect(

@@ -697,7 +697,7 @@ export const adminStrings = {
     addToDraft: 'Add to draft',
     literalSameAsTranslation: 'Same as the translation',
     literalSameAsTranslationHelp: 'Only with exactly one translation in this language.',
-    literalSameNote: 'The card shows “Translation (also literally)”.',
+    literalSameNote: 'The card shows “Trans. + literal”.',
     /** The Literally section is a draft until Save (D-140). */
     literalUnsaved: 'Unsaved changes: Save, or Cancel to keep what was there.',
     editGloss: (lang: string) => `Edit the ${lang} gloss`,

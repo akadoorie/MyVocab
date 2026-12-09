@@ -284,6 +284,35 @@ test('the logo goes Home and asks which version is live, to reload when it chang
   await expect(page.getByRole('region', { name: 'Configure a Practice loop' })).toBeVisible();
 });
 
+test("the back's label column is equally wide on every card, whatever its labels (D-230)", async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page
+    .getByRole('region', { name: 'Configure a Practice loop' })
+    .getByRole('button', { name: 'Start' })
+    .click();
+  await expect(page.getByTestId('front-text')).toBeVisible();
+  const columns: number[] = [];
+  for (let n = 1; n <= 5; n++) {
+    await expect(progress(page)).toContainText(`Card ${n}/5`);
+    await page.waitForTimeout(300); // the fit is over
+    columns.push(
+      await page.evaluate(() => {
+        // Measured in label sizes: the labels, and the column with them, shrink with the text.
+        const answer = document.querySelector('.flip-card__back .flip-card__answer')!;
+        const label = answer.querySelector('.flip-card__label')!;
+        const width = parseFloat(getComputedStyle(answer).gridTemplateColumns);
+        return width / parseFloat(getComputedStyle(label).fontSize);
+      }),
+    );
+    if (n === 5) break;
+    await page.keyboard.press('d');
+    await page.keyboard.press('ArrowRight');
+  }
+  expect(Math.max(...columns) - Math.min(...columns)).toBeLessThan(0.1);
+});
+
 test('two meanings: a box per meaning in the hints, each gloss paired with its translation (D-227)', async ({
   page,
 }) => {
@@ -315,7 +344,8 @@ test('two meanings: a box per meaning in the hints, each gloss paired with its t
   expect(synonymsPx).toBeLessThan(hintPx);
 
   // Back: each gloss sits close under its translation, the next meaning further down; it is
-  // smaller (not under 13px) and starts under the translation's text, past the number badge.
+  // smaller (not under 13px) and starts on the translation's line. The number badge is in the label
+  // column, beside the label, and clear of the answer (D-230).
   await page.keyboard.press('f');
   await expect(card(page)).toHaveAttribute('data-side', 'back');
   await page.waitForTimeout(1200); // the turn and the fit are over
@@ -331,7 +361,14 @@ test('two meanings: a box per meaning in the hints, each gloss paired with its t
       range.selectNodeContents(el.lastChild!);
       return range.getBoundingClientRect().right;
     };
+    const label = tr1!.previousElementSibling as HTMLElement;
+    const badge = [...label.querySelectorAll('span')].find((el) => el.textContent === '1')!;
     return {
+      // Hebrew: the label column is on the right.
+      badgeGap: badge.getBoundingClientRect().left - box(tr1!).right,
+      badgeBeside: Math.abs(
+        badge.getBoundingClientRect().top - label.querySelector('bdi')!.getBoundingClientRect().top,
+      ),
       pairGap: box(gl1!).top - box(tr1!).bottom,
       nextGap: box(tr2!).top - box(gl1!).bottom,
       trPx: parseFloat(getComputedStyle(tr1!).fontSize),
@@ -342,5 +379,7 @@ test('two meanings: a box per meaning in the hints, each gloss paired with its t
   expect(m.nextGap - m.pairGap).toBeGreaterThan(8);
   expect(m.glPx).toBeLessThan(m.trPx * 0.75);
   expect(m.glPx).toBeGreaterThanOrEqual(13);
-  expect(m.shift).toBeLessThan(3);
+  expect(m.shift).toBeLessThan(1);
+  expect(m.badgeGap).toBeGreaterThan(5);
+  expect(m.badgeBeside).toBeLessThan(6);
 });

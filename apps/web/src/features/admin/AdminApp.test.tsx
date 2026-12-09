@@ -786,7 +786,7 @@ describe('AdminApp', () => {
 
     // Tick, then untick: nothing is sent, and the literal translation is still there.
     fireEvent.click(same);
-    expect(screen.getByText('The card shows “Translation (also literally)”.')).toBeVisible();
+    expect(screen.getByText('The card shows “Trans. + literal”.')).toBeVisible();
     expect(screen.queryByText('מילה-במילה')).toBeNull();
     fireEvent.click(same);
     expect(screen.getByText('מילה-במילה')).toBeVisible();
@@ -806,7 +806,7 @@ describe('AdminApp', () => {
     await waitFor(() =>
       expect(patches).toEqual([{ version: 1, literal: {}, literalSameAsTranslation: ['he'] }]),
     );
-    expect(await screen.findByText('The card shows “Translation (also literally)”.')).toBeVisible();
+    expect(await screen.findByText('The card shows “Trans. + literal”.')).toBeVisible();
   });
 
   it('preview: opens on the other language; the term’s own language comes last', async () => {

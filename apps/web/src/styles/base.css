@@ -1837,8 +1837,9 @@ body {
   pointer-events: none;
 }
 /* The answer (D-097): two columns, each line's label at its start (right for Hebrew) and its
-   entries after it. A long label wraps instead of taking the width. The gaps and the labels shrink
-   with the text (--fit), the labels only down to 80%. */
+   entries after it. The label column is as wide as the language's widest label on every card
+   (D-230, .flip-card__label-sizer); a very long label wraps instead of taking the width. The gaps
+   and the labels shrink with the text (--fit), the labels only down to 80%. */
 .flip-card__answer {
   display: grid;
   grid-template-columns: fit-content(36%) minmax(0, 1fr);
@@ -1850,9 +1851,37 @@ body {
   font-size: calc(max(var(--fit, 1), 0.8) * 0.8125rem);
   font-weight: 600;
   line-height: 1.25;
-  /* "(also literally)" goes on its own line (a newline in the label), so the label column stays
-     as narrow as its longest line and the answer gets the width. */
+  /* "+ literal" goes on its own line (a newline in the label), so the label column stays as
+     narrow as its longest line and the answer gets the width. */
   white-space: pre-line;
+}
+/* Every label of the language, inside the card's first label: they take width but no height, so the
+   column is equally wide on every card (D-230). The badge's room: a space + 0.85 x 1.8em. */
+.flip-card__label-sizer {
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.flip-card__label-sizer > span {
+  display: block;
+}
+.flip-card__label-sizer > span::before {
+  content: attr(data-label);
+}
+.flip-card__label-sizer > span[data-badge] {
+  padding-inline-end: 1.8em;
+}
+/* A gloss card's gloss (D-230): between the headline size (--gloss-grow: 1) and a compact one (0),
+   the largest that keeps it on one line; useFitText sets it. The compact size is also that of a
+   gloss without a translation on a translation card. */
+.flip-card__gloss {
+  --headline: clamp(1.75rem, 5.5vw, 3.25rem);
+  --compact: 1.25rem;
+  font-size: calc(
+    var(--fit, 1) * (var(--compact) + var(--gloss-grow, 1) * (var(--headline) - var(--compact)))
+  );
+  font-weight: 700;
 }
 .flip-card__flip {
   /* A little smaller on phones, leaving more room for the hints (D-051). */
@@ -1874,6 +1903,9 @@ body {
   }
   .flip-card__label {
     font-size: calc(max(var(--fit, 1), 0.8) * 0.9375rem);
+  }
+  .flip-card__gloss {
+    --compact: 1.5rem;
   }
   .flip-card__term {
     font-size: calc(var(--term-fit, 1) * 1.05rem);

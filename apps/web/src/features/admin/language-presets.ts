@@ -17,7 +17,7 @@ export const LANGUAGE_PRESETS: readonly LanguageCreate[] = [
     script: 'Arab',
     labels: {
       translation: 'الترجمة',
-      translationAlsoLiteral: 'الترجمة\n(حرفيًا أيضًا)',
+      translationAlsoLiteral: 'الترجمة\n+ حرفيًا',
       gloss: 'المعنى',
       literal: 'حرفيًا',
       synonyms: 'مرادفات',
@@ -46,7 +46,7 @@ export const LANGUAGE_PRESETS: readonly LanguageCreate[] = [
     script: 'Hebr',
     labels: {
       translation: 'תרגום',
-      translationAlsoLiteral: 'תרגום\n(גם מילולית)',
+      translationAlsoLiteral: 'תרגום\n+ מילולית',
       gloss: 'פירוש',
       literal: 'מילולית',
       synonyms: 'מילים נרדפות',
@@ -69,7 +69,7 @@ export const LANGUAGE_PRESETS: readonly LanguageCreate[] = [
     script: 'Latn',
     labels: {
       translation: 'Traducción',
-      translationAlsoLiteral: 'Traducción\n(también literal)',
+      translationAlsoLiteral: 'Traducción\n+ literal',
       gloss: 'Significado',
       literal: 'Literalmente',
       synonyms: 'Sinónimos',

@@ -40,6 +40,9 @@ const ONE_LINE_MIN_FIT = 0.7;
  * `oneLineFirst` (the term on the front, D-164): the main text first stays on one line, shrinking
  * down to ONE_LINE_MIN_FIT; past that it wraps (evenly, `text-wrap: balance`) at the largest size
  * that fits.
+ *
+ * A gloss card's glosses (marked `data-one-line`, D-230) go from the headline size down to a compact
+ * one (`--gloss-grow`, 1 to 0) to stay on one line each; past that they wrap at the compact size.
  */
 function useFitText(part: RefObject<HTMLDivElement | null>, oneLineFirst = false) {
   useLayoutEffect(() => {
@@ -48,21 +51,32 @@ function useFitText(part: RefObject<HTMLDivElement | null>, oneLineFirst = false
     const fits = () =>
       el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
     /** The largest size between `lo` and 1 that fits, to within about 1%. */
-    const largestFit = (lo: number, test: () => boolean) => {
+    const largestFit = (lo: number, test: () => boolean, size = '--fit') => {
       let hi = 1;
       for (let i = 0; i < 7; i++) {
         const mid = (lo + hi) / 2;
-        el.style.setProperty('--fit', String(mid));
+        el.style.setProperty(size, String(mid));
         if (test()) lo = mid;
         else hi = mid;
       }
-      el.style.setProperty('--fit', String(lo));
+      el.style.setProperty(size, String(lo));
     };
     const fit = () => {
       el.style.setProperty('--fit', '1');
       const main = el.querySelector<HTMLElement>('[data-fit-main]');
       main?.style.removeProperty('white-space');
+      const glosses = [...el.querySelectorAll<HTMLElement>('[data-one-line]')];
+      glosses.forEach((g) => g.style.removeProperty('white-space'));
+      el.style.removeProperty('--gloss-grow');
       if (el.clientHeight === 0) return;
+      if (glosses.length > 0) {
+        glosses.forEach((g) => g.style.setProperty('white-space', 'nowrap'));
+        const oneLine = () => fits() && glosses.every((g) => g.scrollWidth <= g.clientWidth + 1);
+        if (oneLine()) return;
+        el.style.setProperty('--gloss-grow', '0');
+        if (oneLine()) return largestFit(0, oneLine, '--gloss-grow');
+        glosses.forEach((g) => g.style.removeProperty('white-space'));
+      }
       if (main && oneLineFirst) {
         main.style.setProperty('white-space', 'nowrap');
         const oneLine = () => fits() && main.scrollWidth <= main.clientWidth + 1;
@@ -92,10 +106,19 @@ function useFitText(part: RefObject<HTMLDivElement | null>, oneLineFirst = false
   }, [part, oneLineFirst]);
 }
 
+/** A meaning's number, in the same round badge as its box in the hints (D-227). */
+function NumberBadge({ number }: { number: number }) {
+  return (
+    <span className="ms-[0.3em] inline-flex h-[1.5em] w-[1.5em] -translate-y-[0.1em] items-center justify-center rounded-full bg-accent/20 align-middle text-[0.85em] leading-none font-semibold text-accent">
+      {number}
+    </span>
+  );
+}
+
 /**
- * One line of the card back (D-097): its label at the start (right for Hebrew), then its text; the
- * meaning's number, in a round badge (D-227), goes before the first line of each meaning when there
- * are two or more. Both cells sit in the answer's two-column grid; this wrapper only carries the
+ * One line of the card back (D-097): its label at the start (right for Hebrew), then its text. The
+ * meaning's number, in a round badge, follows the label of each meaning's first line when there are
+ * two or more (D-230). Both cells sit in the answer's two-column grid; this wrapper only carries the
  * size, colour and test id.
  */
 function Line(props: {
@@ -108,66 +131,86 @@ function Line(props: {
   testId?: string;
   /** The main answer: shrinking to fit stops when its text reaches the smallest size (D-095). */
   main?: boolean;
+  /** Stays on one line while it can, at a smaller size (a gloss card's gloss, D-230). */
+  oneLineFirst?: boolean;
   /** Spacing above the line, on both cells (they are the grid's items). */
   spacing?: string;
-  /** Extra classes on the text cell only (an indent). */
-  textClass?: string;
+  /** Every label of this language, on the card's first line: they set the column's width. */
+  sizer?: CardLabels;
 }) {
-  const { label, text, number, card, className, muted, testId, main } = props;
-  const { spacing = '', textClass = '' } = props;
+  const { label, text, number, card, className, muted, testId, main, oneLineFirst, sizer } = props;
+  const { spacing = '' } = props;
+  // The badge goes after the label's first line ("Trans." ①, then "+ literal" under it).
+  const [first, ...rest] = label.split('\n');
   return (
     <div className={`contents ${className}`} data-testid={testId} data-fit-main={main || undefined}>
       <p className={`flip-card__label ${muted ? 'text-muted' : 'text-accent'} ${spacing}`}>
-        {label}
+        {/* bdi: an English label on a right-to-left card keeps its full stop at its end. */}
+        <bdi>{first}</bdi>
+        {number !== null && number !== undefined && (
+          <>
+            {' '}
+            <NumberBadge number={number} />
+          </>
+        )}
+        {rest.length > 0 && (
+          <>
+            {'\n'}
+            <bdi>{rest.join('\n')}</bdi>
+          </>
+        )}
+        {sizer && <LabelSizer labels={sizer} />}
       </p>
-      {/* Spacing in em, so it shrinks with the text (D-095). */}
       <p
         lang={card.direction.langTarget}
         dir={card.direction.targetDir}
-        className={`leading-snug ${spacing} ${textClass}`}
+        className={`leading-snug ${spacing}`}
+        data-one-line={oneLineFirst || undefined}
       >
-        {number !== null && number !== undefined && (
-          <span className="me-[0.4em] inline-flex h-[1.15em] w-[1.15em] -translate-y-[0.08em] items-center justify-center rounded-full bg-accent/20 align-middle text-[0.55em] font-semibold text-accent">
-            {number}
-          </span>
-        )}
         {text}
       </p>
     </div>
   );
 }
 
+/**
+ * Gives the label column one width on every card of a language: that of its widest label, with room
+ * for a badge where one can follow (D-230). No height, not seen and not read: the texts are CSS
+ * content, taken from the attributes.
+ */
+function LabelSizer({ labels }: { labels: CardLabels }) {
+  return (
+    <span className="flip-card__label-sizer" aria-hidden="true">
+      <span data-label={labels.translation} data-badge="" />
+      <span data-label={labels.translationAlsoLiteral} />
+      <span data-label={labels.gloss} data-badge="" />
+      <span data-label={labels.literal} />
+    </span>
+  );
+}
+
 const MAIN_SIZE = 'text-[calc(var(--fit,1)*clamp(1.75rem,5.5vw,3.25rem))] font-bold';
 const SECOND_SIZE =
   'text-[calc(var(--fit,1)*1.25rem)] font-semibold text-text md:text-[calc(var(--fit,1)*1.5rem)]';
-/**
- * The gloss under a translation (D-227): smaller, regular and muted, never under 13px. With numbers
- * it starts under the translation's text, past the badge: 0.85 × the translation's size (badge
- * 1.15em + gap 0.4em, both of 0.55em); without, a little in. Both must follow MAIN_SIZE.
- */
+/** The gloss under a translation (D-227): smaller, regular and muted, never under 13px. */
 const PAIRED_GLOSS_SIZE =
   'text-[max(calc(var(--fit,1)*1rem),0.8125rem)] font-normal text-muted md:text-[max(calc(var(--fit,1)*1.125rem),0.8125rem)]';
-const PAIRED_GLOSS_INDENT_NUMBERED = 'ps-[calc(var(--fit,1)*clamp(1.75rem,5.5vw,3.25rem)*0.85)]';
-const PAIRED_GLOSS_INDENT = 'ps-[calc(var(--fit,1)*1rem)]';
 /** A paired gloss sits close under its translation; the next meaning starts further down (D-227). */
 const PAIRED_GLOSS_PULL = '-mt-[calc(var(--fit,1)*0.55rem)]';
-const NEXT_MEANING_GAP = 'mt-[calc(var(--fit,1)*0.4rem)]';
-const LONG_SIZE =
-  'text-[calc(var(--fit,1)*1.125rem)] font-semibold md:text-[calc(var(--fit,1)*1.25rem)]';
+const NEXT_MEANING_GAP = 'mt-[calc(var(--fit,1)*0.6rem)]';
 
 /**
  * The card back (PRD §9.3): for each meaning in order, its translations and its gloss in the
  * target language (numbered when two or more); then "Literally" for a translation card. A gloss
- * card (same language) shows the glosses. On a translation card a gloss under a translation is
- * its smaller, muted pair: close under it, its text moved in, and the next meaning further down
- * (D-227).
+ * card (same language) shows the glosses, each on one line while it can be (D-230). On a
+ * translation card a gloss under a translation is its smaller, muted pair: close under it, starting
+ * on the same line, and the next meaning further down (D-227, D-230).
  */
 function Back({ card, tid }: { card: CardView; tid: (id: string) => string | undefined }) {
   // The back's labels are in the answer's language (D-097, D-229), whatever the app's language.
   const labels = useCardLabels()(card.direction.langTarget);
   const { back } = card;
   const numbered = back.meanings.length > 1;
-  const long = back.meanings.some((m) => (m.gloss?.length ?? 0) > 60);
   // The first line on the card is the main one: shrinking to fit stops at its smallest size.
   const mainMeaning = back.meanings.findIndex(
     (m) => (back.kind === 'translation' && m.translations.length > 0) || m.gloss,
@@ -177,7 +220,8 @@ function Back({ card, tid }: { card: CardView; tid: (id: string) => string | und
       {back.meanings.map((m, i) => {
         const number = numbered ? i + 1 : null;
         const hasTranslation = back.kind === 'translation' && m.translations.length > 0;
-        const meaningGap = back.kind === 'translation' && i > 0 ? NEXT_MEANING_GAP : '';
+        const meaningGap = i > 0 ? NEXT_MEANING_GAP : '';
+        const sizer = i === mainMeaning ? labels : undefined;
         return (
           <div key={i} className="contents" data-testid={tid(`back-meaning-${i + 1}`)}>
             {hasTranslation && (
@@ -189,6 +233,7 @@ function Back({ card, tid }: { card: CardView; tid: (id: string) => string | und
                 number={number}
                 card={card}
                 main={i === mainMeaning}
+                sizer={sizer}
                 className={MAIN_SIZE}
                 spacing={meaningGap}
               />
@@ -201,23 +246,16 @@ function Back({ card, tid }: { card: CardView; tid: (id: string) => string | und
                 number={hasTranslation ? null : number}
                 card={card}
                 main={i === mainMeaning && !hasTranslation}
+                sizer={hasTranslation ? undefined : sizer}
+                oneLineFirst={back.kind === 'gloss'}
                 muted={hasTranslation}
                 spacing={hasTranslation ? PAIRED_GLOSS_PULL : meaningGap}
-                textClass={
-                  hasTranslation
-                    ? numbered
-                      ? PAIRED_GLOSS_INDENT_NUMBERED
-                      : PAIRED_GLOSS_INDENT
-                    : ''
-                }
                 className={
                   hasTranslation
                     ? PAIRED_GLOSS_SIZE
                     : back.kind === 'translation'
                       ? SECOND_SIZE
-                      : long
-                        ? LONG_SIZE
-                        : MAIN_SIZE
+                      : 'flip-card__gloss'
                 }
               />
             )}

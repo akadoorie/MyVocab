@@ -21,10 +21,11 @@ export type CardLabelsDraft = Record<CardLabelKey, string | null>;
 
 /** The built-in English labels: the last fallback, and the placeholders in the admin form. */
 export const DEFAULT_CARD_LABELS: CardLabels = {
-  translation: 'Translation',
-  /** "(also literally)" goes on its own line, so the label column stays narrow. */
-  translationAlsoLiteral: 'Translation\n(also literally)',
-  /** One short word, so the label column stays narrow and the answer gets the width (D-159). */
+  /** Short, so the label column stays narrow and the answer gets the width (D-230). */
+  translation: 'Trans.',
+  /** "+ literal" goes on its own line, for the same reason. */
+  translationAlsoLiteral: 'Trans.\n+ literal',
+  /** One short word, for the same reason (D-159). */
   gloss: 'Gloss',
   literal: 'Literally',
   synonyms: 'Synonyms',

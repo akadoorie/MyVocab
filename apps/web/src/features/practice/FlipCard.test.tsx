@@ -115,7 +115,7 @@ describe('FlipCard', () => {
     const none = within(screen.getByTestId('back-hints')).getByText('אין רמז לכרטיסיה הזו');
     expect(none).toHaveAttribute('dir', 'rtl');
     // The back's labels are in the answer's language: English here.
-    expect(face('back')).toHaveTextContent('Translation');
+    expect(face('back')).toHaveTextContent('Trans.');
   });
 
   it('a language without its own labels shows the English ones (D-229)', () => {
@@ -230,7 +230,7 @@ describe('FlipCard', () => {
         onFlip={vi.fn()}
       />,
     );
-    expect(face('back')).toHaveTextContent(/תרגום\s*\(גם מילולית\)/);
+    expect(face('back')).toHaveTextContent(/תרגום\s*\+ מילולית/);
     expect(screen.queryByTestId('literal')).not.toBeInTheDocument();
   });
 
@@ -305,8 +305,57 @@ describe('FlipCard', () => {
     expect(screen.queryByTestId('card-synonyms')).not.toBeInTheDocument();
   });
 
-  it('a gloss under a translation is its smaller, muted pair, its text moved in (D-227)', () => {
-    const { rerender } = render(
+  it('"+ literal" with a number: the badge follows the first line (D-230)', () => {
+    render(
+      <FlipCard
+        card={makeCard(1, {
+          multipleMeanings: true,
+          back: back({
+            meanings: [
+              { translations: ['א'], gloss: null },
+              { translations: [], gloss: 'פירוש-ב' },
+            ],
+            literalSameAsTranslation: true,
+          }),
+        })}
+        side="back"
+        hintsShown={false}
+        onFlip={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('back-meaning-1')).toHaveTextContent(/^תרגום\s*1\s*\+ מילולית\s*א$/);
+  });
+
+  it('the label column: every label of the language sets its width, unseen and unread (D-230)', () => {
+    render(
+      <FlipCard
+        card={makeCard(1, {
+          back: back({
+            meanings: [
+              { translations: ['א'], gloss: 'פירוש-א' },
+              { translations: ['ב'], gloss: 'פירוש-ב' },
+            ],
+          }),
+        })}
+        side="back"
+        hintsShown={false}
+        onFlip={vi.fn()}
+      />,
+    );
+    const sizers = face('back').querySelectorAll('.flip-card__label-sizer');
+    expect(sizers).toHaveLength(1);
+    expect(sizers[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(sizers[0]).toHaveTextContent(/^$/);
+    expect([...sizers[0]!.children].map((el) => el.getAttribute('data-label'))).toEqual([
+      'תרגום',
+      'תרגום\n+ מילולית',
+      'פירוש',
+      'מילולית',
+    ]);
+  });
+
+  it('a gloss under a translation is its smaller, muted pair (D-227)', () => {
+    render(
       <FlipCard
         card={makeCard(1, {
           back: back({
@@ -326,24 +375,11 @@ describe('FlipCard', () => {
     const [label, text] = cells('gloss-1');
     expect(label).toHaveClass('text-muted');
     expect(label!.className).toContain('-mt-');
-    expect(text!.className).toContain('*0.85)]'); // under the translation's text, past the badge
+    expect(text!.className).not.toMatch(/(^|\s)ps-/); // on the translation's line (D-230)
     expect(screen.getByTestId('gloss-1').className).toContain('font-normal');
     // The second meaning starts further down: its translation line has a top margin.
     const second = screen.getByTestId('back-meaning-2').querySelector('p')!;
     expect(second.className).toMatch(/(^|\s)mt-/);
-
-    // One meaning: the gloss moves in a little, no badge to clear.
-    rerender(
-      <FlipCard
-        card={makeCard(1, {
-          back: back({ meanings: [{ translations: ['א'], gloss: 'פירוש-א' }] }),
-        })}
-        side="back"
-        hintsShown={false}
-        onFlip={vi.fn()}
-      />,
-    );
-    expect(cells('gloss-1')[1]!.className).toContain('*1rem)]');
   });
 
   it('a gloss card (same language) shows the glosses, labelled in that language', () => {
@@ -786,5 +822,103 @@ describe('a long term on the front: one line first, then two even lines (D-164)'
     expect(term()).toHaveClass('text-balance');
     expect(frontFit()).toBe(1); // two lines fit at full size
     restore();
+  });
+});
+
+describe("a gloss card's gloss: one line first, then it wraps at the compact size (D-230)", () => {
+  /**
+   * jsdom has no layout. The answer is 300px wide; on one line a gloss is `oneLine`px wide at the
+   * headline size and half of it at the compact one. The upper part is 100px tall and needs `tall`.
+   */
+  function fakeGloss(oneLine: number, tall = 50) {
+    const isTop = (el: Element) => el.classList.contains('flip-card__top');
+    const isGloss = (el: Element) => el.hasAttribute('data-one-line');
+    const top = (el: HTMLElement) => el.closest('.flip-card__top') as HTMLElement;
+    const fit = (el: HTMLElement) => Number(top(el).style.getPropertyValue('--fit') || 1);
+    const grow = (el: HTMLElement) => Number(top(el).style.getPropertyValue('--gloss-grow') || 1);
+    const get = (prop: 'clientHeight' | 'scrollHeight' | 'clientWidth' | 'scrollWidth') =>
+      vi.spyOn(HTMLElement.prototype, prop, 'get');
+    const spies = [
+      get('clientHeight').mockImplementation(function (this: HTMLElement) {
+        return isTop(this) ? 100 : 0;
+      }),
+      get('scrollHeight').mockImplementation(function (this: HTMLElement) {
+        return isTop(this) ? tall * fit(this) : 0;
+      }),
+      get('clientWidth').mockImplementation(function (this: HTMLElement) {
+        return isTop(this) || isGloss(this) ? 300 : 0;
+      }),
+      get('scrollWidth').mockImplementation(function (this: HTMLElement) {
+        if (!isGloss(this)) return isTop(this) ? 300 : 0;
+        const width = oneLine * (0.5 + 0.5 * grow(this));
+        return this.style.whiteSpace === 'nowrap' ? Math.max(300, width) : 300;
+      }),
+    ];
+    return () => spies.forEach((s) => s.mockRestore());
+  }
+  const glossCard = (glosses = ['A synthetic gloss']) =>
+    makeCard(1, {
+      direction: { langSource: 'en', langTarget: 'en', sourceDir: 'ltr', targetDir: 'ltr' },
+      back: {
+        kind: 'gloss',
+        meanings: glosses.map((gloss) => ({ translations: [], gloss })),
+        literal: [],
+        literalSameAsTranslation: false,
+      },
+    });
+  const show = (card: CardView) =>
+    render(<FlipCard card={card} side="back" hintsShown={false} onFlip={vi.fn()} />);
+  const part = () => face('back').querySelector('.flip-card__top') as HTMLElement;
+  const size = (name: string) => part().style.getPropertyValue(name);
+  const gloss = () => part().querySelector('[data-one-line]') as HTMLElement;
+
+  it('fits on one line: the headline size', () => {
+    const restore = fakeGloss(280);
+    show(glossCard());
+    expect(size('--gloss-grow')).toBe('');
+    expect(size('--fit')).toBe('1');
+    expect(gloss().style.whiteSpace).toBe('nowrap');
+    restore();
+  });
+
+  it('too long for that: the largest size that keeps it on one line', () => {
+    const restore = fakeGloss(400); // one line at 75%: halfway between the two sizes
+    show(glossCard());
+    expect(Number(size('--gloss-grow'))).toBeGreaterThan(0.48);
+    expect(Number(size('--gloss-grow'))).toBeLessThan(0.52);
+    expect(gloss().style.whiteSpace).toBe('nowrap');
+    restore();
+  });
+
+  it('too long even at the compact size: it wraps at that size, however long it is', () => {
+    const restore = fakeGloss(700);
+    show(glossCard());
+    expect(size('--gloss-grow')).toBe('0');
+    expect(size('--fit')).toBe('1');
+    expect(gloss().style.whiteSpace).toBe('');
+    restore();
+  });
+
+  it('still too tall at the compact size: everything shrinks to fit', () => {
+    const restore = fakeGloss(700, 125);
+    show(glossCard(['First synthetic gloss', 'Second synthetic gloss']));
+    expect(size('--gloss-grow')).toBe('0');
+    expect(Number(size('--fit'))).toBeGreaterThan(0.78);
+    expect(Number(size('--fit'))).toBeLessThanOrEqual(0.81);
+    restore();
+  });
+
+  it("only a gloss card's: a translation card's lines keep their own sizes", () => {
+    show(
+      makeCard(1, {
+        back: {
+          kind: 'translation',
+          meanings: [{ translations: ['א'], gloss: 'פירוש-א' }],
+          literal: [],
+          literalSameAsTranslation: false,
+        },
+      }),
+    );
+    expect(part().querySelector('[data-one-line]')).toBeNull();
   });
 });

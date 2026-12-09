@@ -25,10 +25,10 @@ export function makeCard(n: number, over: Partial<CardView> = {}): CardView {
   };
 }
 
-/** The Hebrew card labels, as the migration wrote them (D-229). */
+/** The Hebrew card labels, as the migrations wrote them (D-229, D-230). */
 export const HE_CARD_LABELS: CardLabels = {
   translation: 'תרגום',
-  translationAlsoLiteral: 'תרגום\n(גם מילולית)',
+  translationAlsoLiteral: 'תרגום\n+ מילולית',
   gloss: 'פירוש',
   literal: 'מילולית',
   synonyms: 'מילים נרדפות',
