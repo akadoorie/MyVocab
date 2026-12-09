@@ -331,6 +331,7 @@ test('two meanings: a box per meaning in the hints, each gloss paired with its t
   const synonymsPx = await boxes.nth(0).getByTestId('card-synonyms').evaluate(size);
   const hintPx = await boxes.nth(0).locator('li').first().evaluate(size);
   expect(synonymsPx).toBeLessThan(hintPx);
+  await expectScrollOnlyWhenNeeded(page, 'front');
 
   // Back: each gloss sits close under its translation, the next meaning further down; it is
   // smaller (not under 13px) and starts on the translation's line. The number badge is in the label
@@ -371,4 +372,54 @@ test('two meanings: a box per meaning in the hints, each gloss paired with its t
   expect(m.shift).toBeLessThan(1);
   expect(m.badgeGap).toBeGreaterThan(5);
   expect(m.badgeBeside).toBeLessThan(6);
+  await expectScrollOnlyWhenNeeded(page, 'back');
 });
+
+/**
+ * The hints scroll only when they don't fit or some words are behind Flip (D-231): tried with the
+ * open card's last hint at several lengths, then short again. Scrolled to the end, every word
+ * is clear of Flip.
+ */
+async function expectScrollOnlyWhenNeeded(page: Page, side: 'front' | 'back') {
+  const seen: boolean[] = [];
+  for (const words of [0, 4, 12, 25, 45, 80, 150, 0]) {
+    const at = await page.evaluate(
+      async ([face, count]) => {
+        const root = document.querySelector(`.flip-card__${face}`)!;
+        const scroll = root.querySelector<HTMLElement>('.hints-area__scroll')!;
+        const last = [...scroll.querySelectorAll<HTMLElement>('[data-testid="meaning-extras"]')].at(
+          -1,
+        )!;
+        let extra = last.querySelector<HTMLElement>('[data-e2e-extra]');
+        if (!extra) {
+          extra = document.createElement('p');
+          extra.dataset.e2eExtra = '';
+          last.lastElementChild!.append(extra);
+        }
+        extra.textContent = 'sample '.repeat(count);
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const flip = root.querySelector('.flip-card__flip')!.getBoundingClientRect();
+        const clear = () => {
+          const words = document.createRange();
+          words.selectNodeContents(last.querySelector('[data-e2e-extra]')!);
+          return [...words.getClientRects()].every(
+            (r) => r.bottom <= flip.top || r.right <= flip.left,
+          );
+        };
+        scroll.scrollTop = 0;
+        const clearAtTop = clear();
+        const scrolls = scroll.scrollHeight > scroll.clientHeight;
+        scroll.scrollTop = scroll.scrollHeight;
+        const clearAtEnd = clear();
+        scroll.scrollTop = 0;
+        return { clearAtTop, clearAtEnd, scrolls };
+      },
+      [side, words] as const,
+    );
+    expect(at.clearAtEnd).toBe(true);
+    if (!at.clearAtTop) expect(at.scrolls).toBe(true);
+    seen.push(at.scrolls);
+  }
+  expect(seen.at(-2)).toBe(true);
+  expect(seen.at(-1)).toBe(seen[0]); // short again: as it was
+}

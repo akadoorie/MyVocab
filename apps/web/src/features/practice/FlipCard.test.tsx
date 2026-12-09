@@ -922,3 +922,53 @@ describe("a gloss card's gloss: one line first, then it wraps at the compact siz
     expect(part().querySelector('[data-one-line]')).toBeNull();
   });
 });
+
+describe('the hints area scrolls only when it has to (D-231)', () => {
+  /** jsdom has no layout: an area 200px tall, its hints `height`px, and Flip from y = 150 down. */
+  function fakeHints(height: number) {
+    const rect = (top: number, bottom: number) =>
+      ({ top, bottom, left: 0, right: 100, width: 100, height: bottom - top }) as DOMRect;
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200),
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(height),
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        return this.classList.contains('flip-card__flip') ? rect(150, 200) : rect(0, height);
+      }),
+    ];
+    // The words end 20px above the bottom of their box. (jsdom's Range has no such method.)
+    const range = Range.prototype as Partial<Range>;
+    range.getClientRects = () => [rect(0, height - 20)] as unknown as DOMRectList;
+    return () => {
+      spies.forEach((s) => s.mockRestore());
+      delete range.getClientRects;
+    };
+  }
+  const twoMeanings = makeCard(1, {
+    multipleMeanings: true,
+    back: back({
+      meanings: [
+        { translations: ['א'], gloss: null },
+        { translations: ['ב'], gloss: null },
+      ],
+    }),
+    extras: [
+      { hints: ['First hint.'], synonyms: [] },
+      { hints: ['Second hint.'], synonyms: [] },
+    ],
+  });
+
+  it.each([
+    ['all in view and clear of Flip: nothing to scroll', 120, true],
+    ["only a box's empty edge behind Flip: nothing to scroll", 160, true],
+    ['words behind Flip: scrolls, to bring them clear', 180, false],
+    ['taller than the area: scrolls', 260, false],
+  ])('%s', (_name, height, fits) => {
+    const restore = fakeHints(height);
+    render(<FlipCard card={twoMeanings} side="back" hintsShown onFlip={vi.fn()} />);
+    for (const side of ['front', 'back'] as const)
+      expect(face(side).querySelector('.hints-area')!.hasAttribute('data-fits')).toBe(fits);
+    restore();
+  });
+});

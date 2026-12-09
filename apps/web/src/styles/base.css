@@ -528,6 +528,16 @@ body {
     -webkit-mask-composite: source-in;
     mask-composite: intersect;
   }
+  /* Every word in view and clear of Flip: nothing to scroll, so no scrollbar, no room after the last
+     line and no fade (D-231). */
+  .flip-card .hints-area[data-fits] .hints-area__scroll.hints-area__scroll {
+    overflow-y: hidden;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .flip-card .hints-area[data-fits] .hints-area__scroll.hints-area__scroll > div {
+    padding-bottom: 0;
+  }
   .flip-card__front .hints-cover__button {
     clip-path: polygon(
       0 0,
