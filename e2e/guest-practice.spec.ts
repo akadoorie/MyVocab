@@ -284,35 +284,6 @@ test('the logo goes Home and asks which version is live, to reload when it chang
   await expect(page.getByRole('region', { name: 'Configure a Practice loop' })).toBeVisible();
 });
 
-test("the back's label column is equally wide on every card, whatever its labels (D-230)", async ({
-  page,
-}) => {
-  await page.goto('/');
-  await page
-    .getByRole('region', { name: 'Configure a Practice loop' })
-    .getByRole('button', { name: 'Start' })
-    .click();
-  await expect(page.getByTestId('front-text')).toBeVisible();
-  const columns: number[] = [];
-  for (let n = 1; n <= 5; n++) {
-    await expect(progress(page)).toContainText(`Card ${n}/5`);
-    await page.waitForTimeout(300); // the fit is over
-    columns.push(
-      await page.evaluate(() => {
-        // Measured in label sizes: the labels, and the column with them, shrink with the text.
-        const answer = document.querySelector('.flip-card__back .flip-card__answer')!;
-        const label = answer.querySelector('.flip-card__label')!;
-        const width = parseFloat(getComputedStyle(answer).gridTemplateColumns);
-        return width / parseFloat(getComputedStyle(label).fontSize);
-      }),
-    );
-    if (n === 5) break;
-    await page.keyboard.press('d');
-    await page.keyboard.press('ArrowRight');
-  }
-  expect(Math.max(...columns) - Math.min(...columns)).toBeLessThan(0.1);
-});
-
 test('two meanings: a box per meaning in the hints, each gloss paired with its translation (D-227)', async ({
   page,
 }) => {
@@ -324,10 +295,28 @@ test('two meanings: a box per meaning in the hints, each gloss paired with its t
   // The Sample set's five cards all come up in round 1; go to sample-word-2 (two meanings).
   const front = page.getByTestId('front-text');
   await expect(front).toBeVisible();
-  for (let n = 1; n <= 5 && (await front.textContent())?.trim() !== 'sample-word-2'; n++) {
+  // On the way through all five: the back's label column, in pixels, where the text isn't shrunk.
+  const columns: number[] = [];
+  for (let n = 1; n <= 5; n++) {
+    await expect(progress(page)).toContainText(`Card ${n}/5`);
+    await page.waitForTimeout(300); // the fit is over
+    const width = await page.evaluate(() => {
+      const top = document.querySelector<HTMLElement>('.flip-card__back .flip-card__top')!;
+      if (top.style.getPropertyValue('--fit') !== '1') return null;
+      const answer = top.querySelector('.flip-card__answer')!;
+      return parseFloat(getComputedStyle(answer).gridTemplateColumns);
+    });
+    if (width !== null) columns.push(width);
+    if (n === 5) break;
     await page.keyboard.press('d');
     await page.keyboard.press('ArrowRight');
-    await expect(progress(page)).toContainText(`Card ${n + 1}/5`);
+  }
+  // One width on every card of the language, whatever its labels (D-230).
+  expect(columns.length).toBeGreaterThanOrEqual(4);
+  expect(Math.max(...columns) - Math.min(...columns)).toBeLessThan(0.5);
+  for (let n = 5; n > 1 && (await front.textContent())?.trim() !== 'sample-word-2'; n--) {
+    await page.keyboard.press('ArrowLeft');
+    await expect(progress(page)).toContainText(`Card ${n - 1}/5`);
   }
   await expect(front).toHaveText('sample-word-2');
 
