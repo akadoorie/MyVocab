@@ -171,21 +171,29 @@ function MeaningLinks({
       className="flex flex-wrap items-center gap-2"
     >
       {terms.map((t) => (
-        <TermLink
+        // A grey chip says why in its tooltip, above the row's own. The tooltip is on a wrapper: on the
+        // link, a screen reader would read "Card: No" twice.
+        <span
           key={t.termId}
-          from={term}
-          termId={t.termId}
-          className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors hover:border-accent hover:text-accent ${t.isCard ? 'border-border' : 'border-dashed border-border text-muted'}`}
+          className="inline-flex"
+          title={t.isCard ? undefined : `${s.editor.termCardNo}\n${s.editor.alsoUsedByHelp}`}
         >
-          <bdi lang={t.lang} dir={dirOf(t.lang)}>
-            {t.text}
-          </bdi>
-          <span className="text-xs text-muted" translate="no">
-            {t.lang}
-          </span>
-          {t.awaitingApproval && <Badge tone="hint">{s.terms.awaitingBadge}</Badge>}
-          <span aria-hidden="true">↗</span>
-        </TermLink>
+          <TermLink
+            from={term}
+            termId={t.termId}
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors hover:border-accent hover:text-accent ${t.isCard ? 'border-border' : 'border-dashed border-border text-muted'}`}
+          >
+            <bdi lang={t.lang} dir={dirOf(t.lang)}>
+              {t.text}
+            </bdi>
+            <span className="text-xs text-muted" translate="no">
+              {t.lang}
+            </span>
+            {!t.isCard && <span className="sr-only">{s.editor.termCardNo}</span>}
+            {t.awaitingApproval && <Badge tone="hint">{s.terms.awaitingBadge}</Badge>}
+            <span aria-hidden="true">↗</span>
+          </TermLink>
+        </span>
       ))}
     </nav>
   );
@@ -1350,7 +1358,7 @@ function MeaningBox({
                       {terms.map((t) => (
                         <span
                           key={t.termId}
-                          title={t.termId}
+                          title={t.isCard ? t.termId : `${s.editor.termCardNo}\n${t.termId}`}
                           className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm ${t.isCard ? 'border-border' : 'border-dashed border-border text-muted'}`}
                         >
                           <TermLink

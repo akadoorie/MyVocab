@@ -382,6 +382,12 @@ describe('AdminApp', () => {
     const links = await screen.findByRole('navigation', { name: 'Same meaning · Meaning 1' });
     // No strip under the title any more: the links are in the meaning's row.
     expect(within(screen.getByTestId('meaning-1')).getByRole('navigation')).toBe(links);
+    // A grey chip (Card: No) says so: in its tooltip, and once in the link's name.
+    const grey = within(links).getByRole('link', { name: /^מילה\s*he\s*Card: No$/ });
+    expect(grey.parentElement).toHaveAttribute(
+      'title',
+      'Card: No\nAn edit to this meaning changes it for these terms too.',
+    );
     // Open, the section's own chips link the terms: the row's links go.
     fireEvent.click(screen.getByRole('button', { name: /^Meaning 1/ }));
     expect(screen.queryByRole('navigation', { name: 'Same meaning · Meaning 1' })).toBeNull();
@@ -395,12 +401,12 @@ describe('AdminApp', () => {
       ),
     );
     expect(await screen.findByRole('heading', { name: 'מילה', level: 1 })).toBeVisible();
-    expect(
-      within(screen.getByRole('navigation', { name: 'Same meaning · Meaning 1' })).getByRole(
-        'link',
-        { name: /sample-term/ },
-      ),
-    ).toHaveAttribute('href', `/admin/terms/${TERM_ID}`);
+    // Card: Yes: nothing to explain.
+    const card = within(
+      screen.getByRole('navigation', { name: 'Same meaning · Meaning 1' }),
+    ).getByRole('link', { name: /^sample-term\s*en$/ });
+    expect(card).toHaveAttribute('href', `/admin/terms/${TERM_ID}`);
+    expect(card.parentElement).not.toHaveAttribute('title');
     fireEvent.click(screen.getByRole('button', { name: 'Back to “sample-term”' }));
     expect(await screen.findByRole('heading', { name: 'sample-term', level: 1 })).toBeVisible();
     expect(screen.queryByRole('button', { name: /Back to/ })).toBeNull();
@@ -435,6 +441,11 @@ describe('AdminApp', () => {
     expect(within(meaning).getByRole('link', { name: 'Open “מילה”' })).toHaveAttribute(
       'href',
       `/admin/terms/${HE_ID}`,
+    );
+    // Its tooltip: why it is grey, then its id.
+    expect(within(meaning).getByTitle(`Card: No ${HE_ID}`, { exact: true })).toHaveAttribute(
+      'title',
+      `Card: No\n${HE_ID}`,
     );
     expect(within(meaning).getByRole('heading', { name: 'Hints' })).toBeVisible();
     expect(within(meaning).getByRole('heading', { name: 'Other synonyms' })).toBeVisible();
