@@ -39,6 +39,7 @@ export default tseslint.config(
       '**/worker-configuration.d.ts',
       '**/playwright-report/**',
       '**/test-results/**',
+      '**/.claude/worktrees/**',
     ],
   },
   js.configs.recommended,

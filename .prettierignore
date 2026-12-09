@@ -3,3 +3,4 @@ pnpm-lock.yaml
 **/coverage
 **/.wrangler
 **/worker-configuration.d.ts
+.claude/worktrees
