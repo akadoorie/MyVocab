@@ -2,6 +2,7 @@ import {
   answerOf,
   canDispatch,
   currentCardId,
+  dontKnowMovesOn,
   practiceProgress,
   practiceReducer,
   practiceSummary,
@@ -373,9 +374,12 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
           ),
         );
       }
+      // "I don't know" with the back already up moves on at once, like Next (D-228).
+      const movesOn = type === 'DONT_KNOW' && dontKnowMovesOn(state);
       // "I don't know" sends a red loop around the card (D-106); moving on drops it.
-      if (type === 'DONT_KNOW') setTracedCard(`${state.round}-${state.index}-${Date.now()}`);
-      if (type === 'NEXT' || type === 'BACK' || type === 'CONTINUE') setTracedCard(null);
+      if (type === 'DONT_KNOW' && !movesOn)
+        setTracedCard(`${state.round}-${state.index}-${Date.now()}`);
+      if (type === 'NEXT' || type === 'BACK' || type === 'CONTINUE' || movesOn) setTracedCard(null);
       if (type === 'FLIP') {
         setFlipped(true);
         setFlippedCard(`${state.round}-${state.index}`);
@@ -392,21 +396,22 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
       if (type === 'CONTINUE') setCelebrated(false);
       // The slide between cards (D-110). A swipe has already moved the old card out; the last card
       // of a round leads to the break or the summary, and the break has no card to slide.
-      if (type === 'NEXT' || type === 'BACK' || type === 'KNOW' || type === 'KNOW_AGAIN')
-        setEnterFrom(type === 'BACK' ? 'left' : type === 'NEXT' ? 'right' : 'know');
+      if (type === 'NEXT' || type === 'BACK' || type === 'KNOW' || type === 'KNOW_AGAIN' || movesOn)
+        setEnterFrom(type === 'BACK' ? 'left' : type === 'NEXT' || movesOn ? 'right' : 'know');
       if (type === 'CONTINUE') setEnterFrom('rise');
       const onCard = state.phase === 'deciding' || state.phase === 'revealed';
       const lastOfRound = state.index === state.order.length - 1;
       const shown = id === null ? undefined : cards.get(id);
       const from = cardRef.current?.getBoundingClientRect();
-      const leaves = type === 'BACK' || (type === 'NEXT' && !lastOfRound);
+      const leaves = type === 'BACK' || ((type === 'NEXT' || movesOn) && !lastOfRound);
       if (leaves && onCard && !swiped && shown && from && id !== null && motionAllowed()) {
         setSlide({
           key: Date.now(),
           card: shown,
           side: state.side,
           hintsShown: state.hintsShown,
-          answer: answerOf(state, id),
+          // The card leaving after "I don't know" shows that answer already.
+          answer: movesOn ? 'dontKnow' : answerOf(state, id),
           rect: { top: from.top, left: from.left, width: from.width, height: from.height },
           to: type === 'BACK' ? 'right' : 'left',
         });

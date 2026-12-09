@@ -230,6 +230,21 @@ describe('PracticePage', () => {
     expect(document.querySelector('.dk-trace')).toBeNull();
   });
 
+  it('Don’t know with the back already up moves on at once: no Next, no countdown, no red loop (D-228)', () => {
+    setup();
+    fireEvent.click(btn('Flip'));
+    fireEvent.click(btn('I don’t know Show in next round'));
+    expect(progress()).toBe('Round 1 · Card 2/3 · 0 known');
+    expect(side()).toBe('front');
+    expect(btn('Next')).toHaveAttribute('aria-disabled', 'true');
+    expect(btn('Next')).toHaveTextContent(/^Next$/);
+    expect(document.querySelector('.dk-trace')).toBeNull();
+    expect(screen.getByTestId('round-bar').children[0]).toHaveClass('is-dontKnow');
+    // Back to it: answered "I don't know", so Next moves on again.
+    fireEvent.click(btn('Back'));
+    expect(btn('I don’t know Show in next round')).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('a tap on the cover reveals the hints, a tap on them covers them again; H too; the card stays put (D-047, D-078)', () => {
     setup();
     const front = () => screen.queryByTestId('front-hints');
@@ -685,6 +700,19 @@ describe('PracticePage', () => {
       fireEvent.click(btn('Next'));
       fireEvent.click(btn('I know Show in future'));
       expect(wrapper()).toHaveClass('card-enter--know');
+    });
+
+    it('Don’t know on the back slides the card out left like Next, showing its new answer (D-228)', () => {
+      motion();
+      setup();
+      fireEvent.click(btn('Flip'));
+      fireEvent.click(btn('I don’t know Show in next round'));
+      const ghost = document.querySelector('.slide-ghost');
+      expect(ghost).toHaveClass('slide-ghost--left');
+      expect(ghost).toHaveTextContent('Clicked: I don’t know');
+      expect(screen.getByTestId('flip-card').closest('.card-enter')).toHaveClass(
+        'card-enter--right',
+      );
     });
 
     it('between cards: no sliding copy with "reduce motion" (D-110)', () => {

@@ -6,6 +6,7 @@ import {
   canDispatch,
   createPractice,
   currentCardId,
+  dontKnowMovesOn,
   practiceProgress,
   practiceReducer,
   practiceSummary,
@@ -127,6 +128,37 @@ describe('Know and Don’t know', () => {
     expect(run(s0, 'NEXT')).toBe(s0);
     const s2 = run(s0, 'DONT_KNOW', 'FLIP', 'NEXT');
     expect(s2).toMatchObject({ index: 1, phase: 'deciding', side: 'front', hintsShown: false });
+  });
+
+  it('Don’t know with the back already up queues the card and moves on at once (D-228)', () => {
+    const s0 = createPractice([1, 2, 3], 9);
+    const first = currentCardId(s0);
+    expect(dontKnowMovesOn(s0)).toBe(false);
+    expect(dontKnowMovesOn(run(s0, 'FLIP'))).toBe(true);
+    const s1 = run(s0, 'FLIP', 'DONT_KNOW');
+    expect(s1).toMatchObject({ index: 1, phase: 'deciding', side: 'front' });
+    expect(s1.nextRound).toEqual([first]);
+    expect(answerOf(s1, first!)).toBe('dontKnow');
+    // Flipped to the back and then to the front again: the front is up, so it waits for Next.
+    expect(run(s0, 'FLIP', 'FLIP', 'DONT_KNOW')).toMatchObject({ index: 0, phase: 'revealed' });
+  });
+
+  it('Don’t know on the back of a round’s last card goes to the break or the summary (D-228)', () => {
+    const brk = run(createPractice([1, 2], 4), 'KNOW', 'FLIP', 'DONT_KNOW');
+    expect(brk).toMatchObject({ phase: 'roundBreak', side: 'front' });
+    expect(brk.nextRound).toHaveLength(1);
+    const end = run(createPractice([1], 4), 'KNOW', 'BACK', 'FLIP', 'DONT_KNOW');
+    expect(end.phase).toBe('roundBreak');
+    expect(end.known).toEqual([]);
+  });
+
+  it('Don’t know on the back of a Know reached with Back drops the Know and moves on (D-228)', () => {
+    const s0 = createPractice([1, 2, 3], 9);
+    const first = currentCardId(s0)!;
+    const s = run(s0, 'KNOW', 'BACK', 'FLIP', 'DONT_KNOW');
+    expect(s).toMatchObject({ index: 1, phase: 'deciding' });
+    expect(s.known).toEqual([]);
+    expect(answerOf(s, first)).toBe('dontKnow');
   });
 
   it('Know works from the back side too', () => {

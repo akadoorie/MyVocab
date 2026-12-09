@@ -118,6 +118,14 @@ export function answerOf<Id extends CardId>(state: PracticeState<Id>, id: Id): C
   return null;
 }
 
+/**
+ * Whether "I don't know" moves straight on (D-228): only with the back showing, which the learner
+ * has already read. From the front it turns the card over and waits for Next (FR-L28).
+ */
+export function dontKnowMovesOn<Id extends CardId>(state: PracticeState<Id>): boolean {
+  return state.side === 'back';
+}
+
 /** Which actions are allowed right now (drives the button states in PRD FR-L24). */
 export function canDispatch<Id extends CardId>(
   state: PracticeState<Id>,
@@ -184,16 +192,18 @@ export function practiceReducer<Id extends CardId>(
     case 'DONT_KNOW': {
       const id = currentId(state);
       const answer = answerOf(state, id);
-      return {
+      const marked = {
         ...state,
         known:
           answer === 'know' || answer === 'knowAgain'
             ? state.known.filter((k) => !(k.id === id && k.round === state.round))
             : state.known,
         nextRound: answer === 'dontKnow' ? state.nextRound : [...state.nextRound, id],
-        phase: 'revealed',
-        side: 'back',
       };
+      // With the back already up it has been read: move on at once, like Next (D-228). From the
+      // front, the card turns over and waits for Next, so the back can be read.
+      if (dontKnowMovesOn(state)) return advance(marked);
+      return { ...marked, phase: 'revealed', side: 'back' };
     }
     case 'TOGGLE_HINTS': {
       // Remembered per card, so coming back to it keeps the cover as it was left (D-048).

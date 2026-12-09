@@ -142,6 +142,16 @@ test('a guest starts with the defaults and plays a practice to the summary', asy
   await page.reload();
   await expect(progress(page)).toHaveText('Round 1 · Card 3/5 · 0 known');
 
+  // Don't know with the back already up: it was read, so the next card comes at once (D-228).
+  await button(page, 'Flip').click();
+  await expect(card(page)).toHaveAttribute('data-side', 'back');
+  await button(page, 'I don’t know Show in next round').click();
+  await expect(progress(page)).toHaveText('Round 1 · Card 4/5 · 0 known');
+  await expect(card(page)).toHaveAttribute('data-side', 'front');
+  await expect(page.getByRole('button', { name: 'Next', exact: true })).not.toHaveClass(
+    /is-urgent/,
+  );
+
   // Know everything else; continue through round breaks until the summary.
   for (let i = 0; i < 20; i++) {
     if (await page.getByRole('heading', { name: 'Practice completed' }).isVisible()) break;
