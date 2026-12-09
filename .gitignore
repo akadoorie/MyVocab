@@ -31,6 +31,8 @@ coverage/
 playwright-report/
 test-results/
 blob-report/
+# The e2e server's copy of wrangler.jsonc (scripts/e2e-server.mjs)
+apps/api/wrangler.e2e.jsonc
 
 # --- Logs and OS files ---
 *.log

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import { swipe } from './touch';
 
 // Guest journey (PRD §17 E2E). Runs against synthetic seed/sample.csv data only.

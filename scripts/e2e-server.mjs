@@ -4,7 +4,7 @@
  * configuration on the port from scripts/e2e-port.mjs (8788 in the main folder).
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { e2ePort } from './e2e-port.mjs';
@@ -79,12 +79,26 @@ const vars = {
   CF_ACCOUNT_ID: '',
   CF_ANALYTICS_TOKEN: '',
 };
+// All specs also share one address for the burst limit on new practices (10 a minute), which the
+// whole run goes over on a fast machine (CI). Only this server gets a higher one, in a copy of the
+// Worker's configuration (git-ignored); the limit itself is covered by API tests.
+const E2E_CONFIG = 'wrangler.e2e.jsonc';
+const config = readFileSync(path.join(apiDir, 'wrangler.jsonc'), 'utf8');
+const practicesLimit = /("name": "RL_PRACTICES".*?"limit": )\d+/;
+if (!practicesLimit.test(config)) throw new Error('RL_PRACTICES not found in wrangler.jsonc');
+writeFileSync(
+  path.join(apiDir, E2E_CONFIG),
+  config.replace(practicesLimit, (_, before) => `${before}1000`),
+);
+
 const child = spawn(
   'pnpm',
   [
     'exec',
     'wrangler',
     'dev',
+    '--config',
+    E2E_CONFIG,
     '--port',
     PORT,
     '--persist-to',

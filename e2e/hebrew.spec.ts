@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { swipe } from './touch';
 
 // The Hebrew UI (D-080): the default for a first visit, right-to-left, mirrored where direction

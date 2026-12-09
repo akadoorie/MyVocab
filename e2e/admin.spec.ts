@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './fixtures';
 
 // Admin journey (PRD §17 E2E) with the test-only session (the Access check is skipped in test).
 // Synthetic content only.

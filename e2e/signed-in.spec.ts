@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from './fixtures';
 
 // Signed-in journey (PRD §17 E2E) with the test-only session endpoint (PRD §12.5), which exists
 // only when ENVIRONMENT=test. Synthetic seed/sample.csv data only.

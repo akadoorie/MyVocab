@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 // Accessibility (WCAG 2.2 AA, PRD §15) and the security headers/CSP of the served app (PRD §14.4).
 // Synthetic data only.
