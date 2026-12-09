@@ -273,3 +273,64 @@ test('the logo goes Home and asks which version is live, to reload when it chang
   // Locally no version is deployed, so it stays: the usual move to Home, no reload.
   await expect(page.getByRole('region', { name: 'Configure a Practice loop' })).toBeVisible();
 });
+
+test('two meanings: a box per meaning in the hints, each gloss paired with its translation (D-227)', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page
+    .getByRole('region', { name: 'Configure a Practice loop' })
+    .getByRole('button', { name: 'Start' })
+    .click();
+  // The Sample set's five cards all come up in round 1; go to sample-word-2 (two meanings).
+  const front = page.getByTestId('front-text');
+  await expect(front).toBeVisible();
+  for (let n = 1; n <= 5 && (await front.textContent())?.trim() !== 'sample-word-2'; n++) {
+    await page.keyboard.press('d');
+    await page.keyboard.press('ArrowRight');
+    await expect(progress(page)).toContainText(`Card ${n + 1}/5`);
+  }
+  await expect(front).toHaveText('sample-word-2');
+
+  // Front: one tinted box per meaning, each with its Synonyms line ("–" here: none), a size below
+  // the hint sentences.
+  await page.keyboard.press('h');
+  const boxes = page.getByTestId('front-hints').getByTestId('meaning-extras');
+  await expect(boxes).toHaveCount(2);
+  await expect(boxes.nth(0)).toContainText(/^1\s*Synonyms: –/);
+  await expect(boxes.nth(1)).toContainText(/^2\s*Synonyms: –/);
+  const size = (el: Element) => parseFloat(getComputedStyle(el).fontSize);
+  const synonymsPx = await boxes.nth(0).getByTestId('card-synonyms').evaluate(size);
+  const hintPx = await boxes.nth(0).locator('li').first().evaluate(size);
+  expect(synonymsPx).toBeLessThan(hintPx);
+
+  // Back: each gloss sits close under its translation, the next meaning further down; it is
+  // smaller (not under 13px) and starts under the translation's text, past the number badge.
+  await page.keyboard.press('f');
+  await expect(card(page)).toHaveAttribute('data-side', 'back');
+  await page.waitForTimeout(1200); // the turn and the fit are over
+  const m = await page.evaluate(() => {
+    const cells = (i: number) =>
+      [...document.querySelectorAll(`[data-testid="back-meaning-${i}"] p[lang]`)] as HTMLElement[];
+    const [tr1, gl1] = cells(1);
+    const [tr2] = cells(2);
+    const box = (el: HTMLElement) => el.getBoundingClientRect();
+    // Where the words start: the right edge of the last text run (Hebrew, right to left).
+    const textStart = (el: HTMLElement) => {
+      const range = document.createRange();
+      range.selectNodeContents(el.lastChild!);
+      return range.getBoundingClientRect().right;
+    };
+    return {
+      pairGap: box(gl1!).top - box(tr1!).bottom,
+      nextGap: box(tr2!).top - box(gl1!).bottom,
+      trPx: parseFloat(getComputedStyle(tr1!).fontSize),
+      glPx: parseFloat(getComputedStyle(gl1!).fontSize),
+      shift: Math.abs(textStart(tr1!) - textStart(gl1!)),
+    };
+  });
+  expect(m.nextGap - m.pairGap).toBeGreaterThan(8);
+  expect(m.glPx).toBeLessThan(m.trPx * 0.75);
+  expect(m.glPx).toBeGreaterThanOrEqual(13);
+  expect(m.shift).toBeLessThan(3);
+});

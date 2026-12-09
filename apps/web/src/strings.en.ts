@@ -309,6 +309,8 @@ export const en = {
     hints: 'Hints',
     /** Shown with a colon after it, outside the label, so it lands right in either direction. */
     synonyms: 'Synonyms',
+    /** Read by screen readers for the "–" of a meaning without synonyms (D-227). */
+    noSynonyms: 'none',
     noHints: 'Hint is not available',
     multipleMeanings: 'Multiple meanings',
     /** The bookmark (FR-L80–83). */

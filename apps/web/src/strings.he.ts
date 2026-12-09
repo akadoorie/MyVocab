@@ -274,6 +274,7 @@ export const he: Strings = {
     literal: 'מילולית',
     hints: 'רמזים',
     synonyms: 'מילים נרדפות',
+    noSynonyms: 'אין',
     noHints: 'אין רמז לכרטיסיה הזו',
     multipleMeanings: 'מספר משמעויות',
     listen: 'השמעה',

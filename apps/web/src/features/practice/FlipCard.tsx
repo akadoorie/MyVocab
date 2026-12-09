@@ -99,8 +99,9 @@ const answerLabels = (lang: string): AnswerLabels => (lang === 'he' ? he.card : 
 
 /**
  * One line of the card back (D-097): its label at the start (right for Hebrew), then its text; the
- * meaning's number goes before the first line of each meaning when there are two or more. Both
- * cells sit in the answer's two-column grid; this wrapper only carries the size, colour and test id.
+ * meaning's number, in a round badge (D-227), goes before the first line of each meaning when there
+ * are two or more. Both cells sit in the answer's two-column grid; this wrapper only carries the
+ * size, colour and test id.
  */
 function Line(props: {
   label: string;
@@ -112,15 +113,28 @@ function Line(props: {
   testId?: string;
   /** The main answer: shrinking to fit stops when its text reaches the smallest size (D-095). */
   main?: boolean;
+  /** Spacing above the line, on both cells (they are the grid's items). */
+  spacing?: string;
+  /** Extra classes on the text cell only (an indent). */
+  textClass?: string;
 }) {
   const { label, text, number, card, className, muted, testId, main } = props;
+  const { spacing = '', textClass = '' } = props;
   return (
     <div className={`contents ${className}`} data-testid={testId} data-fit-main={main || undefined}>
-      <p className={`flip-card__label ${muted ? 'text-muted' : 'text-accent'}`}>{label}</p>
+      <p className={`flip-card__label ${muted ? 'text-muted' : 'text-accent'} ${spacing}`}>
+        {label}
+      </p>
       {/* Spacing in em, so it shrinks with the text (D-095). */}
-      <p lang={card.direction.langTarget} dir={card.direction.targetDir} className="leading-snug">
+      <p
+        lang={card.direction.langTarget}
+        dir={card.direction.targetDir}
+        className={`leading-snug ${spacing} ${textClass}`}
+      >
         {number !== null && number !== undefined && (
-          <span className="me-2 opacity-60">{number}.</span>
+          <span className="me-[0.4em] inline-flex h-[1.15em] w-[1.15em] -translate-y-[0.08em] items-center justify-center rounded-full bg-accent/20 align-middle text-[0.55em] font-semibold text-accent">
+            {number}
+          </span>
         )}
         {text}
       </p>
@@ -131,13 +145,27 @@ function Line(props: {
 const MAIN_SIZE = 'text-[calc(var(--fit,1)*clamp(1.75rem,5.5vw,3.25rem))] font-bold';
 const SECOND_SIZE =
   'text-[calc(var(--fit,1)*1.25rem)] font-semibold text-text md:text-[calc(var(--fit,1)*1.5rem)]';
+/**
+ * The gloss under a translation (D-227): smaller, regular and muted, never under 13px. With numbers
+ * it starts under the translation's text, past the badge: 0.85 × the translation's size (badge
+ * 1.15em + gap 0.4em, both of 0.55em); without, a little in. Both must follow MAIN_SIZE.
+ */
+const PAIRED_GLOSS_SIZE =
+  'text-[max(calc(var(--fit,1)*1rem),0.8125rem)] font-normal text-muted md:text-[max(calc(var(--fit,1)*1.125rem),0.8125rem)]';
+const PAIRED_GLOSS_INDENT_NUMBERED = 'ps-[calc(var(--fit,1)*clamp(1.75rem,5.5vw,3.25rem)*0.85)]';
+const PAIRED_GLOSS_INDENT = 'ps-[calc(var(--fit,1)*1rem)]';
+/** A paired gloss sits close under its translation; the next meaning starts further down (D-227). */
+const PAIRED_GLOSS_PULL = '-mt-[calc(var(--fit,1)*0.55rem)]';
+const NEXT_MEANING_GAP = 'mt-[calc(var(--fit,1)*0.4rem)]';
 const LONG_SIZE =
   'text-[calc(var(--fit,1)*1.125rem)] font-semibold md:text-[calc(var(--fit,1)*1.25rem)]';
 
 /**
  * The card back (PRD §9.3): for each meaning in order, its translations and its gloss in the
- * target language (numbered when two or more); then "Literally" for a translation card. An
- * gloss card (same language) shows the glosses.
+ * target language (numbered when two or more); then "Literally" for a translation card. A gloss
+ * card (same language) shows the glosses. On a translation card a gloss under a translation is
+ * its smaller, muted pair: close under it, its text moved in, and the next meaning further down
+ * (D-227).
  */
 function Back({ card, tid }: { card: CardView; tid: (id: string) => string | undefined }) {
   const labels = answerLabels(card.direction.langTarget);
@@ -153,6 +181,7 @@ function Back({ card, tid }: { card: CardView; tid: (id: string) => string | und
       {back.meanings.map((m, i) => {
         const number = numbered ? i + 1 : null;
         const hasTranslation = back.kind === 'translation' && m.translations.length > 0;
+        const meaningGap = back.kind === 'translation' && i > 0 ? NEXT_MEANING_GAP : '';
         return (
           <div key={i} className="contents" data-testid={tid(`back-meaning-${i + 1}`)}>
             {hasTranslation && (
@@ -165,6 +194,7 @@ function Back({ card, tid }: { card: CardView; tid: (id: string) => string | und
                 card={card}
                 main={i === mainMeaning}
                 className={MAIN_SIZE}
+                spacing={meaningGap}
               />
             )}
             {m.gloss && (
@@ -175,7 +205,24 @@ function Back({ card, tid }: { card: CardView; tid: (id: string) => string | und
                 number={hasTranslation ? null : number}
                 card={card}
                 main={i === mainMeaning && !hasTranslation}
-                className={back.kind === 'translation' ? SECOND_SIZE : long ? LONG_SIZE : MAIN_SIZE}
+                muted={hasTranslation}
+                spacing={hasTranslation ? PAIRED_GLOSS_PULL : meaningGap}
+                textClass={
+                  hasTranslation
+                    ? numbered
+                      ? PAIRED_GLOSS_INDENT_NUMBERED
+                      : PAIRED_GLOSS_INDENT
+                    : ''
+                }
+                className={
+                  hasTranslation
+                    ? PAIRED_GLOSS_SIZE
+                    : back.kind === 'translation'
+                      ? SECOND_SIZE
+                      : long
+                        ? LONG_SIZE
+                        : MAIN_SIZE
+                }
               />
             )}
           </div>
@@ -350,35 +397,55 @@ function useTermFlight(props: {
 const hasExtras = (card: CardView) =>
   card.extras.some((e) => e.hints.length > 0 || e.synonyms.length > 0);
 
-/** One meaning's synonyms, then its hint sentences after a gap (D-050). */
+/**
+ * One meaning's synonyms, then its hint sentences (D-050). On its own (one meaning) a gap separates
+ * them (D-051); in a meaning's box (`boxed`, D-227) the box spaces them, and the Synonyms line is
+ * always there, with "–" when the meaning has none, so every box reads the same way.
+ */
 function MeaningExtras({
   term,
   lang,
   hints,
   synonyms,
+  boxed = false,
 }: {
   term: string;
   /** The term's language, for the synonyms inside the app-language line. */
   lang: string;
   hints: string[];
   synonyms: string[];
+  boxed?: boolean;
 }) {
+  const synonymsLine = synonyms.length > 0 || boxed;
   return (
     <>
-      {synonyms.length > 0 && (
+      {synonymsLine && (
         // The line starts with an app label, so it reads in the app's language and direction
         // (D-224): on the right in Hebrew. The synonyms are one isolated run in their own language
-        // and order; the hints under them stay in the term's direction.
-        <p lang={strings.locale.lang} dir={strings.locale.dir} data-testid="card-synonyms">
+        // and order; the hints under them stay in the term's direction. A size below the hints
+        // (D-227).
+        <p
+          lang={strings.locale.lang}
+          dir={strings.locale.dir}
+          className="text-[0.9375rem]"
+          data-testid="card-synonyms"
+        >
           {/* The label a little brighter than the muted text around it. */}
           <span className="font-medium text-[#cdc6e6]">{strings.card.synonyms}</span>:{' '}
-          <bdi lang={lang}>{synonyms.join(', ')}</bdi>
+          {synonyms.length > 0 ? (
+            <bdi lang={lang}>{synonyms.join(', ')}</bdi>
+          ) : (
+            <>
+              <span aria-hidden="true">–</span>
+              <span className="sr-only">{strings.card.noSynonyms}</span>
+            </>
+          )}
         </p>
       )}
       {hints.length > 0 && (
         // After synonyms, a gap: one empty line on desktop, a tighter 1rem on phones (D-051).
         <ul
-          className={`space-y-1 ${synonyms.length > 0 ? 'pt-2 md:pt-5' : ''}`}
+          className={`space-y-1 ${synonymsLine && !boxed ? 'pt-2 md:pt-5' : ''}`}
           aria-label={strings.card.hints}
         >
           {hints.map((h) => (
@@ -405,7 +472,11 @@ function MeaningExtras({
   );
 }
 
-/** The hints area: each meaning's hints and synonyms, numbered like the card back when 2+. */
+/**
+ * The hints area: each meaning's synonyms and hints. With two or more meanings each one, even an
+ * empty one, gets a softly tinted box with its number in a round badge, like the card back (D-227),
+ * so it is clear which hints belong to which meaning.
+ */
 function Extras({ card }: { card: CardView }) {
   if (!hasExtras(card)) return <p className="text-muted">{strings.card.noHints}</p>;
   const numbered = card.back.meanings.length > 1;
@@ -417,21 +488,26 @@ function Extras({ card }: { card: CardView }) {
     >
       {numbered ? (
         <ol className="space-y-3">
-          {card.extras.map((e, i) =>
-            e.hints.length === 0 && e.synonyms.length === 0 ? null : (
-              <li key={i} className="flex gap-2">
-                <span className="opacity-60">{i + 1}.</span>
-                <div className="min-w-0 flex-1 space-y-2">
-                  <MeaningExtras
-                    term={card.front.text}
-                    lang={card.direction.langSource}
-                    hints={e.hints}
-                    synonyms={e.synonyms}
-                  />
-                </div>
-              </li>
-            ),
-          )}
+          {card.extras.map((e, i) => (
+            <li
+              key={i}
+              className="flex gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3"
+              data-testid="meaning-extras"
+            >
+              <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent/20 text-sm font-semibold text-accent">
+                {i + 1}
+              </span>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <MeaningExtras
+                  term={card.front.text}
+                  lang={card.direction.langSource}
+                  hints={e.hints}
+                  synonyms={e.synonyms}
+                  boxed
+                />
+              </div>
+            </li>
+          ))}
         </ol>
       ) : (
         <MeaningExtras

@@ -171,7 +171,7 @@ describe('FlipCard', () => {
     expect(screen.queryByTestId('literal')).not.toBeInTheDocument();
   });
 
-  it('two meanings: numbered on the back, and their hints numbered the same way', () => {
+  it('two meanings: round numbers on the back, and a numbered box per meaning in the hints (D-227)', () => {
     render(
       <FlipCard
         card={makeCard(1, {
@@ -192,11 +192,97 @@ describe('FlipCard', () => {
         onFlip={vi.fn()}
       />,
     );
-    expect(screen.getByTestId('back-meaning-1')).toHaveTextContent(/1\.\s*תאריך/);
-    expect(screen.getByTestId('gloss-2')).toHaveTextContent(/2\.\s*פרי/);
-    const hints = screen.getByTestId('back-hints');
-    expect(hints).toHaveTextContent(/1\.\s*•?\s*First hint\./);
-    expect(hints).toHaveTextContent(/2\.\s*Synonyms: alt\s*•?\s*Second hint\./);
+    expect(screen.getByTestId('back-meaning-1')).toHaveTextContent(/^תרגום\s*1\s*תאריך$/);
+    // Without a translation, the gloss is the meaning's main line: it carries the number.
+    expect(screen.getByTestId('gloss-2')).toHaveTextContent(/^פירוש\s*2\s*פרי$/);
+    const boxes = within(screen.getByTestId('back-hints')).getAllByTestId('meaning-extras');
+    expect(boxes).toHaveLength(2);
+    // Every box has its Synonyms line: "–" (read as "none") when the meaning has none.
+    expect(boxes[0]).toHaveTextContent(/^1\s*Synonyms: –none\s*•?\s*First hint\.$/);
+    expect(within(boxes[0]!).getByText('none')).toHaveClass('sr-only');
+    expect(boxes[1]).toHaveTextContent(/^2\s*Synonyms: alt\s*•?\s*Second hint\.$/);
+  });
+
+  it('a meaning with nothing to show still gets its box, with "Synonyms: –" (D-227)', () => {
+    render(
+      <FlipCard
+        card={makeCard(1, {
+          multipleMeanings: true,
+          back: back({
+            meanings: [
+              { translations: ['א'], gloss: null },
+              { translations: ['ב'], gloss: null },
+            ],
+          }),
+          extras: [
+            { hints: ['Only hint.'], synonyms: [] },
+            { hints: [], synonyms: [] },
+          ],
+        })}
+        side="front"
+        hintsShown
+        onFlip={vi.fn()}
+      />,
+    );
+    const boxes = within(screen.getByTestId('front-hints')).getAllByTestId('meaning-extras');
+    expect(boxes.map((b) => b.textContent)).toEqual([
+      '1Synonyms: –none•Only hint.',
+      '2Synonyms: –none',
+    ]);
+  });
+
+  it('one meaning: no box, and no Synonyms line without synonyms', () => {
+    render(
+      <FlipCard
+        card={makeCard(1, { extras: [{ hints: ['Hint for sample 1.'], synonyms: [] }] })}
+        side="front"
+        hintsShown
+        onFlip={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId('meaning-extras')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('card-synonyms')).not.toBeInTheDocument();
+  });
+
+  it('a gloss under a translation is its smaller, muted pair, its text moved in (D-227)', () => {
+    const { rerender } = render(
+      <FlipCard
+        card={makeCard(1, {
+          back: back({
+            meanings: [
+              { translations: ['א'], gloss: 'פירוש-א' },
+              { translations: ['ב'], gloss: 'פירוש-ב' },
+            ],
+          }),
+        })}
+        side="back"
+        hintsShown={false}
+        onFlip={vi.fn()}
+      />,
+    );
+    // jsdom has no layout: the classes stand in (the e2e test measures the real card).
+    const cells = (id: string) => screen.getByTestId(id).querySelectorAll('p');
+    const [label, text] = cells('gloss-1');
+    expect(label).toHaveClass('text-muted');
+    expect(label!.className).toContain('-mt-');
+    expect(text!.className).toContain('*0.85)]'); // under the translation's text, past the badge
+    expect(screen.getByTestId('gloss-1').className).toContain('font-normal');
+    // The second meaning starts further down: its translation line has a top margin.
+    const second = screen.getByTestId('back-meaning-2').querySelector('p')!;
+    expect(second.className).toMatch(/(^|\s)mt-/);
+
+    // One meaning: the gloss moves in a little, no badge to clear.
+    rerender(
+      <FlipCard
+        card={makeCard(1, {
+          back: back({ meanings: [{ translations: ['א'], gloss: 'פירוש-א' }] }),
+        })}
+        side="back"
+        hintsShown={false}
+        onFlip={vi.fn()}
+      />,
+    );
+    expect(cells('gloss-1')[1]!.className).toContain('*1rem)]');
   });
 
   it('a gloss card (same language) shows the glosses, labelled in that language', () => {
