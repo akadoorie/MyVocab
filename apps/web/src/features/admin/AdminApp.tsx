@@ -61,8 +61,8 @@ const NAV: { label: string | null; items: NavItem[] }[] = [
       { to: '/admin/performance', label: s.nav.performance, icon: 'performance' },
       { to: '/admin/backups', label: s.nav.backups, icon: 'backups', status: 'backups' },
       { to: '/admin/logs', label: s.nav.logs, icon: 'logs' },
-      { to: '/admin/secrets', label: s.nav.secrets, icon: 'secrets', status: 'secrets' },
       { to: '/admin/audit', label: s.nav.audit, icon: 'audit' },
+      { to: '/admin/secrets', label: s.nav.secrets, icon: 'secrets', status: 'secrets' },
     ],
   },
 ];

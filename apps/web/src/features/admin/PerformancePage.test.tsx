@@ -96,8 +96,8 @@ describe('Performance (FR-A84b–c, D-218, D-220)', () => {
       'Performance',
       'Backups',
       'Logs',
-      'Secrets',
       'Audit log',
+      'Secrets',
     ]);
     fireEvent.click(link);
     expect(await screen.findByRole('heading', { name: 'Performance', level: 1 })).toBeVisible();
