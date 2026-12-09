@@ -981,8 +981,17 @@ describe('AdminApp', () => {
     const meaning = screen.getByRole('button', { name: /^Meaning 1/ });
     expect(meaning).toHaveAttribute('aria-expanded', 'false');
     // The row follows the preview's card (D-153): Hebrew first, then English.
-    expect(meaning).toHaveTextContent('Hebrew: no gloss · Hints: 1');
-    expect(meaning).not.toHaveTextContent('English');
+    // Its terms are beside the title, so the summary is under them, as the button's description.
+    expect(meaning).toHaveAccessibleDescription('Hebrew: no gloss · Hints: 1');
+    expect(meaning).not.toHaveTextContent('Hebrew');
+    const links = screen.getByRole('navigation', { name: 'Same meaning · Meaning 1' });
+    const summary = screen.getByText(/no gloss · Hints: 1/);
+    expect(links.compareDocumentPosition(summary)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    // A click on the summary opens the section too.
+    fireEvent.click(summary);
+    expect(meaning).toHaveAttribute('aria-expanded', 'true');
+    expect(meaning).not.toHaveAccessibleDescription();
+    fireEvent.click(meaning);
     // The synthetic warning points at meanings[0].
     expect(meaning).toHaveAccessibleName(/1 warning/);
     expect(details).not.toHaveAccessibleName(/warning/);
@@ -991,6 +1000,7 @@ describe('AdminApp', () => {
     expect(screen.queryByRole('combobox', { name: 'Add to Hebrew translations' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Remove from this term' })).toBeNull();
     fireEvent.click(answerIn('English'));
+    // No other term on the English card: the summary is beside the title.
     expect(meaning).toHaveTextContent('English: “A synthetic gloss” · Hints: 1');
     expect(meaning).not.toHaveTextContent('Hebrew');
   });
@@ -1002,7 +1012,7 @@ describe('AdminApp', () => {
     const meaning = await screen.findByRole('button', { name: /^Meaning 1/ });
     fireEvent.click(meaning);
     expect(meaning).toHaveAttribute('aria-expanded', 'true');
-    expect(meaning).not.toHaveTextContent('no gloss'); // the summary goes while open
+    expect(screen.queryByText(/no gloss/)).toBeNull(); // the summary goes while open
     expect(screen.getByRole('combobox', { name: 'Add to Hebrew translations' })).toBeVisible();
     // "Remove from this term" is inside the section.
     expect(screen.getByRole('button', { name: 'Remove from this term' })).toBeVisible();

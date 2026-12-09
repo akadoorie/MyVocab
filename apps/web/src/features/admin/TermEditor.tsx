@@ -162,7 +162,6 @@ function MeaningLinks({
 }) {
   // The chosen card's terms only (D-153): its translations, and the synonyms once on the card.
   const terms = meaning.terms.filter((t) => termShown(t.lang, view, onCard));
-  if (terms.length === 0) return null;
   const dirOf = (lang: string) => languages.find((l) => l.code === lang)?.dir ?? 'ltr';
   return (
     <nav
@@ -1268,15 +1267,17 @@ function MeaningBox({
         unsaved={unsaved}
         // Edits here change the card of every term on it (its chips link to them, D-151).
         titleHint={meaning.terms.length > 0 ? s.editor.alsoUsedByHelp : undefined}
-        below={
-          <MeaningLinks
-            term={term}
-            meaning={meaning}
-            n={n}
-            languages={languages}
-            view={view}
-            onCard={onCard}
-          />
+        beside={
+          meaning.terms.some((t) => termShown(t.lang, view, onCard)) ? (
+            <MeaningLinks
+              term={term}
+              meaning={meaning}
+              n={n}
+              languages={languages}
+              view={view}
+              onCard={onCard}
+            />
+          ) : undefined
         }
         actions={
           // Reordering works closed too, next to the summaries (D-150).
