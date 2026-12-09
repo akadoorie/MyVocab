@@ -46,7 +46,10 @@ export default defineConfig({
   webServer: {
     command: 'node scripts/e2e-server.mjs',
     url: `http://localhost:${PORT}/api/health`,
-    reuseExistingServer: !process.env.CI,
+    // Always a fresh server with a fresh database, locally too: a run never tests whatever already
+    // answers on the port (a half-stopped earlier server, or another copy's). A busy port stops the
+    // run with Playwright's "already used" error. E2E_REUSE=1 opts in to reusing a running server.
+    reuseExistingServer: process.env.E2E_REUSE === '1',
     timeout: 240_000,
     stdout: 'ignore',
     stderr: 'pipe',

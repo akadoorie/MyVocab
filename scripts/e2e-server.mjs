@@ -93,7 +93,15 @@ const child = spawn(
   ],
   { cwd: apiDir, stdio: 'inherit', shell },
 );
-const stop = () => child.kill();
+// On Windows the child is a shell: killing it alone leaves wrangler and workerd running on the
+// port. Stop the whole process tree instead.
+const stop = () => {
+  if (process.platform === 'win32' && child.pid) {
+    spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  } else {
+    child.kill();
+  }
+};
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
 child.on('exit', (code) => process.exit(code ?? 0));
