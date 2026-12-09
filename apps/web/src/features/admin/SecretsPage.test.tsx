@@ -1,6 +1,6 @@
 import { SECRETS, type AdminSecrets, type SecretView } from '@myvocab/contracts';
 import { fireEvent, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockFetch, renderRoutes, TEST_USER } from '../../test/render';
 import { AdminApp } from './AdminApp';
 import { secretsSummary } from './Dashboard';
@@ -37,7 +37,16 @@ function render(body: AdminSecrets = SECRETS_OK, path = '/admin/secrets') {
   renderRoutes([{ path: '/admin/*', element: <AdminApp /> }], [path]);
 }
 
-afterEach(() => vi.restoreAllMocks());
+// The page counts days from the clock: pin it to NOW, so the expected day counts don't depend on
+// the day the tests run. Only Date is faked; the timers the queries wait with stay real.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('Secrets (D-223)', () => {
   it('every secret: kind, variable, name, why, how to renew, effects, status and where to renew', async () => {
