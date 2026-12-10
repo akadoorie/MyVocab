@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { BookmarkIcon } from '../../components/Icons';
 import { SignInPrompt } from '../../components/SignInPrompt';
 import { api } from '../../lib/api';
+import { playCue } from '../../lib/cues';
 import { useHome, useSession } from '../../lib/session';
 import { readJson, writeJson } from '../../lib/storage';
 import { dateLocale, languageName, strings, topicName } from '../../strings';
@@ -11,7 +12,9 @@ import { backText, type CardView } from '../practice/card-view';
 import { FlipCard } from '../practice/FlipCard';
 import { useProgress } from '../practice/ProgressProvider';
 import { useDebounced } from '../setup/useDebounced';
-import { useFocusSwap, useRemovals } from './use-removals';
+import { UndoBar } from './UndoBar';
+import { useDust } from './use-dust';
+import { useRemovals } from './use-removals';
 
 /** "My saved cards" (FR-L84, `/saved`). */
 export function SavedPage() {
@@ -75,15 +78,19 @@ function SavedList() {
     getNextPageParam: (last) => last.nextCursor,
   });
   const loaded = list.data?.pages.flatMap((p) => p.cards) ?? [];
-  // A removed card keeps its place until it can't be undone; then it goes at once, before the
-  // list is read again (D-233). Removing works while saving is paused (FR-L81).
+  // A removed card turns to dust and takes no room, but stays here, hidden, while Undo can bring it
+  // back to its place (D-234). Removing works while saving is paused (FR-L81).
   const cards = loaded.filter((c) => removals.stateOf(c) !== 'sent');
-  const total = (list.data?.pages[0]?.total ?? 0) - (loaded.length - cards.length);
+  const shown = cards.filter((c) => removals.stateOf(c) !== 'removed').length;
+  const total = (list.data?.pages[0]?.total ?? 0) - (loaded.length - shown);
   const actions = (c: SavedCard): CardActions => ({
     removed: removals.stateOf(c) === 'removed',
-    onRemove: () => removals.remove(c),
-    onUndo: () => removals.undo(c),
+    onRemove: () => {
+      playCue('dust');
+      removals.remove(c);
+    },
   });
+  const undoable = removals.latest;
 
   const languages = home.data?.languages ?? [];
   const directions = languages.flatMap((from) =>
@@ -187,18 +194,7 @@ function SavedList() {
             {strings.known.retry}
           </button>
         </div>
-      ) : cards.length === 0 ? (
-        <div className="mt-6 rounded-[14px] border border-border bg-surface p-6 text-center">
-          {hasFilters ? (
-            <p className="text-muted">{strings.known.noMatches}</p>
-          ) : (
-            <>
-              <p className="text-lg font-semibold">{strings.saved.emptyTitle}</p>
-              <p className="mx-auto mt-2 max-w-md text-muted">{strings.saved.emptyBody}</p>
-            </>
-          )}
-        </div>
-      ) : view === 'list' ? (
+      ) : cards.length === 0 ? null : view === 'list' ? (
         <ul className="mt-4 flex flex-col gap-3" aria-label={strings.saved.title}>
           {cards.map((c) => (
             <SavedRow key={rowKey(c)} card={c} {...actions(c)} />
@@ -213,6 +209,21 @@ function SavedList() {
             <SavedTile key={rowKey(c)} card={c} {...actions(c)} />
           ))}
         </ul>
+      )}
+
+      {list.data && shown === 0 && !list.hasNextPage && (
+        <Empty filtered={hasFilters} late={cards.length > 0} />
+      )}
+      {undoable && (
+        <UndoBar
+          key={rowKey(undoable.card)}
+          text={undoable.card.text}
+          until={undoable.until}
+          onUndo={() => {
+            playCue('dustBack');
+            removals.undo(undoable.card);
+          }}
+        />
       )}
 
       {list.hasNextPage && (
@@ -261,91 +272,56 @@ function Select({
   );
 }
 
-type CardActions = { removed: boolean; onRemove: () => void; onUndo: () => void };
+type CardActions = { removed: boolean; onRemove: () => void };
 
-/** In the bookmark's place while a removal can be undone. */
-function UndoButton({ text, onPress }: { text: string; onPress: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-label={strings.saved.undoLabel(text)}
-      onClick={onPress}
-      className="undo min-h-11 shrink-0 rounded-[8px] px-3 text-sm font-semibold text-accent hover:bg-surface-2 hover:text-text"
-    >
-      {strings.saved.undo}
-    </button>
-  );
-}
-
-function SavedRow({ card, removed, onRemove, onUndo }: { card: SavedCard } & CardActions) {
-  const { ref, acted } = useFocusSwap(removed);
+function SavedRow({ card, removed, onRemove }: { card: SavedCard } & CardActions) {
+  const ref = useDust(removed);
   const date = new Date(card.savedAt).toLocaleDateString(dateLocale(), { dateStyle: 'medium' });
-  const fade = removed ? 'opacity-50' : '';
   return (
     <li
       ref={ref}
-      className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-[14px] border border-border py-3.5 ps-4 pe-2 ${removed ? 'border-dashed' : 'bg-surface'}`}
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-[14px] border border-border bg-surface py-3.5 ps-4 pe-2"
     >
       <div className="min-w-0">
-        <div className={fade}>
-          <bdi dir={card.dir} lang={card.lang} className="text-lg font-semibold break-words">
-            {card.text}
+        <bdi dir={card.dir} lang={card.lang} className="text-lg font-semibold break-words">
+          {card.text}
+        </bdi>
+        <p className="mt-0.5 text-sm">
+          <span className="text-muted">
+            {card.lang.toUpperCase()} → {card.langTarget.toUpperCase()}:{' '}
+          </span>
+          <bdi dir={card.targetDir} lang={card.langTarget}>
+            {card.card ? backText(card.card) : strings.known.noAnswer}
           </bdi>
-          <p className="mt-0.5 text-sm">
-            <span className="text-muted">
-              {card.lang.toUpperCase()} → {card.langTarget.toUpperCase()}:{' '}
-            </span>
-            <bdi dir={card.targetDir} lang={card.langTarget}>
-              {card.card ? backText(card.card) : strings.known.noAnswer}
-            </bdi>
-          </p>
-        </div>
+        </p>
         <div className="mt-2 flex min-h-5 flex-wrap items-center gap-2 text-xs">
           {card.topics.map((t) => (
-            <span key={t.id} className={`rounded-full bg-surface-2 px-2 py-0.5 text-muted ${fade}`}>
+            <span key={t.id} className="rounded-full bg-surface-2 px-2 py-0.5 text-muted">
               {topicName(t)}
             </span>
           ))}
-          {removed ? (
-            <span role="status">{strings.saved.removed}</span>
-          ) : (
-            <span className="text-muted">{strings.saved.savedOn(date)}</span>
-          )}
+          <span className="text-muted">{strings.saved.savedOn(date)}</span>
         </div>
       </div>
-      <div className="-mt-1.5">
-        {removed ? (
-          <UndoButton
-            text={card.text}
-            onPress={() => {
-              acted();
-              onUndo();
-            }}
-          />
-        ) : (
-          <button
-            type="button"
-            aria-label={strings.saved.removeLabel(card.text)}
-            title={strings.card.unsaveCard}
-            onClick={() => {
-              acted();
-              onRemove();
-            }}
-            className="bookmark flex h-11 w-11 items-center justify-center rounded-full text-hint hover:bg-surface-2"
-          >
-            <span className="h-[22px] w-[22px]">
-              <BookmarkIcon filled />
-            </span>
-          </button>
-        )}
-      </div>
+      <button
+        type="button"
+        data-sound="none"
+        aria-label={strings.saved.removeLabel(card.text)}
+        title={strings.card.unsaveCard}
+        onClick={onRemove}
+        className="bookmark -mt-1.5 flex h-11 w-11 items-center justify-center rounded-full text-hint hover:bg-surface-2"
+      >
+        <span className="h-[22px] w-[22px]">
+          <BookmarkIcon filled />
+        </span>
+      </button>
     </li>
   );
 }
 
 /** The Cards view: a flippable card in its saved direction, hints on request, the bookmark to remove. */
-function SavedTile({ card, removed, onRemove, onUndo }: { card: SavedCard } & CardActions) {
-  const { ref, acted } = useFocusSwap(removed);
+function SavedTile({ card, removed, onRemove }: { card: SavedCard } & CardActions) {
+  const ref = useDust(removed);
   const [side, setSide] = useState<'front' | 'back'>('front');
   const [hintsShown, setHintsShown] = useState(false);
   if (!card.card) return null;
@@ -361,43 +337,38 @@ function SavedTile({ card, removed, onRemove, onUndo }: { card: SavedCard } & Ca
   };
   return (
     <li ref={ref} className="flex h-[26rem] flex-col">
-      {removed ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[22px] border border-dashed border-border p-4 text-center">
-          <bdi
-            dir={card.dir}
-            lang={card.lang}
-            className="max-w-full text-2xl font-semibold break-words opacity-50"
-          >
-            {card.text}
-          </bdi>
-          <span role="status" className="text-sm">
-            {strings.saved.removed}
-          </span>
-          <UndoButton
-            text={card.text}
-            onPress={() => {
-              acted();
-              onUndo();
-            }}
-          />
-        </div>
-      ) : (
-        <FlipCard
-          card={view}
-          side={side}
-          termAnimated
-          hintsShown={hintsShown}
-          onFlip={() => setSide((v) => (v === 'front' ? 'back' : 'front'))}
-          onToggleHints={() => setHintsShown((v) => !v)}
-          bookmark={{
-            state: 'saved',
-            onPress: () => {
-              acted();
-              onRemove();
-            },
-          }}
-        />
-      )}
+      <FlipCard
+        card={view}
+        side={side}
+        termAnimated
+        hintsShown={hintsShown}
+        onFlip={() => setSide((v) => (v === 'front' ? 'back' : 'front'))}
+        onToggleHints={() => setHintsShown((v) => !v)}
+        bookmark={{ state: 'saved', onPress: onRemove }}
+      />
     </li>
+  );
+}
+
+/** Nothing saved, or nothing matches. `late`: after the last card's dust has settled (D-234). */
+function Empty({ filtered, late }: { filtered: boolean; late: boolean }) {
+  const [shown, setShown] = useState(!late);
+  useEffect(() => {
+    if (shown) return;
+    const id = window.setTimeout(() => setShown(true), 800);
+    return () => window.clearTimeout(id);
+  }, [shown]);
+  if (!shown) return null;
+  return (
+    <div className="mt-6 rounded-[14px] border border-border bg-surface p-6 text-center">
+      {filtered ? (
+        <p className="text-muted">{strings.known.noMatches}</p>
+      ) : (
+        <>
+          <p className="text-lg font-semibold">{strings.saved.emptyTitle}</p>
+          <p className="mx-auto mt-2 max-w-md text-muted">{strings.saved.emptyBody}</p>
+        </>
+      )}
+    </div>
   );
 }

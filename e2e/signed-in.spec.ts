@@ -124,13 +124,29 @@ test('Know and save → one request at Home → My known terms and My saved card
   await expect(page.getByText('No known terms yet')).toBeVisible();
   expect(await available(page.request, 'en', 'he')).toBe(enHe);
   await openMenuLink(page, 'My saved cards', /\/saved$/);
-  // Still in the Cards view. Undo brings the card back; removed again, it goes after 7 s (D-233).
+  // Still in the Cards view. The card turns to dust at once; Undo rebuilds it in the same place
+  // (D-234).
+  const tile = page.getByTestId('flip-card');
+  await expect(tile).toBeVisible();
+  const place = await tile.boundingBox();
   await page.getByTestId('bookmark').click();
+  await expect(page.getByTestId('dust')).toHaveCount(1);
+  await expect(tile).toBeHidden();
   await page.getByRole('button', { name: `Undo: keep “${known}”` }).click();
+  await expect(page.getByTestId('dust')).toHaveCount(0);
+  expect(await tile.boundingBox()).toEqual(place);
   await page.getByRole('button', { name: 'List', exact: true }).click();
-  await page.getByRole('button', { name: `Remove “${known}” from saved cards` }).click();
-  await expect(page.getByRole('button', { name: `Undo: keep “${known}”` })).toBeVisible();
+  // Undo while it is still turning to dust; then removed for good, and the server is told.
+  const remove = page.getByRole('button', { name: `Remove “${known}” from saved cards` });
+  await remove.click();
+  await page.getByRole('button', { name: `Undo: keep “${known}”` }).click();
+  await expect(page.getByTestId('dust')).toHaveCount(0);
+  const told = page.waitForResponse(
+    (r) => r.request().method() === 'DELETE' && r.url().includes('/api/me/saved/'),
+  );
+  await remove.click();
   await expect(page.getByText('No saved cards yet')).toBeVisible({ timeout: 10_000 });
+  expect((await told).ok()).toBe(true);
 });
 
 test('the account page shows the user and the privacy page explains what is stored', async ({

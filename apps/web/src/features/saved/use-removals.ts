@@ -6,25 +6,28 @@ import { HOME_QUERY_KEY } from '../../lib/session';
 import { UNDO_MS } from '../../lib/undo';
 import { strings } from '../../strings';
 
-type CardKey = { termId: string; langTarget: string };
-const keyOf = (c: CardKey) => `${c.termId}:${c.langTarget}`;
+type CardKey = { termId: string; langTarget: string; text: string };
+/** `until`: when Undo stops being possible. */
+type Removal = { state: 'removed' | 'sent'; card: CardKey; until: number };
+const keyOf = (c: Pick<CardKey, 'termId' | 'langTarget'>) => `${c.termId}:${c.langTarget}`;
 
 /**
- * Removing saved cards with Undo (D-233). A removed card waits `UNDO_MS` before the server is told,
- * because only a practice can save a card again (FR-L82). Leaving the page, hiding the tab or
- * closing it sends what is waiting. `removed`: shown faded with Undo; `sent`: not shown any more.
+ * Removing saved cards with Undo (D-233, D-234). A removed card goes from the list at once, but waits
+ * `UNDO_MS` before the server is told, because only a practice can save a card again (FR-L82).
+ * Leaving the page, hiding the tab or closing it sends what is waiting. `removed`: can come back;
+ * `sent`: can't.
  */
 export function useRemovals() {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [states, setStates] = useState<ReadonlyMap<string, 'removed' | 'sent'>>(new Map());
+  const [states, setStates] = useState<ReadonlyMap<string, Removal>>(new Map());
   const waiting = useRef(new Map<string, { card: CardKey; timer: number }>());
 
-  const mark = useCallback((key: string, state: 'removed' | 'sent' | null) => {
+  const mark = useCallback((card: CardKey, state: Removal['state'] | null) => {
     setStates((prev) => {
       const next = new Map(prev);
-      if (state) next.set(key, state);
-      else next.delete(key);
+      next.delete(keyOf(card)); // set again below: the last removed stays last
+      if (state) next.set(keyOf(card), { state, card, until: Date.now() + UNDO_MS });
       return next;
     });
   }, []);
@@ -35,7 +38,7 @@ export function useRemovals() {
       if (!entry) return;
       window.clearTimeout(entry.timer);
       waiting.current.delete(key);
-      mark(key, 'sent');
+      mark(entry.card, 'sent');
       api.removeSaved(entry.card.termId, entry.card.langTarget, keepalive).then(
         () => {
           void queryClient.invalidateQueries({ queryKey: ['saved'] });
@@ -44,7 +47,7 @@ export function useRemovals() {
         },
         () => {
           // Still saved: the card comes back to its place.
-          mark(key, null);
+          mark(entry.card, null);
           toast.show({ message: strings.saved.removeFailed });
         },
       );
@@ -76,13 +79,15 @@ export function useRemovals() {
   }, []);
 
   return {
-    stateOf: (c: CardKey) => states.get(keyOf(c)),
+    stateOf: (c: CardKey) => states.get(keyOf(c))?.state,
+    /** The card Undo brings back: the last one removed that still can. */
+    latest: [...states.values()].filter((r) => r.state === 'removed').at(-1),
     remove: (c: CardKey) => {
       const key = keyOf(c);
       if (waiting.current.has(key)) return;
       const timer = window.setTimeout(() => sendRef.current(key), UNDO_MS);
       waiting.current.set(key, { card: c, timer });
-      mark(key, 'removed');
+      mark(c, 'removed');
     },
     undo: (c: CardKey) => {
       const key = keyOf(c);
@@ -90,29 +95,7 @@ export function useRemovals() {
       if (!entry) return;
       window.clearTimeout(entry.timer);
       waiting.current.delete(key);
-      mark(key, null);
-    },
-  };
-}
-
-/**
- * The keyboard's focus follows the button just pressed: from the bookmark to Undo, which takes its
- * place, and back. Put `ref` on the card's item and call `acted` in both buttons' handlers.
- */
-export function useFocusSwap(removed: boolean) {
-  const ref = useRef<HTMLLIElement>(null);
-  const pressed = useRef(false);
-  useEffect(() => {
-    if (!pressed.current) return;
-    pressed.current = false;
-    const buttons = ref.current?.querySelectorAll<HTMLElement>(removed ? '.undo' : '.bookmark');
-    // A flip card has a bookmark on each face; the hidden face is inert.
-    [...(buttons ?? [])].find((b) => !b.closest('[inert]'))?.focus({ preventScroll: true });
-  }, [removed]);
-  return {
-    ref,
-    acted: () => {
-      pressed.current = true;
+      mark(c, null);
     },
   };
 }

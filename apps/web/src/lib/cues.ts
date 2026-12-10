@@ -27,7 +27,9 @@ export type Cue =
   | 'logo'
   | 'topicUp'
   | 'topicDown'
-  | 'topicPicked';
+  | 'topicPicked'
+  | 'dust'
+  | 'dustBack';
 
 type Tone = { f: number; f2?: number; dur: number; vol: number; type?: OscillatorType };
 type Noise = {
@@ -104,6 +106,18 @@ const bell = (c: AudioContext, t: number, f: number, vol: number, dur: number) =
 const tick = (c: AudioContext, t: number, f: number) => {
   noise(c, t, { f: f * 2, dur: 0.03, vol: 0.22, q: 2 });
   tone(c, t, { f, dur: 0.05, vol: 0.06 });
+};
+
+/** Sixteen tiny grains over three quarters of a second; `when` says how they are spread (0–1). */
+const grains = (c: AudioContext, t: number, when: (u: number) => number) => {
+  for (let i = 0; i < 16; i++)
+    noise(c, t + when(Math.random()) * 0.75, {
+      f: 3000 + Math.random() * 3500,
+      dur: 0.018,
+      vol: 0.05,
+      q: 3,
+      attack: 0.003,
+    });
 };
 
 /** The sounds, at the agreed medium-low level (about the knock's). */
@@ -193,6 +207,17 @@ const CUES: Record<Cue, (c: AudioContext, t: number) => void> = {
   topicPicked: (c, t) => {
     bell(c, t, 1319, 0.08, 0.7);
     bell(c, t + 0.16, 1319, 0.025, 0.5);
+  },
+  // A saved card crumbling to dust (D-234): an airy fall with tiny grains, thinning out ...
+  dust: (c, t) => {
+    noise(c, t, { f: 2800, f2: 500, dur: 0.8, vol: 0.09, q: 0.7, attack: 0.05 });
+    grains(c, t, (u) => u * u);
+  },
+  // ... and rebuilt: the same backwards, with a soft note as the card is whole again.
+  dustBack: (c, t) => {
+    noise(c, t, { f: 600, f2: 2600, dur: 0.85, vol: 0.07, q: 0.7, attack: 0.62 });
+    grains(c, t, (u) => 1 - u * u);
+    tone(c, t + 0.86, { f: 1319, dur: 0.3, vol: 0.035 });
   },
   // A short two-note chime: sound is on.
   soundOn: (c, t) => {

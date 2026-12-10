@@ -158,7 +158,7 @@ export const he: Strings = {
     viewCards: 'כרטיסיות',
     view: 'תצוגה',
     removeLabel: (text: string) => `הסרת "${text}" מהכרטיסיות השמורות`,
-    removed: 'הוסרה',
+    removed: (text: string) => `"${text}" הוסרה`,
     undo: 'ביטול',
     undoLabel: (text: string) => `ביטול: להשאיר את "${text}"`,
     removeFailed: 'לא הצלחנו להסיר את הכרטיסיה. נסו שוב.',
