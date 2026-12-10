@@ -98,6 +98,40 @@ describe('SavedPage (FR-L84)', () => {
     expect(screen.queryByText('sample-saved')).toBeNull();
   });
 
+  it('a row swiped left past a third is removed; a shorter swipe, a right one or a scroll is not (D-240)', async () => {
+    setup({ 'GET /api/me/saved': () => page() });
+    const row = await screen.findByTestId('saved-row');
+    Object.defineProperty(row, 'offsetWidth', { value: 360 });
+    const swipe = (dx: number, dy = 0, pointerType = 'touch') => {
+      const fire = (type: string, part: number) =>
+        act(() => {
+          row.dispatchEvent(
+            Object.assign(new Event(type, { bubbles: true }), {
+              pointerType,
+              pointerId: 1,
+              clientX: 300 + dx * part,
+              clientY: 300 + dy * part,
+            }),
+          );
+        });
+      fire('pointerdown', 0);
+      for (const part of [0.25, 0.5, 0.75, 1]) fire('pointermove', part);
+      fire('pointerup', 1);
+    };
+    swipe(-100);
+    swipe(200);
+    swipe(-130, 200);
+    swipe(-200, 0, 'mouse');
+    expect(inList('sample-saved')).toBeVisible();
+    expect(screen.queryByRole('button', { name: UNDO })).toBeNull();
+    swipe(-130);
+    expect(inList('sample-saved')).not.toBeVisible();
+    expect(screen.getByRole('button', { name: UNDO })).not.toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: UNDO }));
+    expect(inList('sample-saved')).toBeVisible();
+    expect(row.style.transform).toBe('');
+  });
+
   it('several removed: Undo brings back the last one first (D-234)', async () => {
     const two = { ...CARD, termId: ONE.replace('21', '22'), text: 'sample-second' };
     setup({ 'GET /api/me/saved': () => page([CARD, two]) });

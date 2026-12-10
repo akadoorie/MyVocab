@@ -16,6 +16,7 @@ import { useDebounced } from '../setup/useDebounced';
 import { StickyRow, type StickyRowHandle } from './StickyRow';
 import { UndoBar } from './UndoBar';
 import { useDust } from './use-dust';
+import { useSwipeAway } from './use-swipe-away';
 import { useRemovals } from './use-removals';
 
 /** "My saved cards" (FR-L84, `/saved`). */
@@ -56,6 +57,7 @@ function SavedList() {
   );
   useEffect(() => writeJson('local', VIEW_KEY, view), [view]);
   const row = useRef<StickyRowHandle>(null);
+  const [swiped, setSwiped] = useState(false); // how the last card was removed
   const showView = (v: View) => {
     if (v === view) return;
     // The views differ a lot in height: scrolled down, the new one starts from its first card.
@@ -95,8 +97,9 @@ function SavedList() {
   const total = (list.data?.pages[0]?.total ?? 0) - (loaded.length - shown);
   const actions = (c: SavedCard): CardActions => ({
     removed: removals.stateOf(c) === 'removed',
-    onRemove: () => {
+    onRemove: (bySwipe = false) => {
       playCue('dust');
+      setSwiped(bySwipe);
       removals.remove(c);
     },
   });
@@ -200,6 +203,7 @@ function SavedList() {
             key={rowKey(undoable.card)}
             text={undoable.card.text}
             until={undoable.until}
+            takeFocus={!swiped}
             onUndo={() => {
               playCue('dustBack');
               removals.undo(undoable.card);
@@ -283,15 +287,17 @@ function Select({
   );
 }
 
-type CardActions = { removed: boolean; onRemove: () => void };
+type CardActions = { removed: boolean; onRemove: (bySwipe?: boolean) => void };
 
 function SavedRow({ card, removed, onRemove }: { card: SavedCard } & CardActions) {
   const ref = useDust(removed);
+  useSwipeAway(ref, () => onRemove(true));
   const date = new Date(card.savedAt).toLocaleDateString(dateLocale(), { dateStyle: 'medium' });
   return (
     <li
       ref={ref}
-      className="saved-item grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-[14px] border border-border bg-surface py-3.5 ps-4 pe-2"
+      data-testid="saved-row"
+      className="saved-item saved-row grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-[14px] border border-border bg-surface py-3.5 ps-4 pe-2"
     >
       <div className="min-w-0">
         <bdi dir={card.dir} lang={card.lang} className="text-lg font-semibold break-words">
@@ -319,13 +325,20 @@ function SavedRow({ card, removed, onRemove }: { card: SavedCard } & CardActions
         data-sound="none"
         aria-label={strings.saved.removeLabel(card.text)}
         title={strings.card.unsaveCard}
-        onClick={onRemove}
+        onClick={() => onRemove()}
         className="bookmark -mt-1.5 flex h-11 w-11 items-center justify-center rounded-full text-hint hover:bg-surface-2"
       >
         <span className="h-[22px] w-[22px]">
           <BookmarkIcon filled />
         </span>
       </button>
+      {/* Uncovered by a swipe to the left (D-240). */}
+      <div className="saved-away" aria-hidden="true">
+        <span className="h-4 w-4 shrink-0">
+          <BookmarkIcon />
+        </span>
+        {strings.saved.remove}
+      </div>
     </li>
   );
 }
@@ -355,7 +368,7 @@ function SavedTile({ card, removed, onRemove }: { card: SavedCard } & CardAction
         hintsShown={hintsShown}
         onFlip={() => setSide((v) => (v === 'front' ? 'back' : 'front'))}
         onToggleHints={() => setHintsShown((v) => !v)}
-        bookmark={{ state: 'saved', onPress: onRemove }}
+        bookmark={{ state: 'saved', onPress: () => onRemove() }}
       />
     </li>
   );

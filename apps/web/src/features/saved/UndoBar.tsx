@@ -12,18 +12,21 @@ const AROUND = 2 * Math.PI * R;
 export function UndoBar({
   text,
   until,
+  takeFocus,
   onUndo,
 }: {
   text: string;
   until: number;
+  /** Not after a swipe (D-240): nothing had the focus, and a frame would show. */
+  takeFocus: boolean;
   onUndo: () => void;
 }) {
   const button = useRef<HTMLButtonElement>(null);
   const ring = useRef<SVGCircleElement>(null);
   useEffect(() => {
     // The bookmark is gone with its card: the keyboard goes on from Undo.
-    button.current?.focus({ preventScroll: true });
-  }, []);
+    if (takeFocus) button.current?.focus({ preventScroll: true });
+  }, [takeFocus]);
   useEffect(() => {
     const left = Math.max(0, until - Date.now());
     const gone = AROUND * (1 - left / UNDO_MS);

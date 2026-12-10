@@ -9,6 +9,10 @@ const DUST_MS = 1050;
 /** How far around the card the dust may drift. */
 const MARGIN = 70;
 
+export function motionOK(): boolean {
+  return window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches ?? false;
+}
+
 type Point = { x: number; y: number };
 /** x, y, when it starts, how long it lives, drift x, drift y, its colour (red, green, blue, alpha). */
 const FIELDS = 10;
@@ -195,17 +199,18 @@ export function playDust(
   if (!made) return null;
   const { points, size } = made;
 
-  // Never wider than the page: the dust must not add a sideways scroll.
+  // Never past the page's sides: the dust must not add a sideways scroll (a phone would zoom out).
+  // A card swiped partly off the page (D-240) has a side below 0: that part isn't drawn.
   const r = el.getBoundingClientRect();
   const pageWidth = document.documentElement.clientWidth;
-  const left = Math.max(0, Math.min(MARGIN, Math.floor(r.left)));
+  const left = Math.min(MARGIN, Math.floor(r.left));
   const right = Math.max(0, Math.min(MARGIN, Math.floor(pageWidth - r.right)));
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
   canvas.dataset.testid = 'dust';
   const mx = Math.round(left * scale);
   const my = MARGIN * scale;
-  const width = made.width + mx + Math.round(right * scale);
+  const width = Math.max(1, made.width + mx + Math.round(right * scale));
   const height = made.height + 2 * my;
   canvas.width = width;
   canvas.height = height;

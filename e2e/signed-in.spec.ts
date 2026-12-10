@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from './fixtures';
+import { swipe } from './touch';
 
 // Signed-in journey (PRD §17 E2E) with the test-only session endpoint (PRD §12.5), which exists
 // only when ENVIRONMENT=test. Synthetic seed/sample.csv data only.
@@ -160,6 +161,23 @@ test('Know and save → one request at Home → My known terms and My saved card
   await remove.click();
   await page.getByRole('button', { name: `Undo: keep “${known}”` }).click();
   await expect(page.getByTestId('dust')).toHaveCount(0);
+  // Swiped left (D-240): a short swipe slides back; past a third of the row it is removed, and Undo
+  // brings it back to its own place.
+  const savedRow = page.getByTestId('saved-row');
+  const rowPlace = (await savedRow.boundingBox())!;
+  await swipe(page, -rowPlace.width * 0.2, savedRow);
+  await expect.poll(() => savedRow.boundingBox()).toEqual(rowPlace);
+  // Right-to-left, dust past the left edge would widen the page, and a phone would zoom out.
+  await page.evaluate(() => (document.documentElement.dir = 'rtl'));
+  await swipe(page, -rowPlace.width * 0.4, savedRow);
+  await expect(page.getByTestId('dust')).toHaveCount(1);
+  expect((await page.getByTestId('dust').boundingBox())!.x).toBeGreaterThanOrEqual(0);
+  expect(await page.evaluate(() => window.innerWidth)).toBe(page.viewportSize()!.width);
+  await page.evaluate(() => (document.documentElement.dir = 'ltr'));
+  await expect(savedRow).toBeHidden();
+  await page.getByRole('button', { name: `Undo: keep “${known}”` }).click();
+  await expect(page.getByTestId('dust')).toHaveCount(0);
+  expect(await savedRow.boundingBox()).toEqual(rowPlace);
   const told = page.waitForResponse(
     (r) => r.request().method() === 'DELETE' && r.url().includes('/api/me/saved/'),
   );

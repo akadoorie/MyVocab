@@ -81,6 +81,34 @@ html.no-overscroll body {
     background: var(--bg);
   }
 }
+/* A saved card's row, swiped left to remove it (D-240): up and down stays the page's. */
+.saved-row {
+  position: relative;
+  touch-action: pan-y pinch-zoom;
+}
+/* The room the pulled row leaves, on its right in Hebrew too: full colour once letting go removes. */
+.saved-away {
+  position: absolute;
+  inset-block: -1px;
+  left: calc(100% + 9px);
+  width: max(0px, var(--pull, 0px) - 8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+  border-radius: 14px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--dontknow);
+  background: color-mix(in srgb, var(--dontknow) 16%, transparent);
+}
+.saved-row[data-away='true'] .saved-away {
+  color: #fff;
+  background: var(--dontknow-bottom);
+}
+
 /* Brought into view (Undo, the keyboard), a card and its buttons stay clear of that row. */
 .saved-item,
 .saved-item button {

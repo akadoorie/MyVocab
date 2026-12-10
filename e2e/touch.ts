@@ -1,8 +1,11 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
-/** A touch swipe across the practice card, as pointer events (PRD FR-L29b). */
-export async function swipe(page: Page, dx: number) {
-  const target = page.getByTestId('flip-card');
+/** A touch swipe across the practice card (PRD FR-L29b) or `target`, as pointer events. */
+export async function swipe(
+  page: Page,
+  dx: number,
+  target: Locator = page.getByTestId('flip-card'),
+) {
   const box = (await target.boundingBox())!;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;

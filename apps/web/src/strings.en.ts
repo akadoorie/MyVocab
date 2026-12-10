@@ -179,6 +179,8 @@ export const en = {
     viewCards: 'Cards',
     view: 'View',
     removeLabel: (text: string) => `Remove “${text}” from saved cards`,
+    /** Uncovered beside a row being swiped away (D-240). */
+    remove: 'Remove',
     /** Under the removed term, beside the List / Cards switch for 7 s, with Undo (D-235). */
     removed: 'Removed',
     undo: 'Undo',

@@ -1,14 +1,11 @@
 import { useLayoutEffect, useRef } from 'react';
-import { playDust, type Dust } from './dust';
+import { motionOK, playDust, type Dust } from './dust';
+import { settle } from './use-swipe-away';
 
 /** The list closes up once most of the dust is gone, so it doesn't land on the next card's text. */
 const CLOSE_AT = 0.68;
 const MOVE_MS = 260;
 const MOVE_ID = 'saved-move';
-
-function motionOK(): boolean {
-  return window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches ?? false;
-}
 
 /** Changes the list's layout and slides the other cards from where they were to their new places. */
 function reflow(li: HTMLElement, change: () => void) {
@@ -56,7 +53,8 @@ const bookmarkOf = (li: HTMLElement) =>
 /**
  * A saved card's item (D-234). When `removed` turns on, the card turns to dust and the list closes
  * up; when it turns off (Undo), the list opens at the same place and the dust rebuilds the card.
- * Undo during the dust turns it around. With reduced motion the card fades out and in.
+ * Undo during the dust turns it around. A row that was swiped (D-240) turns to dust where it was let
+ * go. With reduced motion the card fades out and in.
  */
 export function useDust(removed: boolean) {
   const ref = useRef<HTMLLIElement>(null);
@@ -71,10 +69,12 @@ export function useDust(removed: boolean) {
     was.current = removed;
     const close = () => {
       if (li.style.display !== 'none') reflow(li, () => (li.style.display = 'none'));
+      settle(li); // swiped away (D-240): it comes back to its own place
     };
     const show = () => {
       li.style.opacity = '';
       li.inert = false;
+      settle(li, true); // rebuilt where it was swiped to: it slides back
     };
     const ended = (gone: boolean) => {
       dust.current = null;
