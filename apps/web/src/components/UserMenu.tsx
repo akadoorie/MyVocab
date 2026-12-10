@@ -33,17 +33,11 @@ export function Avatar({ user, size = 36 }: { user: SessionUser; size?: number }
 
 /**
  * Avatar button with a small disclosure menu (PRD FR-L70).
- * `alignRight` anchors the menu to the physical right edge: on Home the header is mirrored back to
- * left-to-right in Hebrew too (D-123), so the avatar sits at the right in every language and a
- * logical `end` anchor would open the menu off-screen on right-to-left pages.
+ * The menu is anchored to the physical right edge: the header is left to right in Hebrew too (D-123,
+ * D-236), so the avatar sits at the right in every language and a logical `end` anchor would open
+ * the menu off-screen on right-to-left pages.
  */
-export function UserMenu({
-  user,
-  alignRight = false,
-}: {
-  user: SessionUser;
-  alignRight?: boolean;
-}) {
+export function UserMenu({ user }: { user: SessionUser }) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -89,7 +83,7 @@ export function UserMenu({
       {open && (
         <div
           id={menuId}
-          className={`absolute ${alignRight ? 'right-0' : 'end-0'} z-40 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-[14px] border border-border bg-surface p-2 shadow-[var(--card-shadow)]`}
+          className="absolute right-0 z-40 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-[14px] border border-border bg-surface p-2 shadow-[var(--card-shadow)]"
         >
           <div className="border-b border-border px-3 pt-1 pb-3">
             <p className="truncate font-medium">{user.name}</p>

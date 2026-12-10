@@ -5,7 +5,7 @@ import { he } from '../strings.he';
 import { SameWidth } from './SameWidth';
 
 /**
- * Switches the UI between Hebrew and English (D-080): in the Home page header (D-083) and
+ * Switches the UI between Hebrew and English (D-080): in the top bar (D-083, D-236) and
  * throughout the practice loop (D-122). It shows the other language's short code in that
  * language ("En" / "עב"); its accessible name is the full name. The switch is live: a practice
  * in progress keeps its cards and answers.

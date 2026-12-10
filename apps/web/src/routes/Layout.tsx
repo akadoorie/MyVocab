@@ -34,9 +34,10 @@ export function Layout() {
     '/licenses': strings.nav.licenses,
   };
   const here = pageNames[location.pathname];
+  const guest = !session.loading && !session.user;
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="site-page flex min-h-dvh flex-col">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:m-2 focus:rounded focus:bg-surface focus:p-2"
@@ -48,15 +49,14 @@ export function Layout() {
           {maintenance.message || strings.nav.maintenance}
         </div>
       )}
-      {/* On Home the language switch and sign-in sit on the right in every language, Hebrew too
-          (D-123): mirrored back on right-to-left pages. */}
-      <header
-        // On Home the version sits under the logo, so the logo and the buttons line up at the top.
-        className={`mx-auto flex w-full max-w-6xl justify-between px-4 py-4 ${onHome ? 'items-start rtl:flex-row-reverse' : 'items-center'}`}
-      >
-        {/* On Home, logo, name and version read left to right in every language (D-127); the
-            version sits under the logo, on its left edge (D-169). */}
-        <div className={`flex flex-col items-start gap-0.5 ${onHome ? 'rtl:items-end' : ''}`}>
+      {/* The same bar on every page and in every language, so nothing in it moves from page to page
+          (D-236): the logo on the left, the buttons on the right, Hebrew too (D-123), mirrored back
+          on right-to-left pages. Other pages only add the house, in the space between. The version
+          sits under the logo, so the logo and the buttons line up at the top. */}
+      <header className="mx-auto flex w-full max-w-6xl items-start justify-between px-4 py-4 rtl:flex-row-reverse">
+        {/* Logo, name and version read left to right in every language (D-127); the version sits
+            under the logo, on its left edge (D-169). */}
+        <div className="flex flex-col items-start gap-0.5 rtl:items-end">
           <Link
             to="/"
             // One word for screen readers too: the name's two halves are separate pieces of text.
@@ -70,9 +70,9 @@ export function Layout() {
                 void reloadIfNewVersion();
             }}
             // As tall as the buttons on the right (44 px, D-196); the mark and the gap follow the
-            // name's size, so the logo keeps its proportions. On Home's phones, as large as fits
+            // name's size, so the logo keeps its proportions. On phones, as large as fits
             // beside the sound, language and sign-in buttons: 28, 32, 36 or 40 px (D-083).
-            className={`flex h-11 items-center gap-[0.5em] leading-none font-bold tracking-tight ${onHome ? 'text-[17.5px] min-[360px]:text-[20px] min-[375px]:text-[22.5px] min-[390px]:text-[25px] sm:text-[27.5px] rtl:flex-row-reverse' : 'text-[27.5px]'}`}
+            className="flex h-11 items-center gap-[0.5em] text-[17.5px] leading-none font-bold tracking-tight min-[360px]:text-[20px] min-[375px]:text-[22.5px] min-[390px]:text-[25px] sm:text-[27.5px] rtl:flex-row-reverse"
           >
             <LogoMark className="h-[1.6em] w-[1.6em] shrink-0" />
             {/* On Home, the name plays once per visit (D-146): "Flip" turns over like a card while
@@ -99,37 +99,34 @@ export function Layout() {
               </span>
             </span>
           </Link>
-          {onHome && <AppVersion />}
+          <AppVersion />
         </div>
-        <nav
-          className={`flex items-center text-sm ${onHome ? 'gap-2 rtl:flex-row-reverse sm:gap-3' : 'gap-3'}`}
-        >
+        <nav className="flex items-center gap-2 text-sm rtl:flex-row-reverse sm:gap-3">
           {!onHome && (
-            // Every page other than the start page offers a way back to it: a house (D-086).
+            // Every page other than the start page offers a way back to it: a house (D-086). It
+            // takes the free space beside the logo, so nothing else moves (D-236). Where there is
+            // none (the narrowest phones; a guest's phone, whose Sign-in is wider), the logo is the
+            // way Home.
             <Link
               to="/"
               aria-label={strings.nav.home}
               title={strings.nav.home}
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-[10px] text-muted hover:text-text"
+              className={`hidden min-h-11 min-w-11 items-center justify-center rounded-[10px] text-muted hover:text-text max-sm:-mr-1 sm:flex ${guest ? '' : 'min-[360px]:flex'}`}
             >
               <HomeIcon />
             </Link>
           )}
-          {onHome && (
-            <>
-              <SoundSwitch />
-              <LanguageSwitch />
-            </>
-          )}
+          <SoundSwitch />
+          <LanguageSwitch />
           {session.user ? (
             <>
               {session.user.role === 'admin' && (
                 // Full-page navigation so Cloudflare Access can intercept it (PRD §13.4).
                 <a
                   href="/admin"
-                  className="hidden min-h-11 items-center rounded-[10px] border border-border px-3 text-muted hover:border-accent hover:text-text sm:flex"
+                  className="hidden min-h-11 items-center rounded-[10px] border border-border px-3 text-muted hover:border-accent hover:text-text md:flex"
                 >
-                  {strings.nav.admin}
+                  <SameWidth shown={strings.nav.admin} others={[en.nav.admin, he.nav.admin]} />
                 </a>
               )}
               <NavLink
@@ -138,9 +135,12 @@ export function Layout() {
                   `hidden min-h-11 items-center rounded-[10px] border px-3 hover:border-accent hover:text-text sm:flex ${isActive ? 'border-accent text-text' : 'border-border text-muted'}`
                 }
               >
-                {strings.nav.knownTerms}
+                <SameWidth
+                  shown={strings.nav.knownTerms}
+                  others={[en.nav.knownTerms, he.nav.knownTerms]}
+                />
               </NavLink>
-              <UserMenu user={session.user} alignRight={onHome} />
+              <UserMenu user={session.user} />
             </>
           ) : (
             !session.loading && (
@@ -150,26 +150,17 @@ export function Layout() {
                 aria-label={strings.nav.signIn}
                 className="min-h-11 rounded-[10px] border border-border px-3 py-2 hover:border-accent"
               >
-                {onHome ? (
-                  // Shorter on phones, to leave room for the language switch (D-083). As wide as
-                  // the longer of the two languages, so the switch beside it doesn't move (D-127).
-                  <>
-                    <span className="sm:hidden">
-                      <SameWidth
-                        shown={strings.nav.signInShort}
-                        others={[en.nav.signInShort, he.nav.signInShort]}
-                      />
-                    </span>
-                    <span className="hidden sm:inline">
-                      <SameWidth
-                        shown={strings.nav.signIn}
-                        others={[en.nav.signIn, he.nav.signIn]}
-                      />
-                    </span>
-                  </>
-                ) : (
-                  strings.nav.signIn
-                )}
+                {/* Shorter on phones, to leave room for the language switch (D-083). As wide as the
+                    longer of the two languages, so the switch beside it doesn't move (D-127). */}
+                <span className="sm:hidden">
+                  <SameWidth
+                    shown={strings.nav.signInShort}
+                    others={[en.nav.signInShort, he.nav.signInShort]}
+                  />
+                </span>
+                <span className="hidden sm:inline">
+                  <SameWidth shown={strings.nav.signIn} others={[en.nav.signIn, he.nav.signIn]} />
+                </span>
               </button>
             )
           )}

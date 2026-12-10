@@ -46,18 +46,26 @@ describe('Layout', () => {
     expect(screen.queryByRole('link', { name: /Home/ })).not.toBeInTheDocument();
   });
 
-  // On Home the avatar sits at the right in every language (D-123), so the menu anchors to the
-  // physical right; elsewhere it follows the reading direction (logical end).
-  it.each([
-    ['/', 'right-0', 'end-0'],
-    ['/known', 'end-0', 'right-0'],
-  ])('anchors the account menu on %s with %s', async (path, anchor, other) => {
+  it('has the sound and language switches on every page (D-236)', async () => {
+    mockFetch({});
+    const { router } = renderRoutes(routes, ['/']);
+    for (const path of ['/', '/known']) {
+      await router.navigate(path);
+      await waitFor(() => expect(router.state.location.pathname).toBe(path));
+      expect(screen.getByTestId('sound-switch')).toBeInTheDocument();
+      expect(screen.getByTestId('language-switch')).toBeInTheDocument();
+    }
+  });
+
+  // The avatar sits at the right in every language (D-123, D-236), so the menu anchors to the
+  // physical right.
+  it.each(['/', '/known'])('anchors the account menu on %s to the right', async (path) => {
     mockFetch({});
     renderRoutes(routes, [path]);
     const button = await screen.findByRole('button', { name: 'Account menu' });
     fireEvent.click(button);
     const panel = document.getElementById(button.getAttribute('aria-controls')!)!;
-    expect(panel).toHaveClass(anchor);
-    expect(panel).not.toHaveClass(other);
+    expect(panel).toHaveClass('right-0');
+    expect(panel).not.toHaveClass('end-0');
   });
 });

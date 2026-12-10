@@ -35,6 +35,12 @@ html {
   overflow-x: clip;
 }
 
+/* Pages with the top bar keep the scrollbar's room even when they are short, so on computers the bar
+   doesn't shift between a long page and a short one (D-236). */
+html:has(.site-page) {
+  scrollbar-gutter: stable;
+}
+
 /* While practising (D-134): no rubber-band bounce of the whole page. */
 html.no-overscroll,
 html.no-overscroll body {

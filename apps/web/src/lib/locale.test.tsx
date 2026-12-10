@@ -75,11 +75,11 @@ describe('UI language (D-080)', () => {
     expect(await screen.findByText(he.notFound.title)).toBeInTheDocument();
   });
 
-  it('shows the switch on the Home page, not on other site pages (the practice has its own, D-122)', async () => {
+  it('shows the switch on every site page (D-236)', async () => {
     mockFetch({}, null);
     renderApp('/privacy');
     expect(await screen.findByText(he.notFound.title)).toBeInTheDocument();
-    expect(screen.queryByTestId('language-switch')).toBeNull();
+    expect(screen.getByTestId('language-switch')).toBeInTheDocument();
   });
 
   it('keeps the admin area in English, and goes back to Hebrew when leaving it', async () => {

@@ -4,7 +4,7 @@ const version = import.meta.env.VITE_APP_VERSION;
 
 /**
  * The app version ("v1.131"), so a refresh shows at a glance whether a new one is live (D-032): on
- * the Home page next to the logo, and in a practice next to Home (D-093). Nothing without a version.
+ * every page under the logo, and in a practice next to Home (D-093). Nothing without a version.
  */
 /** `className` sets the size and placement (default: small text in the flow). */
 export function AppVersion({ className = 'text-xs' }: { className?: string }) {
