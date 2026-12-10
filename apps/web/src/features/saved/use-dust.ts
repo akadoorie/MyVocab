@@ -33,6 +33,20 @@ function reflow(li: HTMLElement, change: () => void) {
   });
 }
 
+/**
+ * A card that came back is where it was, so the page stays put; only if it is under the stuck switch
+ * or mostly below the screen does the page scroll, as far as needed (`.saved-item`'s scroll margins).
+ */
+function bringIntoView(li: HTMLElement) {
+  const r = li.getBoundingClientRect();
+  const s = getComputedStyle(li);
+  const above = r.top - (parseFloat(s.scrollMarginTop) || 0);
+  const below = r.bottom + (parseFloat(s.scrollMarginBottom) || 0) - window.innerHeight;
+  const mostlyBelow = r.top + r.height / 2 > window.innerHeight;
+  const by = above < 0 ? above : mostlyBelow ? Math.min(above, below) : 0;
+  if (by) window.scrollBy(0, by);
+}
+
 /** The bookmark that can be pressed: a flip card has one on each face, and the hidden one is inert. */
 const bookmarkOf = (li: HTMLElement) =>
   [...li.querySelectorAll<HTMLElement>('.bookmark')].find(
@@ -99,10 +113,11 @@ export function useDust(removed: boolean) {
       else close();
       return;
     }
-    if (li.style.display === 'none') reflow(li, () => (li.style.display = ''));
+    if (li.style.display === 'none') {
+      reflow(li, () => (li.style.display = ''));
+      bringIntoView(li);
+    }
     if (dust.current) return dust.current.back();
-    const r = li.getBoundingClientRect();
-    if (r.top < 0 || r.bottom > window.innerHeight) li.scrollIntoView?.({ block: 'center' });
     li.inert = false; // an inert card has no bookmark to start from
     if (motionOK()) dust.current = playRebuilt(li, play);
     if (dust.current) {

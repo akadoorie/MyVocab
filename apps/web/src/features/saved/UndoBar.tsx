@@ -6,8 +6,8 @@ const R = 8;
 const AROUND = 2 * Math.PI * R;
 
 /**
- * At the bottom of the screen while a removed card can come back (D-234): what was removed, Undo,
- * and a ring that runs out at `until`. Give it a `key` per removal.
+ * Beside the List / Cards switch, as tall as it, while a removed card can come back (D-234, D-235):
+ * what was removed, Undo, and a ring that runs out at `until`. Give it a `key` per removal.
  */
 export function UndoBar({
   text,
@@ -34,32 +34,31 @@ export function UndoBar({
     return () => run?.cancel();
   }, [until]);
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-50 flex justify-center px-4">
-      <div className="pointer-events-auto flex max-w-full items-center gap-2 rounded-[14px] border border-[rgba(139,108,255,0.35)] bg-surface-2 py-1 ps-3.5 pe-1.5 text-sm shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
-        <svg
-          viewBox="0 0 20 20"
-          aria-hidden="true"
-          className="h-5 w-5 shrink-0 -rotate-90 text-accent motion-reduce:hidden"
-          fill="none"
-          strokeWidth={2.5}
-        >
-          <circle cx={10} cy={10} r={R} className="stroke-border" />
-          <circle ref={ring} cx={10} cy={10} r={R} stroke="currentColor" strokeDasharray={AROUND} />
-        </svg>
-        <span role="status" className="min-w-0 truncate">
-          {strings.saved.removed(text)}
-        </span>
-        <button
-          ref={button}
-          type="button"
-          data-sound="none"
-          aria-label={strings.saved.undoLabel(text)}
-          onClick={onUndo}
-          className="min-h-11 shrink-0 rounded-[10px] px-3 font-semibold text-accent hover:text-text"
-        >
-          {strings.saved.undo}
-        </button>
+    <div className="ms-auto flex h-[50px] min-w-0 items-center gap-2 rounded-[12px] border border-[rgba(139,108,255,0.35)] bg-surface-2 ps-2.5 pe-0.5 text-sm">
+      <svg
+        viewBox="0 0 20 20"
+        aria-hidden="true"
+        className="h-5 w-5 shrink-0 -rotate-90 text-accent motion-reduce:hidden"
+        fill="none"
+        strokeWidth={2.5}
+      >
+        <circle cx={10} cy={10} r={R} className="stroke-border" />
+        <circle ref={ring} cx={10} cy={10} r={R} stroke="currentColor" strokeDasharray={AROUND} />
+      </svg>
+      <div role="status" className="min-w-0 max-w-80 leading-tight">
+        <bdi className="block truncate font-medium">{text}</bdi>{' '}
+        <span className="block text-xs text-muted">{strings.saved.removed}</span>
       </div>
+      <button
+        ref={button}
+        type="button"
+        data-sound="none"
+        aria-label={strings.saved.undoLabel(text)}
+        onClick={onUndo}
+        className="min-h-11 shrink-0 rounded-[10px] px-2 font-semibold text-accent hover:text-text"
+      >
+        {strings.saved.undo}
+      </button>
     </div>
   );
 }

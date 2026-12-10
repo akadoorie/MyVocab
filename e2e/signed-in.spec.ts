@@ -135,6 +135,25 @@ test('Know and save → one request at Home → My known terms and My saved card
   await page.getByRole('button', { name: `Undo: keep “${known}”` }).click();
   await expect(page.getByTestId('dust')).toHaveCount(0);
   expect(await tile.boundingBox()).toEqual(place);
+  // Scrolled down, the List / Cards switch stays at the top, with Undo beside it, and the card
+  // that comes back is clear of it (D-235).
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: size.width, height: 480 });
+  const bar = page.getByTestId('saved-bar');
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(async () => (await bar.boundingBox())?.y).toBe(0);
+  const barHeight = (await bar.boundingBox())!.height;
+  await page.getByTestId('bookmark').dispatchEvent('click');
+  const undo = bar.getByRole('button', { name: `Undo: keep “${known}”` });
+  await expect(undo).toBeInViewport({ ratio: 1 });
+  expect((await bar.boundingBox())!.height).toBe(barHeight); // nothing moves for it
+  await expect(page.getByTestId('dust')).toHaveCount(0);
+  await undo.click();
+  await expect(page.getByTestId('dust')).toHaveCount(0);
+  expect((await tile.boundingBox())!.y).toBeGreaterThanOrEqual(
+    (await bar.boundingBox())!.y + barHeight,
+  );
+  await page.setViewportSize(size);
   await page.getByRole('button', { name: 'List', exact: true }).click();
   // Undo while it is still turning to dust; then removed for good, and the server is told.
   const remove = page.getByRole('button', { name: `Remove “${known}” from saved cards` });

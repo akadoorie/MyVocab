@@ -46,6 +46,10 @@ afterEach(() => {
 const REMOVE = 'Remove “sample-saved” from saved cards';
 const UNDO = 'Undo: keep “sample-saved”';
 
+/** The card in the list: a removed one is also named beside Undo. */
+const inList = (text: string) =>
+  within(screen.getByRole('list', { name: 'My saved cards' })).getByText(text);
+
 describe('SavedPage (FR-L84)', () => {
   it('asks guests to sign-in', async () => {
     setup({}, null);
@@ -69,14 +73,14 @@ describe('SavedPage (FR-L84)', () => {
     const bookmark = await screen.findByRole('button', { name: REMOVE });
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fireEvent.click(bookmark);
-    expect(screen.getByText('sample-saved')).not.toBeVisible();
-    expect(screen.getByRole('status')).toHaveTextContent('“sample-saved” removed');
+    expect(inList('sample-saved')).not.toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('sample-saved Removed');
     expect(screen.queryByText('1 saved card')).toBeNull();
     // The keyboard goes on from Undo, and back to the card.
     const undo = screen.getByRole('button', { name: UNDO });
     expect(undo).toHaveFocus();
     fireEvent.click(undo);
-    expect(screen.getByText('sample-saved')).toBeVisible();
+    expect(inList('sample-saved')).toBeVisible();
     expect(screen.getByRole('button', { name: REMOVE })).toHaveFocus();
     expect(screen.queryByRole('button', { name: UNDO })).toBeNull();
     expect(screen.getByText('1 saved card')).toBeVisible();
@@ -101,12 +105,12 @@ describe('SavedPage (FR-L84)', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Remove “sample-second” from saved cards' }),
     );
-    expect(screen.getByRole('status')).toHaveTextContent('“sample-second” removed');
+    expect(screen.getByRole('status')).toHaveTextContent('sample-second Removed');
     fireEvent.click(screen.getByRole('button', { name: 'Undo: keep “sample-second”' }));
-    expect(screen.getByText('sample-second')).toBeVisible();
-    expect(screen.getByText('sample-saved')).not.toBeVisible();
+    expect(inList('sample-second')).toBeVisible();
+    expect(inList('sample-saved')).not.toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: UNDO }));
-    expect(screen.getByText('sample-saved')).toBeVisible();
+    expect(inList('sample-saved')).toBeVisible();
     expect(screen.queryByRole('status')).toBeNull();
   });
 
@@ -142,7 +146,7 @@ describe('SavedPage (FR-L84)', () => {
     expect(screen.getByTestId('flip-card')).not.toBeVisible();
     // Still removed in the other view.
     fireEvent.click(screen.getByRole('button', { name: 'List' }));
-    expect(screen.getByText('sample-saved')).not.toBeVisible();
+    expect(inList('sample-saved')).not.toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Cards' }));
     fireEvent.click(screen.getByRole('button', { name: UNDO }));
     expect(screen.getByTestId('flip-card')).toBeVisible();

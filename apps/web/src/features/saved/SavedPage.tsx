@@ -1,6 +1,7 @@
 import type { SavedCard, TermListFilter, TermListSort } from '@myvocab/contracts';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { BookmarkIcon } from '../../components/Icons';
 import { SignInPrompt } from '../../components/SignInPrompt';
 import { api } from '../../lib/api';
@@ -12,6 +13,7 @@ import { backText, type CardView } from '../practice/card-view';
 import { FlipCard } from '../practice/FlipCard';
 import { useProgress } from '../practice/ProgressProvider';
 import { useDebounced } from '../setup/useDebounced';
+import { StickyRow, type StickyRowHandle } from './StickyRow';
 import { UndoBar } from './UndoBar';
 import { useDust } from './use-dust';
 import { useRemovals } from './use-removals';
@@ -53,6 +55,14 @@ function SavedList() {
     () => readJson('local', VIEW_KEY, (v): v is View => v === 'list' || v === 'cards') ?? 'list',
   );
   useEffect(() => writeJson('local', VIEW_KEY, view), [view]);
+  const row = useRef<StickyRowHandle>(null);
+  const showView = (v: View) => {
+    if (v === view) return;
+    // The views differ a lot in height: scrolled down, the new one starts from its first card.
+    const stuck = row.current?.isStuck();
+    flushSync(() => setView(v));
+    if (stuck) row.current?.toStart();
+  };
   const q = useDebounced(search.trim(), 300);
 
   const filter: TermListFilter = useMemo(() => {
@@ -167,23 +177,36 @@ function SavedList() {
         </Select>
       </div>
 
-      <div
-        role="group"
-        aria-label={strings.saved.view}
-        className="mt-4 flex w-fit gap-1 rounded-[12px] border border-border p-1"
-      >
-        {(['list', 'cards'] as const).map((v) => (
-          <button
-            key={v}
-            type="button"
-            aria-pressed={view === v}
-            onClick={() => setView(v)}
-            className={`min-h-10 rounded-[10px] px-4 text-sm ${view === v ? 'bg-accent-strong text-[var(--on-color)]' : 'text-muted hover:text-text'}`}
-          >
-            {v === 'list' ? strings.saved.viewList : strings.saved.viewCards}
-          </button>
-        ))}
-      </div>
+      <StickyRow ref={row}>
+        <div
+          role="group"
+          aria-label={strings.saved.view}
+          className="flex shrink-0 gap-1 rounded-[12px] border border-border p-1"
+        >
+          {(['list', 'cards'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={view === v}
+              onClick={() => showView(v)}
+              className={`min-h-10 rounded-[10px] px-4 text-sm ${view === v ? 'bg-accent-strong text-[var(--on-color)]' : 'text-muted hover:text-text'}`}
+            >
+              {v === 'list' ? strings.saved.viewList : strings.saved.viewCards}
+            </button>
+          ))}
+        </div>
+        {undoable && (
+          <UndoBar
+            key={rowKey(undoable.card)}
+            text={undoable.card.text}
+            until={undoable.until}
+            onUndo={() => {
+              playCue('dustBack');
+              removals.undo(undoable.card);
+            }}
+          />
+        )}
+      </StickyRow>
 
       {list.isPending ? (
         <p className="py-8 text-center text-muted">{strings.known.loading}</p>
@@ -195,14 +218,14 @@ function SavedList() {
           </button>
         </div>
       ) : cards.length === 0 ? null : view === 'list' ? (
-        <ul className="mt-4 flex flex-col gap-3" aria-label={strings.saved.title}>
+        <ul className="mt-2 flex flex-col gap-3" aria-label={strings.saved.title}>
           {cards.map((c) => (
             <SavedRow key={rowKey(c)} card={c} {...actions(c)} />
           ))}
         </ul>
       ) : (
         <ul
-          className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          className="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
           aria-label={strings.saved.title}
         >
           {cards.map((c) => (
@@ -214,18 +237,6 @@ function SavedList() {
       {list.data && shown === 0 && !list.hasNextPage && (
         <Empty filtered={hasFilters} late={cards.length > 0} />
       )}
-      {undoable && (
-        <UndoBar
-          key={rowKey(undoable.card)}
-          text={undoable.card.text}
-          until={undoable.until}
-          onUndo={() => {
-            playCue('dustBack');
-            removals.undo(undoable.card);
-          }}
-        />
-      )}
-
       {list.hasNextPage && (
         <div className="mt-6 flex justify-center">
           <button
@@ -280,7 +291,7 @@ function SavedRow({ card, removed, onRemove }: { card: SavedCard } & CardActions
   return (
     <li
       ref={ref}
-      className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-[14px] border border-border bg-surface py-3.5 ps-4 pe-2"
+      className="saved-item grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-[14px] border border-border bg-surface py-3.5 ps-4 pe-2"
     >
       <div className="min-w-0">
         <bdi dir={card.dir} lang={card.lang} className="text-lg font-semibold break-words">
@@ -336,7 +347,7 @@ function SavedTile({ card, removed, onRemove }: { card: SavedCard } & CardAction
     saved: true,
   };
   return (
-    <li ref={ref} className="flex h-[26rem] flex-col">
+    <li ref={ref} className="saved-item flex h-[26rem] flex-col">
       <FlipCard
         card={view}
         side={side}
@@ -360,7 +371,7 @@ function Empty({ filtered, late }: { filtered: boolean; late: boolean }) {
   }, [shown]);
   if (!shown) return null;
   return (
-    <div className="mt-6 rounded-[14px] border border-border bg-surface p-6 text-center">
+    <div className="mt-4 rounded-[14px] border border-border bg-surface p-6 text-center">
       {filtered ? (
         <p className="text-muted">{strings.known.noMatches}</p>
       ) : (

@@ -211,7 +211,7 @@ export function playDust(
   canvas.height = height;
   const place = () => {
     const now = el.getBoundingClientRect();
-    canvas.style.cssText = `position:absolute;z-index:40;pointer-events:none;width:${width / scale}px;height:${height / scale}px;left:${now.left + window.scrollX - left}px;top:${now.top + window.scrollY - MARGIN}px`;
+    canvas.style.cssText = `position:absolute;z-index:20;pointer-events:none;width:${width / scale}px;height:${height / scale}px;left:${now.left + window.scrollX - left}px;top:${now.top + window.scrollY - MARGIN}px`;
   };
   place();
   const g = canvas.getContext('2d');

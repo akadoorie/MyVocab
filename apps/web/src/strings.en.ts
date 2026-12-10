@@ -178,8 +178,8 @@ export const en = {
     viewCards: 'Cards',
     view: 'View',
     removeLabel: (text: string) => `Remove “${text}” from saved cards`,
-    /** At the bottom of the screen for 7 s after a removal, with Undo (D-234). */
-    removed: (text: string) => `“${text}” removed`,
+    /** Under the removed term, beside the List / Cards switch for 7 s, with Undo (D-235). */
+    removed: 'Removed',
     undo: 'Undo',
     undoLabel: (text: string) => `Undo: keep “${text}”`,
     removeFailed: 'Couldn’t remove the card. Please try again.',
