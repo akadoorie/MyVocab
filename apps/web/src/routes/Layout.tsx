@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { useUnlockSound } from '../lib/audio';
 import { useButtonSounds } from '../lib/cues';
@@ -35,6 +36,10 @@ export function Layout() {
   };
   const here = pageNames[location.pathname];
   const guest = !session.loading && !session.user;
+  const house = useRef<HTMLAnchorElement>(null);
+  // The logo tapped on a page other than Home: its name plays there, again on each tap (D-238).
+  const [logoTap, setLogoTap] = useState({ page: '', count: 0 });
+  const logoPlays = onHome || logoTap.page === location.key;
 
   return (
     <div className="site-page flex min-h-dvh flex-col">
@@ -63,11 +68,17 @@ export function Layout() {
             aria-label={strings.app.name}
             // Tapped, its own sound with the animation it replays (D-208).
             data-sound="logo"
-            // Home as usual; when another version is live, the app reloads to get it (D-163). Not
-            // for a click that opens a new tab or window: that one loads fresh anyway.
+            // With the house beside it, the logo stays on the page: it plays, and when another
+            // version is live the page reloads to get it (D-163, D-238). Without the house it goes
+            // Home, as the only way there. Not for a click that opens a new tab or window: that one
+            // loads fresh anyway.
             onClick={(e) => {
-              if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey)
-                void reloadIfNewVersion();
+              if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              const stays = house.current && getComputedStyle(house.current).display !== 'none';
+              if (!stays) return void reloadIfNewVersion();
+              e.preventDefault();
+              setLogoTap(({ count }) => ({ page: location.key, count: count + 1 }));
+              void reloadIfNewVersion(undefined, () => window.location.reload());
             }}
             // As tall as the buttons on the right (44 px, D-196); the mark and the gap follow the
             // name's size, so the logo keeps its proportions. On phones, as large as fits
@@ -77,12 +88,12 @@ export function Layout() {
             <LogoMark className="h-[1.6em] w-[1.6em] shrink-0" />
             {/* On Home, the name plays once per visit (D-146): "Flip" turns over like a card while
                 "Gloss" shines like lipgloss and sparkles. Keyed by the visit, so it plays again on
-                each return to Home. The sparkles are decorative. */}
+                each return to Home; elsewhere on a tap (D-238). The sparkles are decorative. */}
             <span
               // Always "FlipGloss", left to right, also on Hebrew pages.
               dir="ltr"
-              key={onHome ? location.key : 'logo'}
-              className={onHome ? 'logo-name is-playing' : 'logo-name'}
+              key={onHome ? location.key : logoPlays ? `tap-${logoTap.count}` : 'logo'}
+              className={logoPlays ? 'logo-name is-playing' : 'logo-name'}
             >
               <span className="logo-flip">Flip</span>
               <span className="logo-gloss text-accent">
@@ -112,6 +123,7 @@ export function Layout() {
             // none (the narrowest phones; a guest's phone, whose Sign-in is wider), the logo is the
             // way Home.
             <Link
+              ref={house}
               to="/"
               aria-label={strings.nav.home}
               title={strings.nav.home}

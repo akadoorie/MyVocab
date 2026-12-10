@@ -10,9 +10,9 @@ async function liveVersion(): Promise<{ ok: boolean; version: string | null }> {
 }
 
 /**
- * The logo (D-163): after it takes the user Home, a different deployed version reloads the app, so
- * whoever keeps it open (the installed app above all) gets the new one. Nothing when the versions
- * match, either is unknown (local), or the check fails (offline): the usual move to Home stands.
+ * The logo (D-163, D-238): when tapped, a different deployed version reloads the app (`reload`: Home,
+ * or the page it was tapped on), so whoever keeps it open (the installed app above all) gets the new
+ * one. Nothing when the versions match, either is unknown (local), or the check fails (offline).
  * Marks still waiting to be sent go as the page unloads (ProgressProvider's pagehide, D-137).
  */
 export async function reloadIfNewVersion(

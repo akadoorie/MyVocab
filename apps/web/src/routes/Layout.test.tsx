@@ -36,6 +36,31 @@ describe('Layout', () => {
     expect(name()).not.toBe(before);
   });
 
+  it('tapped on another page, the logo plays there, again on each tap, and stays on the page (D-238)', async () => {
+    mockFetch({});
+    const { router } = renderRoutes(routes, ['/known']);
+    expect(await screen.findByText('known page')).toBeInTheDocument();
+    const name = () => document.querySelector('.logo-name')!;
+    const logo = screen.getByRole('link', { name: /^FlipGloss/ });
+    expect(name()).not.toHaveClass('is-playing');
+    fireEvent.click(logo);
+    expect(name()).toHaveClass('is-playing');
+    const first = name();
+    fireEvent.click(logo);
+    expect(name()).toHaveClass('is-playing');
+    expect(name()).not.toBe(first);
+    expect(router.state.location.pathname).toBe('/known');
+  });
+
+  it('without the house, the logo goes Home (D-238)', async () => {
+    mockFetch({});
+    const { router } = renderRoutes(routes, ['/known']);
+    expect(await screen.findByText('known page')).toBeInTheDocument();
+    screen.getByRole('link', { name: 'Home' }).style.display = 'none';
+    fireEvent.click(screen.getByRole('link', { name: /^FlipGloss/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+
   it('offers a Home link on every page except the start page', async () => {
     mockFetch({});
     const { router } = renderRoutes(routes, ['/known']);
