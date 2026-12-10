@@ -73,7 +73,8 @@ for (const who of ['user', 'guest'] as const) {
             }
             const gap = language.left - sound.right;
             expect(sound.left - here.house!.right).toBeCloseTo(gap, 1);
-            expect(here.house!.left - here.gap.left).toBeGreaterThanOrEqual(gap - 0.5);
+            // The logo is text, up to 2px wider on other systems (CI's Linux).
+            expect(here.house!.left - here.gap.left).toBeGreaterThanOrEqual(gap - 2.5);
           } else expect(here.house).toBeNull();
           await page.getByTestId('language-switch').click();
         }
