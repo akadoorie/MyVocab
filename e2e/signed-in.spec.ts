@@ -175,7 +175,12 @@ test('Know and save → one request at Home → My known terms and My saved card
   // Undo while it is still turning to dust; then removed for good, and the server is told.
   const remove = page.getByRole('button', { name: `Remove “${known}” from saved cards` });
   await remove.click();
-  await page.getByRole('button', { name: `Undo: keep “${known}”` }).click();
+  // Undo starts on the row, below the switch, and moves up beside it (D-243).
+  const undoBar = page.getByTestId('undo-bar');
+  const inPlace = async () =>
+    (await undoBar.boundingBox())!.y - (await page.getByTestId('sticky-row').boundingBox())!.y;
+  expect(await inPlace()).toBeGreaterThan(20);
+  await page.getByRole('button', { name: `Undo: keep “${known}”` }).dispatchEvent('click');
   await expect(page.getByTestId('dust')).toHaveCount(0);
   // Swiped left (D-240): a short swipe slides back; past a third of the row it is removed, and Undo
   // brings it back to its own place.

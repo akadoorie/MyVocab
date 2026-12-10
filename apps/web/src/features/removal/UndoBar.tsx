@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { UNDO_MS } from '../../lib/undo';
 import { strings } from '../../strings';
+import { moveUndo } from './undo-motion';
 
 const R = 8;
 const AROUND = 2 * Math.PI * R;
@@ -14,6 +15,7 @@ export function UndoBar({
   status,
   label,
   until,
+  from,
   takeFocus,
   onUndo,
 }: {
@@ -23,16 +25,24 @@ export function UndoBar({
   /** The button's name, e.g. "Undo: keep …". */
   label: string;
   until: number;
+  /** The one removed row (its `data-row`), which it comes from; none for several. */
+  from: string | undefined;
   /** Not after a swipe (D-240): nothing had the focus, and a frame would show. */
   takeFocus: boolean;
   onUndo: () => void;
 }) {
+  const bar = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const ring = useRef<SVGCircleElement>(null);
   useEffect(() => {
     // The button that was pressed is gone with its row: the keyboard goes on from Undo.
     if (takeFocus) button.current?.focus({ preventScroll: true });
   }, [takeFocus]);
+  useLayoutEffect(() => {
+    if (!bar.current || !button.current) return;
+    const row = from ? document.querySelector<HTMLElement>(`[data-row="${from}"]`) : null;
+    return moveUndo(bar.current, button.current, row, until);
+  }, [from, until]);
   useEffect(() => {
     const left = Math.max(0, until - Date.now());
     const gone = AROUND * (1 - left / UNDO_MS);
@@ -43,11 +53,15 @@ export function UndoBar({
     return () => run?.cancel();
   }, [until]);
   return (
-    <div className="ms-auto flex h-[50px] min-w-0 items-center gap-2 rounded-[12px] border border-[rgba(139,108,255,0.35)] bg-surface-2 ps-2.5 pe-0.5 text-sm">
+    <div
+      ref={bar}
+      data-testid="undo-bar"
+      className="ms-auto flex h-[50px] min-w-0 items-center gap-2 rounded-[12px] border border-[rgba(139,108,255,0.35)] bg-surface-2 ps-2.5 pe-1 text-sm"
+    >
       <svg
         viewBox="0 0 20 20"
         aria-hidden="true"
-        className="h-5 w-5 shrink-0 -rotate-90 text-accent motion-reduce:hidden"
+        className="h-5 w-5 shrink-0 -rotate-90 text-accent motion-reduce:hidden max-[379px]:hidden"
         fill="none"
         strokeWidth={2.5}
       >
@@ -64,7 +78,7 @@ export function UndoBar({
         data-sound="none"
         aria-label={label}
         onClick={onUndo}
-        className="min-h-11 shrink-0 rounded-[10px] px-2 font-semibold text-accent hover:text-text"
+        className="relative min-h-10 shrink-0 rounded-[10px] bg-accent-strong px-3 font-bold text-[var(--on-color)] after:absolute after:-inset-1 hover:brightness-110"
       >
         {strings.undo}
       </button>

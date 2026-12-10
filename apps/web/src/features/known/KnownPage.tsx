@@ -272,6 +272,7 @@ function KnownList() {
                   : strings.known.undoReturnMany(undoable.rows.length)
               }
               until={undoable.until}
+              from={one && rowKey(one)}
               takeFocus={!swiped}
               onUndo={() => {
                 playCue('dustBack');
@@ -407,6 +408,7 @@ function KnownRow({
     <li
       ref={ref}
       data-testid="swipe-row"
+      data-row={rowKey(item)}
       className="removable swipe-row grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 rounded-[14px] border border-border bg-surface py-4 ps-4 pe-2 sm:pe-4"
     >
       <input

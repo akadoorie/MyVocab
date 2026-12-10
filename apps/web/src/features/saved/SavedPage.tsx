@@ -212,6 +212,7 @@ function SavedList() {
             status={strings.saved.removed}
             label={strings.saved.undoLabel(undoable.rows[0]!.text)}
             until={undoable.until}
+            from={rowKey(undoable.rows[0]!)}
             takeFocus={!swiped}
             onUndo={() => {
               playCue('dustBack');
@@ -306,6 +307,7 @@ function SavedRow({ card, removed, onRemove }: { card: SavedCard } & CardActions
     <li
       ref={ref}
       data-testid="swipe-row"
+      data-row={rowKey(card)}
       className="removable swipe-row grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-[14px] border border-border bg-surface py-3.5 ps-4 pe-2"
     >
       <div className="min-w-0">
@@ -363,7 +365,7 @@ function SavedTile({ card, removed, onRemove }: { card: SavedCard } & CardAction
     saved: true,
   };
   return (
-    <li ref={ref} className="removable flex h-[26rem] flex-col">
+    <li ref={ref} data-row={rowKey(card)} className="removable flex h-[26rem] flex-col">
       <FlipCard
         card={view}
         side={side}
