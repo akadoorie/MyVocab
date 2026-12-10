@@ -9,6 +9,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { useEffect, useId, useMemo, useState } from 'react';
 import { BackLink, useBackFrom } from '../../components/BackLink';
 import { Button3D } from '../../components/Button3D';
+import { ButtonText } from '../../components/ButtonText';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { SignInPrompt } from '../../components/SignInPrompt';
 import { useToast } from '../../components/Toast';
@@ -243,7 +244,9 @@ function KnownList() {
           ) : (
             <>
               <p className="text-lg font-semibold">{strings.known.emptyTitle}</p>
-              <p className="mx-auto mt-2 max-w-md text-muted">{strings.known.emptyBody}</p>
+              <p className="mx-auto mt-2 max-w-md text-muted">
+                <ButtonText text={strings.known.emptyBody} />
+              </p>
             </>
           )}
         </div>

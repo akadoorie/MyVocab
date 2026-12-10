@@ -10,6 +10,7 @@ import { startGoogleSignIn, useHome, useSession } from '../lib/session';
 import { strings } from '../strings';
 import { ButtonGuide } from './ButtonGuide';
 import { HERO_TITLE_CLASS, HeroTitle } from './HeroTitle';
+import { ButtonText } from '../components/ButtonText';
 import { SameHeight } from '../components/SameHeight';
 import { en } from '../strings.en';
 import { he } from '../strings.he';
@@ -220,7 +221,9 @@ function HowSteps({
       {compact ? (
         <ol className="list-inside list-decimal space-y-2">
           {s.landing.steps.map((step) => (
-            <li key={step}>{step}</li>
+            <li key={step}>
+              <ButtonText text={step} s={s} />
+            </li>
           ))}
         </ol>
       ) : (
@@ -230,7 +233,9 @@ function HowSteps({
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#3e2d7e] to-[#251a50] text-sm font-bold text-[#c4b5ff] shadow-[0_0_16px_rgba(109,76,255,0.35)]">
                 {i + 1}
               </span>
-              <span className="pt-0.5">{step}</span>
+              <span className="pt-0.5">
+                <ButtonText text={step} s={s} />
+              </span>
             </li>
           ))}
         </ol>

@@ -1305,6 +1305,43 @@ body {
     }
   }
 
+  /* A button shown inside a text (ButtonText, D-239): the real one's colours and label, sized by the
+     text (em) to stay within its line; flat, with a thin ledge and no glow, as it can't be pressed. */
+  .text-btn {
+    display: inline-block;
+    padding-inline: 0.5em;
+    border-radius: min(0.3em, var(--radius-practice));
+    background: linear-gradient(180deg, var(--top), var(--bottom));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      0 0.1em 0 var(--c-ledge);
+    color: var(--on-color);
+    font-size: 0.9em;
+    font-weight: 700;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+  .text-btn--start {
+    --top: var(--accent-top);
+    --bottom: var(--accent-bottom);
+    --c-ledge: var(--accent-ledge);
+  }
+  .text-btn--know {
+    --top: var(--know-top);
+    --bottom: var(--know-bottom);
+    --c-ledge: var(--know-ledge);
+  }
+  .text-btn--again {
+    --top: var(--again-top);
+    --bottom: var(--again-bottom);
+    --c-ledge: var(--again-ledge);
+  }
+  .text-btn--dontknow {
+    --top: var(--dontknow-top);
+    --bottom: var(--dontknow-bottom);
+    --c-ledge: var(--dontknow-ledge);
+  }
+
   /* The small answer buttons under "How it works" (D-030): a scaled-down copy of the practice's
      pills (D-058): the same gradient, glossy top edge, coloured glow and ledge, label only. */
   .mini-btn {

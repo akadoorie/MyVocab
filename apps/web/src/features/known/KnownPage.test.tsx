@@ -206,5 +206,7 @@ describe('KnownPage', () => {
   it('explains how terms get here when the list is empty', async () => {
     setup({ 'GET /api/me/known': () => page([], 0) });
     expect(await screen.findByText('No known terms yet')).toBeVisible();
+    // The green button itself, small, instead of its description (D-239).
+    expect(screen.getByText('I know')).toHaveClass('text-btn--know');
   });
 });

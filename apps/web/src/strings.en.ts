@@ -49,8 +49,9 @@ export const en = {
     /** A line under the title, a little smaller; none in English (D-170). */
     heroSubtitle: '',
     howItWorks: 'How it works',
+    /** `{start}`, `{know}`, … show the button itself, small (ButtonText, D-239). */
     steps: [
-      'Pick languages and a topic, or just press Start',
+      'Pick languages and a topic, or just press {start}',
       'Use Hints or Flip, then mark what you know',
       'Repeat the terms that you didn’t know, till nothing is left',
     ],
@@ -167,7 +168,7 @@ export const en = {
     retry: 'Try again',
     emptyTitle: 'No known terms yet',
     emptyBody:
-      'When you press the green Know on a card, the term lands here and stops appearing in practices in that direction (for example English → Hebrew). You can bring it back at any time.',
+      'When you press {know} on a card, the term lands here and stops appearing in practices in that direction (for example English → Hebrew). You can bring it back at any time.',
     noMatches: 'Nothing matches these filters.',
   },
   /** My saved cards (FR-L84). */
@@ -284,9 +285,9 @@ export const en = {
     no: 'No',
     shortcutsTitle: 'Keyboard shortcuts',
     shortcuts: [
-      ['K', 'I know'],
-      ['A', 'I know, show in future'],
-      ['D', 'I don’t know'],
+      ['K', '{know}'],
+      ['A', '{again} show in future'],
+      ['D', '{dontKnow}'],
       ['H', 'Hints'],
       ['F / Space', 'Flip'],
       ['←', 'Back'],

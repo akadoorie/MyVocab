@@ -4,6 +4,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/Toast';
+import { en } from '../../strings.en';
+import { he } from '../../strings.he';
 import { fakeSpeech } from '../../test/fake-speech';
 import { makeCard, termIdOf } from '../../test/fixtures';
 import { mockFetch } from '../../test/render';
@@ -1219,6 +1221,11 @@ describe('PracticePage', () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Next / Continue')).toBeInTheDocument();
+    // The arrows do the same in every language (D-096), and each list says so.
+    for (const s of [en, he]) {
+      const keys = Object.fromEntries(s.practice.shortcuts);
+      expect([keys['←'], keys['→']]).toEqual([s.practice.back, s.practice.next]);
+    }
     fireEvent.keyDown(toggle, { key: 'Escape' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(loadPractice()).not.toBeNull(); // still in the practice

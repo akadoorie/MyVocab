@@ -1,6 +1,7 @@
 import type { practiceSummary } from '@myvocab/core';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import { Button3D } from '../../components/Button3D';
+import { ButtonText } from '../../components/ButtonText';
 import { ChevronIcon, HomeIcon, KeyboardIcon } from '../../components/Icons';
 import { SameWidth } from '../../components/SameWidth';
 import { en } from '../../strings.en';
@@ -403,7 +404,9 @@ export function ShortcutsMenu({ signedIn = false }: { signedIn?: boolean }) {
                       {key}
                     </kbd>
                   </dt>
-                  <dd className="text-muted">{action}</dd>
+                  <dd className="text-muted">
+                    <ButtonText text={action} />
+                  </dd>
                 </div>
               ))}
           </dl>
