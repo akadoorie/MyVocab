@@ -31,7 +31,14 @@ export type Cue =
   | 'dust'
   | 'dustBack';
 
-type Tone = { f: number; f2?: number; dur: number; vol: number; type?: OscillatorType };
+type Tone = {
+  f: number;
+  f2?: number;
+  dur: number;
+  vol: number;
+  type?: OscillatorType;
+  attack?: number;
+};
 type Noise = {
   f: number;
   f2?: number;
@@ -60,14 +67,18 @@ function output(context: AudioContext): GainNode {
   return bus;
 }
 
-function tone(context: AudioContext, t0: number, { f, f2, dur, vol, type = 'sine' }: Tone) {
+function tone(
+  context: AudioContext,
+  t0: number,
+  { f, f2, dur, vol, type = 'sine', attack = 0.006 }: Tone,
+) {
   const osc = context.createOscillator();
   const gain = context.createGain();
   osc.type = type;
   osc.frequency.setValueAtTime(f, t0);
   if (f2) osc.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
   gain.gain.setValueAtTime(0.0001, t0);
-  gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.006);
+  gain.gain.exponentialRampToValueAtTime(vol, t0 + attack);
   gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   osc.connect(gain).connect(output(context));
   osc.start(t0);
@@ -108,16 +119,10 @@ const tick = (c: AudioContext, t: number, f: number) => {
   tone(c, t, { f, dur: 0.05, vol: 0.06 });
 };
 
-/** Sixteen tiny grains over three quarters of a second; `when` says how they are spread (0–1). */
-const grains = (c: AudioContext, t: number, when: (u: number) => number) => {
-  for (let i = 0; i < 16; i++)
-    noise(c, t + when(Math.random()) * 0.75, {
-      f: 3000 + Math.random() * 3500,
-      dur: 0.018,
-      vol: 0.05,
-      q: 3,
-      attack: 0.003,
-    });
+/** A light tap on wood: a short, soft note with a trace of a higher one. */
+const woodTap = (c: AudioContext, t: number, f: number, dur: number) => {
+  tone(c, t, { f, dur, vol: 0.085, attack: 0.01 });
+  tone(c, t, { f: f * 3.9, dur: dur * 0.2, vol: 0.01, attack: 0.008 });
 };
 
 /** The sounds, at the agreed medium-low level (about the knock's). */
@@ -208,16 +213,16 @@ const CUES: Record<Cue, (c: AudioContext, t: number) => void> = {
     bell(c, t, 1319, 0.08, 0.7);
     bell(c, t + 0.16, 1319, 0.025, 0.5);
   },
-  // A saved card crumbling to dust (D-234): an airy fall with tiny grains, thinning out ...
+  // A saved card or a known term removed, as it turns to dust (D-246): two light wooden taps, the
+  // second lower ...
   dust: (c, t) => {
-    noise(c, t, { f: 2800, f2: 500, dur: 0.8, vol: 0.09, q: 0.7, attack: 0.05 });
-    grains(c, t, (u) => u * u);
+    woodTap(c, t, 988, 0.1);
+    woodTap(c, t + 0.07, 740, 0.14);
   },
-  // ... and rebuilt: the same backwards, with a soft note as the card is whole again.
+  // ... and back with Undo: the second higher.
   dustBack: (c, t) => {
-    noise(c, t, { f: 600, f2: 2600, dur: 0.85, vol: 0.07, q: 0.7, attack: 0.62 });
-    grains(c, t, (u) => 1 - u * u);
-    tone(c, t + 0.86, { f: 1319, dur: 0.3, vol: 0.035 });
+    woodTap(c, t, 740, 0.1);
+    woodTap(c, t + 0.07, 988, 0.14);
   },
   // A short two-note chime: sound is on.
   soundOn: (c, t) => {
