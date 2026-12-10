@@ -59,6 +59,7 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
   await box.press('Enter');
   await expect(page.getByText(translation)).toBeVisible();
   await page.getByRole('button', { name: 'Create and open the editor' }).click();
+  await expect(page).toHaveURL(/\/admin\/terms\/[0-9a-f-]{36}$/);
   await expect(page.getByLabel('Text (front of the card)')).toHaveValue(text);
 
   // The editor (D-242): everything is open, and the cards show each key as it is typed. Both sides at
@@ -155,7 +156,9 @@ test('the old term editor still saves, and the new one says when a term was chan
   const box = page.getByRole('combobox', { name: 'Add to Hebrew translations' });
   await box.fill(`ישן-${text}`);
   await box.press('Enter');
+  // At once, while it is still being looked up: Create takes it from its box.
   await page.getByRole('button', { name: 'Create and open the editor' }).click();
+  await expect(page).toHaveURL(/\/admin\/terms\/[0-9a-f-]{36}$/);
   const field = page.getByLabel('Text (front of the card)');
   await expect(field).toHaveValue(text);
 

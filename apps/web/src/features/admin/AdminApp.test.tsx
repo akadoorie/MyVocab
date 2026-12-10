@@ -1,6 +1,6 @@
 import type { AdminTerm, SessionUser } from '@myvocab/contracts';
 import { EMPTY_CARD_LABELS } from '@myvocab/core';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockFetch, renderRoutes, TEST_USER } from '../../test/render';
 import { AdminApp } from './AdminApp';
@@ -1366,6 +1366,77 @@ describe('AdminApp', () => {
     );
     // "Add another" keeps the page, empty and ready for the next term.
     expect(await screen.findByLabelText('Text (front of the card)')).toHaveValue('');
+  });
+
+  it('quick add: Create takes a translation still in its box, even while Enter is looking it up', async () => {
+    const posts: { firstMeaning?: unknown }[] = [];
+    const lookups: (() => void)[] = [];
+    render('/admin/terms/new', {
+      'GET /api/admin/terms/lookup': () =>
+        new Promise<Response>((resolve) =>
+          lookups.push(() => resolve(Response.json({ term: null }))),
+        ),
+      'POST /api/admin/terms': (init) => {
+        posts.push(JSON.parse(String(init?.body)) as { firstMeaning?: unknown });
+        return Response.json(TERM, { status: 201 });
+      },
+    });
+    const text = await screen.findByLabelText('Text (front of the card)');
+    fireEvent.change(text, { target: { value: 'fork' } });
+    const box = screen.getByRole('combobox', { name: 'Add to Hebrew translations' });
+    fireEvent.change(box, { target: { value: 'מילה-לדוגמה' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    fireEvent.click(screen.getByRole('button', { name: 'Create and add another' }));
+    await waitFor(() => expect(lookups).toHaveLength(2));
+    // Create's own lookup answers first, Enter's only once the form is empty again.
+    lookups[1]!();
+    await waitFor(() =>
+      expect(posts.map((b) => b.firstMeaning)).toEqual([
+        { glosses: {}, translations: { he: ['מילה-לדוגמה'] } },
+      ]),
+    );
+    await waitFor(() => expect(text).toHaveValue(''));
+    await act(async () => {
+      lookups[0]!();
+      await Promise.resolve();
+    });
+    expect(box).toHaveValue('');
+    expect(screen.queryByText('מילה-לדוגמה')).toBeNull();
+  });
+
+  it('quick add: Create asks "Is it one of these?" for a typed translation that has meanings', async () => {
+    const posts: { firstMeaning?: unknown }[] = [];
+    render('/admin/terms/new', {
+      'GET /api/admin/terms/lookup': () =>
+        Response.json({
+          term: {
+            ...TERM.meanings[0]!.terms[0]!,
+            meanings: [{ meaningId: MEANING_ID, glosses: { en: 'The fruit' }, terms: [] }],
+          },
+        }),
+      'POST /api/admin/terms': (init) => {
+        posts.push(JSON.parse(String(init?.body)) as { firstMeaning?: unknown });
+        return Response.json(TERM, { status: 201 });
+      },
+    });
+    fireEvent.change(await screen.findByLabelText('Text (front of the card)'), {
+      target: { value: 'fork' },
+    });
+    const box = screen.getByRole('combobox', { name: 'Add to Hebrew translations' });
+    fireEvent.change(box, { target: { value: 'מילה' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create and add another' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('1. The fruit')).toBeVisible();
+    expect(posts).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'No, a new meaning' }));
+    expect(await screen.findByText('מילה')).toBeVisible();
+    expect(box).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: 'Create and add another' }));
+    await waitFor(() =>
+      expect(posts.map((b) => b.firstMeaning)).toEqual([
+        { glosses: {}, translations: { he: ['מילה'] } },
+      ]),
+    );
   });
 
   it('topics: the pairing lists topic names, "— (none)" first; an inactive topic has no badge (D-061)', async () => {

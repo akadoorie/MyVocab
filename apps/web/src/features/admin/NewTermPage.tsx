@@ -1,7 +1,7 @@
 import type { AdminTermCreate } from '@myvocab/contracts';
 import { TERM_LIMITS } from '@myvocab/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Button3D } from '../../components/Button3D';
 import { useToast } from '../../components/Toast';
@@ -24,9 +24,14 @@ import { ghostButton, inputClass, Loading, PageTitle } from './ui';
 type FirstMeaning = {
   glosses: Record<string, string>;
   translations: Record<string, string[]>;
+  /** Typed in a language's box, not added yet: Create takes it too. */
+  typed: Record<string, string>;
 };
 
-const emptyMeaning = (): FirstMeaning => ({ glosses: {}, translations: {} });
+const emptyMeaning = (): FirstMeaning => ({ glosses: {}, translations: {}, typed: {} });
+
+const withText = (list: readonly string[] = [], text: string) =>
+  list.some((t) => t.toLowerCase() === text.toLowerCase()) ? [...list] : [...list, text];
 
 /**
  * `/admin/terms/new`: the one-screen quick add (PRD §7). Language, text, topics and Card, then the
@@ -61,32 +66,51 @@ export function NewTermPage() {
   const chosenLang = lang || active[0]?.code || languages[0]?.code || '';
   const own = languages.find((l) => l.code === chosenLang);
 
+  /** The text as a chip, and its box empty again. */
   const addTranslation = (code: string, text: string) =>
     setMeaning((m) => ({
       ...m,
-      translations: { ...m.translations, [code]: [...(m.translations[code] ?? []), text] },
+      translations: { ...m.translations, [code]: withText(m.translations[code], text) },
+      typed: { ...m.typed, [code]: '' },
     }));
 
-  /** A translation that already has meanings: offer to join one (the guard). */
+  /** A translation that already has meanings: offers to join one (the guard). */
+  async function asksToJoin(code: string, text: string): Promise<boolean> {
+    const found = await adminApi.lookup(code, text).catch(() => null);
+    if (!found?.term || found.term.meanings.length === 0) return false;
+    setGuard({ text, lang: code, meanings: found.term.meanings });
+    return true;
+  }
+
+  // Create was clicked while a translation was being looked up: Create takes it from its box.
+  const creates = useRef(0);
   async function tryAdd(code: string, text: string): Promise<boolean> {
-    if (!join) {
-      const found = await adminApi.lookup(code, text).catch(() => null);
-      if (found?.term && found.term.meanings.length > 0) {
-        setGuard({ text, lang: code, meanings: found.term.meanings });
-        return true;
-      }
-    }
+    const before = creates.current;
+    if ((await asksToJoin(code, text)) || creates.current !== before) return false;
     addTranslation(code, text);
     return true;
   }
 
   async function create(next: 'list' | 'another' | 'open') {
+    creates.current += 1;
     setBusy(true);
     setError(null);
     const glosses = Object.fromEntries(Object.entries(meaning.glosses).filter(([, v]) => v.trim()));
     const translations = Object.fromEntries(
       Object.entries(meaning.translations).filter(([, v]) => v.length > 0),
     );
+    if (!join) {
+      for (const [code, typed] of Object.entries(meaning.typed)) {
+        const text = typed.trim();
+        if (!text) continue;
+        // The same question as on Enter.
+        if (await asksToJoin(code, text)) {
+          setBusy(false);
+          return;
+        }
+        translations[code] = withText(translations[code], text);
+      }
+    }
     const hasFirst = Object.keys(glosses).length > 0 || Object.keys(translations).length > 0;
     const body: AdminTermCreate = {
       lang: chosenLang,
@@ -237,7 +261,11 @@ export function NewTermPage() {
                             dir={l.dir}
                             label={s.editor.addTermLabel(s.editor.translations, l.name)}
                             exclude={chips}
-                            disabled={chips.length >= TERM_LIMITS.termsPerLanguageMax}
+                            disabled={busy || chips.length >= TERM_LIMITS.termsPerLanguageMax}
+                            typed={meaning.typed[l.code] ?? ''}
+                            onTypedChange={(value) =>
+                              setMeaning((m) => ({ ...m, typed: { ...m.typed, [l.code]: value } }))
+                            }
                             onAdd={(text) => tryAdd(l.code, text)}
                           />
                         </div>
