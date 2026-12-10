@@ -17,7 +17,7 @@ export const en = {
   languageNames: { en: 'English', he: 'Hebrew' } as Record<string, string>,
   app: {
     name: 'FlipGloss',
-    tagline: 'Learn words until they stick',
+    tagline: 'Learn words and expressions effectively',
   },
   nav: {
     version: 'Version',
@@ -45,7 +45,7 @@ export const en = {
     maintenance: 'FlipGloss is under maintenance.',
   },
   landing: {
-    heroTitle: 'Learn words until they stick',
+    heroTitle: 'Learn words and expressions effectively',
     /** A line under the title, a little smaller; none in English (D-170). */
     heroSubtitle: '',
     howItWorks: 'How it works',

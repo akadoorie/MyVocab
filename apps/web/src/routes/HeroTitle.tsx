@@ -2,8 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /** The slogan's look: a violet → pink → amber gradient clipped to the text (PRD §9.7, D-199). */
 // No kerning: the animated words are separate boxes, so the plain heading must match them.
+// As large as lets the English slogan's second line, "expressions effectively", fit the column (its
+// `@container`): in three lines a word would also jump when the animation ends.
 export const HERO_TITLE_CLASS =
-  'text-3xl leading-tight font-bold tracking-tight text-balance [font-kerning:none] md:text-5xl';
+  'text-[min(1.875rem,8.7cqw)] leading-tight font-bold tracking-tight text-balance [font-kerning:none] md:text-[min(3rem,8.7cqw)]';
 const GRADIENT = 'slogan-gradient';
 /** The tries end at 2.25s and the shine at 2.95s; swap to plain text just after. */
 const TRIES_MS = 3000;
@@ -20,7 +22,7 @@ type Mode = 'tries' | 'fade' | 'still';
 /**
  * The home page slogan (D-037). When the page loads (or is refreshed) on Home, the first words
  * fade in and the last word drops in, bounces off twice and sticks on the third try with a soft
- * squash, then a faint shine runs across it: "until they stick". Coming back to Home inside the
+ * squash, then a faint shine runs across it. Coming back to Home inside the
  * app shows it in place. Reduced motion: a short fade. Each animated word carries its own slice
  * of the gradient, so the end matches the plain slogan, which then replaces the words.
  */

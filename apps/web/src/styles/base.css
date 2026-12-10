@@ -1496,7 +1496,7 @@ body {
     color: #857aae;
   }
 
-  /* The home page slogan (D-037): the first words fade in; "stick" drops in, bounces off twice
+  /* The home page slogan (D-037): the first words fade in; the last drops in, bounces off twice
      and sticks on the third try with a soft squash, then a faint shine runs across it. Each word
      carries its own slice of the slogan-wide gradient (--w/--h: the heading's size; --x/--y: the
      word's offset, set by HeroTitle). */
@@ -1569,7 +1569,7 @@ body {
       transform: none;
     }
   }
-  /* The faint light that sweeps across "stick" once it has stuck. */
+  /* The faint light that sweeps across the last word once it has stuck. */
   .slogan-shine {
     position: absolute;
     inset: 0;

@@ -89,7 +89,7 @@ export function Landing() {
         </div>
       )}
       <div className="flex flex-col gap-6">
-        <div>
+        <div className="@container">
           {/* As tall as the tallest language's title and line under it, so switching the language
               doesn't move the banner, the Start button or the card (D-201). */}
           <SameHeight
