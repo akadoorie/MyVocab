@@ -160,7 +160,9 @@ export const he: Strings = {
   },
   saved: {
     title: 'כרטיסיות שמורות',
-    count: (n: number) => (n === 1 ? 'כרטיסיה שמורה אחת' : `${n} כרטיסיות שמורות`),
+    matching: (n: number) => (n === 1 ? 'כרטיסיה תואמת אחת' : `${n} כרטיסיות תואמות`),
+    counterSaved: 'שמורות',
+    counterFull: '· מלא',
     viewList: 'רשימה',
     viewCards: 'כרטיסיות',
     view: 'תצוגה',

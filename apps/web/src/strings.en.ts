@@ -184,7 +184,11 @@ export const en = {
   /** My saved cards (FR-L84). */
   saved: {
     title: 'My saved cards',
-    count: (n: number) => `${n} saved ${n === 1 ? 'card' : 'cards'}`,
+    /** Beside the title while a filter or a search is on. */
+    matching: (n: number) => `${n} matching ${n === 1 ? 'card' : 'cards'}`,
+    /** The counter, after "120 / 300" (D-247); at the limit, "full". */
+    counterSaved: 'saved',
+    counterFull: '· full',
     viewList: 'List',
     viewCards: 'Cards',
     view: 'View',

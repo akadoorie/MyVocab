@@ -105,6 +105,7 @@ test('Know and save → one request at Home → My known terms and My saved card
   // My saved cards: the saved card, in the List view and the Cards view.
   await openMenuLink(page, 'My saved cards', /\/saved$/);
   await expect(page.getByRole('listitem').filter({ hasText: known })).toBeVisible();
+  await expect(page.getByTestId('saved-counter')).toHaveText(/^1 \/ \d+ saved$/);
   await page.getByRole('button', { name: 'Cards', exact: true }).click();
   await expect(page.getByTestId('bookmark')).toHaveAttribute('data-state', 'saved');
 

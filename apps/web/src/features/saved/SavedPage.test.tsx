@@ -29,8 +29,8 @@ const CARD: SavedCard = {
   topics: [{ id: 1, name: 'Home', nameHe: 'בית' }],
   savedAt: Date.UTC(2026, 10, 3),
 };
-const page = (cards: SavedCard[] = [CARD]) =>
-  Response.json({ cards, total: cards.length, nextCursor: null });
+const page = (cards: SavedCard[] = [CARD], { total = cards.length, limit = 300 } = {}) =>
+  Response.json({ cards, total, nextCursor: null, limit });
 
 function setup(routes: Parameters<typeof mockFetch>[0], user?: Parameters<typeof mockFetch>[1]) {
   const spy = mockFetch(routes, user);
@@ -64,7 +64,7 @@ describe('SavedPage (FR-L84)', () => {
     expect(within(row).getByText('מילה-שמורה')).toHaveAttribute('dir', 'rtl');
     expect(within(row).getByText('EN → HE:', { exact: false })).toBeVisible();
     expect(within(row).getByText('Home')).toBeVisible();
-    expect(screen.getByText('1 saved card')).toBeVisible();
+    expect(screen.getByTestId('saved-counter')).toHaveTextContent('1 / 300 saved');
   });
 
   it('a removed card goes at once, with Undo for 7 s; then the server is told (D-234)', async () => {
@@ -75,7 +75,7 @@ describe('SavedPage (FR-L84)', () => {
     fireEvent.click(bookmark);
     expect(inList('sample-saved')).not.toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('sample-saved Removed');
-    expect(screen.queryByText('1 saved card')).toBeNull();
+    expect(screen.queryByTestId('saved-counter')).toBeNull(); // Undo is in its place
     // The keyboard goes on from Undo, and back to the card.
     const undo = screen.getByRole('button', { name: UNDO });
     expect(undo).toHaveFocus();
@@ -83,7 +83,7 @@ describe('SavedPage (FR-L84)', () => {
     expect(inList('sample-saved')).toBeVisible();
     expect(screen.getByRole('button', { name: REMOVE })).toHaveFocus();
     expect(screen.queryByRole('button', { name: UNDO })).toBeNull();
-    expect(screen.getByText('1 saved card')).toBeVisible();
+    expect(screen.getByTestId('saved-counter')).toHaveTextContent('1 / 300 saved');
     await act(() => vi.advanceTimersByTimeAsync(8000));
     expect(remove).not.toHaveBeenCalled();
 
@@ -96,6 +96,64 @@ describe('SavedPage (FR-L84)', () => {
     expect(remove).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: UNDO })).toBeNull();
     expect(screen.queryByText('sample-saved')).toBeNull();
+  });
+
+  it('counts the saved cards out of the limit the server sends: yellow from 90%, "full" at it (D-247)', async () => {
+    for (const [total, limit, state, text] of [
+      [120, 300, 'room', '120 / 300 saved'],
+      [44, 50, 'room', '44 / 50 saved'],
+      [45, 50, 'near', '45 / 50 saved'],
+      [50, 50, 'full', '50 / 50 · full'],
+      [60, 50, 'full', '60 / 50 · full'], // the limit was lowered
+    ] as const) {
+      setup({ 'GET /api/me/saved': () => page([CARD], { total, limit }) });
+      const counter = await screen.findByTestId('saved-counter');
+      expect(counter).toHaveTextContent(text);
+      expect(counter).toHaveAttribute('data-state', state);
+      cleanup();
+    }
+  });
+
+  it('keeps counting all saved cards during a search, removals and Undo included (D-247)', async () => {
+    const two = { ...CARD, termId: ONE.replace('21', '22'), text: 'sample-second' };
+    let gone = 0;
+    setup({
+      // Twelve saved cards; the search finds these two.
+      'GET /api/me/saved': (_init, url) => {
+        const found = [CARD, two].slice(gone);
+        const searching = url.includes('q=sample');
+        return page(found, { total: searching ? found.length : 12 - gone, limit: 20 });
+      },
+      [`DELETE /api/me/saved/${ONE}`]: () => {
+        gone = 1;
+        return Response.json({ saved: false });
+      },
+    });
+    const counter = () => screen.findByTestId('saved-counter');
+    expect(await counter()).toHaveTextContent('12 / 20 saved');
+    expect(screen.queryByText(/matching/)).toBeNull();
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: 'sample' } });
+    expect(await screen.findByText('2 matching cards')).toBeVisible();
+    expect(await counter()).toHaveTextContent('12 / 20 saved');
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(screen.getByRole('button', { name: REMOVE }));
+    expect(screen.queryByTestId('saved-counter')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: UNDO }));
+    expect(await counter()).toHaveTextContent('12 / 20 saved');
+    fireEvent.click(screen.getByRole('button', { name: REMOVE }));
+    await act(() => vi.advanceTimersByTimeAsync(7100));
+    expect(gone).toBe(1);
+    expect(await counter()).toHaveTextContent('11 / 20 saved');
+    expect(await screen.findByText('1 matching card')).toBeVisible();
+    expect(await counter()).toHaveTextContent('11 / 20 saved');
+
+    fireEvent.change(search, { target: { value: '' } });
+    await waitFor(() => expect(screen.queryByText(/matching/)).toBeNull());
+    expect(await counter()).toHaveTextContent('11 / 20 saved');
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(await counter()).toHaveTextContent('11 / 20 saved');
   });
 
   it('a row swiped left past a third is removed; a shorter swipe, a right one or a scroll is not (D-240)', async () => {

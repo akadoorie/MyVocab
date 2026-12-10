@@ -15,5 +15,7 @@ export const savedListResponseSchema = z.object({
   nextCursor: z.string().nullable(),
   /** Total matching the filters; only on the first page (no cursor). */
   total: z.number().int().nonnegative().nullable(),
+  /** The saved-cards limit that applies to this learner (FR-L83, D-247); only on the first page. */
+  limit: z.number().int().nonnegative().nullable(),
 });
 export type SavedListResponse = z.infer<typeof savedListResponseSchema>;

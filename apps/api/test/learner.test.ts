@@ -244,6 +244,10 @@ describe('saved cards (FR-L80–86)', () => {
       { termId: ids[2]!, langTarget: 'he', saved: true },
     ]);
     expect(swap.saved.map((s) => s.result)).toEqual(['removed', 'saved']);
+    // My saved cards shows the limit as it is set now, whatever the filter (D-247).
+    expect((await listSaved(learner.cookie)).limit).toBe(2);
+    await setSetting('saved.limitDefault', 7);
+    expect((await listSaved(learner.cookie, '?q=fx-word-3')).limit).toBe(7);
 
     await env.DB.prepare('UPDATE user SET saved_cards_limit = 5 WHERE id = ?')
       .bind(learner.userId)
@@ -251,6 +255,7 @@ describe('saved cards (FR-L80–86)', () => {
     expect(
       (await saveCards(learner, [{ termId: ids[0]!, langTarget: 'he' }])).saved[0]?.result,
     ).toBe('saved');
+    expect((await listSaved(learner.cookie)).limit).toBe(5);
   });
 
   it('while saving is paused, adding is refused and removing still works', async () => {

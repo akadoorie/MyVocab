@@ -21,6 +21,7 @@ import { useDust } from '../removal/use-dust';
 import { useRemovals } from '../removal/use-removals';
 import { useSwipeAway } from '../removal/use-swipe-away';
 import { useDebounced } from '../setup/useDebounced';
+import { SavedCounter } from './SavedCounter';
 
 /** "My saved cards" (FR-L84, `/saved`). */
 export function SavedPage() {
@@ -103,6 +104,18 @@ function SavedList() {
   const cards = loaded.filter((c) => removals.stateOf(c) !== 'sent');
   const shown = cards.filter((c) => removals.stateOf(c) !== 'removed').length;
   const total = (list.data?.pages[0]?.total ?? 0) - (loaded.length - shown);
+  // The counter (D-247). The list without filters says how many cards are saved; that is remembered
+  // while a filter or a search shows only some of them, less what is removed meanwhile.
+  const [known, setKnown] = useState<{ saved: number; limit: number } | null>(null);
+  const limit = list.data?.pages[0]?.limit ?? known?.limit;
+  const saved = list.data && !hasFilters ? total + removals.count : known?.saved;
+  if (
+    saved !== undefined &&
+    limit !== undefined &&
+    (saved !== known?.saved || limit !== known.limit)
+  )
+    setKnown({ saved, limit });
+  const used = known ? known.saved - removals.count : 0;
   const actions = (c: SavedCard): CardActions => ({
     removed: removals.stateOf(c) === 'removed',
     onRemove: (bySwipe = false) => {
@@ -128,9 +141,9 @@ function SavedList() {
     <>
       <div className="flex flex-wrap items-end justify-between gap-3 pt-2 pb-4">
         <h1 className="text-3xl font-semibold tracking-tight">{strings.saved.title}</h1>
-        {list.data && total > 0 && (
+        {list.data && hasFilters && total > 0 && (
           <p className="text-muted" aria-live="polite">
-            {strings.saved.count(total)}
+            {strings.saved.matching(total)}
           </p>
         )}
       </div>
@@ -206,7 +219,7 @@ function SavedList() {
             </button>
           ))}
         </div>
-        {undoable && (
+        {undoable ? (
           <UndoBar
             key={undoable.id}
             text={undoable.rows[0]!.text}
@@ -220,6 +233,8 @@ function SavedList() {
               removals.undo(undoable);
             }}
           />
+        ) : (
+          known && used > 0 && <SavedCounter used={used} limit={known.limit} />
         )}
       </StickyRow>
 

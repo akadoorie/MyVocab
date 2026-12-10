@@ -119,12 +119,22 @@ export class LearnerService {
   }
 
   async listSaved(userId: string, input: LearnerListInput): Promise<SavedListResponse> {
-    const { rows, nextCursor, total } = await this.page('saved', userId, input, SAVED_PAGE_SIZE);
+    const [{ rows, nextCursor, total }, limit] = await Promise.all([
+      this.page('saved', userId, input, SAVED_PAGE_SIZE),
+      input.cursor ? null : this.savedLimit(userId),
+    ]);
     return {
       cards: rows.map(({ at, knownInRound: _round, ...r }) => ({ ...r, savedAt: at })),
       nextCursor,
       total,
+      limit,
     };
+  }
+
+  /** The learner's own limit if an admin set one, or the default setting (FR-L83, FR-A43). */
+  private async savedLimit(userId: string): Promise<number> {
+    const own = await this.deps.terms.savedLimit(userId);
+    return own ?? (await this.deps.settings.get())['saved.limitDefault'];
   }
 
   /** "Return to practices" for one direction (FR-L62). */
@@ -150,8 +160,7 @@ export class LearnerService {
   async progress(userId: string, req: PracticeProgressRequest): Promise<PracticeProgressResponse> {
     const now = this.now();
     const settings = await this.deps.settings.get();
-    const own = await this.deps.terms.savedLimit(userId);
-    const savedLimit = own ?? settings['saved.limitDefault'];
+    const savedLimit = await this.savedLimit(userId);
     const token = await verifyPracticeToken(this.deps.tokenSecret, req.practiceToken, userId, now);
     if (!token) {
       return {

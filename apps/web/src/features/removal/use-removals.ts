@@ -86,6 +86,8 @@ export function useRemovals({ send: tell, queryKey, failed }: Options) {
     stateOf: (row: TermDirection) => states.get(keyOf(row)),
     /** What Undo brings back: the last removal that still can. */
     latest: removals.filter((r) => r.state === 'removed').at(-1),
+    /** How many rows were removed since the page opened, those that can come back too. */
+    count: states.size,
     /** Something was removed since the page opened. */
     any: removals.length > 0,
     remove: (rows: Row[]) => {
