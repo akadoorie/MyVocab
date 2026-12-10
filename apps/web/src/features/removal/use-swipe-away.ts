@@ -7,7 +7,7 @@ const AWAY_PART = 1 / 3;
 const SLOP = 10;
 const BACK_MS = 200;
 
-/** How far the row is pulled: it moves, and `.saved-away` fills the room it leaves. */
+/** How far the row is pulled: it moves, and `.swipe-away` fills the room it leaves. */
 function pull(el: HTMLElement, px: number) {
   el.style.transform = px ? `translateX(${-px}px)` : '';
   el.style.setProperty('--pull', `${px}px`);
@@ -26,7 +26,7 @@ export function settle(el: HTMLElement, slide = false) {
 }
 
 /**
- * A saved card's row swiped left is removed (D-240), in Hebrew too, like the swipes of a practice
+ * A row swiped left is removed (a saved card, D-240; a known term, D-241), in Hebrew too, like the swipes of a practice
  * (a swipe right from the edge is the iPhone's Back). The row follows the finger and stays where it
  * was let go, so it turns to dust there. Touch only; a mostly vertical drag is left to the page; the
  * click that ends a swipe is swallowed. With reduced motion the row doesn't follow.

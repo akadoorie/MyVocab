@@ -132,6 +132,7 @@ export const en = {
     signInRequiredTitle: 'Sign-in to continue',
     signInRequiredBody: 'Sign-in with Google to see the terms you know and manage your account.',
   },
+  undo: 'Undo',
   known: {
     title: 'My known terms',
     count: (n: number) => `${n} known ${n === 1 ? 'term' : 'terms'}`,
@@ -153,6 +154,8 @@ export const en = {
     noAnswer: '—',
     returnOne: 'Return to practice',
     returnSelected: (n: number) => `Return ${n} selected`,
+    /** The same on phones. */
+    returnCount: (n: number) => `Return ${n}`,
     returnAllFiltered: (n: number) => `Return all ${n}`,
     selectRow: (text: string, direction: string) => `Select ${text} (${direction})`,
     clearSelection: 'Clear selection',
@@ -161,6 +164,13 @@ export const en = {
     confirm: 'Return them',
     cancel: 'Cancel',
     returned: (n: number) => `${n} ${n === 1 ? 'term is' : 'terms are'} back in practice`,
+    /** Uncovered beside a row being swiped away (D-241). */
+    returnSwipe: 'Return',
+    /** Beside Undo: what was returned, and that it was. */
+    termCount: (n: number) => `${n} terms`,
+    returnedStatus: (_n: number) => 'Returned',
+    undoReturn: (text: string) => `Undo: keep “${text}” known`,
+    undoReturnMany: (n: number) => `Undo: keep ${n} terms known`,
     returnFailed: 'Couldn’t return the terms. Please try again.',
     loadMore: 'Load more',
     loading: 'Loading…',
@@ -183,7 +193,6 @@ export const en = {
     remove: 'Remove',
     /** Under the removed term, beside the List / Cards switch for 7 s, with Undo (D-235). */
     removed: 'Removed',
-    undo: 'Undo',
     undoLabel: (text: string) => `Undo: keep “${text}”`,
     removeFailed: 'Couldn’t remove the card. Please try again.',
     savedOn: (date: string) => `Saved ${date}`,

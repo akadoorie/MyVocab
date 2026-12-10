@@ -100,7 +100,7 @@ describe('SavedPage (FR-L84)', () => {
 
   it('a row swiped left past a third is removed; a shorter swipe, a right one or a scroll is not (D-240)', async () => {
     setup({ 'GET /api/me/saved': () => page() });
-    const row = await screen.findByTestId('saved-row');
+    const row = await screen.findByTestId('swipe-row');
     Object.defineProperty(row, 'offsetWidth', { value: 360 });
     const swipe = (dx: number, dy = 0, pointerType = 'touch') => {
       const fire = (type: string, part: number) =>

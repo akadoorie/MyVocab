@@ -113,8 +113,12 @@ export const api = {
       deleteKnownResponseSchema,
       { method: 'DELETE' },
     ),
-  restoreKnown: (body: RestoreKnownRequest) =>
-    request('/me/known/restore', restoreKnownResponseSchema, json('POST', body)),
+  /** `keepalive` when the page hides. */
+  restoreKnown: (body: RestoreKnownRequest, keepalive = false) =>
+    request('/me/known/restore', restoreKnownResponseSchema, {
+      ...json('POST', body),
+      keepalive,
+    }),
 
   // Saved cards (FR-L80–86)
   savedList: (q: TermListQuery) => request(`/me/saved?${listQuery(q)}`, savedListResponseSchema),

@@ -12,12 +12,14 @@ import { dateLocale, languageName, strings, topicName } from '../../strings';
 import { backText, type CardView } from '../practice/card-view';
 import { FlipCard } from '../practice/FlipCard';
 import { useProgress } from '../practice/ProgressProvider';
+import { AfterDust } from '../removal/AfterDust';
+import { StickyRow, type StickyRowHandle } from '../removal/StickyRow';
+import { SwipeAway } from '../removal/SwipeAway';
+import { UndoBar } from '../removal/UndoBar';
+import { useDust } from '../removal/use-dust';
+import { useRemovals } from '../removal/use-removals';
+import { useSwipeAway } from '../removal/use-swipe-away';
 import { useDebounced } from '../setup/useDebounced';
-import { StickyRow, type StickyRowHandle } from './StickyRow';
-import { UndoBar } from './UndoBar';
-import { useDust } from './use-dust';
-import { useSwipeAway } from './use-swipe-away';
-import { useRemovals } from './use-removals';
 
 /** "My saved cards" (FR-L84, `/saved`). */
 export function SavedPage() {
@@ -45,7 +47,12 @@ const selectClass =
 
 function SavedList() {
   const progress = useProgress();
-  const removals = useRemovals();
+  const removals = useRemovals({
+    send: (marks, keepalive) =>
+      Promise.all(marks.map((m) => api.removeSaved(m.termId, m.langTarget, keepalive))),
+    queryKey: 'saved',
+    failed: strings.saved.removeFailed,
+  });
   const home = useHome();
   const ids = { search: useId(), direction: useId(), topic: useId(), sort: useId() };
   const [search, setSearch] = useState('');
@@ -100,7 +107,7 @@ function SavedList() {
     onRemove: (bySwipe = false) => {
       playCue('dust');
       setSwiped(bySwipe);
-      removals.remove(c);
+      removals.remove([c]);
     },
   });
   const undoable = removals.latest;
@@ -200,13 +207,15 @@ function SavedList() {
         </div>
         {undoable && (
           <UndoBar
-            key={rowKey(undoable.card)}
-            text={undoable.card.text}
+            key={undoable.id}
+            text={undoable.rows[0]!.text}
+            status={strings.saved.removed}
+            label={strings.saved.undoLabel(undoable.rows[0]!.text)}
             until={undoable.until}
             takeFocus={!swiped}
             onUndo={() => {
               playCue('dustBack');
-              removals.undo(undoable.card);
+              removals.undo(undoable);
             }}
           />
         )}
@@ -296,8 +305,8 @@ function SavedRow({ card, removed, onRemove }: { card: SavedCard } & CardActions
   return (
     <li
       ref={ref}
-      data-testid="saved-row"
-      className="saved-item saved-row grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-[14px] border border-border bg-surface py-3.5 ps-4 pe-2"
+      data-testid="swipe-row"
+      className="removable swipe-row grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-[14px] border border-border bg-surface py-3.5 ps-4 pe-2"
     >
       <div className="min-w-0">
         <bdi dir={card.dir} lang={card.lang} className="text-lg font-semibold break-words">
@@ -332,13 +341,7 @@ function SavedRow({ card, removed, onRemove }: { card: SavedCard } & CardActions
           <BookmarkIcon filled />
         </span>
       </button>
-      {/* Uncovered by a swipe to the left (D-240). */}
-      <div className="saved-away" aria-hidden="true">
-        <span className="h-4 w-4 shrink-0">
-          <BookmarkIcon />
-        </span>
-        {strings.saved.remove}
-      </div>
+      <SwipeAway icon={<BookmarkIcon />} text={strings.saved.remove} />
     </li>
   );
 }
@@ -360,7 +363,7 @@ function SavedTile({ card, removed, onRemove }: { card: SavedCard } & CardAction
     saved: true,
   };
   return (
-    <li ref={ref} className="saved-item flex h-[26rem] flex-col">
+    <li ref={ref} className="removable flex h-[26rem] flex-col">
       <FlipCard
         card={view}
         side={side}
@@ -376,23 +379,18 @@ function SavedTile({ card, removed, onRemove }: { card: SavedCard } & CardAction
 
 /** Nothing saved, or nothing matches. `late`: after the last card's dust has settled (D-234). */
 function Empty({ filtered, late }: { filtered: boolean; late: boolean }) {
-  const [shown, setShown] = useState(!late);
-  useEffect(() => {
-    if (shown) return;
-    const id = window.setTimeout(() => setShown(true), 800);
-    return () => window.clearTimeout(id);
-  }, [shown]);
-  if (!shown) return null;
   return (
-    <div className="mt-4 rounded-[14px] border border-border bg-surface p-6 text-center">
-      {filtered ? (
-        <p className="text-muted">{strings.known.noMatches}</p>
-      ) : (
-        <>
-          <p className="text-lg font-semibold">{strings.saved.emptyTitle}</p>
-          <p className="mx-auto mt-2 max-w-md text-muted">{strings.saved.emptyBody}</p>
-        </>
-      )}
-    </div>
+    <AfterDust late={late}>
+      <div className="mt-4 rounded-[14px] border border-border bg-surface p-6 text-center">
+        {filtered ? (
+          <p className="text-muted">{strings.known.noMatches}</p>
+        ) : (
+          <>
+            <p className="text-lg font-semibold">{strings.saved.emptyTitle}</p>
+            <p className="mx-auto mt-2 max-w-md text-muted">{strings.saved.emptyBody}</p>
+          </>
+        )}
+      </div>
+    </AfterDust>
   );
 }

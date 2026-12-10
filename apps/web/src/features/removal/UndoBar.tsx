@@ -6,16 +6,22 @@ const R = 8;
 const AROUND = 2 * Math.PI * R;
 
 /**
- * Beside the List / Cards switch, as tall as it, while a removed card can come back (D-234, D-235):
+ * At the end of the sticky row while something removed can come back (D-234, D-235, D-241):
  * what was removed, Undo, and a ring that runs out at `until`. Give it a `key` per removal.
  */
 export function UndoBar({
   text,
+  status,
+  label,
   until,
   takeFocus,
   onUndo,
 }: {
+  /** What was removed, and under it what happened to it. */
   text: string;
+  status: string;
+  /** The button's name, e.g. "Undo: keep …". */
+  label: string;
   until: number;
   /** Not after a swipe (D-240): nothing had the focus, and a frame would show. */
   takeFocus: boolean;
@@ -24,7 +30,7 @@ export function UndoBar({
   const button = useRef<HTMLButtonElement>(null);
   const ring = useRef<SVGCircleElement>(null);
   useEffect(() => {
-    // The bookmark is gone with its card: the keyboard goes on from Undo.
+    // The button that was pressed is gone with its row: the keyboard goes on from Undo.
     if (takeFocus) button.current?.focus({ preventScroll: true });
   }, [takeFocus]);
   useEffect(() => {
@@ -50,17 +56,17 @@ export function UndoBar({
       </svg>
       <div role="status" className="min-w-0 max-w-80 leading-tight">
         <bdi className="block truncate font-medium">{text}</bdi>{' '}
-        <span className="block text-xs text-muted">{strings.saved.removed}</span>
+        <span className="block text-xs text-muted">{status}</span>
       </div>
       <button
         ref={button}
         type="button"
         data-sound="none"
-        aria-label={strings.saved.undoLabel(text)}
+        aria-label={label}
         onClick={onUndo}
         className="min-h-11 shrink-0 rounded-[10px] px-2 font-semibold text-accent hover:text-text"
       >
-        {strings.saved.undo}
+        {strings.undo}
       </button>
     </div>
   );

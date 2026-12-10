@@ -1,5 +1,5 @@
 import type { KnownTerm } from '@myvocab/contracts';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockFetch, renderRoutes } from '../../test/render';
 import { KnownPage } from './KnownPage';
@@ -74,7 +74,16 @@ function setup(routes: Parameters<typeof mockFetch>[0], user?: Parameters<typeof
   return fetchSpy;
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+/** The term in the list: a returned one is also named beside Undo. */
+const inList = (text: string) =>
+  within(screen.getByRole('list', { name: 'My known terms' })).getByText(text);
+/** Closing the page sends what is waiting for Undo at once. */
+const closePage = () => fireEvent(window, new Event('pagehide'));
 
 describe('KnownPage', () => {
   it('asks guests to sign-in', async () => {
@@ -98,24 +107,99 @@ describe('KnownPage', () => {
     expect(screen.getByText('2 known terms')).toBeVisible();
   });
 
-  it('returns one row to the practices', async () => {
+  it('a returned row goes at once, with Undo for 7 s; then the server is told (D-241)', async () => {
     const restore = vi.fn((_init: RequestInit | undefined) => Response.json({ restored: 1 }));
     setup({ 'GET /api/me/known': () => page(), 'POST /api/me/known/restore': restore });
     const rows = await screen.findAllByRole('listitem');
-    fireEvent.click(within(rows[0]!).getByRole('button', { name: 'Return to practice' }));
-    await waitFor(() => expect(restore).toHaveBeenCalled());
+    const giveBack = within(rows[0]!).getByRole('button', { name: 'Return to practice' });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(giveBack);
+    expect(inList('sample-one')).not.toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('sample-one Returned');
+    expect(screen.getByText('1 known term')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Return all 1' })).toBeVisible();
+    // The keyboard goes on from Undo, and back to the row.
+    const undo = screen.getByRole('button', { name: 'Undo: keep “sample-one” known' });
+    expect(undo).toHaveFocus();
+    fireEvent.click(undo);
+    expect(inList('sample-one')).toBeVisible();
+    expect(giveBack).toHaveFocus();
+    expect(screen.getByText('2 known terms')).toBeVisible();
+    await act(() => vi.advanceTimersByTimeAsync(8000));
+    expect(restore).not.toHaveBeenCalled();
+
+    fireEvent.click(giveBack);
+    await act(() => vi.advanceTimersByTimeAsync(6500));
+    expect(restore).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect(restore).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(restore.mock.calls[0]![0]!.body))).toEqual({
       marks: [{ termId: ONE, langTarget: 'he' }],
     });
-    expect(await screen.findByText('1 term is back in practice')).toBeVisible();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByText('sample-one')).toBeNull();
   });
 
-  it('returns selected rows', async () => {
+  it('a row swiped left is returned, with Undo (D-241)', async () => {
+    setup({ 'GET /api/me/known': () => page() });
+    const row = (await screen.findAllByTestId('swipe-row'))[1]!;
+    Object.defineProperty(row, 'offsetWidth', { value: 360 });
+    const fire = (type: string, x: number) =>
+      act(() => {
+        row.dispatchEvent(
+          Object.assign(new Event(type, { bubbles: true }), {
+            pointerType: 'touch',
+            pointerId: 1,
+            clientX: x,
+            clientY: 300,
+          }),
+        );
+      });
+    fire('pointerdown', 300);
+    fire('pointermove', 250);
+    fire('pointermove', 160);
+    fire('pointerup', 160);
+    expect(inList('sample-two')).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo: keep “sample-two” known' }));
+    expect(inList('sample-two')).toBeVisible();
+  });
+
+  it('leaving the page sends a waiting return at once; one that fails brings the row back', async () => {
+    const restore = vi.fn(() => Response.json({ restored: 1 }));
+    setup({ 'GET /api/me/known': () => page(), 'POST /api/me/known/restore': restore });
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Return to practice' }))[0]!);
+    expect(restore).not.toHaveBeenCalled();
+    cleanup();
+    await waitFor(() => expect(restore).toHaveBeenCalledTimes(1));
+
+    setup({
+      'GET /api/me/known': () => page(),
+      'POST /api/me/known/restore': () => new Response(null, { status: 500 }),
+    });
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Return to practice' }))[0]!);
+    closePage();
+    expect(
+      await screen.findByText('Couldn’t return the terms. Please try again.'),
+    ).toBeInTheDocument();
+    expect(inList('sample-one')).toBeVisible();
+  });
+
+  it('returns selected rows together, with one Undo (D-241)', async () => {
     const restore = vi.fn((_init: RequestInit | undefined) => Response.json({ restored: 2 }));
     setup({ 'GET /api/me/known': () => page(), 'POST /api/me/known/restore': restore });
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select sample-one (EN → HE)' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select sample-two (EN → EN)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Return 2 selected' }));
+    expect(screen.getByRole('status')).toHaveTextContent('2 terms Returned');
+    expect(inList('sample-one')).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo: keep 2 terms known' }));
+    expect(inList('sample-one')).toBeVisible();
+    expect(inList('sample-two')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select sample-one (EN → HE)' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select sample-two (EN → EN)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Return 2 selected' }));
+    closePage();
     await waitFor(() => expect(restore).toHaveBeenCalled());
     expect(JSON.parse(String(restore.mock.calls[0]![0]!.body))).toEqual({
       marks: [
@@ -137,6 +221,7 @@ describe('KnownPage', () => {
     expect(within(rows[1]!).getByText('EN → EN:', { exact: false })).toBeVisible();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select sample-one (EN → EN)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Return 1 selected' }));
+    closePage();
     await waitFor(() => expect(restore).toHaveBeenCalled());
     expect(JSON.parse(String(restore.mock.calls[0]![0]!.body))).toEqual({
       marks: [{ termId: ONE, langTarget: 'en' }],
@@ -191,6 +276,7 @@ describe('KnownPage', () => {
     expect(JSON.parse(String(restore.mock.calls[0]![0]!.body))).toEqual({
       filter: { topicId: 1 },
     });
+    expect(await screen.findByText('1 term is back in practice')).toBeVisible();
   });
 
   it('loads more pages with the cursor', async () => {

@@ -33,6 +33,14 @@ export const BulbIcon = () => (
   </Svg>
 );
 
+/** Back to practice: a known term returns. */
+export const ReturnIcon = () => (
+  <Svg strokeWidth={2}>
+    <path d="M9 14 4 9l5-5" />
+    <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+  </Svg>
+);
+
 export const CheckIcon = () => (
   <Svg strokeWidth={3.2}>
     <path d="m4.5 12.5 5 5 10-11" />

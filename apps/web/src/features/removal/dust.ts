@@ -1,11 +1,11 @@
 /**
- * A card turning to dust (D-234): a picture of it is split into tiny particles that drift away,
- * starting at the bookmark. Where a particle is depends only on the time, so running the time
+ * A card or a row turning to dust (D-234): a picture of it is split into tiny particles that drift away,
+ * starting at the button that removed it. Where a particle is depends only on the time, so running the time
  * backwards rebuilds the card exactly.
  */
 
 /** The whole effect, from the tap to the last particle. */
-const DUST_MS = 1050;
+export const DUST_MS = 1050;
 /** How far around the card the dust may drift. */
 const MARGIN = 70;
 
@@ -79,6 +79,18 @@ function drawBox(g: CanvasRenderingContext2D, r: DOMRect, s: CSSStyleDeclaration
   }
 }
 
+/** The browser draws a checkbox itself: close enough for dust. */
+function drawCheckbox(g: CanvasRenderingContext2D, box: HTMLInputElement, r: DOMRect) {
+  g.beginPath();
+  g.roundRect(r.left + 0.5, r.top + 0.5, r.width - 1, r.height - 1, 3);
+  g.strokeStyle = '#858585';
+  g.lineWidth = 1;
+  g.stroke();
+  if (!box.checked) return;
+  g.fillStyle = getComputedStyle(box).accentColor;
+  g.fill();
+}
+
 function drawIcon(g: CanvasRenderingContext2D, svg: SVGSVGElement, r: DOMRect) {
   const box = svg.viewBox.baseVal;
   if (!box || box.width === 0) return;
@@ -112,6 +124,7 @@ function drawElement(g: CanvasRenderingContext2D, el: Element) {
   if (el.hasAttribute('inert')) return; // a flip card's hidden face
   if (r.width <= 1 || r.height <= 1) return; // words for screen readers
   if (el instanceof SVGSVGElement) return drawIcon(g, el, r);
+  if (el instanceof HTMLInputElement && el.type === 'checkbox') return drawCheckbox(g, el, r);
   if (el instanceof HTMLCanvasElement) {
     if (el.width > 0 && el.height > 0) g.drawImage(el, r.left, r.top, r.width, r.height);
     return;

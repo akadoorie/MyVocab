@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef } from 'react';
-import { motionOK, playDust, type Dust } from './dust';
+import { DUST_MS, motionOK, playDust, type Dust } from './dust';
 import { settle } from './use-swipe-away';
 
 /** The list closes up once most of the dust is gone, so it doesn't land on the next card's text. */
 const CLOSE_AT = 0.68;
 const MOVE_MS = 260;
-const MOVE_ID = 'saved-move';
+const MOVE_ID = 'removal-move';
 
 /** Changes the list's layout and slides the other cards from where they were to their new places. */
 function reflow(li: HTMLElement, change: () => void) {
@@ -32,9 +32,14 @@ function reflow(li: HTMLElement, change: () => void) {
 
 /**
  * A card that came back is where it was, so the page stays put; only if it is under the stuck switch
- * or mostly below the screen does the page scroll, as far as needed (`.saved-item`'s scroll margins).
+ * or mostly below the screen does the page scroll, as far as needed (`.removable`'s scroll margins).
+ * Of rows that come back together, only the first does it.
  */
+let brought = false;
 function bringIntoView(li: HTMLElement) {
+  if (brought) return;
+  brought = true;
+  queueMicrotask(() => (brought = false));
   const r = li.getBoundingClientRect();
   const s = getComputedStyle(li);
   const above = r.top - (parseFloat(s.scrollMarginTop) || 0);
@@ -44,14 +49,20 @@ function bringIntoView(li: HTMLElement) {
   if (by) window.scrollBy(0, by);
 }
 
-/** The bookmark that can be pressed: a flip card has one on each face, and the hidden one is inert. */
-const bookmarkOf = (li: HTMLElement) =>
-  [...li.querySelectorAll<HTMLElement>('.bookmark')].find(
+/** The button that removes it. A flip card has a bookmark on each face, and the hidden one is inert. */
+const buttonOf = (li: HTMLElement) =>
+  [...li.querySelectorAll<HTMLElement>('.bookmark, [data-removes]')].find(
     (b) => !b.parentElement?.closest('[inert]'),
   );
 
+/** Off the screen there is nothing to see turn to dust (many rows can be removed together, D-241). */
+const onScreen = (li: HTMLElement) => {
+  const r = li.getBoundingClientRect();
+  return r.bottom > 0 && r.top < window.innerHeight;
+};
+
 /**
- * A saved card's item (D-234). When `removed` turns on, the card turns to dust and the list closes
+ * An item of a list that can be removed: a saved card (D-234), a known term (D-241). When `removed` turns on, the card turns to dust and the list closes
  * up; when it turns off (Undo), the list opens at the same place and the dust rebuilds the card.
  * Undo during the dust turns it around. A row that was swiped (D-240) turns to dust where it was let
  * go. With reduced motion the card fades out and in.
@@ -81,13 +92,13 @@ export function useDust(removed: boolean) {
       if (gone) return close();
       show();
       // The keyboard's focus was on Undo, which is gone: it goes to the card that came back.
-      if (document.activeElement === document.body) bookmarkOf(li)?.focus({ preventScroll: true });
+      if (document.activeElement === document.body) buttonOf(li)?.focus({ preventScroll: true });
     };
     const onTime = (time: number, forward: boolean) => {
       if (forward && time > CLOSE_AT) close();
     };
     const play = (way: 'forward' | 'back') => {
-      const r = (bookmarkOf(li) ?? li).getBoundingClientRect();
+      const r = (buttonOf(li) ?? li).getBoundingClientRect();
       const origin = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       return playDust(li, origin, way, onTime, ended);
     };
@@ -103,12 +114,14 @@ export function useDust(removed: boolean) {
     }
     if (removed) {
       if (dust.current) return dust.current.forward();
-      if (motionOK()) dust.current = play('forward');
-      else li.animate?.([{ opacity: 1 }, { opacity: 0 }], 180);
+      if (motionOK() && onScreen(li)) dust.current = play('forward');
+      // Off the screen it goes unseen, and leaves its place with the others.
+      const fade = dust.current
+        ? undefined
+        : li.animate?.([{ opacity: 1 }, { opacity: 0 }], motionOK() ? DUST_MS * CLOSE_AT : 180);
       li.style.opacity = '0';
       li.inert = true;
       if (dust.current) return;
-      const fade = li.getAnimations?.()[0];
       if (fade) void fade.finished.then(() => was.current && close(), close);
       else close();
       return;
@@ -118,8 +131,8 @@ export function useDust(removed: boolean) {
       bringIntoView(li);
     }
     if (dust.current) return dust.current.back();
-    li.inert = false; // an inert card has no bookmark to start from
-    if (motionOK()) dust.current = playRebuilt(li, play);
+    li.inert = false; // an inert card has no button to start from
+    if (motionOK() && onScreen(li)) dust.current = playRebuilt(li, play);
     if (dust.current) {
       li.inert = true;
       return;

@@ -1,24 +1,27 @@
-import type {
-  KnownTerm,
-  RestoreKnownRequest,
-  TermDirection,
-  TermListFilter,
-  TermListSort,
-} from '@myvocab/contracts';
+import type { KnownTerm, TermListFilter, TermListSort } from '@myvocab/contracts';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { BackLink, useBackFrom } from '../../components/BackLink';
 import { Button3D } from '../../components/Button3D';
 import { ButtonText } from '../../components/ButtonText';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { ReturnIcon } from '../../components/Icons';
 import { SignInPrompt } from '../../components/SignInPrompt';
 import { useToast } from '../../components/Toast';
 import { api } from '../../lib/api';
+import { playCue } from '../../lib/cues';
 import { HOME_QUERY_KEY, useHome, useSession } from '../../lib/session';
 import { dateLocale, languageName, strings, topicName } from '../../strings';
 import { useDebounced } from '../setup/useDebounced';
 import { backText } from '../practice/card-view';
 import { useProgress } from '../practice/ProgressProvider';
+import { AfterDust } from '../removal/AfterDust';
+import { StickyRow } from '../removal/StickyRow';
+import { SwipeAway } from '../removal/SwipeAway';
+import { UndoBar } from '../removal/UndoBar';
+import { useDust } from '../removal/use-dust';
+import { useRemovals } from '../removal/use-removals';
+import { useSwipeAway } from '../removal/use-swipe-away';
 
 /** "My known terms" (PRD §6.5, `/known`). */
 export function KnownPage() {
@@ -41,10 +44,6 @@ export function KnownPage() {
 /** A row is a term known in one direction (D-028). */
 const rowKey = (item: { termId: string; langTarget: string }) =>
   `${item.termId}:${item.langTarget}`;
-const keyOf = (item: KnownTerm): TermDirection => ({
-  termId: item.termId,
-  langTarget: item.langTarget,
-});
 
 const selectClass =
   'min-h-11 w-full rounded-[10px] border border-border bg-surface-2 px-3 text-base focus-visible:ring-2 focus-visible:ring-accent outline-none';
@@ -54,6 +53,13 @@ function KnownList() {
   const progress = useProgress();
   const toast = useToast();
   const meta = useHome();
+  // A returned term stays known until Undo is over (D-241), so Undo loses nothing.
+  const removals = useRemovals({
+    send: (marks, keepalive) => api.restoreKnown({ marks }, keepalive),
+    queryKey: 'known',
+    failed: strings.known.returnFailed,
+  });
+  const [swiped, setSwiped] = useState(false); // how the last one was returned
   const ids = {
     search: useId(),
     direction: useId(),
@@ -92,12 +98,31 @@ function KnownList() {
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
   });
-  const items = list.data?.pages.flatMap((p) => p.terms) ?? [];
-  const total = list.data?.pages[0]?.total ?? 0;
-  const selectedVisible = items.filter((i) => selected.has(rowKey(i))).map(keyOf);
+  const loaded = list.data?.pages.flatMap((p) => p.terms) ?? [];
+  // A returned row turns to dust and takes no room, but stays here, hidden, while Undo can bring it
+  // back to its place.
+  const isReturned = (i: KnownTerm) => removals.stateOf(i) === 'removed';
+  const items = loaded.filter((i) => removals.stateOf(i) !== 'sent');
+  const shown = items.filter((i) => !isReturned(i)).length;
+  const total = (list.data?.pages[0]?.total ?? 0) - (loaded.length - shown);
+  const selectedVisible = items.filter((i) => selected.has(rowKey(i)) && !isReturned(i));
+  const undoable = removals.latest;
+  const one = undoable?.rows.length === 1 ? undoable.rows[0] : undefined;
 
-  const restore = useMutation({
-    mutationFn: (body: RestoreKnownRequest) => api.restoreKnown(body),
+  const giveBack = (rows: KnownTerm[], bySwipe = false) => {
+    playCue('dust');
+    setSwiped(bySwipe);
+    removals.remove(rows);
+    const keys = new Set(rows.map(rowKey));
+    setSelected((prev) => new Set([...prev].filter((k) => !keys.has(k))));
+  };
+
+  /** Every term that matches the filters, loaded or not: it asks first, and has no Undo. */
+  const restoreAll = useMutation({
+    mutationFn: () => {
+      removals.sendAll();
+      return api.restoreKnown({ filter });
+    },
     onSuccess: ({ restored }) => {
       toast.show({ message: strings.known.returned(restored) });
       setSelected(new Set());
@@ -197,35 +222,64 @@ function KnownList() {
         </FilterSelect>
       </div>
 
-      {items.length > 0 && (
-        <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-3 bg-bg/95 px-4 py-3 backdrop-blur">
+      {(items.length > 0 || removals.any) && (
+        <StickyRow>
           {selectedVisible.length > 0 ? (
             <>
+              {/* Short on phones, with ✕, so that Undo has room beside them (D-241). */}
               <Button3D
-                disabled={restore.isPending}
-                onClick={() => restore.mutate({ marks: selectedVisible })}
+                className="shrink-0"
+                aria-label={strings.known.returnSelected(selectedVisible.length)}
+                onClick={() => giveBack(selectedVisible)}
               >
-                {strings.known.returnSelected(selectedVisible.length)}
+                <span className="sm:hidden">
+                  {strings.known.returnCount(selectedVisible.length)}
+                </span>
+                <span className="hidden sm:inline">
+                  {strings.known.returnSelected(selectedVisible.length)}
+                </span>
               </Button3D>
               <button
                 type="button"
-                className="min-h-11 px-2 text-sm text-muted hover:text-text"
+                aria-label={strings.known.clearSelection}
+                className="min-h-11 min-w-11 shrink-0 text-sm text-muted hover:text-text sm:px-2"
                 onClick={() => setSelected(new Set())}
               >
-                {strings.known.clearSelection}
+                <span className="sm:hidden">✕</span>
+                <span className="hidden sm:inline">{strings.known.clearSelection}</span>
               </button>
             </>
           ) : (
-            <button
-              type="button"
-              className="min-h-11 rounded-[10px] border border-border px-3 text-sm hover:border-accent"
-              disabled={restore.isPending}
-              onClick={() => setConfirming(true)}
-            >
-              {strings.known.returnAllFiltered(total)}
-            </button>
+            total > 0 && (
+              <button
+                type="button"
+                className="min-h-11 shrink-0 rounded-[10px] border border-border px-3 text-sm hover:border-accent"
+                disabled={restoreAll.isPending}
+                onClick={() => setConfirming(true)}
+              >
+                {strings.known.returnAllFiltered(total)}
+              </button>
+            )
           )}
-        </div>
+          {undoable && (
+            <UndoBar
+              key={undoable.id}
+              text={one ? one.text : strings.known.termCount(undoable.rows.length)}
+              status={strings.known.returnedStatus(undoable.rows.length)}
+              label={
+                one
+                  ? strings.known.undoReturn(one.text)
+                  : strings.known.undoReturnMany(undoable.rows.length)
+              }
+              until={undoable.until}
+              takeFocus={!swiped}
+              onUndo={() => {
+                playCue('dustBack');
+                removals.undo(undoable);
+              }}
+            />
+          )}
+        </StickyRow>
       )}
 
       {list.isPending ? (
@@ -237,33 +291,39 @@ function KnownList() {
             {strings.known.retry}
           </button>
         </div>
-      ) : items.length === 0 ? (
-        <div className="mt-6 rounded-[14px] border border-border bg-surface p-6 text-center">
-          {hasFilters ? (
-            <p className="text-muted">{strings.known.noMatches}</p>
-          ) : (
-            <>
-              <p className="text-lg font-semibold">{strings.known.emptyTitle}</p>
-              <p className="mx-auto mt-2 max-w-md text-muted">
-                <ButtonText text={strings.known.emptyBody} />
-              </p>
-            </>
-          )}
-        </div>
       ) : (
-        <ul className="flex flex-col gap-3" aria-label={strings.known.title}>
-          {items.map((item) => (
-            <KnownRow
-              key={rowKey(item)}
-              item={item}
-              languageName={nameOfLanguage}
-              selected={selected.has(rowKey(item))}
-              onToggle={() => toggle(rowKey(item))}
-              onReturn={() => restore.mutate({ marks: [keyOf(item)] })}
-              busy={restore.isPending}
-            />
-          ))}
-        </ul>
+        items.length > 0 && (
+          <ul className="mt-2 flex flex-col gap-3" aria-label={strings.known.title}>
+            {items.map((item) => (
+              <KnownRow
+                key={rowKey(item)}
+                item={item}
+                languageName={nameOfLanguage}
+                selected={selected.has(rowKey(item))}
+                onToggle={() => toggle(rowKey(item))}
+                returned={isReturned(item)}
+                onReturn={(bySwipe) => giveBack([item], bySwipe)}
+              />
+            ))}
+          </ul>
+        )
+      )}
+
+      {list.data && shown === 0 && !list.hasNextPage && (
+        <AfterDust late={items.length > 0}>
+          <div className="mt-4 rounded-[14px] border border-border bg-surface p-6 text-center">
+            {hasFilters ? (
+              <p className="text-muted">{strings.known.noMatches}</p>
+            ) : (
+              <>
+                <p className="text-lg font-semibold">{strings.known.emptyTitle}</p>
+                <p className="mx-auto mt-2 max-w-md text-muted">
+                  <ButtonText text={strings.known.emptyBody} />
+                </p>
+              </>
+            )}
+          </div>
+        </AfterDust>
       )}
 
       {list.hasNextPage && (
@@ -285,8 +345,8 @@ function KnownList() {
           body={strings.known.confirmBody}
           confirmLabel={strings.known.confirm}
           cancelLabel={strings.known.cancel}
-          busy={restore.isPending}
-          onConfirm={() => restore.mutate({ filter })}
+          busy={restoreAll.isPending}
+          onConfirm={() => restoreAll.mutate()}
           onCancel={() => setConfirming(false)}
         />
       )}
@@ -329,20 +389,26 @@ function KnownRow({
   languageName,
   selected,
   onToggle,
+  returned,
   onReturn,
-  busy,
 }: {
   item: KnownTerm;
   languageName: (code: string) => string;
   selected: boolean;
   onToggle: () => void;
-  onReturn: () => void;
-  busy: boolean;
+  returned: boolean;
+  onReturn: (bySwipe?: boolean) => void;
 }) {
+  const ref = useDust(returned);
+  useSwipeAway(ref, () => onReturn(true));
   const checkboxId = useId();
   const date = new Date(item.knownAt).toLocaleDateString(dateLocale(), { dateStyle: 'medium' });
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-3 rounded-[14px] border border-border bg-surface p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+    <li
+      ref={ref}
+      data-testid="swipe-row"
+      className="removable swipe-row grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 rounded-[14px] border border-border bg-surface py-4 ps-4 pe-2 sm:pe-4"
+    >
       <input
         id={checkboxId}
         type="checkbox"
@@ -391,12 +457,19 @@ function KnownRow({
       </div>
       <button
         type="button"
-        onClick={onReturn}
-        disabled={busy}
-        className="col-start-2 min-h-11 justify-self-start rounded-[10px] border border-border px-3 text-sm hover:border-accent sm:col-start-3 sm:row-start-1"
+        data-removes=""
+        data-sound="none"
+        aria-label={strings.known.returnOne}
+        title={strings.known.returnOne}
+        onClick={() => onReturn()}
+        className="-mt-2 flex h-11 w-11 items-center justify-center rounded-full text-accent hover:bg-surface-2 sm:mt-0 sm:w-auto sm:rounded-[10px] sm:border sm:border-border sm:px-3 sm:text-sm sm:text-text sm:hover:border-accent sm:hover:bg-transparent"
       >
-        {strings.known.returnOne}
+        <span className="h-[22px] w-[22px] sm:hidden">
+          <ReturnIcon />
+        </span>
+        <span className="hidden sm:inline">{strings.known.returnOne}</span>
       </button>
+      <SwipeAway icon={<ReturnIcon />} text={strings.known.returnSwipe} gentle />
     </li>
   );
 }

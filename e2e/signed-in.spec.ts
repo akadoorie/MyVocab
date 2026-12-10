@@ -45,6 +45,7 @@ test('Know and save → one request at Home → My known terms and My saved card
   page,
   baseURL,
 }, testInfo) => {
+  test.setTimeout(60_000); // two practices, and the dust and Undo of two lists
   await signIn(page, baseURL!, `e2e-${testInfo.project.name}@example.test`);
   const enHe = await available(page.request, 'en', 'he');
   const enEn = await available(page.request, 'en', 'en');
@@ -120,11 +121,26 @@ test('Know and save → one request at Home → My known terms and My saved card
 
   // Return to practices, and remove the saved card: back where we started.
   await openMenuLink(page, 'My known terms', /\/known$/);
+  // The row turns to dust; until Undo is over the term is still known (D-241).
+  const knownRow = page.getByTestId('swipe-row');
+  const knownPlace = (await knownRow.boundingBox())!;
+  const undoReturn = page.getByRole('button', { name: `Undo: keep “${known}” known` });
   await row.getByRole('button', { name: 'Return to practice' }).click();
-  await expect(page.getByText('1 term is back in practice')).toBeVisible();
+  await expect(page.getByTestId('dust')).toHaveCount(1);
+  await expect(knownRow).toBeHidden();
+  expect(await available(page.request, 'en', 'he')).toBe(enHe - 1);
+  await undoReturn.click();
+  await expect(page.getByTestId('dust')).toHaveCount(0);
+  expect(await knownRow.boundingBox()).toEqual(knownPlace);
+  await swipe(page, -knownPlace.width * 0.4, knownRow);
+  await expect(knownRow).toBeHidden();
+  await undoReturn.click();
+  await expect(page.getByTestId('dust')).toHaveCount(0);
+  expect(await knownRow.boundingBox()).toEqual(knownPlace);
+  await row.getByRole('button', { name: 'Return to practice' }).click();
   await expect(page.getByText('No known terms yet')).toBeVisible();
-  expect(await available(page.request, 'en', 'he')).toBe(enHe);
-  await openMenuLink(page, 'My saved cards', /\/saved$/);
+  await openMenuLink(page, 'My saved cards', /\/saved$/); // leaving doesn't wait for Undo
+  await expect.poll(() => available(page.request, 'en', 'he')).toBe(enHe);
   // Still in the Cards view. The card turns to dust at once; Undo rebuilds it in the same place
   // (D-234).
   const tile = page.getByTestId('flip-card');
@@ -140,7 +156,7 @@ test('Know and save → one request at Home → My known terms and My saved card
   // that comes back is clear of it (D-235).
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: size.width, height: 480 });
-  const bar = page.getByTestId('saved-bar');
+  const bar = page.getByTestId('sticky-row');
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(async () => (await bar.boundingBox())?.y).toBe(0);
   const barHeight = (await bar.boundingBox())!.height;
@@ -163,7 +179,7 @@ test('Know and save → one request at Home → My known terms and My saved card
   await expect(page.getByTestId('dust')).toHaveCount(0);
   // Swiped left (D-240): a short swipe slides back; past a third of the row it is removed, and Undo
   // brings it back to its own place.
-  const savedRow = page.getByTestId('saved-row');
+  const savedRow = page.getByTestId('swipe-row');
   const rowPlace = (await savedRow.boundingBox())!;
   await swipe(page, -rowPlace.width * 0.2, savedRow);
   await expect.poll(() => savedRow.boundingBox()).toEqual(rowPlace);
