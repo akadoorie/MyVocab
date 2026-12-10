@@ -78,6 +78,56 @@ export const adminTermPatchSchema = z
 export type AdminTermPatch = z.infer<typeof adminTermPatchSchema>;
 
 /**
+ * One of the term's meanings in a save (PUT /api/admin/terms/:id), by its place in the list:
+ * - a meaning the term has (`meaningId`, with the version it was edited at): only what changed. A
+ *   meaning is shared with other terms, so its terms come as additions and removals, never as a
+ *   full list: a term that joined it meanwhile stays;
+ * - `join`: an existing meaning the term joins;
+ * - `new`: a new meaning with its content.
+ */
+export const termMeaningSaveSchema = z.union([
+  z
+    .object({
+      meaningId: uuidSchema,
+      version: z.number().int().positive(),
+      /** Glosses per language (null or empty removes one). */
+      glosses: z.record(langCodeSchema, rawText.nullable()).optional(),
+      /** Found by text, or created (Card: No). */
+      addTerms: z
+        .array(z.object({ lang: langCodeSchema, text: rawText }).strict())
+        .max(100)
+        .optional(),
+      removeTerms: z.array(uuidSchema).max(100).optional(),
+      hints: rawEntries.optional(),
+      otherSynonyms: rawEntries.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      join: uuidSchema,
+      hints: rawEntries.optional(),
+      otherSynonyms: rawEntries.optional(),
+    })
+    .strict(),
+  z.object({ new: newMeaningSchema }).strict(),
+]);
+export type TermMeaningSave = z.infer<typeof termMeaningSaveSchema>;
+
+/**
+ * PUT /api/admin/terms/:id: everything changed in the term editor, saved in one step or not at all
+ * (D-242). `meanings` lists every meaning the term keeps or gets, in order; a meaning it had that
+ * is in neither list means the term was changed elsewhere (409).
+ */
+export const adminTermSaveSchema = adminTermPatchSchema
+  .extend({
+    meanings: z.array(termMeaningSaveSchema).max(50),
+    /** Taken off this term; a meaning no term uses any more is deleted. */
+    removeMeanings: z.array(uuidSchema).max(50),
+  })
+  .strict();
+export type AdminTermSave = z.infer<typeof adminTermSaveSchema>;
+
+/**
  * POST /api/admin/terms/:id/meanings: join an existing meaning (`meaningId`), or a new meaning with
  * its content (`meaning`), saved in one step. A new meaning needs a gloss or a term in another
  * language than the term's own, so no empty meaning is saved (D-148).
@@ -188,17 +238,20 @@ export const adminTermSchema = z.object({
 });
 export type AdminTerm = z.infer<typeof adminTermSchema>;
 
-/** A meaning a term could join (the "Is it one of these?" guard). */
-export const termMeaningsBriefSchema = z.object({
-  termId: uuidSchema,
+/**
+ * A term found by its text, with the meanings another term could join (the "Is it one of these?"
+ * guard). `terms`: the other terms on each meaning, so the editor can draw a joined one at once.
+ */
+export const termMeaningsBriefSchema = meaningTermSchema.extend({
   meanings: z.array(
     z.object({
       meaningId: uuidSchema,
       glosses: z.record(z.string(), z.string()),
-      terms: z.array(z.object({ lang: langCodeSchema, text: z.string() })),
+      terms: z.array(meaningTermSchema),
     }),
   ),
 });
+export type TermMeaningsBrief = z.infer<typeof termMeaningsBriefSchema>;
 
 export const adminTermSortSchema = z.enum(['updated', 'created', 'text', 'saved']);
 const GAP = /^(?:(?:no_translation|no_gloss|not_playable):[a-z]{2,3}(?:-[a-z0-9]{2,8})?|no_hints)$/;

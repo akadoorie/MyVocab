@@ -37,6 +37,7 @@ describe('admin RBAC in development/test (lock 1)', () => {
       ['GET', '/admin/terms/00000000-0000-4000-8000-000000000001'],
       ['POST', '/admin/terms'],
       ['PATCH', '/admin/terms/00000000-0000-4000-8000-000000000001'],
+      ['PUT', '/admin/terms/00000000-0000-4000-8000-000000000001'],
       ['DELETE', '/admin/terms/00000000-0000-4000-8000-000000000001'],
       ['GET', '/admin/terms/lookup?lang=en&text=x'],
       ['POST', '/admin/terms/00000000-0000-4000-8000-000000000001/approve'],

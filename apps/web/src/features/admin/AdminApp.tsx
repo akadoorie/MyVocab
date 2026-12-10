@@ -17,7 +17,8 @@ import { NAV_ICONS, type NavIcon } from './NavIcons';
 import { SettingsPage } from './SettingsPage';
 import { TrashPage } from './TrashPage';
 import { NewTermPage } from './NewTermPage';
-import { TermEditorPage } from './TermEditor';
+import { OldTermEditorPage } from './TermEditor';
+import { TermEditorPage } from './term-editor/TermEditorPage';
 import { TermsPage } from './TermsPage';
 import { Loading } from './ui';
 import { UsagePage } from './UsagePage';
@@ -100,10 +101,14 @@ export function AdminApp() {
   }, []);
   // The term editor uses more of a wide screen: editing on the left, the preview on the right (D-141).
   const editorMatch = useMatch('/admin/terms/:id');
+  const oldEditorMatch = useMatch('/admin/terms/:id/old');
   const dashboardMatch = useMatch('/admin');
   // Secrets: a table of nine columns on a wide screen (D-223).
   const secretsMatch = useMatch('/admin/secrets');
-  const wide = (editorMatch !== null && editorMatch.params.id !== 'new') || secretsMatch !== null;
+  const wide =
+    (editorMatch !== null && editorMatch.params.id !== 'new') ||
+    oldEditorMatch !== null ||
+    secretsMatch !== null;
 
   // The menu's dots: the same queries as the Dashboard's rows (cached, so no extra requests there).
   const isAdmin = session.user?.role === 'admin';
@@ -266,6 +271,7 @@ export function AdminApp() {
             <Route path="terms" element={<TermsPage />} />
             <Route path="terms/new" element={<NewTermPage />} />
             <Route path="terms/:id" element={<TermEditorPage />} />
+            <Route path="terms/:id/old" element={<OldTermEditorPage />} />
             <Route path="trash" element={<TrashPage />} />
             <Route path="topics" element={<TopicsPage />} />
             <Route path="languages" element={<LanguagesPage />} />

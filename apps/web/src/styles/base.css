@@ -2177,6 +2177,34 @@ body {
   }
 }
 
+/* The term editor's card (D-242): the part of the field being edited is outlined; a click on a part
+   goes to its field. The attribute is there only in that editor. */
+:where([data-card-part]) {
+  border-radius: 4px;
+}
+[data-card-part] {
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+  transition: outline-color 0.15s;
+}
+/* Room for the outline beside the answer, which scrolls and would cut it; the text keeps its place. */
+.flip-card__top:has([data-card-part]) {
+  margin-inline: -5px;
+  padding-inline: 5px;
+}
+[data-card-part]:hover {
+  outline-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
+}
+[data-card-part][data-lit] {
+  outline-color: var(--color-accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-card-part] {
+    transition: none;
+  }
+}
+
 /* Admin editor (D-147): a meaning box glows twice to show where it is (a new meaning opened, or
    saved and moved last). Reduced motion: no glow (the box is only scrolled into view). */
 .meaning-flash {

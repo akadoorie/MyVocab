@@ -24,6 +24,7 @@ import {
   type AdminTermCreate,
   type AdminTermListQuery,
   type AdminTermPatch,
+  type AdminTermSave,
   type AdminLogsQuery,
   type AdminUsageDetailsQuery,
   type AdminUserPatch,
@@ -105,6 +106,9 @@ export const adminApi = {
     adminRequest('/terms', adminTermSchema, json('POST', body)),
   patchTerm: (id: string, body: AdminTermPatch) =>
     adminRequest(`/terms/${id}`, adminTermSchema, json('PATCH', body)),
+  /** The term editor's one Save: the term and its meanings together (D-242). */
+  saveTerm: (id: string, body: AdminTermSave) =>
+    adminRequest(`/terms/${id}`, adminTermSchema, json('PUT', body)),
   deleteTerm: (id: string) => adminRequest(`/terms/${id}`, ok, { method: 'DELETE' }),
   approveTerm: (id: string) =>
     adminRequest(`/terms/${id}/approve`, adminTermSchema, json('POST', {})),

@@ -207,7 +207,7 @@ describe('AdminApp', () => {
   });
 
   it('a page opened directly (or from the menu) has no "← Back to"; the editor keeps "All terms" (D-157)', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     expect(await screen.findByRole('link', { name: '← All terms' })).toBeVisible();
@@ -247,7 +247,7 @@ describe('AdminApp', () => {
   });
 
   it('editor: Cancel next to Save puts the term box back to what is saved', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     await expandAll();
@@ -375,7 +375,7 @@ describe('AdminApp', () => {
         },
       ],
     };
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
       [`GET /api/admin/terms/${HE_ID}`]: () => Response.json(he),
     });
@@ -405,7 +405,7 @@ describe('AdminApp', () => {
     const card = within(
       screen.getByRole('navigation', { name: 'Same meaning · Meaning 1' }),
     ).getByRole('link', { name: /^sample-term\s*en$/ });
-    expect(card).toHaveAttribute('href', `/admin/terms/${TERM_ID}`);
+    expect(card).toHaveAttribute('href', `/admin/terms/${TERM_ID}/old`);
     expect(card.parentElement).not.toHaveAttribute('title');
     fireEvent.click(screen.getByRole('button', { name: 'Back to “sample-term”' }));
     expect(await screen.findByRole('heading', { name: 'sample-term', level: 1 })).toBeVisible();
@@ -413,7 +413,7 @@ describe('AdminApp', () => {
   });
 
   it('editor: no links in the row when no other term shares the meaning', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () =>
         Response.json({ ...TERM, meanings: [{ ...TERM.meanings[0]!, terms: [] }] }),
     });
@@ -422,7 +422,7 @@ describe('AdminApp', () => {
   });
 
   it('editor: the term box, the id, a meaning with its gloss and chips', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     await expandAll();
@@ -440,7 +440,7 @@ describe('AdminApp', () => {
     // The Hebrew translation is a term of its own (Card: No), opened with ↗.
     expect(within(meaning).getByRole('link', { name: 'Open “מילה”' })).toHaveAttribute(
       'href',
-      `/admin/terms/${HE_ID}`,
+      `/admin/terms/${HE_ID}/old`,
     );
     // Its tooltip: why it is grey, then its id.
     expect(within(meaning).getByTitle(`Card: No ${HE_ID}`, { exact: true })).toHaveAttribute(
@@ -454,7 +454,7 @@ describe('AdminApp', () => {
   it('a hint change saves with the term version; a 409 reloads the term and says why', async () => {
     let version = 1;
     const patches: unknown[] = [];
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () =>
         Response.json(
           version === 1
@@ -492,7 +492,7 @@ describe('AdminApp', () => {
 
   it('typing a translation and Enter adds it to the meaning (found or created)', async () => {
     const posts: unknown[] = [];
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
       [`POST /api/admin/meanings/${MEANING_ID}/terms`]: (init) => {
         posts.push(JSON.parse(String(init?.body)));
@@ -514,12 +514,12 @@ describe('AdminApp', () => {
     };
     const calls: string[] = [];
     const OTHER = '44444444-4444-4444-8444-444444444444';
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(empty),
       'GET /api/admin/terms/lookup': () =>
         Response.json({
           term: {
-            termId: HE_ID,
+            ...TERM.meanings[0]!.terms[0]!,
             meanings: [{ meaningId: OTHER, glosses: { en: 'The fruit' }, terms: [] }],
           },
         }),
@@ -544,7 +544,7 @@ describe('AdminApp', () => {
 
   it('"+ Add a meaning" opens one draft under the heading; Enter adds chips there and saves nothing; Cancel leaves nothing (D-147, D-148)', async () => {
     const posts: unknown[] = [];
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
       'GET /api/admin/terms/lookup': () => Response.json({ term: null }),
       [`POST /api/admin/terms/${TERM_ID}/meanings`]: (init) => {
@@ -604,7 +604,7 @@ describe('AdminApp', () => {
       ],
     };
     const posts: unknown[] = [];
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(posts.length ? saved : TERM),
       'GET /api/admin/terms/lookup': () => Response.json({ term: null }),
       [`POST /api/admin/terms/${TERM_ID}/meanings`]: (init) => {
@@ -658,12 +658,12 @@ describe('AdminApp', () => {
   it('the guard in a draft meaning: joining saves only the join, and asks first when the draft has more (D-148)', async () => {
     const OTHER = '44444444-4444-4444-8444-444444444444';
     const posts: string[] = [];
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
       'GET /api/admin/terms/lookup': () =>
         Response.json({
           term: {
-            termId: HE_ID,
+            ...TERM.meanings[0]!.terms[0]!,
             meanings: [{ meaningId: OTHER, glosses: { en: 'The fruit' }, terms: [] }],
           },
         }),
@@ -705,12 +705,12 @@ describe('AdminApp', () => {
   it('the guard on Save meaning: a typed translation with meanings asks first; "a new meaning" keeps it (D-148)', async () => {
     const OTHER = '44444444-4444-4444-8444-444444444444';
     const posts: unknown[] = [];
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
       'GET /api/admin/terms/lookup': () =>
         Response.json({
           term: {
-            termId: HE_ID,
+            ...TERM.meanings[0]!.terms[0]!,
             meanings: [{ meaningId: OTHER, glosses: { en: 'The fruit' }, terms: [] }],
           },
         }),
@@ -738,7 +738,7 @@ describe('AdminApp', () => {
   });
 
   it('leaving with unsaved changes asks first: Stay keeps them, Leave goes (D-147)', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     await expandAll();
@@ -749,7 +749,7 @@ describe('AdminApp', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     cleanup();
 
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     await expandAll();
@@ -774,7 +774,7 @@ describe('AdminApp', () => {
   it('literally is a draft: ticking and unticking keeps the text, Cancel restores, Save sends one change (D-140)', async () => {
     const patches: unknown[] = [];
     const withLiteral = { ...TERM, literal: { he: ['מילה-במילה'] } };
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(withLiteral),
       [`PATCH /api/admin/terms/${TERM_ID}`]: (init) => {
         patches.push(JSON.parse(String(init?.body)));
@@ -821,7 +821,7 @@ describe('AdminApp', () => {
   });
 
   it('preview: opens on the other language; the term’s own language comes last', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     const picker = await screen.findByRole('group', { name: 'Show the answer in' });
@@ -839,7 +839,7 @@ describe('AdminApp', () => {
   };
 
   it('preview: both sides start as a new card; then the back flips and the hints uncover together (D-141)', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     expect(await screen.findByText('Front', { selector: 'figcaption' })).toBeVisible();
@@ -865,7 +865,7 @@ describe('AdminApp', () => {
   });
 
   it('preview: a gloss being typed shows on the card, with the unsaved note (D-141)', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     await expandAll();
@@ -888,7 +888,7 @@ describe('AdminApp', () => {
   it('✕ deletes a gloss at once; Undo, in its place, puts it back (D-158, D-174)', async () => {
     const patches: unknown[] = [];
     let current: AdminTerm = TERM;
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(current),
       [`PATCH /api/admin/meanings/${MEANING_ID}`]: (init) => {
         const body = JSON.parse(String(init?.body)) as {
@@ -926,7 +926,7 @@ describe('AdminApp', () => {
   });
 
   it('preview: the New meaning draft shows on the card as the last meaning, typed text included (D-148)', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     fireEvent.click(await screen.findByRole('button', { name: '+ Add a meaning' }));
@@ -947,7 +947,7 @@ describe('AdminApp', () => {
   });
 
   it('preview: a translation being typed in a saved meaning shows on the card before it is added (D-152)', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     await expandAll();
@@ -972,7 +972,7 @@ describe('AdminApp', () => {
   });
 
   it('sections start closed, each row summing up what is inside, with its warnings (D-150)', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     const details = await screen.findByRole('button', { name: /^Term details/ });
@@ -1006,7 +1006,7 @@ describe('AdminApp', () => {
   });
 
   it('the row opens and closes its section; Expand all / Collapse all (D-150)', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     const meaning = await screen.findByRole('button', { name: /^Meaning 1/ });
@@ -1029,7 +1029,7 @@ describe('AdminApp', () => {
   });
 
   it('hint rows bold the term as typed, before it is saved (D-175)', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     await expandAll();
@@ -1044,7 +1044,7 @@ describe('AdminApp', () => {
   });
 
   it('closing a section keeps what was typed, and its row says "unsaved" (D-150)', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     const details = await screen.findByRole('button', { name: /^Term details/ });
@@ -1068,7 +1068,7 @@ describe('AdminApp', () => {
       ],
     };
     const orders: unknown[] = [];
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(two),
       [`PUT /api/admin/terms/${TERM_ID}/meanings/order`]: (init) => {
         orders.push(JSON.parse(String(init?.body)));
@@ -1087,7 +1087,7 @@ describe('AdminApp', () => {
   });
 
   it('preview: a line says who plays the card, following the term box; no explanatory lines (D-151)', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     const play = await screen.findByTestId('preview-play');
@@ -1103,7 +1103,7 @@ describe('AdminApp', () => {
   });
 
   it('the editor shows only the fields of the card chosen in the header; hidden ones keep their text (D-153)', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json({ ...TERM, warnings: [] }),
     });
     await expandAll();
@@ -1153,7 +1153,7 @@ describe('AdminApp', () => {
   });
 
   it('⚠ N counts the warnings about the chosen card’s fields; the Warnings list has them all (D-153)', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     // "Nothing in any other language" (meanings[0]) is about translation cards.
@@ -1166,7 +1166,7 @@ describe('AdminApp', () => {
 
   it('a new meaning with only an English gloss is saved from the English card (D-153)', async () => {
     const posts: unknown[] = [];
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
       [`POST /api/admin/terms/${TERM_ID}/meanings`]: (init) => {
         posts.push(JSON.parse(String(init?.body)));
@@ -1209,7 +1209,7 @@ describe('AdminApp', () => {
   });
 
   it('a new meaning shows its English lists once it is on the Hebrew card, as you type; hidden, they keep their text (D-154)', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     fireEvent.click(await screen.findByRole('button', { name: '+ Add a meaning' }));
@@ -1241,7 +1241,7 @@ describe('AdminApp', () => {
       warnings: [],
       playableTargets: ['en'],
     };
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(englishOnly),
     });
     const row = await screen.findByRole('button', { name: /^Meaning 1/ });
@@ -1269,7 +1269,7 @@ describe('AdminApp', () => {
   });
 
   it('another language’s row has its translations first, then its gloss; the own row keeps its gloss first (D-155)', async () => {
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
     });
     await expandAll();
@@ -1317,7 +1317,7 @@ describe('AdminApp', () => {
         },
       ],
     };
-    render(`/admin/terms/${TERM_ID}`, {
+    render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
       'GET /api/admin/languages': () => Response.json(withArabic),
     });

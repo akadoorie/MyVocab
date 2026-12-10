@@ -1,0 +1,486 @@
+import type { AdminTerm, AdminTermSave, SessionUser } from '@myvocab/contracts';
+import { EMPTY_CARD_LABELS } from '@myvocab/core';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mockFetch, renderRoutes, TEST_USER } from '../../../test/render';
+import { AdminApp } from '../AdminApp';
+
+const ADMIN: SessionUser = { ...TEST_USER, role: 'admin' };
+
+// Synthetic content only.
+const TERM_ID = '11111111-1111-4111-8111-111111111111';
+const ONE = '22222222-2222-4222-8222-222222222222';
+const TWO = '55555555-5555-4555-8555-555555555555';
+const HE_ID = '33333333-3333-4333-8333-333333333333';
+const OTHER = '44444444-4444-4444-8444-444444444444';
+const HE = { termId: HE_ID, lang: 'he', text: 'מילה', isCard: false, awaitingApproval: false };
+const TERM: AdminTerm = {
+  termId: TERM_ID,
+  text: 'sample-term',
+  lang: 'en',
+  isCard: true,
+  awaitingApproval: false,
+  inSampleSet: true,
+  topicIds: [1],
+  topics: [],
+  literal: {},
+  literalSameAsTranslation: [],
+  meanings: [
+    {
+      meaningId: ONE,
+      version: 1,
+      glosses: { en: 'A synthetic gloss' },
+      terms: [HE],
+      hints: ['First hint.', 'Second hint.'],
+      otherSynonyms: ['loosely'],
+    },
+    {
+      meaningId: TWO,
+      version: 4,
+      glosses: { he: 'פירוש' },
+      terms: [],
+      hints: [],
+      otherSynonyms: [],
+    },
+  ],
+  version: 3,
+  createdAt: 1,
+  updatedAt: 1,
+  savedCount: 2,
+  warnings: [],
+  playableTargets: ['he', 'en'],
+};
+const language = (code: string, name: string, dir: string, script: string, sortOrder: number) => ({
+  code,
+  name,
+  nativeName: name,
+  dir,
+  script,
+  isActive: true,
+  labels: EMPTY_CARD_LABELS,
+  sortOrder,
+});
+const topic = (id: number, name: string) => ({
+  id,
+  slug: name.toLowerCase(),
+  name,
+  nameHe: null,
+  isActive: true,
+  sortOrder: id,
+  termCount: 0,
+  excludesTopicId: null,
+});
+
+/** Opens the editor; `saves` collects the bodies sent, answered by `onSave`. */
+function open(
+  options: {
+    term?: AdminTerm;
+    onSave?: (body: AdminTermSave) => Response;
+    routes?: Parameters<typeof mockFetch>[0];
+  } = {},
+) {
+  const term = options.term ?? TERM;
+  const saves: AdminTermSave[] = [];
+  mockFetch(
+    {
+      'GET /api/admin/languages': () =>
+        Response.json({
+          languages: [
+            language('en', 'English', 'ltr', 'Latn', 0),
+            language('he', 'Hebrew', 'rtl', 'Hebr', 1),
+          ],
+        }),
+      'GET /api/admin/topics': () =>
+        Response.json({ topics: [topic(1, 'Home'), topic(2, 'Nature')] }),
+      'GET /api/admin/terms': () =>
+        Response.json({ terms: [], nextCursor: null, total: 0, pageSize: 50 }),
+      'GET /api/admin/terms/lookup': () => Response.json({ term: null }),
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(term),
+      [`PUT /api/admin/terms/${TERM_ID}`]: (init) => {
+        const body = JSON.parse(String(init?.body)) as AdminTermSave;
+        saves.push(body);
+        return options.onSave?.(body) ?? Response.json({ ...term, version: term.version + 1 });
+      },
+      ...options.routes,
+    },
+    ADMIN,
+  );
+  const { router } = renderRoutes(
+    [{ path: '/admin/*', element: <AdminApp /> }],
+    [`/admin/terms/${TERM_ID}`],
+  );
+  return { saves, router };
+}
+
+const meaning = (n: number) => within(screen.getByTestId(`meaning-${n}`));
+const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
+const save = () => screen.getByRole('button', { name: 'Save' });
+const unsaved = () => screen.getByTestId('unsaved-count').textContent;
+const loaded = () => screen.findByRole('textbox', { name: 'Text (front of the card)' });
+/** One side of the card, drawn in its phone frame. */
+const side = async (name: 'front' | 'back') => {
+  const title = name === 'front' ? 'Front' : 'Back';
+  const body = await waitFor(() => {
+    const frame = screen.getByTitle<HTMLIFrameElement>(title);
+    expect(frame.contentDocument?.querySelector('.flip-card')).not.toBeNull();
+    return frame.contentDocument!.body;
+  });
+  return body;
+};
+const part = (body: HTMLElement, name: string) =>
+  body.querySelector<HTMLElement>(`[data-card-part="${name}"]`)!;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  sessionStorage.clear();
+});
+
+describe('the term editor (D-242)', () => {
+  it('everything is open; Save and Discard are off until something changes', async () => {
+    open();
+    expect(await loaded()).toHaveValue('sample-term');
+    expect(screen.getByRole('heading', { level: 1, name: 'sample-term' })).toBeInTheDocument();
+    expect(meaning(1).getByRole('textbox', { name: 'Hints 1' })).toHaveValue('First hint.');
+    expect(meaning(1).getByRole('link', { name: 'Open “מילה”' })).toHaveAttribute(
+      'href',
+      `/admin/terms/${HE_ID}`,
+    );
+    expect(meaning(2).getByRole('textbox', { name: 'Gloss' })).toHaveValue('פירוש');
+    expect(screen.getByRole('switch', { name: 'Card' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Sample set' })).toBeChecked();
+    expect(save()).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Discard' })).toBeDisabled();
+    expect(unsaved()).toBe('');
+  });
+
+  it('one Save sends every change together, with text typed but not added; then nothing is unsaved', async () => {
+    const saved: AdminTerm = {
+      ...TERM,
+      version: 4,
+      text: 'renamed-term',
+      isCard: false,
+      topicIds: [1, 2],
+      meanings: [
+        {
+          ...TERM.meanings[0]!,
+          version: 2,
+          glosses: {},
+          hints: ['Edited hint.', 'Second hint.', 'Third hint.'],
+        },
+        { ...TERM.meanings[1]!, otherSynonyms: ['close'] },
+      ],
+    };
+    const { saves } = open({ onSave: () => Response.json(saved) });
+    type(await loaded(), 'renamed-term');
+    fireEvent.click(screen.getByRole('switch', { name: 'Card' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a topic' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Nature' }));
+    type(meaning(1).getByRole('textbox', { name: 'Hints 1' }), 'Edited hint.');
+    type(meaning(1).getByRole('textbox', { name: 'Add: Hints' }), 'Third hint.');
+    type(meaning(2).getByRole('textbox', { name: 'Add: Other synonyms' }), 'close');
+    // Another card's field, in its own tab.
+    fireEvent.click(screen.getByRole('button', { name: 'English card, ready' }));
+    type(meaning(1).getByRole('textbox', { name: 'Gloss' }), '');
+    expect(unsaved()).toBe('6 unsaved changes');
+    expect(saves).toEqual([]);
+    fireEvent.click(save());
+    await waitFor(() => expect(unsaved()).toBe(''));
+    expect(saves).toEqual([
+      {
+        version: 3,
+        text: 'renamed-term',
+        isCard: false,
+        topicIds: [1, 2],
+        meanings: [
+          {
+            meaningId: ONE,
+            version: 1,
+            glosses: { en: null },
+            hints: ['Edited hint.', 'Second hint.', 'Third hint.'],
+          },
+          { meaningId: TWO, version: 4, otherSynonyms: ['close'] },
+        ],
+        removeMeanings: [],
+      },
+    ]);
+    expect(await screen.findByText('Changes saved')).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'renamed-term' })).toBeInTheDocument();
+  });
+
+  it('Ctrl+S saves from a field; Discard brings back what is saved', async () => {
+    const { saves } = open();
+    const field = await loaded();
+    type(field, 'typed');
+    expect(unsaved()).toBe('1 unsaved change');
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(field).toHaveValue('sample-term');
+    expect(fireEvent.keyDown(field, { key: 's', ctrlKey: true })).toBe(false); // not the browser's
+    expect(saves).toEqual([]);
+    type(field, 'typed');
+    fireEvent.keyDown(field, { key: 's', ctrlKey: true });
+    await waitFor(() => expect(saves).toHaveLength(1));
+  });
+
+  it('a translation is added with Enter, as the term the server knows; nothing is stored yet', async () => {
+    const { saves } = open({
+      routes: {
+        'GET /api/admin/terms/lookup': () =>
+          Response.json({ term: { ...HE, termId: OTHER, text: 'נוספת', meanings: [] } }),
+      },
+    });
+    await loaded();
+    const box = meaning(1).getByRole('combobox', { name: 'Add to Hebrew translations' });
+    type(box, 'נוספת');
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(await meaning(1).findByRole('link', { name: 'Open “נוספת”' })).toBeVisible();
+    expect(box).toHaveValue('');
+    fireEvent.click(meaning(1).getByRole('button', { name: 'Take “מילה” off this meaning' }));
+    expect(unsaved()).toBe('1 unsaved change');
+    fireEvent.click(save());
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]!.meanings[0]).toEqual({
+      meaningId: ONE,
+      version: 1,
+      addTerms: [{ lang: 'he', text: 'נוספת' }],
+      removeTerms: [HE_ID],
+    });
+  });
+
+  it('meanings move with ↑ ↓ (only with two or more), go after a question, and a blank one at once', async () => {
+    const { saves } = open();
+    await loaded();
+    expect(meaning(1).getByRole('button', { name: 'Move meaning 1 up' })).toBeDisabled();
+    fireEvent.click(meaning(2).getByRole('button', { name: 'Move meaning 2 up' }));
+    expect(meaning(1).getByRole('textbox', { name: 'Gloss' })).toHaveValue('פירוש');
+    // The keyboard stays on the meaning that moved.
+    expect(meaning(1).getByRole('button', { name: 'Move meaning 1 down' })).toHaveFocus();
+    expect(unsaved()).toBe('1 unsaved change');
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Add a meaning' }));
+    expect(meaning(3).getByRole('combobox', { name: 'Add to Hebrew translations' })).toHaveFocus();
+    expect(unsaved()).toBe('1 unsaved change'); // an empty one isn't a change
+    fireEvent.click(meaning(3).getByRole('button', { name: 'Remove meaning 3 from this term' }));
+    expect(screen.queryByTestId('meaning-3')).toBeNull();
+
+    fireEvent.click(meaning(1).getByRole('button', { name: 'Remove meaning 1 from this term' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Remove meaning 1 from this term?')).toBeVisible();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove from this term' }));
+    expect(meaning(1).queryByRole('button', { name: /^Move meaning/ })).toBeNull();
+    fireEvent.click(save());
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]).toEqual({
+      version: 3,
+      meanings: [{ meaningId: ONE, version: 1 }],
+      removeMeanings: [TWO],
+    });
+  });
+
+  it('a new meaning shows its hints once it is on the card; the card follows every key', async () => {
+    const { saves } = open();
+    await loaded();
+    const back = await side('back');
+    fireEvent.click(screen.getByRole('button', { name: '+ Add a meaning' }));
+    expect(meaning(3).queryByRole('textbox', { name: 'Add: Hints' })).toBeNull();
+    expect(
+      screen.getByText('Meaning 3 isn’t on this card yet: add a translation or gloss in Hebrew.'),
+    ).toBeVisible();
+    type(meaning(3).getByRole('combobox', { name: 'Add to Hebrew translations' }), 'חדשה');
+    expect(part(back, '2.terms')).toHaveTextContent('חדשה');
+    expect(screen.queryByText(/isn’t on this card yet/)).toBeNull();
+    type(meaning(3).getByRole('textbox', { name: 'Add: Hints' }), 'New hint.');
+    expect(part(back, '2.hints')).toHaveTextContent('New hint.');
+    fireEvent.click(save());
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]!.meanings[2]).toEqual({
+      new: { glosses: {}, translations: { he: ['חדשה'] }, hints: ['New hint.'], otherSynonyms: [] },
+    });
+  });
+
+  it('the card and the fields point at each other', async () => {
+    open();
+    const text = await loaded();
+    const [front, back] = [await side('front'), await side('back')];
+    act(() => text.focus());
+    expect(part(front, 'text')).toHaveAttribute('data-lit');
+    act(() => meaning(1).getByRole('textbox', { name: 'Hints 2' }).focus());
+    expect(part(front, 'text')).not.toHaveAttribute('data-lit');
+    expect(part(front, '0.hints')).toHaveAttribute('data-lit');
+    fireEvent.click(part(back, '1.gloss'));
+    expect(meaning(2).getByRole('textbox', { name: 'Gloss' })).toHaveFocus();
+    expect(part(back, '1.gloss')).toHaveAttribute('data-lit');
+    fireEvent.click(part(back, '0.terms'));
+    expect(meaning(1).getByRole('combobox', { name: 'Add to Hebrew translations' })).toHaveFocus();
+    // Only other synonyms on the line: it goes to them.
+    fireEvent.click(part(back, '0.synonyms'));
+    expect(meaning(1).getByRole('textbox', { name: 'Add: Other synonyms' })).toHaveFocus();
+    expect(part(back, '0.synonyms')).toHaveAttribute('data-lit');
+  });
+
+  it('hints: Enter adds, ↑ ↓ on the handle moves, × removes', async () => {
+    open();
+    await loaded();
+    const hints = () =>
+      meaning(1)
+        .getAllByRole('textbox', { name: /^Hints \d/ })
+        .map((el) => (el as HTMLTextAreaElement).value);
+    const add = meaning(1).getByRole('textbox', { name: 'Add: Hints' });
+    type(add, 'Third hint.');
+    fireEvent.keyDown(add, { key: 'Enter' });
+    expect(hints()).toEqual(['First hint.', 'Second hint.', 'Third hint.']);
+    expect(add).toHaveValue('');
+    const handle = () =>
+      meaning(1).getByRole('button', { name: 'Move “Third hint.”: drag it, or press ↑ or ↓' });
+    fireEvent.keyDown(handle(), { key: 'ArrowUp' });
+    expect(hints()).toEqual(['First hint.', 'Third hint.', 'Second hint.']);
+    expect(handle()).toHaveFocus();
+    fireEvent.click(meaning(1).getByRole('button', { name: 'Remove “First hint.”' }));
+    expect(hints()).toEqual(['Third hint.', 'Second hint.']);
+  });
+
+  it('the guard: a term with meanings typed into a new one asks; joining it is sent on Save', async () => {
+    const { saves } = open({
+      routes: {
+        'GET /api/admin/terms/lookup': () =>
+          Response.json({
+            term: {
+              ...HE,
+              termId: OTHER,
+              text: 'נמצאה',
+              meanings: [{ meaningId: OTHER, glosses: { en: 'The fruit', he: 'הפרי' }, terms: [] }],
+            },
+          }),
+      },
+    });
+    await loaded();
+    fireEvent.click(screen.getByRole('button', { name: '+ Add a meaning' }));
+    // Typed, not added: Save asks the same question, and saves nothing yet.
+    type(meaning(3).getByRole('combobox', { name: 'Add to Hebrew translations' }), 'נמצאה');
+    fireEvent.click(save());
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('1. The fruit')).toBeVisible();
+    expect(saves).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use this meaning' }));
+    expect(meaning(3).getByText(/joins this meaning when you save/)).toBeVisible();
+    expect(meaning(3).getByRole('link', { name: 'Open “נמצאה”' })).toBeVisible();
+    expect(meaning(3).getByText('הפרי')).toBeVisible();
+    expect(meaning(3).queryByRole('combobox')).toBeNull();
+    fireEvent.click(save());
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]!.meanings[2]).toEqual({ join: OTHER });
+  });
+
+  it('"Same as the translation" needs exactly one translation; it replaces the entries', async () => {
+    const { saves } = open({ term: { ...TERM, literal: { he: ['מילולי'] } } });
+    await loaded();
+    const literal = within(screen.getByRole('region', { name: 'Literally' }));
+    expect(literal.getByRole('textbox', { name: 'Literally 1' })).toHaveValue('מילולי');
+    fireEvent.click(literal.getByRole('checkbox', { name: 'Same as the translation' }));
+    expect(literal.queryByRole('textbox')).toBeNull();
+    fireEvent.click(save());
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]).toMatchObject({ literal: {}, literalSameAsTranslation: ['he'] });
+  });
+
+  it('changed elsewhere: it says so, keeps what was typed, and can load the saved version', async () => {
+    let stored = TERM;
+    open({
+      onSave: () =>
+        Response.json(
+          { error: { code: 'CONFLICT', message: 'Stale', details: { reason: 'stale' } } },
+          { status: 409 },
+        ),
+      routes: { [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(stored) },
+    });
+    const field = await loaded();
+    type(field, 'typed-here');
+    stored = { ...TERM, version: 9, text: 'changed-there' };
+    fireEvent.click(save());
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('What you typed is still here');
+    expect(field).toHaveValue('typed-here');
+    fireEvent.click(within(alert).getByRole('button', { name: 'Load the saved version' }));
+    await waitFor(() => expect(field).toHaveValue('changed-there'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(unsaved()).toBe('');
+  });
+
+  it('a refused save says where the problem is, counting the meanings as on the page', async () => {
+    open({
+      onSave: () =>
+        Response.json(
+          {
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'Bold marks come in pairs',
+              details: [{ path: 'meanings[0].hints[0]', message: 'Bold marks come in pairs' }],
+            },
+          },
+          { status: 400 },
+        ),
+    });
+    await loaded();
+    // An empty meaning is first on the page, and isn't sent.
+    fireEvent.click(screen.getByRole('button', { name: '+ Add a meaning' }));
+    fireEvent.click(meaning(3).getByRole('button', { name: 'Move meaning 3 up' }));
+    fireEvent.click(meaning(2).getByRole('button', { name: 'Move meaning 2 up' }));
+    type(meaning(2).getByRole('textbox', { name: 'Hints 1' }), '**open');
+    fireEvent.click(save());
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Not saved. Meaning 2, Hints: Bold marks come in pairs',
+    );
+    // Typing again takes the message away.
+    type(meaning(2).getByRole('textbox', { name: 'Hints 1' }), 'closed');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('leaving with unsaved changes asks; the old editor is one click away and leads back', async () => {
+    const { router } = open();
+    type(await loaded(), 'typed');
+    fireEvent.click(screen.getByRole('link', { name: 'Old editor' }));
+    let dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Leave without saving?')).toBeVisible();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Stay' }));
+    expect(await loaded()).toHaveValue('typed');
+    fireEvent.click(screen.getByRole('link', { name: 'Old editor' }));
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Leave' }));
+    expect(await screen.findByRole('button', { name: 'Expand all' })).toBeVisible();
+    expect(router.state.location.pathname).toBe(`/admin/terms/${TERM_ID}/old`);
+    fireEvent.click(screen.getByRole('link', { name: 'New editor' }));
+    expect(await loaded()).toHaveValue('sample-term');
+  });
+
+  it('⋯ has the version, who saved it, the ids and Move to Trash; Escape closes it', async () => {
+    open();
+    await loaded();
+    const more = screen.getByRole('button', { name: 'More actions' });
+    fireEvent.click(more);
+    expect(screen.getByText(/Version 3/)).toHaveTextContent('Saved by 2 learners');
+    expect(screen.getByRole('button', { name: 'Copy the term’s ID' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Copy the ID of meaning 2' })).toBeVisible();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Move to Trash' })).toBeNull();
+    expect(more).toHaveFocus();
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }));
+    expect(
+      within(screen.getByRole('dialog')).getByText('Move “sample-term” to Trash?'),
+    ).toBeVisible();
+  });
+
+  it('awaiting approval: Approve waits until nothing is unsaved', async () => {
+    const approved = vi.fn(() => Response.json({ ...TERM, version: 4 }));
+    open({
+      term: { ...TERM, awaitingApproval: true },
+      routes: { [`POST /api/admin/terms/${TERM_ID}/approve`]: approved },
+    });
+    const field = await loaded();
+    type(field, 'typed');
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull());
+    expect(approved).toHaveBeenCalledOnce();
+  });
+});

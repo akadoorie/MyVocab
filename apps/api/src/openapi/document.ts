@@ -16,6 +16,7 @@ import {
   adminTermListQuerySchema,
   adminTermListResponseSchema,
   adminTermPatchSchema,
+  adminTermSaveSchema,
   adminTermSchema,
   adminTopicListSchema,
   adminTopicSchema,
@@ -316,6 +317,15 @@ export const ENDPOINTS: readonly Endpoint[] = [
     summary: "Edit a term's own fields (with its version)",
     params: uuidParam,
     body: adminTermPatchSchema,
+    response: adminTermSchema,
+  },
+  {
+    method: 'put',
+    path: '/api/admin/terms/{id}',
+    tag: 'Admin: terms',
+    summary: 'Save a term and its meanings in one step, or not at all (with their versions)',
+    params: uuidParam,
+    body: adminTermSaveSchema,
     response: adminTermSchema,
   },
   {

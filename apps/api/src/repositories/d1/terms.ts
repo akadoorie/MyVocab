@@ -299,6 +299,28 @@ export class D1TermRepository {
     );
   }
 
+  /** The terms on each of these meanings (not in Trash). */
+  async membersOf(
+    meaningIds: readonly string[],
+  ): Promise<Map<string, { termId: string; lang: string; text: string }[]>> {
+    const out = new Map<string, { termId: string; lang: string; text: string }[]>();
+    if (meaningIds.length === 0) return out;
+    const rows = await this.db.all<{ meaning_id: string; id: string; lang: string; text: string }>(
+      sql`
+        SELECT tm.meaning_id, t.id, t.lang, t.text
+        FROM json_each(${ids(meaningIds)}) AS j
+        JOIN term_meanings AS tm ON tm.meaning_id = j.value
+        JOIN terms AS t ON t.id = tm.term_id AND t.deleted_at IS NULL
+        ORDER BY tm.meaning_id, t.lang, tm.position_in_meaning, t.id`,
+    );
+    for (const r of rows) {
+      const list = out.get(r.meaning_id) ?? [];
+      list.push({ termId: r.id, lang: r.lang, text: r.text });
+      out.set(r.meaning_id, list);
+    }
+    return out;
+  }
+
   async isLinked(termId: string, meaningId: string): Promise<boolean> {
     const row = await this.db.get<{ ok: number }>(
       sql`SELECT 1 AS ok FROM term_meanings WHERE term_id = ${termId} AND meaning_id = ${meaningId}`,

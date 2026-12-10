@@ -430,6 +430,14 @@ export function TermsPage() {
                       <Badge tone="accent">{s.terms.savedBy(t.savedCount)}</Badge>
                     )}
                     <span className="text-xs text-muted">{formatDate(t.updatedAt)}</span>
+                    <Link
+                      to={`/admin/terms/${t.termId}/old`}
+                      state={fromTerms}
+                      aria-label={s.editor.oldEditorOf(t.text)}
+                      className="ms-1 text-xs text-muted underline underline-offset-3 hover:text-accent"
+                    >
+                      {s.editor.oldEditor}
+                    </Link>
                   </div>
                 </div>
               </li>

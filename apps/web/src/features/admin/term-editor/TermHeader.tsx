@@ -1,0 +1,247 @@
+import type { AdminLanguage, AdminTerm, AdminTopic } from '@myvocab/contracts';
+import { TERM_LIMITS } from '@myvocab/core';
+import { adminStrings as s } from '../../../strings-admin';
+import { EditorLinks } from '../editor-shared';
+import { useCopyText } from '../ui';
+import { PopPanel } from './fields';
+import type { DraftMeaning, TermDraft } from './term-draft';
+
+/** The links, what is unsaved, the page's one Save, and the ⋯ menu (D-242). */
+export function SaveBar({
+  term,
+  meanings,
+  unsaved,
+  saving,
+  justSaved,
+  onSave,
+  onDiscard,
+  onTrash,
+}: {
+  term: AdminTerm;
+  meanings: DraftMeaning[];
+  unsaved: number;
+  saving: boolean;
+  justSaved: boolean;
+  onSave: () => void;
+  onDiscard: () => void;
+  onTrash: () => void;
+}) {
+  const copy = useCopyText();
+  const item = 'rounded-[5px] px-2.5 py-2 text-start hover:bg-surface';
+  const idle = unsaved === 0 || saving;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-1">
+      <EditorLinks term={term} />
+      <span className="ms-auto flex flex-wrap items-center gap-2.5">
+        <span role="status" className="text-sm">
+          <span className="text-hint" data-testid="unsaved-count">
+            {unsaved > 0 ? s.editor.unsavedChanges(unsaved) : ''}
+          </span>
+          {justSaved && unsaved === 0 && <span className="text-know">{s.editor.saved}</span>}
+        </span>
+        <button
+          type="button"
+          disabled={idle}
+          onClick={onDiscard}
+          className="min-h-9 rounded-md border border-border px-3.5 enabled:hover:border-accent disabled:opacity-40"
+        >
+          {s.editor.discard}
+        </button>
+        <button
+          type="button"
+          disabled={idle}
+          onClick={onSave}
+          title={s.editor.saveKeys}
+          aria-keyshortcuts="Control+S"
+          className="min-h-9 rounded-md bg-accent-strong px-4 font-semibold text-[var(--on-color)] disabled:opacity-40"
+        >
+          {saving ? s.common.saving : s.common.save}
+        </button>
+        <PopPanel label={s.editor.more} trigger={<span aria-hidden="true">⋯</span>} align="end">
+          {(close) => (
+            <>
+              <p className="px-2.5 py-1.5 text-muted">
+                {s.editor.version(term.version)}
+                {term.savedCount > 0 && (
+                  <>
+                    <br />
+                    {s.editor.savedBy(term.savedCount)}
+                  </>
+                )}
+              </p>
+              <button
+                type="button"
+                className={item}
+                onClick={() => {
+                  copy(term.termId);
+                  close();
+                }}
+              >
+                {s.editor.copyTermId}
+              </button>
+              {meanings.map((m, i) => {
+                // A new meaning has no id until it is saved.
+                if (m.source.kind === 'new') return null;
+                const { meaningId } = m.source;
+                return (
+                  <button
+                    key={m.key}
+                    type="button"
+                    className={item}
+                    onClick={() => {
+                      copy(meaningId);
+                      close();
+                    }}
+                  >
+                    {s.editor.copyMeaningId(i + 1)}
+                  </button>
+                );
+              })}
+              <hr className="my-1.5 border-border" />
+              <button
+                type="button"
+                className={`${item} text-dontknow`}
+                onClick={() => {
+                  close();
+                  onTrash();
+                }}
+              >
+                {s.editor.deleteTerm}
+              </button>
+            </>
+          )}
+        </PopPanel>
+      </span>
+    </div>
+  );
+}
+
+function Switch({
+  label,
+  tip,
+  checked,
+  onChange,
+  dim = false,
+}: {
+  label: string;
+  tip: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+  /** It has no effect for now. */
+  dim?: boolean;
+}) {
+  return (
+    <label
+      title={tip}
+      className={`inline-flex min-h-9 cursor-pointer items-center gap-2 ${dim ? 'opacity-60' : ''}`}
+    >
+      <input
+        type="checkbox"
+        role="switch"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="relative h-5 w-[2.125rem] cursor-pointer appearance-none rounded-full border border-muted bg-surface-2 after:absolute after:top-0.5 after:left-0.5 after:h-3.5 after:w-3.5 after:rounded-full after:bg-muted after:transition-transform checked:border-accent-strong checked:bg-accent-strong checked:after:translate-x-3.5 checked:after:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:after:transition-none"
+      />
+      {label}
+    </label>
+  );
+}
+
+/** The term itself: its text, language, Card, Sample set and topics, in one row. */
+export function TermHeader({
+  draft,
+  own,
+  topics,
+  onEdit,
+}: {
+  draft: TermDraft;
+  own: AdminLanguage;
+  topics: AdminTopic[];
+  onEdit: (change: Partial<TermDraft>) => void;
+}) {
+  const chosen = topics.filter((t) => draft.topicIds.includes(t.id));
+  const setTopic = (id: number, on: boolean) =>
+    onEdit({
+      topicIds: on
+        ? [...draft.topicIds, id].sort((a, b) => a - b)
+        : draft.topicIds.filter((t) => t !== id),
+    });
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-1 pb-3">
+      <span className="flex min-w-0 items-center gap-2.5">
+        <input
+          data-field="text"
+          type="text"
+          autoComplete="off"
+          aria-label={s.editor.text}
+          lang={own.code}
+          dir={own.dir}
+          value={draft.text}
+          maxLength={TERM_LIMITS.textMax}
+          onChange={(e) => onEdit({ text: e.target.value })}
+          className="-ms-2 field-sizing-content max-w-full min-w-32 rounded-md border border-transparent bg-transparent px-2 py-0.5 text-2xl font-semibold tracking-tight outline-none! hover:bg-surface-2 focus:border-accent focus:bg-surface-2 md:text-3xl"
+        />
+        <span className="text-muted" title={s.editor.languageFixed}>
+          {own.name}
+        </span>
+      </span>
+      <Switch
+        label={s.editor.card}
+        tip={s.editor.cardTip}
+        checked={draft.isCard}
+        onChange={(isCard) => onEdit({ isCard })}
+      />
+      <Switch
+        label={s.editor.sampleSet}
+        tip={s.editor.sampleSetTip}
+        checked={draft.inSampleSet}
+        onChange={(inSampleSet) => onEdit({ inSampleSet })}
+        dim={!draft.isCard}
+      />
+      <span
+        role="group"
+        aria-label={s.editor.topics}
+        className="flex flex-wrap items-center gap-1.5"
+      >
+        <span className="text-muted" aria-hidden="true">
+          {s.editor.topics}
+        </span>
+        {chosen.map((t) => (
+          <span
+            key={t.id}
+            className="inline-flex items-center gap-1 rounded-[5px] border border-border bg-surface-2 px-2 py-0.5"
+          >
+            {t.name}
+            <button
+              type="button"
+              aria-label={s.editor.removeTopic(t.name)}
+              title={s.editor.removeTopic(t.name)}
+              onClick={() => setTopic(t.id, false)}
+              className="rounded px-1 text-muted hover:text-dontknow"
+            >
+              ×
+            </button>
+          </span>
+        ))}
+        <PopPanel label={s.editor.addTopic} trigger={<span aria-hidden="true">+</span>}>
+          {() =>
+            topics.map((t) => (
+              <label
+                key={t.id}
+                className={`flex cursor-pointer items-center gap-2.5 rounded-[5px] px-2.5 py-2 hover:bg-surface ${t.isActive ? '' : 'text-muted'}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={draft.topicIds.includes(t.id)}
+                  onChange={(e) => setTopic(t.id, e.target.checked)}
+                  className="h-4 w-4 accent-[var(--accent)]"
+                />
+                {t.name}
+              </label>
+            ))
+          }
+        </PopPanel>
+      </span>
+    </div>
+  );
+}

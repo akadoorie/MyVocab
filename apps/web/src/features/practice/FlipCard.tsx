@@ -4,6 +4,7 @@ import { BookmarkIcon, FlipIcon, LockIcon } from '../../components/Icons';
 import { PracticeButton } from './ButtonBar';
 import { strings } from '../../strings';
 import { useCardLabels } from './card-labels';
+import { useCardPart, type CardPart } from './card-parts';
 import { HintsArea } from './HintsArea';
 import { HintsCover } from './HintsCover';
 import { ListenButton, listenText } from './Listen';
@@ -137,8 +138,11 @@ function Line(props: {
   spacing?: string;
   /** Every label of this language, on the card's first line: they set the column's width. */
   sizer?: CardLabels;
+  /** The term editor's field behind this line (D-242). */
+  part: CardPart;
 }) {
   const { label, text, number, card, className, muted, testId, main, oneLineFirst, sizer } = props;
+  const partProps = useCardPart();
   const { spacing = '' } = props;
   // The badge goes after the label's first line ("Trans." ①, then "+ literal" under it).
   const [first, ...rest] = label.split('\n');
@@ -166,6 +170,7 @@ function Line(props: {
         dir={card.direction.targetDir}
         className={`leading-snug ${spacing}`}
         data-one-line={oneLineFirst || undefined}
+        {...partProps(props.part)}
       >
         {text}
       </p>
@@ -226,6 +231,7 @@ function Back({ card, tid }: { card: CardView; tid: (id: string) => string | und
           <div key={i} className="contents" data-testid={tid(`back-meaning-${i + 1}`)}>
             {hasTranslation && (
               <Line
+                part={`${i}.terms`}
                 label={
                   back.literalSameAsTranslation ? labels.translationAlsoLiteral : labels.translation
                 }
@@ -240,6 +246,7 @@ function Back({ card, tid }: { card: CardView; tid: (id: string) => string | und
             )}
             {m.gloss && (
               <Line
+                part={`${i}.gloss`}
                 testId={tid(`gloss-${i + 1}`)}
                 label={labels.gloss}
                 text={m.gloss}
@@ -264,6 +271,7 @@ function Back({ card, tid }: { card: CardView; tid: (id: string) => string | und
       })}
       {back.kind === 'translation' && back.literal.length > 0 && (
         <Line
+          part="literal"
           testId={tid('literal')}
           label={labels.literal}
           text={back.literal.join(', ')}
@@ -446,6 +454,7 @@ const Dash = ({ none }: { none: string }) => (
  * meaning has none, so the boxes read the same way.
  */
 function MeaningExtras({
+  index,
   term,
   labels,
   hints,
@@ -453,6 +462,8 @@ function MeaningExtras({
   boxed = false,
   allSynonymsLines = false,
 }: {
+  /** The meaning's place on the card. */
+  index: number;
   term: string;
   /** The term's language's card labels (D-229). */
   labels: CardLabels;
@@ -462,13 +473,18 @@ function MeaningExtras({
   allSynonymsLines?: boolean;
 }) {
   const synonymsLine = synonyms.length > 0 || allSynonymsLines;
+  const partProps = useCardPart();
   return (
     <>
       {synonymsLine && (
         // In the term's language and direction, like the hints, whatever the app's language
         // (D-229): "Synonyms" on the left for English, מילים נרדפות on the right for Hebrew. A
         // size below the hints (D-227).
-        <p className="text-[0.9375rem]" data-testid="card-synonyms">
+        <p
+          className="text-[0.9375rem]"
+          data-testid="card-synonyms"
+          {...partProps(`${index}.synonyms`)}
+        >
           {/* The label a little brighter than the muted text around it. */}
           <span className="font-medium text-[#cdc6e6]">{labels.synonyms}</span>:{' '}
           {synonyms.length > 0 ? synonyms.join(', ') : <Dash none={labels.noSynonyms} />}
@@ -479,6 +495,7 @@ function MeaningExtras({
         <ul
           className={`space-y-1 ${synonymsLine && !boxed ? 'pt-2 md:pt-5' : ''}`}
           aria-label={strings.card.hints}
+          {...partProps(`${index}.hints`)}
         >
           {hints.map((h) => (
             <li key={h} className="flex gap-2">
@@ -541,6 +558,7 @@ function Extras({ card }: { card: CardView }) {
               </span>
               <div className="min-w-0 flex-1 space-y-1.5">
                 <MeaningExtras
+                  index={i}
                   term={card.front.text}
                   labels={labels}
                   hints={e.hints}
@@ -559,6 +577,7 @@ function Extras({ card }: { card: CardView }) {
         </ol>
       ) : (
         <MeaningExtras
+          index={0}
           term={card.front.text}
           labels={labels}
           hints={card.extras[0]?.hints ?? []}
@@ -689,6 +708,7 @@ export function FlipCard({
   bookmark?: BookmarkProps | null;
 }) {
   const tid = (id: string) => (decorative ? undefined : id);
+  const partProps = useCardPart();
   const frontTop = useRef<HTMLDivElement>(null);
   const backTop = useRef<HTMLDivElement>(null);
   useFitText(frontTop, true);
@@ -794,6 +814,7 @@ export function FlipCard({
               data-testid={tid('front-text')}
               data-fit-main
               className="max-w-full text-[calc(var(--fit,1)*clamp(2.5rem,8vw,5.5rem))] leading-tight font-bold tracking-tight text-balance break-words"
+              {...partProps('text')}
             >
               {card.front.text}
             </p>
@@ -853,6 +874,7 @@ export function FlipCard({
               title={card.front.text}
               data-testid={tid('term-chip')}
               className="flip-card__term"
+              {...partProps('text')}
             >
               {card.front.text}
             </span>

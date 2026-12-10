@@ -59,56 +59,54 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
   await box.press('Enter');
   await expect(page.getByText(translation)).toBeVisible();
   await page.getByRole('button', { name: 'Create and open the editor' }).click();
-  await expect(page.getByRole('heading', { name: text, level: 1 })).toBeVisible();
+  await expect(page.getByLabel('Text (front of the card)')).toHaveValue(text);
 
-  // The editor: a hint in the meaning box. Sections start closed (D-150): open it from its row.
+  // The editor (D-242): everything is open, and the cards show each key as it is typed. Both sides at
+  // once, each in a phone-sized frame; EN → HE (translation), then EN → EN (gloss).
   const meaning = page.getByTestId('meaning-1');
-  await meaning.getByRole('button', { name: /^Meaning 1/ }).click();
-  await addEntries(page, 'Hints', ['A **synthetic** hint.']);
-
-  // Preview as learner (D-141): both sides at once, each in a phone-sized frame; EN → HE
-  // (translation), then EN → EN (gloss).
   const front = page.frameLocator('iframe[title="Front"]');
   const back = page.frameLocator('iframe[title="Back"]');
-  await expect(page.getByRole('heading', { name: 'English → Hebrew · Translation' })).toBeVisible();
+  const unsaved = page.getByTestId('unsaved-count');
   await expect(front.getByTestId('front-text')).toHaveText(text);
+  await expect(back.locator('.flip-card__back').getByText(translation)).toBeVisible();
+  const hint = meaning.getByRole('textbox', { name: 'Add: Hints' });
+  await hint.fill('A **synthetic** hint.');
   // The hint's **synthetic** is bold on the card, without the marks (D-143).
   await expect(front.locator('.flip-card__front strong', { hasText: 'synthetic' })).toBeVisible();
   await expect(front.locator('.flip-card__front')).toContainText('A synthetic hint.');
-  await expect(back.locator('.flip-card__back').getByText(translation)).toBeVisible();
-  // The English gloss is on the English card only: the editor shows it once that card is chosen
-  // in the header (D-153).
-  const glossButton = meaning.getByRole('button', { name: 'Add the English gloss' });
-  await expect(glossButton).toBeHidden();
-  await page.getByRole('button', { name: 'English, not shown yet' }).click();
-  await expect(page.getByRole('heading', { name: 'English → English · Gloss' })).toBeVisible();
-  await glossButton.click();
-  await meaning.getByRole('textbox', { name: 'Edit the English gloss' }).fill('A synthetic gloss');
-  await meaning.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(meaning.getByText('A synthetic gloss')).toBeVisible();
+  await hint.press('Enter');
+  await expect(meaning.getByRole('textbox', { name: 'Hints 1' })).toHaveValue(
+    'A **synthetic** hint.',
+  );
+  // A click on the card goes to the field behind it.
+  await back.locator('[data-card-part="0.terms"]').click();
+  await expect(meaning.getByRole('combobox', { name: 'Add to Hebrew translations' })).toBeFocused();
+  // The English gloss is on the English card only, so its field is in that card's tab (D-153).
+  await page.getByRole('button', { name: 'English card, empty' }).click();
+  await meaning.getByRole('textbox', { name: 'Gloss' }).fill('A synthetic gloss');
   await expect(back.locator('.flip-card__back').getByText('A synthetic gloss')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'English, ready' })).toBeVisible();
-  await page.getByRole('button', { name: 'Hebrew, ready' }).click();
+  await expect(page.getByRole('button', { name: 'English card, ready' })).toBeVisible();
+  // One Save for all of it.
+  await expect(unsaved).toHaveText('2 unsaved changes');
+  await page.keyboard.press('Control+s');
+  await expect(page.getByText('Changes saved')).toBeVisible();
+  await page.reload();
+  await expect(meaning.getByRole('textbox', { name: 'Hints 1' })).toHaveValue(
+    'A **synthetic** hint.',
+  );
+  await expect(unsaved).toHaveText('');
 
   // The translation is a term of its own, created with Card: No; switched on, it plays HE → EN.
   expect(await count(page, 'he', 'en')).toBe(heEn);
-  // The open meaning box links it with ↗.
-  await expect(meaning.getByRole('link', { name: `Open “${translation}”` })).toBeVisible();
-  // Closed, the meaning's row links the terms on it (D-151).
-  await meaning.getByRole('button', { name: /^Meaning 1/ }).click();
-  await page
-    .getByRole('navigation', { name: 'Same meaning · Meaning 1' })
-    .getByRole('link', { name: new RegExp(translation) })
-    .click();
-  await expect(page.getByRole('heading', { name: translation, level: 1 })).toBeVisible();
-  await page.getByRole('button', { name: /^Term details/ }).click();
-  await page.getByRole('radio', { name: 'Card: Yes' }).check();
-  await page.getByRole('button', { name: 'Save', exact: true }).first().click();
+  await meaning.getByRole('link', { name: `Open “${translation}”` }).click();
+  await expect(page.getByRole('heading', { name: translation, level: 1 })).toBeAttached();
+  await page.getByRole('switch', { name: 'Card' }).check();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Changes saved')).toBeVisible();
   await expect.poll(() => count(page, 'he', 'en')).toBe(heEn + 1);
   // One click back to the term it was opened from.
   await page.getByRole('button', { name: `Back to “${text}”` }).click();
-  await expect(page.getByRole('heading', { name: text, level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: text, level: 1 })).toBeAttached();
 
   // Bulk topics: tick the term in the list, add it to Home; the topic's count follows.
   const topics = (await (await page.request.get('/api/admin/topics')).json()) as {
@@ -129,7 +127,8 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
   await expect.poll(() => count(page, 'en', 'he', home)).toBe(inHome + 1);
 
   // Move to Trash, then restore it.
-  await row.getByRole('link', { name: text }).click();
+  await row.getByRole('link', { name: text, exact: true }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('button', { name: 'Move to Trash' }).click();
   await page
     .getByRole('dialog', { name: `Move “${text}” to Trash?` })
@@ -140,6 +139,47 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
   const trashed = page.getByRole('listitem').filter({ hasText: text });
   await trashed.getByRole('button', { name: 'Restore' }).click();
   await expect(page.getByText('Term restored')).toBeVisible();
+});
+
+test('the old term editor still saves, and the new one says when a term was changed there (D-242)', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  await page.request.post('/api/test/session', {
+    data: { role: 'admin', email: `e2e-old-editor-${testInfo.project.name}@example.test` },
+    headers: { Origin: baseURL! },
+  });
+  const text = `e2e-old-${testInfo.project.name}-${Date.now()}`;
+  await page.goto('/admin/terms/new');
+  await page.getByLabel('Text (front of the card)').fill(text);
+  const box = page.getByRole('combobox', { name: 'Add to Hebrew translations' });
+  await box.fill(`ישן-${text}`);
+  await box.press('Enter');
+  await page.getByRole('button', { name: 'Create and open the editor' }).click();
+  const field = page.getByLabel('Text (front of the card)');
+  await expect(field).toHaveValue(text);
+
+  // The old editor in a second tab, from the list's link.
+  const old = await page.context().newPage();
+  await old.goto('/admin/terms');
+  await old.getByLabel('Search').fill(text);
+  await old.getByRole('link', { name: `Old editor: ${text}` }).click();
+  await expect(old).toHaveURL(/\/old$/);
+  const meaning = old.getByTestId('meaning-1');
+  await meaning.getByRole('button', { name: /^Meaning 1/ }).click();
+
+  // Typed here, not saved; then a hint is saved there.
+  await field.fill(`${text}-typed`);
+  await addEntries(old, 'Hints', ['A synthetic hint.']);
+  await old.close();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('What you typed is still here');
+  await expect(field).toHaveValue(`${text}-typed`);
+  await page.getByRole('button', { name: 'Load the saved version' }).click();
+  await expect(page.getByTestId('meaning-1').getByLabel('Hints 1')).toHaveValue(
+    'A synthetic hint.',
+  );
+  await expect(field).toHaveValue(text);
 });
 
 test('Swagger is there for admins only', async ({ page, baseURL }, testInfo) => {
@@ -212,7 +252,7 @@ test('CSV import: a dry run with errors and warnings, then a commit', async ({
 
   await page.goto('/admin/terms');
   await page.getByLabel('Search').fill(`csv-ok-${suffix}`);
-  await expect(page.getByRole('link', { name: new RegExp(`csv-ok-${suffix}`) })).toBeVisible();
+  await expect(page.getByRole('link', { name: `csv-ok-${suffix}`, exact: true })).toBeVisible();
 });
 
 test('charts side by side share their zero line, whatever is above or below them (D-222)', async ({

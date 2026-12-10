@@ -12,29 +12,17 @@ import {
   strategyFor,
   parseEmphasis,
   TERM_LIMITS,
-  type CardSide,
 } from '@myvocab/core';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from 'react';
-import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
+import { useNavigate } from 'react-router';
 import { Button3D } from '../../components/Button3D';
-import { BackLink, useBackFrom } from '../../components/BackLink';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
-import { ApiError } from '../../lib/api';
+import type { ApiError } from '../../lib/api';
 import { adminStrings as s } from '../../strings-admin';
 import { CardLabelsProvider } from '../practice/card-labels';
 import type { CardView } from '../practice/card-view';
-import { FlipCard } from '../practice/FlipCard';
 import { adminApi, errorMessage } from './admin-api';
 import { CollapsibleSection } from './CollapsibleSection';
 import {
@@ -48,7 +36,6 @@ import {
   type EditorView,
 } from './editor-view';
 import { ListEditor } from './ListEditor';
-import { PHONE_CARD_HEIGHT, PHONE_CARD_WIDTH, PhoneFrame } from './PhoneFrame';
 import {
   PreviewDraftProvider,
   previewTermData,
@@ -63,83 +50,23 @@ import {
   warningSection,
 } from './section-summaries';
 import {
+  EditorLinks,
+  isStale,
+  PreviewSides,
+  TermLink,
+  TermPage,
+  useLeaveGuard,
+} from './editor-shared';
+import {
   GlossField,
   languagesFor,
   MeaningGuard,
   TermFields,
   TermPicker,
-  useCatalog,
   type GuardMeaning,
   type TermFieldsValue,
 } from './term-parts';
-import { Badge, ErrorState, ghostButton, IdBadge, inputClass, Loading, PageTitle } from './ui';
-
-const isStale = (e: unknown) =>
-  e instanceof ApiError &&
-  e.code === 'CONFLICT' &&
-  (e.details as { reason?: string } | undefined)?.reason === 'stale';
-
-/** `/admin/terms/:id`: the full editor (FR-A11/12, PRD §7). */
-export function TermEditorPage() {
-  const id = useParams().id ?? '';
-  const termQuery = useQuery({
-    queryKey: ['admin', 'term', id],
-    queryFn: () => adminApi.term(id),
-    enabled: id.length > 0,
-  });
-  const catalog = useCatalog();
-  if (termQuery.isError) {
-    const notFound =
-      termQuery.error instanceof ApiError &&
-      (termQuery.error.status === 404 || termQuery.error.status === 400);
-    return notFound ? (
-      <div className="flex flex-col gap-3">
-        <p>{s.editor.notFound}</p>
-        <Link to="/admin/terms" className="text-accent">
-          ← {s.editor.back}
-        </Link>
-      </div>
-    ) : (
-      <ErrorState onRetry={() => void termQuery.refetch()} />
-    );
-  }
-  if (!termQuery.data || !catalog.ready) return <Loading />;
-  return (
-    <Editor
-      key={termQuery.data.termId}
-      term={termQuery.data}
-      languages={catalog.languages}
-      topics={catalog.topics}
-    />
-  );
-}
-
-/** Kept with the history entry when one term's editor opens another: the "← Back to …" link. */
-type FromTerm = { termId: string; text: string; lang: string };
-
-/** A link to another term's editor that remembers the term it was opened from. */
-function TermLink({
-  from,
-  termId,
-  className,
-  label,
-  children,
-}: {
-  from: AdminTerm;
-  termId: string;
-  className?: string;
-  label?: string;
-  children: ReactNode;
-}) {
-  const state: { from: FromTerm } = {
-    from: { termId: from.termId, text: from.text, lang: from.lang },
-  };
-  return (
-    <Link to={`/admin/terms/${termId}`} state={state} aria-label={label} className={className}>
-      {children}
-    </Link>
-  );
-}
+import { Badge, ghostButton, IdBadge, inputClass, PageTitle } from './ui';
 
 /**
  * In a closed meaning's row (D-151): the other terms on this meaning, as links, so moving between
@@ -178,6 +105,7 @@ function MeaningLinks({
           title={t.isCard ? undefined : `${s.editor.termCardNo}\n${s.editor.alsoUsedByHelp}`}
         >
           <TermLink
+            old
             from={term}
             termId={t.termId}
             className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors hover:border-accent hover:text-accent ${t.isCard ? 'border-border' : 'border-dashed border-border text-muted'}`}
@@ -195,6 +123,20 @@ function MeaningLinks({
         </span>
       ))}
     </nav>
+  );
+}
+
+/**
+ * `/admin/terms/:id/old`: the editor from before D-242 (sections that open and close, each with its
+ * own saving), kept until the new one has proved itself. Its links to other terms stay in it.
+ */
+export function OldTermEditorPage() {
+  return (
+    <TermPage>
+      {(term, languages, topics) => (
+        <Editor key={term.termId} term={term} languages={languages} topics={topics} />
+      )}
+    </TermPage>
   );
 }
 
@@ -269,9 +211,6 @@ function Editor({
   const queryClient = useQueryClient();
   const toast = useToast();
   const navigate = useNavigate();
-  // Opened from another term's editor: a way straight back to it (the browser's Back does the same).
-  const from = (useLocation().state as { from?: FromTerm } | null)?.from;
-  const back = useBackFrom();
   // Each term opens at its top, where its linked terms are (the editor remounts per term).
   useEffect(() => {
     if (window.scrollY > 0) window.scrollTo({ top: 0 });
@@ -394,27 +333,7 @@ function Editor({
             className="page-bg contents xl:sticky xl:top-[var(--admin-top,0px)] xl:z-20 xl:-mt-6 xl:flex xl:flex-col xl:gap-6 xl:pt-6 xl:pb-2"
           >
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
-              {/* Opened from the Terms list: back to it as it was left (its filters, its page),
-                  instead of "All terms"; from another page (Quick add): both (D-157). */}
-              {back?.path === '/admin/terms' ? (
-                <BackLink text={s.nav.backTo(back.label)} />
-              ) : (
-                <Link to="/admin/terms" className="text-accent">
-                  ← {s.editor.back}
-                </Link>
-              )}
-              {back && back.path !== '/admin/terms' && <BackLink text={s.nav.backTo(back.label)} />}
-              {from && (
-                <button
-                  type="button"
-                  className="cursor-pointer text-accent"
-                  onClick={() => void navigate(-1)}
-                >
-                  <span aria-hidden="true">←</span> {s.editor.backTo}
-                  <bdi lang={from.lang}>{from.text}</bdi>
-                  {s.editor.backToEnd}
-                </button>
-              )}
+              <EditorLinks term={term} old />
             </div>
             <div className="flex flex-col gap-1">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -693,27 +612,6 @@ function Editor({
       )}
     </PreviewDraftProvider>
   );
-}
-
-/**
- * With unsaved changes, a move to another page in the app asks first (our dialog, from the
- * returned blocker); closing the tab or reloading gets the browser's own question (D-147).
- */
-function useLeaveGuard(active: boolean, skip: { current: boolean }) {
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      active &&
-      !skip.current &&
-      (currentLocation.pathname !== nextLocation.pathname ||
-        currentLocation.search !== nextLocation.search),
-  );
-  useEffect(() => {
-    if (!active) return;
-    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', ask);
-    return () => window.removeEventListener('beforeunload', ask);
-  }, [active]);
-  return blocker;
 }
 
 const prefersReducedMotion = () =>
@@ -1363,6 +1261,7 @@ function MeaningBox({
                           className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm ${t.isCard ? 'border-border' : 'border-dashed border-border text-muted'}`}
                         >
                           <TermLink
+                            old
                             from={term}
                             termId={t.termId}
                             label={s.editor.openTerm(t.text)}
@@ -1856,94 +1755,5 @@ function Preview({
         </CardLabelsProvider>
       )}
     </section>
-  );
-}
-
-/** Side by side when both sides fit at least at this scale; otherwise one above the other. */
-const SIDE_BY_SIDE_MIN_SCALE = 0.6;
-const SIDES_GAP = 16;
-/** More than a scrollbar's width (about 17 px on Windows): see PreviewSides. */
-const GROW_SLACK_PX = 24;
-/** How long both frames show the card's start (front, hints covered) before the reveal. */
-const REVEAL_DELAY_MS = 350;
-
-/**
- * The card's front and back, both drawn at once (D-141), each in a phone-sized frame exactly as in
- * a practice, scaled to the column: side by side when there is room, else one above the other.
- * Both start as a new card does; then, together, the back frame flips to the back and the front's
- * cover dissolves, so everything on the card is visible and each frame shows which side it is. It
- * plays once per answer language; edits change the card without replaying it.
- */
-function PreviewSides({ card }: { card: CardView }) {
-  const [width, setWidth] = useState(0);
-  const box = useCallback((el: HTMLDivElement | null) => {
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    // Shrink at once; grow only by more than a scrollbar's width. Otherwise a scrollbar that
-    // comes when the cards grow and goes when they shrink makes them shake (D-141).
-    const observer = new ResizeObserver(() =>
-      setWidth((prev) => {
-        const next = el.clientWidth;
-        return prev === 0 || next < prev || next > prev + GROW_SLACK_PX ? next : prev;
-      }),
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  const pairScale = (width - SIDES_GAP) / (2 * PHONE_CARD_WIDTH);
-  const sideBySide = width === 0 || pairScale >= SIDE_BY_SIDE_MIN_SCALE;
-  const scale = width === 0 ? 1 : Math.min(1, sideBySide ? pairScale : width / PHONE_CARD_WIDTH);
-  const noop = () => undefined;
-  // Both frames drawn and styled, then a moment later the reveal; the front's hints can then be
-  // covered and uncovered again with a tap, as in a practice.
-  const [ready, setReady] = useState<ReadonlySet<CardSide>>(new Set());
-  const [revealed, setRevealed] = useState(false);
-  const [hintsOpen, setHintsOpen] = useState(false);
-  useEffect(() => {
-    if (revealed || ready.size < 2) return;
-    const id = window.setTimeout(() => {
-      setRevealed(true);
-      setHintsOpen(true);
-    }, REVEAL_DELAY_MS);
-    return () => window.clearTimeout(id);
-  }, [ready, revealed]);
-  return (
-    <div ref={box} className={`flex gap-4 ${sideBySide ? 'flex-row items-start' : 'flex-col'}`}>
-      {(['front', 'back'] as const).map((side) => (
-        <figure key={side} className="m-0 flex flex-col gap-1.5">
-          <figcaption className="text-sm font-semibold text-hint">
-            {side === 'front' ? s.editor.previewFront : s.editor.previewBack}
-          </figcaption>
-          <PhoneFrame
-            title={side === 'front' ? s.editor.previewFront : s.editor.previewBack}
-            scale={scale}
-            onReady={() => setReady((r) => new Set(r).add(side))}
-          >
-            <div
-              className="preview-side relative flex flex-col"
-              style={{ height: PHONE_CARD_HEIGHT }}
-              data-testid={`preview-${side}`}
-            >
-              {side === 'front' ? (
-                <FlipCard
-                  card={card}
-                  side="front"
-                  hintsShown={hintsOpen}
-                  onToggleHints={() => setHintsOpen((open) => !open)}
-                  coverLearned
-                  onFlip={noop}
-                />
-              ) : (
-                <FlipCard
-                  card={card}
-                  side={revealed ? 'back' : 'front'}
-                  hintsShown={false}
-                  onFlip={noop}
-                />
-              )}
-            </div>
-          </PhoneFrame>
-        </figure>
-      ))}
-    </div>
   );
 }

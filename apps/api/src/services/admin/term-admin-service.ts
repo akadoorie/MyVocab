@@ -6,8 +6,10 @@ import {
   type AdminTermListFilter,
   type AdminTermListResponse,
   type AdminTermPatch,
+  type AdminTermSave,
   type BulkTopicsResponse,
   type NewMeaning,
+  type TermMeaningsBrief,
   type TrashTerm,
 } from '@myvocab/contracts';
 import {
@@ -20,6 +22,7 @@ import {
   validateTermFields,
   validateTermMeaningLists,
   type LanguageMap,
+  type TermData,
   type TermIssue,
 } from '@myvocab/core';
 import { sql, type SQL } from 'drizzle-orm';
@@ -82,8 +85,28 @@ const staleError = () =>
   new ConflictError('This term was changed by someone else. Your last change was not saved.', {
     reason: 'stale',
   });
+const staleMeaningError = () =>
+  new ConflictError('This meaning was changed by someone else. Your last change was not saved.', {
+    reason: 'stale',
+  });
 const isUniqueViolation = (e: unknown) =>
   String((e as Error)?.message ?? e).includes('UNIQUE constraint failed');
+/** A save's first statement refused: the term or a meaning has another version now (see `save`). */
+const isVersionRefusal = (e: unknown) =>
+  String((e as Error)?.message ?? e).includes('NOT NULL constraint failed: terms.version');
+/** Issues of one part of a bigger input, with that part's place in front of their paths. */
+const under = (prefix: string, issues: readonly TermIssue[]): TermIssue[] =>
+  issues.map((issue) => ({ ...issue, path: `${prefix}.${issue.path}` }));
+/**
+ * Something a card can show: a gloss in any language (the own one makes a gloss card, D-153), or a
+ * translation into another language.
+ */
+const hasCardContent = (content: NewMeaning, own: string) =>
+  Object.values(content.glosses ?? {}).some((text) => text.trim()) ||
+  Object.entries(content.translations ?? {}).some(
+    ([code, texts]) => code.trim().toLowerCase() !== own && texts.some((t) => t.trim()),
+  );
+const NEEDS_CONTENT = 'A new meaning needs a gloss, or a translation into another language';
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The full JSON snapshot kept in the audit log for trash / restore / purge (FR-A24). */
@@ -264,16 +287,20 @@ export class TermAdminService {
   }
 
   /** A term by text and its meanings (the "Is it one of these?" guard), or null. */
-  async lookup(lang: string, text: string) {
+  async lookup(lang: string, text: string): Promise<TermMeaningsBrief | null> {
     const id = await this.deps.terms.findDuplicate(lang, normalize(text));
     if (!id) return null;
-    const meanings = await this.deps.terms.meaningsOf(id);
+    const [rec, meanings] = await Promise.all([this.live(id), this.deps.terms.meaningsOf(id)]);
     return {
       termId: id,
+      lang: rec.lang,
+      text: rec.text,
+      isCard: rec.isCard,
+      awaitingApproval: rec.awaitingApproval,
       meanings: meanings.map((m) => ({
         meaningId: m.meaningId,
         glosses: m.glosses,
-        terms: m.terms.map((t) => ({ lang: t.lang, text: t.text })),
+        terms: m.terms,
       })),
     };
   }
@@ -291,9 +318,13 @@ export class TermAdminService {
     now: number,
     statements: SQL[],
     created: { id: string; lang: string; text: string }[],
+    /** Where the text is in the input, when it is part of a bigger one. */
+    path?: string,
   ): Promise<string> {
     const { value, errors } = validateTermFields({ lang, text }, { languages: ctx.map });
-    if (errors.length > 0) throw issuesError(errors);
+    if (errors.length > 0) {
+      throw issuesError(path === undefined ? errors : errors.map((e) => ({ ...e, path })));
+    }
     const existing = await this.deps.terms.findDuplicate(value.lang, normalize(value.text));
     if (existing) return existing;
     const dup = created.find(
@@ -325,7 +356,7 @@ export class TermAdminService {
    * A new meaning on the term with its content (quick add's first meaning, or one added in the
    * editor, D-148): the meaning, its glosses, the term's link with its lists, and its terms (found
    * or created, Card: No; the same text twice is linked once). Pushes the statements; validates
-   * first, so nothing is pushed when something is wrong.
+   * first, so nothing is pushed when something is wrong. Returns the other terms on it.
    */
   private async newMeaning(
     termId: string,
@@ -340,28 +371,42 @@ export class TermAdminService {
       created: { id: string; lang: string; text: string }[];
       affected: string[];
     },
-  ): Promise<void> {
+    /** The meaning's place in the input, when it is part of a bigger one. */
+    path?: string,
+  ): Promise<{ termId: string; lang: string; text: string }[]> {
     const glosses = validateGlosses(content.glosses ?? {}, { languages: ctx.map });
     const lists = validateTermMeaningLists(content);
     const issues = [...glosses.errors, ...lists.errors];
-    if (issues.length > 0) throw issuesError(issues);
+    if (issues.length > 0) throw issuesError(path === undefined ? issues : under(path, issues));
     const statements: SQL[] = [
       insertMeaning(meaningId, now),
       ...setGlosses(meaningId, glosses.set, []),
       insertLink(termId, meaningId, lists.value, positions),
     ];
     const linked = new Set<string>([termId]);
+    const terms: { termId: string; lang: string; text: string }[] = [];
     for (const [lang, texts] of Object.entries(content.translations ?? {})) {
       for (const text of texts) {
         if (!text.trim()) continue;
-        const other = await this.findOrNew(lang, text, ctx, actor, now, statements, out.created);
+        const other = await this.findOrNew(
+          lang,
+          text,
+          ctx,
+          actor,
+          now,
+          statements,
+          out.created,
+          path === undefined ? undefined : `${path}.terms.${lang}`,
+        );
         if (linked.has(other)) continue;
         linked.add(other);
+        terms.push({ termId: other, lang, text });
         statements.push(insertLink(other, meaningId));
         out.affected.push(other);
       }
     }
     out.statements.push(...statements);
+    return terms;
   }
 
   /** Quick add (FR-A11): the term, its topics and optionally its first meaning. */
@@ -549,6 +594,302 @@ export class TermAdminService {
     return this.get(id);
   }
 
+  /**
+   * Everything changed in the term editor, in one step or not at all (D-242): the term's own
+   * fields, its meanings (edited, added, joined, taken off, put in order) and the terms on them.
+   *
+   * The batch's first statement raises the term's version, or sets it to NULL when the term or an
+   * edited meaning has another version by then. The column is NOT NULL, so that fails, and D1 rolls
+   * the whole batch back: nothing after it needs its own version check.
+   */
+  async save(id: string, input: AdminTermSave, actor: Actor): Promise<AdminTerm> {
+    const [rec, ctx, current] = await Promise.all([
+      this.live(id),
+      this.ctx(),
+      this.deps.terms.meaningsOf(id),
+    ]);
+    if (rec.version !== input.version) throw staleError();
+    const currentById = new Map(current.map((m) => [m.meaningId, m]));
+    const kept = input.meanings.flatMap((m) => ('meaningId' in m ? [m.meaningId] : []));
+    const joined = input.meanings.flatMap((m) => ('join' in m ? [m.join] : []));
+    const listed = [...kept, ...input.removeMeanings, ...joined];
+    if (new Set(listed).size !== listed.length) {
+      throw new ValidationError('Each meaning can be listed only once');
+    }
+    if (joined.some((m) => currentById.has(m))) {
+      throw new ValidationError('The term already has that meaning');
+    }
+    // A meaning the editor doesn't know of, or one that is gone: changed elsewhere.
+    const known = new Set([...kept, ...input.removeMeanings]);
+    if (known.size !== current.length || !current.every((m) => known.has(m.meaningId))) {
+      throw staleError();
+    }
+
+    const fields = validateTermFields(
+      {
+        lang: rec.lang,
+        text: input.text ?? rec.text,
+        literal: input.literal ?? rec.literal,
+        literalSameAsTranslation: input.literalSameAsTranslation ?? rec.literalSameAsTranslation,
+      },
+      { languages: ctx.map },
+    );
+    if (fields.errors.length > 0) throw issuesError(fields.errors);
+    const value = fields.value;
+    const ownKey = normalize(value.text);
+    const topicIds = (await this.checkTopics(input.topicIds)) ?? rec.topicIds;
+
+    const now = this.now();
+    const statements: SQL[] = [];
+    const created: { id: string; lang: string; text: string }[] = [];
+    const affected = new Set<string>([id]);
+    const edited: [id: string, version: number][] = [];
+    const meaningsAudit: Record<string, unknown>[] = [];
+    // Every term whose card shows one of the meanings this save touches.
+    const members = await this.deps.terms.membersOf([
+      ...joined,
+      ...input.removeMeanings,
+      ...input.meanings.flatMap((m) =>
+        'meaningId' in m && (m.glosses || m.addTerms || m.removeTerms) ? [m.meaningId] : [],
+      ),
+    ]);
+    const touch = (meaningId: string) => {
+      for (const t of members.get(meaningId) ?? []) affected.add(t.termId);
+    };
+
+    if (input.removeMeanings.length > 0) {
+      statements.push(
+        ...input.removeMeanings.map((m) => deleteLink(id, m)),
+        deleteOrphanMeanings(input.removeMeanings),
+      );
+      input.removeMeanings.forEach(touch);
+    }
+
+    // Each meaning's terms as they will be, for the rules that need the whole term.
+    const final: TermData['meanings'] = [];
+    const finalMeaning = (meaningId: string, terms: TermData['meanings'][number]['terms']) =>
+      final.push({ meaningId, glosses: {}, terms, hints: [], otherSynonyms: [] });
+
+    for (const [i, m] of input.meanings.entries()) {
+      const path = `meanings[${i}]`;
+      const inTerm = i + 1;
+      if ('new' in m) {
+        if (!hasCardContent(m.new, rec.lang)) {
+          throw new ValidationError(NEEDS_CONTENT, [{ path, message: NEEDS_CONTENT }]);
+        }
+        const meaningId = this.newId();
+        const others: string[] = [];
+        const linked = await this.newMeaning(
+          id,
+          meaningId,
+          m.new,
+          { inTerm },
+          ctx,
+          actor,
+          now,
+          { statements, created, affected: others },
+          path,
+        );
+        others.forEach((t) => affected.add(t));
+        finalMeaning(meaningId, linked);
+        meaningsAudit.push({ meaningId, created: m.new });
+        continue;
+      }
+      if ('join' in m) {
+        const terms = members.get(m.join);
+        if (!terms) throw new NotFoundError('Meaning not found');
+        const lists = validateTermMeaningLists(m);
+        if (lists.errors.length > 0) throw issuesError(under(path, lists.errors));
+        statements.push(insertLink(id, m.join, lists.value, { inTerm }));
+        touch(m.join);
+        finalMeaning(m.join, terms);
+        meaningsAudit.push({ meaningId: m.join, joined: true, ...lists.value });
+        continue;
+      }
+
+      const before = currentById.get(m.meaningId)!;
+      if (m.version !== before.version) throw staleMeaningError();
+      const glosses = validateGlosses(m.glosses ?? {}, { languages: ctx.map });
+      const lists = validateTermMeaningLists({
+        hints: m.hints ?? before.hints,
+        otherSynonyms: m.otherSynonyms ?? before.otherSynonyms,
+      });
+      const issues = [...glosses.errors, ...lists.errors];
+      if (issues.length > 0) throw issuesError(under(path, issues));
+      const audit: Record<string, unknown> = {};
+
+      // Shared with the meaning's other terms: its glosses, and which terms are on it.
+      const set = Object.fromEntries(
+        Object.entries(glosses.set).filter(([code, text]) => before.glosses[code] !== text),
+      );
+      const remove = glosses.remove.filter((code) => before.glosses[code] !== undefined);
+      if (m.removeTerms?.includes(id)) {
+        throw new ValidationError('To take the term off a meaning, use removeMeanings');
+      }
+      const terms = new Map<string, TermData['meanings'][number]['terms'][number]>(
+        before.terms.map((t) => [t.termId, { termId: t.termId, lang: t.lang, text: t.text }]),
+      );
+      const off = new Set((m.removeTerms ?? []).filter((t) => terms.delete(t)));
+      const on = new Set<string>();
+      const inserts: SQL[] = [];
+      for (const t of m.addTerms ?? []) {
+        // Nothing typed, or the term itself (also under the name this save gives it).
+        if (!t.text.trim() || (t.lang === rec.lang && normalize(t.text) === ownKey)) continue;
+        const other = await this.findOrNew(
+          t.lang,
+          t.text,
+          ctx,
+          actor,
+          now,
+          inserts,
+          created,
+          `${path}.terms.${t.lang}`,
+        );
+        if (other === id || terms.has(other)) continue;
+        terms.set(other, { termId: other, lang: t.lang, text: t.text });
+        // Taken off and added again in one save: it simply stays.
+        if (!off.delete(other)) on.add(other);
+      }
+      if (Object.keys(set).length + remove.length + off.size + on.size > 0) {
+        statements.push(
+          ...setGlosses(m.meaningId, set, remove),
+          ...[...off].flatMap((t) => [deleteLink(t, m.meaningId), bumpTerm(t, now)]),
+          ...inserts,
+          ...[...on].map((t) => insertLink(t, m.meaningId)),
+          bumpMeaning(m.meaningId, now),
+        );
+        edited.push([m.meaningId, m.version]);
+        touch(m.meaningId);
+        on.forEach((t) => affected.add(t));
+        if (Object.keys(set).length + remove.length > 0) {
+          audit.glosses = { ...set, ...Object.fromEntries(remove.map((code) => [code, null])) };
+        }
+        if (off.size > 0) audit.removedTerms = [...off];
+        if (on.size > 0) audit.addedTerms = [...on];
+      }
+
+      // The term's own, in this meaning: its lists, and the meaning's place.
+      const columns: SQL[] = [];
+      if (!same(before.hints, lists.value.hints)) {
+        columns.push(sql`hints = ${JSON.stringify(lists.value.hints)}`);
+        audit.hints = { before: before.hints, after: lists.value.hints };
+      }
+      if (!same(before.otherSynonyms, lists.value.otherSynonyms)) {
+        columns.push(sql`other_synonyms = ${JSON.stringify(lists.value.otherSynonyms)}`);
+        audit.otherSynonyms = { before: before.otherSynonyms, after: lists.value.otherSynonyms };
+      }
+      if (before.positionInTerm !== inTerm) columns.push(sql`position_in_term = ${inTerm}`);
+      if (columns.length > 0) {
+        statements.push(
+          sql`UPDATE term_meanings SET ${sql.join(columns, sql`, `)}
+              WHERE term_id = ${id} AND meaning_id = ${m.meaningId}`,
+        );
+      }
+      if (Object.keys(audit).length > 0) {
+        meaningsAudit.push({ meaningId: m.meaningId, changes: audit });
+      }
+      finalMeaning(m.meaningId, [...terms.values()]);
+    }
+
+    // Only what this save brings is refused: an old problem doesn't block an unrelated change.
+    const blocking = termIssues(
+      { id, ...value, meanings: final },
+      { languages: ctx.map, activeCodes: [] },
+    ).errors.filter((e) => {
+      if (e.path === 'meanings') return final.length > current.length;
+      const sameAs = /^literalSameAsTranslation\.(.+)$/.exec(e.path);
+      if (sameAs) return !rec.literalSameAsTranslation.includes(sameAs[1]!);
+      const m = input.meanings[Number(/^meanings\[(\d+)\]/.exec(e.path)?.[1])];
+      return m !== undefined && (!('meaningId' in m) || (m.addTerms?.length ?? 0) > 0);
+    });
+    if (blocking.length > 0) throw issuesError(blocking);
+
+    const changes: Record<string, { before: unknown; after: unknown }> = {};
+    const columns: SQL[] = [];
+    const change = (field: string, before: unknown, after: unknown, ...set: SQL[]) => {
+      if (same(before, after)) return;
+      changes[field] = { before, after };
+      columns.push(...set);
+    };
+    const isCard = input.isCard ?? rec.isCard;
+    const inSampleSet = input.inSampleSet ?? rec.inSampleSet;
+    change(
+      'text',
+      rec.text,
+      value.text,
+      sql`text = ${value.text}`,
+      sql`normalized_text = ${ownKey}`,
+    );
+    change('literal', rec.literal, value.literal, sql`literal = ${JSON.stringify(value.literal)}`);
+    change(
+      'literalSameAsTranslation',
+      rec.literalSameAsTranslation,
+      value.literalSameAsTranslation,
+      sql`literal_same_as_translation = ${JSON.stringify(value.literalSameAsTranslation)}`,
+    );
+    change('isCard', rec.isCard, isCard, sql`is_card = ${isCard ? 1 : 0}`);
+    change(
+      'inSampleSet',
+      rec.inSampleSet,
+      inSampleSet,
+      sql`in_sample_set = ${inSampleSet ? 1 : 0}`,
+    );
+    change('topicIds', rec.topicIds, topicIds);
+    if (changes.topicIds) {
+      statements.push(sql`DELETE FROM term_topics WHERE term_id = ${id}`);
+      if (topicIds.length > 0) statements.push(linkTopics(id, topicIds));
+    }
+    if (statements.length === 0 && Object.keys(changes).length === 0) return this.get(id);
+
+    if (changes.text) {
+      const dup = await this.deps.terms.findDuplicate(rec.lang, ownKey, id);
+      if (dup) throw duplicateError(dup);
+      // A new text shows on the cards of the terms that share its meanings.
+      for (const t of await this.deps.graph.related([id])) affected.add(t);
+    }
+    const raiseVersion = sql`UPDATE terms SET ${sql.join(
+      [
+        ...columns,
+        sql`updated_at = ${now}`,
+        sql`version = CASE WHEN version = ${input.version} AND deleted_at IS NULL
+          AND (SELECT COUNT(*) FROM json_each(${JSON.stringify(edited)}) AS j
+               JOIN meanings AS m ON m.id = json_extract(j.value, '$[0]')
+                AND m.version = json_extract(j.value, '$[1]')) = ${edited.length}
+          AND (SELECT COUNT(*) FROM term_meanings WHERE term_id = ${id}) = ${current.length}
+          THEN version + 1 END`,
+      ],
+      sql`, `,
+    )} WHERE id = ${id}`;
+    const reordered = !same(
+      kept,
+      current.map((m) => m.meaningId).filter((m) => kept.includes(m)),
+    );
+    const audit = auditInsert(
+      {
+        actor,
+        action: 'term.update',
+        entityType: 'term',
+        entityId: id,
+        details: {
+          changes,
+          ...(meaningsAudit.length > 0 ? { meanings: meaningsAudit } : {}),
+          ...(input.removeMeanings.length > 0 ? { removedMeanings: input.removeMeanings } : {}),
+          ...(reordered ? { meaningOrder: final.map((m) => m.meaningId) } : {}),
+          ...(created.length > 0 ? { createdTerms: created } : {}),
+        },
+      },
+      now,
+    );
+    try {
+      await this.commit([raiseVersion, ...statements, audit], [...affected]);
+    } catch (e) {
+      if (isVersionRefusal(e)) throw staleError();
+      if (isUniqueViolation(e)) throw duplicateError();
+      throw e;
+    }
+    return this.get(id);
+  }
+
   /** Approves the term and the awaiting terms linked to it through its meanings (FR-A10b). */
   async approve(id: string, actor: Actor): Promise<AdminTerm> {
     const rec = await this.live(id);
@@ -664,17 +1005,8 @@ export class TermAdminService {
       affected.push(...(await this.deps.graph.termsOfMeanings([id])));
       statements.push(insertLink(termId, id));
     } else {
-      // Something a card can show: a gloss in any language (the own one makes a gloss card,
-      // D-153), or a translation in another language.
-      const other = (code: string) => code.trim().toLowerCase() !== rec.lang;
-      const playable =
-        Object.values(content?.glosses ?? {}).some((text) => text.trim()) ||
-        Object.entries(content?.translations ?? {}).some(
-          ([code, texts]) => other(code) && texts.some((t) => t.trim()),
-        );
-      if (!playable) {
-        const message = 'A new meaning needs a gloss, or a translation into another language';
-        throw new ValidationError(message, [{ path: 'meaning', message }]);
+      if (!hasCardContent(content!, rec.lang)) {
+        throw new ValidationError(NEEDS_CONTENT, [{ path: 'meaning', message: NEEDS_CONTENT }]);
       }
       id = this.newId();
       await this.newMeaning(termId, id, content!, {}, await this.ctx(), actor, now, {
@@ -821,14 +1153,7 @@ export class TermAdminService {
   ): Promise<{ termIds: string[] }> {
     const meaning = await this.deps.terms.meaning(meaningId);
     if (!meaning) throw new NotFoundError('Meaning not found');
-    if (meaning.version !== input.version) {
-      throw new ConflictError(
-        'This meaning was changed by someone else. Your last change was not saved.',
-        {
-          reason: 'stale',
-        },
-      );
-    }
+    if (meaning.version !== input.version) throw staleMeaningError();
     const ctx = await this.ctx();
     const { set, remove, errors } = validateGlosses(input.glosses, {
       languages: ctx.map,

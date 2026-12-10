@@ -4,6 +4,7 @@ import {
   adminTermCreateSchema,
   adminTermListQuerySchema,
   adminTermPatchSchema,
+  adminTermSaveSchema,
   bulkTopicsSchema,
   meaningOrderSchema,
   meaningPatchSchema,
@@ -122,6 +123,12 @@ export const adminRoutes = new Hono<AppEnv>()
     const { id } = parseOrThrow(uuidParam, c.req.param());
     const body = parseOrThrow(adminTermPatchSchema, await readJson(c.req));
     return c.json(await c.get('container').admin.terms.update(id, body, c.get('actor')));
+  })
+  /** The term editor's one Save: the term and its meanings together (D-242). */
+  .put('/terms/:id', async (c) => {
+    const { id } = parseOrThrow(uuidParam, c.req.param());
+    const body = parseOrThrow(adminTermSaveSchema, await readJson(c.req));
+    return c.json(await c.get('container').admin.terms.save(id, body, c.get('actor')));
   })
   .delete('/terms/:id', async (c) => {
     const { id } = parseOrThrow(uuidParam, c.req.param());

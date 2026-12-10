@@ -7,6 +7,7 @@ import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
 import { UNDO_MS } from '../../lib/undo';
 import { useReportDraft } from './preview-drafts';
+import { bareInput, ltrText } from './term-editor/fields';
 import { ghostButton, inputClass, useCopyText } from './ui';
 
 /** Shared pieces of the term editor and the quick-add page (PRD §7, FR-A11). */
@@ -164,6 +165,7 @@ export function TermPicker({
   typed,
   onTypedChange,
   previewKey,
+  bare = false,
 }: {
   lang: string;
   dir: 'ltr' | 'rtl';
@@ -177,6 +179,8 @@ export function TermPicker({
   onTypedChange?: (value: string) => void;
   /** In the term editor: the key the text being typed is shown under in the preview (D-152). */
   previewKey?: string;
+  /** Without a box of its own: the chips around it have one (D-242). */
+  bare?: boolean;
 }) {
   const [own, setOwn] = useState('');
   const value = typed ?? own;
@@ -221,7 +225,7 @@ export function TermPicker({
   }
 
   return (
-    <div className="relative min-w-[10rem] flex-1">
+    <div className={`relative flex-1 ${bare ? 'min-w-52' : 'min-w-[10rem]'}`}>
       <input
         ref={inputRef}
         type="text"
@@ -231,12 +235,14 @@ export function TermPicker({
         aria-autocomplete="list"
         aria-activedescendant={shown && active >= 0 ? `${listId}-${active}` : undefined}
         aria-label={label}
-        placeholder={s.editor.addTermPlaceholder}
+        placeholder={bare ? ltrText(s.editor.addTermPlaceholder) : s.editor.addTermPlaceholder}
         autoComplete="off"
         lang={lang}
         dir={dir}
         value={value}
-        disabled={disabled || busy}
+        disabled={disabled}
+        // Not disabled: the field would lose the focus, and the next term is typed right away.
+        readOnly={busy}
         maxLength={TERM_LIMITS.textMax}
         onChange={(e) => {
           setValue(e.target.value);
@@ -259,7 +265,7 @@ export function TermPicker({
             void add(shown && active >= 0 ? (options[active]?.text ?? value) : value);
           }
         }}
-        className={`${inputClass} min-h-10`}
+        className={bare ? bareInput : `${inputClass} min-h-10`}
       />
       {shown && (
         <ul
