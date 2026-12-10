@@ -2,6 +2,7 @@ import type { SavedCard, TermListFilter, TermListSort } from '@myvocab/contracts
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { ButtonText } from '../../components/ButtonText';
 import { BookmarkIcon } from '../../components/Icons';
 import { SignInPrompt } from '../../components/SignInPrompt';
 import { api } from '../../lib/api';
@@ -389,7 +390,9 @@ function Empty({ filtered, late }: { filtered: boolean; late: boolean }) {
         ) : (
           <>
             <p className="text-lg font-semibold">{strings.saved.emptyTitle}</p>
-            <p className="mx-auto mt-2 max-w-md text-muted">{strings.saved.emptyBody}</p>
+            <p className="mx-auto mt-2 max-w-md text-muted">
+              <ButtonText text={strings.saved.emptyBody} />
+            </p>
           </>
         )}
       </div>

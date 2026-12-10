@@ -1376,6 +1376,27 @@ body {
     --bottom: var(--dontknow-bottom);
     --c-ledge: var(--dontknow-ledge);
   }
+  /* The bookmark inside a text (D-245): the saved one, yellow, fades in over the grey outline and out
+     again, for as long as the text is shown. With reduced motion it stays the grey outline. */
+  .text-bookmark__saved {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .text-bookmark__saved {
+      animation: text-bookmark-saved 5s ease-in-out infinite;
+    }
+  }
+  @keyframes text-bookmark-saved {
+    0%,
+    38%,
+    100% {
+      opacity: 0;
+    }
+    55%,
+    83% {
+      opacity: 1;
+    }
+  }
 
   /* The small answer buttons under "How it works" (D-030): a scaled-down copy of the practice's
      pills (D-058): the same gradient, glossy top edge, coloured glow and ledge, label only. */

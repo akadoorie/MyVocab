@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { backState } from '../../components/BackLink';
+import { ButtonText } from '../../components/ButtonText';
 import { Button3D } from '../../components/Button3D';
 import { Field, Segmented } from '../../components/Field';
 import { LockIcon, SwapIcon } from '../../components/Icons';
@@ -181,7 +182,9 @@ export function StartCard({
   ) : nothingLeft && choices.saved && !isGuest ? (
     <div className="rounded-[10px] border border-border bg-surface-2 p-4 text-center">
       <p className="font-semibold">{strings.setup.emptySavedTitle}</p>
-      <p className="mt-1 text-sm text-muted">{strings.setup.emptySavedBody}</p>
+      <p className="mt-1 text-sm text-muted">
+        <ButtonText text={strings.setup.emptySavedBody} />
+      </p>
     </div>
   ) : nothingLeft ? (
     <div className="rounded-[10px] border border-border bg-surface-2 p-4 text-center">

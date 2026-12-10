@@ -106,7 +106,7 @@ export const en = {
     emptyBody: 'Change the selection, or open My known terms to bring some back.',
     emptyKnownLink: 'My known terms',
     emptySavedTitle: 'No saved cards in this direction',
-    emptySavedBody: 'Tap the bookmark on a card during a practice to keep it here.',
+    emptySavedBody: 'Tap {bookmark} on a card during a practice to keep it here.',
     emptyGuestTitle: 'No cards for this selection yet',
     emptyGuestBody: 'Try a different language or type.',
     botCheck: 'Checking that you’re human…',
@@ -198,7 +198,7 @@ export const en = {
     savedOn: (date: string) => `Saved ${date}`,
     loadFailed: 'Couldn’t load your saved cards.',
     emptyTitle: 'No saved cards yet',
-    emptyBody: 'Tap the bookmark on a card to keep it here.',
+    emptyBody: 'Tap {bookmark} on a card to keep it here.',
     paused: 'Saving cards is paused for now. You can still view and remove your saved cards.',
     showHints: 'Show hints',
     hideHints: 'Hide hints',
@@ -319,6 +319,8 @@ export const en = {
     /** The bookmark (FR-L80–83). */
     /** The speaker on an English term or answer (D-184). */
     listen: 'Listen',
+    /** Its name inside a text that shows its icon (ButtonText, D-245). */
+    bookmark: 'the bookmark',
     saveCard: 'Save this card',
     unsaveCard: 'Remove from saved cards',
     saveSignIn: 'Sign-in required',

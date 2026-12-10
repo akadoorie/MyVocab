@@ -205,6 +205,11 @@ describe('SavedPage (FR-L84)', () => {
       'GET /api/home': () => Response.json(homeFor(TEST_USER, { saved: { enabled: false } })),
     });
     expect(await screen.findByText('No saved cards yet')).toBeVisible();
+    // The icon itself, instead of its name, which screen readers still hear (D-245).
+    const how = screen.getByText(/^Tap/);
+    expect(how).toHaveTextContent('Tap the bookmark on a card to keep it here.');
+    // Grey, with the yellow one that fades in over it.
+    expect(how.querySelectorAll('svg')).toHaveLength(2);
     expect(
       await screen.findByText(
         'Saving cards is paused for now. You can still view and remove your saved cards.',
