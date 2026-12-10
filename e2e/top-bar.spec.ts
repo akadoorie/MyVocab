@@ -5,6 +5,8 @@ import { expect, test, type Page } from './fixtures';
 
 const PAGES = ['/', '/saved', '/known', '/account', '/privacy', '/licenses'];
 
+type Box = { left: number; right: number; top: number; bottom: number };
+
 async function bar(page: Page) {
   const header = page.getByRole('banner');
   await expect(header.getByTestId('language-switch')).toBeVisible();
@@ -63,6 +65,15 @@ for (const who of ['user', 'guest'] as const) {
           if (path !== '/' && (who === 'user' || width >= 640)) {
             expect(here.house!.left).toBeGreaterThanOrEqual(here.gap.left);
             expect(here.house!.right).toBeLessThanOrEqual(here.gap.right);
+            // The house, sound and language buttons: one size, one gap (D-237).
+            const [sound, language] = here.same.items as [Box, Box];
+            for (const b of [sound, language]) {
+              expect(b.right - b.left).toBeCloseTo(here.house!.right - here.house!.left, 1);
+              expect([b.top, b.bottom]).toEqual([here.house!.top, here.house!.bottom]);
+            }
+            const gap = language.left - sound.right;
+            expect(sound.left - here.house!.right).toBeCloseTo(gap, 1);
+            expect(here.house!.left - here.gap.left).toBeGreaterThanOrEqual(gap - 0.5);
           } else expect(here.house).toBeNull();
           await page.getByTestId('language-switch').click();
         }

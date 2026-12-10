@@ -68,7 +68,9 @@ export function UserMenu({ user }: { user: SessionUser }) {
     'flex min-h-11 w-full items-center rounded-[10px] px-3 text-start hover:bg-surface-2 focus-visible:bg-surface-2';
 
   return (
-    <div ref={rootRef} className="relative">
+    // The circle is 36px in a 44px button: the 4px are taken back, so the gap beside it looks like
+    // the others in the bar (D-237).
+    <div ref={rootRef} className="relative -ml-1">
       <button
         ref={buttonRef}
         type="button"

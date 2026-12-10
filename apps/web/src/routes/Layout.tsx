@@ -101,7 +101,11 @@ export function Layout() {
           </Link>
           <AppVersion />
         </div>
-        <nav className="flex items-center gap-2 text-sm rtl:flex-row-reverse sm:gap-3">
+        {/* On most phones the house, sound and language buttons share the room between the logo and
+            the avatar equally: 44px each, with the same gap around each (D-237). */}
+        <nav
+          className={`flex items-center text-sm rtl:flex-row-reverse sm:gap-3 ${guest ? 'gap-2' : 'gap-[7px] min-[400px]:gap-2'}`}
+        >
           {!onHome && (
             // Every page other than the start page offers a way back to it: a house (D-086). It
             // takes the free space beside the logo, so nothing else moves (D-236). Where there is
@@ -111,7 +115,7 @@ export function Layout() {
               to="/"
               aria-label={strings.nav.home}
               title={strings.nav.home}
-              className={`hidden min-h-11 min-w-11 items-center justify-center rounded-[10px] text-muted hover:text-text max-sm:-mr-1 sm:flex ${guest ? '' : 'min-[360px]:flex'}`}
+              className={`hidden min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[10px] border border-border text-muted hover:border-accent hover:text-text sm:flex ${guest ? '' : 'min-[360px]:flex'}`}
             >
               <HomeIcon />
             </Link>
