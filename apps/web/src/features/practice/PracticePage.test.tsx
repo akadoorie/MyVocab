@@ -1097,11 +1097,11 @@ describe('PracticePage', () => {
     const listed = within(panel).getByTestId('summary-terms').textContent ?? '';
     const n = /^sample-(\d)Round 2$/.exec(listed)?.[1];
     expect(n).toBeDefined();
-    expect(within(panel).queryByTestId('summary-term-answer')).toBeNull();
+    expect(within(panel).queryByTestId('summary-term-back')).toBeNull();
     const term = within(panel).getByRole('button', { name: new RegExp(`sample-${n}`) });
     fireEvent.click(term);
     expect(term).toHaveAttribute('aria-expanded', 'true');
-    expect(within(panel).getByTestId('summary-term-answer')).toHaveTextContent(`מילה-${n}`);
+    expect(within(panel).getByTestId('summary-term-back')).toHaveTextContent(`מילה-${n}`);
     // The practice's keys don't act behind the panel: the left arrow is not a Back.
     fireEvent.keyDown(term, { key: 'ArrowLeft' });
     expect(screen.getByRole('heading', { name: 'Practice completed' })).toBeInTheDocument();

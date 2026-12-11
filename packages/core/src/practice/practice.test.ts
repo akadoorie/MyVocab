@@ -301,7 +301,7 @@ describe('Back and changing an answer (FR-L29a)', () => {
     expect(s).toMatchObject({ index: 1, phase: 'deciding' });
   });
 
-  it('Don’t know replaces Know, reveals the answer, and never queues a card twice', () => {
+  it('Don’t know replaces Know, reveals the back, and never queues a card twice', () => {
     const s0 = createPractice([1, 2, 3], 8);
     const s = run(s0, 'KNOW', 'BACK', 'DONT_KNOW');
     expect(s.known).toEqual([]);

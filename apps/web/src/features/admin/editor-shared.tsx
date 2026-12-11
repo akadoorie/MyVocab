@@ -171,7 +171,7 @@ const REVEAL_DELAY_MS = 350;
  * a practice, scaled to the column: side by side when there is room, else one above the other.
  * Both start as a new card does; then, together, the back frame flips to the back and the front's
  * cover dissolves, so everything on the card is visible and each frame shows which side it is. It
- * plays once per answer language; edits change the card without replaying it.
+ * plays once per back language; edits change the card without replaying it.
  */
 export function PreviewSides({
   card,

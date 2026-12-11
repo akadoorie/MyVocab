@@ -55,7 +55,7 @@ export function CardTabs({
   return (
     <div
       role="group"
-      aria-label={s.editor.previewAnswerIn}
+      aria-label={s.editor.previewBackIn}
       className="flex flex-wrap gap-1 border-b border-border"
     >
       {options.map((l) => {

@@ -343,7 +343,7 @@ function SavedRow({ card, removed, onRemove }: { card: SavedCard } & CardActions
             {card.lang.toUpperCase()} → {card.langTarget.toUpperCase()}:{' '}
           </span>
           <bdi dir={card.targetDir} lang={card.langTarget}>
-            {card.card ? backText(card.card) : strings.known.noAnswer}
+            {card.card ? backText(card.card) : strings.known.noBack}
           </bdi>
         </p>
         <div className="mt-2 flex min-h-5 flex-wrap items-center gap-2 text-xs">

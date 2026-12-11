@@ -724,7 +724,7 @@ export const adminStrings = {
     warnings: 'Warnings',
     noWarnings: 'No warnings',
     preview: 'Preview as learner',
-    previewAnswerIn: 'Show the answer in',
+    previewBackIn: 'Show the back in',
     /** The two sides of the card, both shown at once, as on a phone (D-141). */
     previewFront: 'Front',
     previewBack: 'Back',
@@ -895,8 +895,8 @@ export const adminStrings = {
     directionsTitle: 'Practice directions',
     directionsHelp:
       'Learners and guests can practise a ticked direction when both languages are active. The number is its cards ready to practise; the same language twice means gloss cards.',
-    termIn: 'Term in',
-    answerIn: 'Answer in',
+    frontIn: 'Front in',
+    backIn: 'Back in',
     inactiveMark: 'inactive',
     directionLabel: (from: string, to: string, cards: number) =>
       `${from} → ${to}, ${cards} ${cards === 1 ? 'card' : 'cards'}`,

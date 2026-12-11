@@ -216,7 +216,7 @@ export function SummaryTermsPanel({
                       lang={t.card.direction.langTarget}
                       dir={t.card.direction.targetDir}
                       className="mt-1 flex flex-col gap-0.5 text-accent"
-                      data-testid="summary-term-answer"
+                      data-testid="summary-term-back"
                     >
                       {t.meanings.length === 0 && <span>—</span>}
                       {t.meanings.map((line, i) => (

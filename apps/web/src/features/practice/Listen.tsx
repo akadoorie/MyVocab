@@ -8,7 +8,7 @@ const ENGLISH = /^en([-_]|$)/i;
 
 /**
  * What the speaker on one face of the card reads (D-184), or null for no button: English only. An
- * English term is read on both faces; an English answer (a Hebrew → English card) on the back only:
+ * English term is read on both faces; English back text (a Hebrew → English card) on the back only:
  * every meaning's translations in order ("tall, high"). Hints and synonyms aren't read.
  */
 export function listenText(card: CardView, face: 'front' | 'back'): string | null {

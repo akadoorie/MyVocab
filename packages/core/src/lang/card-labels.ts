@@ -21,7 +21,7 @@ export type CardLabelsDraft = Record<CardLabelKey, string | null>;
 
 /** The built-in English labels: the last fallback, and the placeholders in the admin form. */
 export const DEFAULT_CARD_LABELS: CardLabels = {
-  /** Short, so the label column stays narrow and the answer gets the width (D-230). */
+  /** Short, so the label column stays narrow and the back text gets the width (D-230). */
   translation: 'Trans.',
   /** "+ literal" goes on its own line, for the same reason. */
   translationAlsoLiteral: 'Trans.\n+ literal',

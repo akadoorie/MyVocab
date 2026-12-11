@@ -261,18 +261,18 @@ function Editor({
     () => previewTermData(term, drafts, previewText),
     [term, drafts, previewText],
   );
-  // The answer language the preview shows; the editor shows only the fields of that card (D-153).
-  const answerOptions = [...languages.filter((l) => l.code !== term.lang), ...(own ? [own] : [])];
+  // The back language the preview shows; the editor shows only the fields of that card (D-153).
+  const backOptions = [...languages.filter((l) => l.code !== term.lang), ...(own ? [own] : [])];
   // Opens on the first ready translation language (as saved, so it doesn't jump while typing).
-  const savedTranslations = answerOptions.filter(
+  const savedTranslations = backOptions.filter(
     (l) => l.code !== term.lang && term.playableTargets.includes(l.code),
   );
   const [chosen, setChosen] = useState<string | null>(null);
   const target =
-    answerOptions.find((l) => l.code === chosen) ??
+    backOptions.find((l) => l.code === chosen) ??
     savedTranslations.find((l) => l.isActive) ??
     savedTranslations[0] ??
-    answerOptions[0];
+    backOptions[0];
   const view: EditorView = { own: term.lang, view: target?.code ?? term.lang };
   const ready = (code: string) => isPlayable(previewData, code);
   // A meaning is on the chosen card once it has something in its language, unsaved edits
@@ -327,7 +327,7 @@ function Editor({
     <PreviewDraftProvider value={setDraft}>
       <div className="flex flex-col gap-6 xl:grid xl:grid-cols-[minmax(25rem,1fr)_minmax(0,41rem)] xl:items-start xl:gap-x-6">
         <div className="flex min-w-0 flex-col gap-6">
-          {/* Narrower screens: only its last row (the answer language) is pinned, so the box itself
+          {/* Narrower screens: only its last row (the back language) is pinned, so the box itself
               steps aside (display: contents) and that row sticks within the column. */}
           <div
             data-editor-pinned
@@ -357,9 +357,9 @@ function Editor({
               </div>
             </div>
             {target && (
-              <AnswerLanguagePicker
+              <BackLanguagePicker
                 own={own}
-                options={answerOptions}
+                options={backOptions}
                 target={target}
                 ready={ready}
                 onChoose={setChosen}
@@ -523,7 +523,7 @@ function Editor({
         </div>
 
         {/* Wide screens: it scrolls on its own; focusable, so the keyboard can scroll it too (the
-            answer-language buttons, once in it, are in the term header now, D-153). */}
+            back-language buttons, once in it, are in the term header now, D-153). */}
         <aside
           // A scrollable region with nothing focusable in it needs its own tab stop (axe:
           // scrollable-region-focusable, WCAG 2.1.1).
@@ -621,7 +621,7 @@ const prefersReducedMotion = () =>
 
 /**
  * Scrolls a meaning box's top into view just under whatever is pinned above it (the admin bar, and
- * the term header on wide screens or its answer-language row below), then flashes it (the flash
+ * the term header on wide screens or its back-language row below), then flashes it (the flash
  * restarts if it is still running).
  */
 function flashBox(el: HTMLElement | null) {
@@ -1570,15 +1570,15 @@ function LiteralSection({
   );
 }
 
-/** Above this many answer languages, the picker is a dropdown instead of buttons. */
+/** Above this many back languages, the picker is a dropdown instead of buttons. */
 const PICKER_BUTTONS_MAX = 6;
 
 /**
- * "Show the answer in", in the term header (D-153): the other languages (translation cards) then
+ * "Show the back in", in the term header (D-153): the other languages (translation cards) then
  * the term's own (gloss card), each marked ready or not; inactive languages are listed and marked
  * (D-027). It picks the preview's card, and the editor shows only the fields of that card.
  */
-function AnswerLanguagePicker({
+function BackLanguagePicker({
   own,
   options,
   target,
@@ -1611,7 +1611,7 @@ function AnswerLanguagePicker({
       {options.length > PICKER_BUTTONS_MAX ? (
         <>
           <label htmlFor={pickerId} className="text-sm text-muted">
-            {s.editor.previewAnswerIn}
+            {s.editor.previewBackIn}
           </label>
           <select
             id={pickerId}
@@ -1629,11 +1629,11 @@ function AnswerLanguagePicker({
       ) : (
         <div
           role="group"
-          aria-label={s.editor.previewAnswerIn}
+          aria-label={s.editor.previewBackIn}
           className="flex flex-wrap items-center gap-2"
         >
           <span aria-hidden="true" className="me-1 text-sm text-muted">
-            {s.editor.previewAnswerIn}
+            {s.editor.previewBackIn}
           </span>
           {options.map((l) => {
             const on = l.code === target.code;
@@ -1667,7 +1667,7 @@ function AnswerLanguagePicker({
 }
 
 /**
- * "Preview as learner" (FR-A12, D-141): the card into the answer language chosen in the header,
+ * "Preview as learner" (FR-A12, D-141): the card into the back language chosen in the header,
  * both sides at once, as on a phone. Unsaved edits show as you type, with a note.
  */
 function Preview({

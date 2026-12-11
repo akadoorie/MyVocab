@@ -1,6 +1,6 @@
 /**
  * The term editor follows the preview (D-153, D-154): every field it shows changes the card the
- * preview shows, as it is typed. `view` is the chosen answer language; `own` is the term's language
+ * preview shows, as it is typed. `view` is the chosen back language; `own` is the term's language
  * (`view === own` is the gloss card).
  * - Text, Card, Sample set, topics: always (the card's front, the "who plays it" line).
  * - A gloss: only on the card into its language.

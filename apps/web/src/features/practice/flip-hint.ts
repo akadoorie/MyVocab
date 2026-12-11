@@ -3,7 +3,7 @@ import { readFlag, writeFlag } from '../../lib/storage';
 /**
  * The Flip hint (D-136): until Flip has been used once on this device, a waiting card front shows
  * a hand tapping Flip while the card starts to turn. "I don't know" doesn't count: it shows the
- * answer but doesn't teach the button.
+ * back but doesn't teach the button.
  */
 const KEY = 'myvocab.flipHint.learned';
 

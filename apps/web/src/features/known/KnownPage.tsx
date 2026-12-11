@@ -441,7 +441,7 @@ function KnownRow({
             {item.lang.toUpperCase()} → {item.langTarget.toUpperCase()}:{' '}
           </span>
           <bdi dir={item.targetDir} lang={item.langTarget}>
-            {item.card ? backText(item.card) : strings.known.noAnswer}
+            {item.card ? backText(item.card) : strings.known.noBack}
           </bdi>
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">

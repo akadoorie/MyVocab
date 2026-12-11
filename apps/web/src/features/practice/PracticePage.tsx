@@ -384,11 +384,10 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
         setFlipped(true);
         setFlippedCard(`${state.round}-${state.index}`);
         setAnnouncement(
-          state.side === 'front' ? strings.card.showingAnswer : strings.card.showingFront,
+          state.side === 'front' ? strings.card.showingBack : strings.card.showingFront,
         );
       }
-      if (type === 'DONT_KNOW' && state.side === 'front')
-        setAnnouncement(strings.card.showingAnswer);
+      if (type === 'DONT_KNOW' && state.side === 'front') setAnnouncement(strings.card.showingBack);
       if (type === 'TOGGLE_HINTS')
         setAnnouncement(state.hintsShown ? strings.card.hintsHidden : strings.card.hintsShown);
       // A new round after the celebration means the practice will be completed anew: celebrate

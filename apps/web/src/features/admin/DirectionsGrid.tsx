@@ -5,8 +5,8 @@ import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
 
 /**
- * Which directions learners and guests can practise (D-259): a row per language of the term, a
- * column per language of the answer. Inactive languages are here too, so their directions can be
+ * Which directions learners and guests can practise (D-259): a row per language of the front, a
+ * column per language of the back. Inactive languages are here too, so their directions can be
  * turned off before they go live.
  */
 export function DirectionsGrid({
@@ -52,12 +52,12 @@ export function DirectionsGrid({
                 colSpan={languages.length}
                 className="px-3 text-start font-normal"
               >
-                {s.languages.answerIn}
+                {s.languages.backIn}
               </th>
             </tr>
             <tr>
               <th scope="col" className="py-2 pe-3 text-start align-bottom font-normal text-muted">
-                {s.languages.termIn}
+                {s.languages.frontIn}
               </th>
               {languages.map((l) => (
                 <th key={l.code} scope="col" className="px-3 py-2 text-start align-bottom">

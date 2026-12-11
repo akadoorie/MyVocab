@@ -150,7 +150,7 @@ export const en = {
     learnedHere: 'Learned here',
     multipleMeanings: 'Multiple meanings',
     knownOn: (date: string) => `Known ${date}`,
-    noAnswer: '—',
+    noBack: '—',
     returnOne: 'Return to practice',
     returnSelected: (n: number) => `Return ${n} selected`,
     /** The same on phones. */
@@ -320,7 +320,7 @@ export const en = {
     hints: 'Hints',
     multipleMeanings: 'Multiple meanings',
     /** The bookmark (FR-L80–83). */
-    /** The speaker on an English term or answer (D-184). */
+    /** The speaker on English text on the front or back (D-184). */
     listen: 'Listen',
     /** Its name inside a text that shows its icon (ButtonText, D-245). */
     bookmark: 'the bookmark',
@@ -330,7 +330,7 @@ export const en = {
     savePaused: 'Saving cards is paused for now',
     saveLimit: (limit: number) => `You can save up to ${limit} cards`,
     showingFront: 'Showing front',
-    showingAnswer: 'Showing answer',
+    showingBack: 'Showing back',
     hintsShown: 'Hints shown',
     hintsHidden: 'Hints hidden',
     /** The live cover over the hints on the card front (D-047). */

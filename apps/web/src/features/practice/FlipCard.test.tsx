@@ -127,7 +127,7 @@ describe('FlipCard', () => {
     );
     const none = within(screen.getByTestId('back-hints')).getByText('אין רמז לכרטיסיה הזו');
     expect(none).toHaveAttribute('dir', 'rtl');
-    // The back's labels are in the answer's language: English here.
+    // The back's labels are in the back's language: English here.
     expect(face('back')).toHaveTextContent('Trans.');
   });
 
@@ -171,9 +171,9 @@ describe('FlipCard', () => {
   it('renders each face in its language and direction', () => {
     render(<FlipCard card={makeCard(1)} side="back" hintsShown={false} onFlip={vi.fn()} />);
     expect(screen.getByTestId('front-text')).toHaveAttribute('lang', 'en');
-    const answer = face('back').querySelector('.flip-card__top') as HTMLElement;
-    expect(answer).toHaveAttribute('lang', 'he');
-    expect(answer).toHaveAttribute('dir', 'rtl');
+    const backFace = face('back').querySelector('.flip-card__top') as HTMLElement;
+    expect(backFace).toHaveAttribute('lang', 'he');
+    expect(backFace).toHaveAttribute('dir', 'rtl');
   });
 
   it('hints: **word** is bold, without the marks; other text stays plain (D-143)', () => {
@@ -225,10 +225,10 @@ describe('FlipCard', () => {
         onFlip={vi.fn()}
       />,
     );
-    const answer = face('back');
-    expect(within(answer).getByText('מילה-א, מילה-ב')).toBeVisible();
-    // The labels are in the answer's language (D-097): Hebrew here.
-    expect(within(answer).getByText('תרגום')).toBeVisible();
+    const backFace = face('back');
+    expect(within(backFace).getByText('מילה-א, מילה-ב')).toBeVisible();
+    // The labels are in the back's language (D-097): Hebrew here.
+    expect(within(backFace).getByText('תרגום')).toBeVisible();
     expect(screen.getByTestId('gloss-1')).toHaveTextContent('פירוש');
     expect(screen.getByTestId('literal')).toHaveTextContent('מילולית');
     expect(screen.getByTestId('literal')).toHaveTextContent('מילולי');
@@ -546,7 +546,7 @@ describe('the line at the middle: the upper part shrinks to fit (D-095)', () => 
   it('fits again when its text changes while the card stays (the admin preview, D-155)', async () => {
     // 40px per meaning on the back: one fits in 100px, three don't.
     const restore = fakeLayout(
-      (top) => 40 * Math.max(1, top.querySelectorAll('.flip-card__answer > .contents').length),
+      (top) => 40 * Math.max(1, top.querySelectorAll('.flip-card__back-text > .contents').length),
     );
     try {
       const one = makeCard(1);
@@ -578,7 +578,7 @@ describe('the line at the middle: the upper part shrinks to fit (D-095)', () => 
     restore();
   });
 
-  it('starts the answer on the side its language reads from', () => {
+  it('starts the back text on the side its language reads from', () => {
     render(<FlipCard card={makeCard(1)} side="back" hintsShown={false} onFlip={vi.fn()} />);
     const top = face('back').querySelector('.flip-card__top') as HTMLElement;
     expect(top).toHaveAttribute('dir', 'rtl');
@@ -840,7 +840,7 @@ describe('a long term on the front: one line first, then two even lines (D-164)'
 
 describe("a gloss card's gloss: one line first, then it wraps at the compact size (D-230)", () => {
   /**
-   * jsdom has no layout. The answer is 300px wide; on one line a gloss is `oneLine`px wide at the
+   * jsdom has no layout. The back text is 300px wide; on one line a gloss is `oneLine`px wide at the
    * headline size and half of it at the compact one. The upper part is 100px tall and needs `tall`.
    */
   function fakeGloss(oneLine: number, tall = 50) {

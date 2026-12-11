@@ -121,7 +121,7 @@ function NumberBadge({ number }: { number: number }) {
 /**
  * One line of the card back (D-097): its label at the start (right for Hebrew), then its text. The
  * meaning's number, in a round badge, follows the label of each meaning's first line when there are
- * two or more (D-230). Both cells sit in the answer's two-column grid; this wrapper only carries the
+ * two or more (D-230). Both cells sit in the back text's two-column grid; this wrapper only carries the
  * size, colour and test id.
  */
 function Line(props: {
@@ -132,7 +132,7 @@ function Line(props: {
   className: string;
   muted?: boolean;
   testId?: string;
-  /** The main answer: shrinking to fit stops when its text reaches the smallest size (D-095). */
+  /** The main text: shrinking to fit stops when its text reaches the smallest size (D-095). */
   main?: boolean;
   /** Stays on one line while it can, at a smaller size (a gloss card's gloss, D-230). */
   oneLineFirst?: boolean;
@@ -214,7 +214,7 @@ const NEXT_MEANING_GAP = 'mt-[calc(var(--fit,1)*0.6rem)]';
  * on the same line, and the next meaning further down (D-227, D-230).
  */
 function Back({ card, tid }: { card: CardView; tid: (id: string) => string | undefined }) {
-  // The back's labels are in the answer's language (D-097, D-229), whatever the app's language.
+  // The back's labels are in the back's language (D-097, D-229), whatever the app's language.
   const labels = useCardLabels()(card.direction.langTarget);
   const { back } = card;
   const numbered = back.meanings.length > 1;
@@ -223,7 +223,7 @@ function Back({ card, tid }: { card: CardView; tid: (id: string) => string | und
     (m) => (back.kind === 'translation' && m.translations.length > 0) || m.gloss,
   );
   return (
-    <div className="flip-card__answer">
+    <div className="flip-card__back-text">
       {back.meanings.map((m, i) => {
         const number = numbered ? i + 1 : null;
         const hasTranslation = back.kind === 'translation' && m.translations.length > 0;
@@ -683,7 +683,7 @@ function Bookmark({ state, onPress, message, testId }: BookmarkProps & { testId?
 
 /**
  * The flip card (PRD FR-L22, §9.3–9.4). Front: the item, the multiple-meanings badge, and the
- * hints and synonyms under a live cover that a tap reveals (D-047). Back: the answer lines and,
+ * hints and synonyms under a live cover that a tap reveals (D-047). Back: its text lines and,
  * for a translation, the literal meaning if any; then hints and synonyms (always, uncovered).
  * Only the round Flip button (or F / Space) turns the card: a tap elsewhere does nothing (D-047).
  */
@@ -894,9 +894,9 @@ export function FlipCard({
           <CardShape side="back" />
           <div className="flip-card__body">
             {topRow('back')}
-            {/* The term, small, to remind what the answer is for (D-162): on its own row under the
+            {/* The term, small, to remind what the back is for (D-162): on its own row under the
               top one, on the left in every language like the direction chip. A long term gets a
-              smaller font to fit the width; the row's height is taken from the answer's part, so
+              smaller font to fit the width; the row's height is taken from the back text's part, so
               the line stays where it is on the front. */}
             <div className="flip-card__term-row">
               <span
@@ -911,8 +911,8 @@ export function FlipCard({
                 {card.front.text}
               </span>
             </div>
-            {/* The answer starts on the side its language reads from (right for Hebrew) and shrinks
-              to fit above the line (D-095). Each line has its label first, in the answer's
+            {/* The back text starts on the side its language reads from (right for Hebrew) and shrinks
+              to fit above the line (D-095). Each line has its label first, in the back's
               language, then its entries (D-097). */}
             <div
               ref={backTop}
@@ -926,7 +926,7 @@ export function FlipCard({
               className="flip-card__hints flex min-h-0 flex-1 flex-col border-t border-border pt-4"
               data-testid={tid('back-hints')}
             >
-              {/* Long hints scroll on their own under the answer (D-050). */}
+              {/* Long hints scroll on their own under the back text (D-050). */}
               <HintsArea>
                 <Extras card={card} />
               </HintsArea>

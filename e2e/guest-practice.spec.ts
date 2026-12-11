@@ -310,8 +310,8 @@ test('two meanings: a box per meaning in the hints, each gloss paired with its t
     const width = await page.evaluate(() => {
       const top = document.querySelector<HTMLElement>('.flip-card__back .flip-card__top')!;
       if (top.style.getPropertyValue('--fit') !== '1') return null;
-      const answer = top.querySelector('.flip-card__answer')!;
-      return parseFloat(getComputedStyle(answer).gridTemplateColumns);
+      const backText = top.querySelector('.flip-card__back-text')!;
+      return parseFloat(getComputedStyle(backText).gridTemplateColumns);
     });
     if (width !== null) columns.push(width);
     if (n === 5) break;
@@ -342,7 +342,7 @@ test('two meanings: a box per meaning in the hints, each gloss paired with its t
 
   // Back: each gloss sits close under its translation, the next meaning further down; it is
   // smaller (not under 13px) and starts on the translation's line. The number badge is in the label
-  // column, beside the label, and clear of the answer (D-230).
+  // column, beside the label, and clear of the back text (D-230).
   await page.keyboard.press('f');
   await expect(card(page)).toHaveAttribute('data-side', 'back');
   await page.waitForTimeout(1200); // the turn and the fit are over

@@ -2107,7 +2107,7 @@ body {
 .flip-card__back {
   transform: rotateY(180deg);
 }
-/* The line under the upper part (the item on the front, the answer on the back) sits at 54% of
+/* The line under the upper part (the item on the front, the back text on the back) sits at 54% of
    the card's height, on both faces, whatever the content (D-095, D-162). Both faces have the same
    padding at the top and bottom (D-090) and the same fixed top row, so the upper part's height is
    54% of the content box less the row; on the back, less the term's row too. Its text shrinks to fit (FlipCard's useFitText sets --fit,
@@ -2169,11 +2169,11 @@ body {
   transform-origin: center;
   pointer-events: none;
 }
-/* The answer (D-097): two columns, each line's label at its start (right for Hebrew) and its
+/* The back text (D-097): two columns, each line's label at its start (right for Hebrew) and its
    entries after it. The label column is as wide as the language's widest label on every card
    (D-230, .flip-card__label-sizer); a very long label wraps instead of taking the width. The gaps
    and the labels shrink with the text (--fit), the labels only down to 80%. */
-.flip-card__answer {
+.flip-card__back-text {
   display: grid;
   grid-template-columns: fit-content(36%) minmax(0, 1fr);
   align-items: baseline;
@@ -2185,7 +2185,7 @@ body {
   font-weight: 600;
   line-height: 1.25;
   /* "+ literal" goes on its own line (a newline in the label), so the label column stays as
-     narrow as its longest line and the answer gets the width. */
+     narrow as its longest line and the back text gets the width. */
   white-space: pre-line;
 }
 /* Every label of the language, inside the card's first label: they take width but no height, so the
@@ -2367,7 +2367,7 @@ body {
   outline-offset: 3px;
   transition: outline-color 0.15s;
 }
-/* Room for the outline beside the answer, which scrolls and would cut it; the text keeps its place. */
+/* Room for the outline beside the back text, which scrolls and would cut it; the text keeps its place. */
 .flip-card__top:has([data-card-part]) {
   margin-inline: -5px;
   padding-inline: 5px;

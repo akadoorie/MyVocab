@@ -16,7 +16,7 @@ queries are in [`DATABASE.md`](./DATABASE.md).
 ## What it does
 
 - **Learners** pick languages and a topic (or just press Start), then go through flip cards: Hints
-  on the front, Flip to see the answer, Know / Don't know. Guests get 5 cards per practice.
+  on the front, Flip to see the back, Know / Don't know. Guests get 5 cards per practice.
 - **Signed-in learners** (Google) choose 10–50 cards per practice:
   - **Known terms** are remembered and kept out of future practices in the direction they were
     marked in; "My known terms" lets them bring terms back.

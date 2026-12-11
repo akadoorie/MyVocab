@@ -38,7 +38,7 @@ describe('what the speaker reads (D-184)', () => {
     expect(listenText(card, 'back')).toBe('sample-1');
   });
 
-  it('an English answer on the back only: every translation in order', () => {
+  it('English on the back only: every translation in order', () => {
     expect(listenText(heToEn, 'front')).toBeNull();
     expect(listenText(heToEn, 'back')).toBe('tall, high, loud');
   });
