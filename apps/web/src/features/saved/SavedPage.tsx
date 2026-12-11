@@ -2,6 +2,7 @@ import type { SavedCard, TermListFilter, TermListSort } from '@myvocab/contracts
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { BackLink, useBackFrom } from '../../components/BackLink';
 import { ButtonText } from '../../components/ButtonText';
 import { BookmarkIcon } from '../../components/Icons';
 import { SignInPrompt } from '../../components/SignInPrompt';
@@ -27,8 +28,10 @@ import { SavedCounter } from './SavedCounter';
 /** "My saved cards" (FR-L84, `/saved`). */
 export function SavedPage() {
   const session = useSession();
+  const back = useBackFrom();
   return (
     <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 pb-12">
+      {back && <BackLink text={strings.nav.backTo(back.label)} className="text-sm" />}
       {session.loading ? (
         <div className="h-64 animate-pulse rounded-[14px] bg-surface" aria-busy="true" />
       ) : session.user ? (

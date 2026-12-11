@@ -1,6 +1,7 @@
 import type { SavedCard } from '@myvocab/contracts';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { backState } from '../../components/BackLink';
 import { homeFor } from '../../test/fixtures';
 import { mockFetch, renderRoutes, TEST_USER } from '../../test/render';
 import { SavedPage } from './SavedPage';
@@ -54,6 +55,23 @@ describe('SavedPage (FR-L84)', () => {
   it('asks guests to sign-in', async () => {
     setup({}, null);
     expect(await screen.findByRole('heading', { name: 'Sign-in to continue' })).toBeVisible();
+  });
+
+  it('opened from a link on Home: "Back to Home", which returns there; otherwise none (D-256)', async () => {
+    mockFetch({ 'GET /api/me/saved': () => page() });
+    const { router } = renderRoutes(
+      [
+        { path: '/', element: <p>home page</p> },
+        { path: '/saved', element: <SavedPage /> },
+      ],
+      ['/'],
+    );
+    await act(() => router.navigate('/saved', { state: backState('Home', '/') }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to Home' }));
+    expect(await screen.findByText('home page')).toBeInTheDocument();
+    await act(() => router.navigate('/saved'));
+    expect(await screen.findByRole('heading', { name: 'My saved cards' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Back to Home' })).toBeNull();
   });
 
   it('lists saved cards with their direction, the card back, topics and the date', async () => {

@@ -40,6 +40,8 @@ async function openFromHome(page: Page, name: string, url: RegExp) {
   if (new URL(page.url()).pathname !== '/') await house.click();
   await page.getByRole('main').getByRole('link', { name }).click();
   await expect(page).toHaveURL(url);
+  // Both lists show the way back (D-157, D-256).
+  await expect(page.getByRole('main').getByRole('button', { name: 'Back to Home' })).toBeVisible();
 }
 
 test('Know and save → one request at Home → My known terms and My saved cards → a saved-cards practice', async ({
