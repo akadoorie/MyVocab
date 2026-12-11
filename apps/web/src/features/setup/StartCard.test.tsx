@@ -89,6 +89,7 @@ function setup(session: typeof guest | typeof learner = guest) {
 
 const field = (label: string) =>
   screen.getByLabelText(label, { exact: true }).closest('[data-default]');
+const direction = () => screen.getByLabelText<HTMLSelectElement>('Direction', { exact: true });
 const TOAST = 'Sign-in to change';
 /** The "N available" line's text. */
 const availableLine = () =>
@@ -125,7 +126,7 @@ describe('StartCard', () => {
   it('a learner starts with every field in the default style and the available count', () => {
     mockApi(undefined, 1240);
     setup(learner);
-    for (const label of ['From', 'To', 'Topic'])
+    for (const label of ['Direction', 'Topic'])
       expect(field(label)).toHaveAttribute('data-default', 'true');
     expect(amount()).toBe('10');
     expect(availableLine()).toBe('1,240 available');
@@ -139,9 +140,9 @@ describe('StartCard', () => {
     expect(screen.getByText('5 cards, no sign-in needed')).toBeInTheDocument();
     expect(document.querySelector('.deck')).toBeNull();
     // A changed direction can be taken back.
-    fireEvent.click(screen.getByRole('button', { name: 'Switch From and To' }));
+    fireEvent.change(direction(), { target: { value: 'he:en' } });
     fireEvent.click(screen.getByText('Reset to defaults'));
-    expect(screen.getByLabelText('From', { exact: true })).toHaveValue('en');
+    expect(direction()).toHaveValue('en:he');
   });
 
   it('− and + step through the amounts, and the deck gets thicker with them', () => {
@@ -183,17 +184,20 @@ describe('StartCard', () => {
     expect(amount()).toBe('50');
   });
 
-  it('switches From and To, and disables the switch when they match (D-055)', () => {
+  it('one list has every direction, translations before glosses (D-258)', () => {
     mockApi();
     setup(learner);
-    const from = screen.getByLabelText<HTMLSelectElement>('From', { exact: true });
-    const to = screen.getByLabelText<HTMLSelectElement>('To', { exact: true });
-    const swap = screen.getByRole('button', { name: 'Switch From and To' });
-    const [a, b] = [from.value, to.value];
-    fireEvent.click(swap);
-    expect([from.value, to.value]).toEqual([b, a]);
-    fireEvent.change(to, { target: { value: b } });
-    expect(swap).toBeDisabled();
+    const select = direction();
+    expect(select).toHaveValue('en:he');
+    expect([...select.options].map((o) => o.text)).toEqual([
+      'English → Hebrew (translation)',
+      'Hebrew → English (translation)',
+      'English → English (gloss)',
+      'Hebrew → Hebrew (gloss)',
+    ]);
+    fireEvent.change(select, { target: { value: 'he:en' } });
+    expect(select).toHaveValue('he:en');
+    expect(field('Direction')).toHaveAttribute('data-default', 'false');
   });
 
   it('switches a changed field to the selected style and offers a reset', () => {
@@ -205,13 +209,6 @@ describe('StartCard', () => {
     fireEvent.click(screen.getByText('Reset to defaults'));
     expect(field('Topic')).toHaveAttribute('data-default', 'true');
     expect(amount()).toBe('10');
-  });
-
-  it('notes when the back will show a gloss', () => {
-    mockApi();
-    setup();
-    fireEvent.change(screen.getByLabelText('To', { exact: true }), { target: { value: 'en' } });
-    expect(screen.getByRole('note')).toHaveTextContent('Same language: the back shows a gloss');
   });
 
   it('locks the guest amount at 5 and shows the sign-in message once per session and on tap', async () => {
@@ -423,7 +420,7 @@ describe('StartCard', () => {
     fireEvent.change(screen.getByLabelText('Topic', { exact: true }), { target: { value: '1' } });
     expect(availableLine()).toBe('3 available');
     expect(calls()).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Switch From and To' }));
+    fireEvent.change(direction(), { target: { value: 'he:en' } });
     await waitFor(() => expect(calls()).toHaveLength(1));
     expect(String(calls()[0]![0])).toBe('/api/practices/counts?langSource=he&langTarget=en');
   });

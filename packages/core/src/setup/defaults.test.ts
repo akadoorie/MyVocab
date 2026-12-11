@@ -4,7 +4,6 @@ import {
   defaultFields,
   differsFromDefaults,
   fitSize,
-  isSameLanguage,
   resolveStartDefaults,
   type StartContext,
 } from './defaults';
@@ -81,11 +80,6 @@ describe('default vs selected styling', () => {
     const choices = { ...defaults, size: 20, topicId: 1 };
     expect([...defaultFields(choices, defaults)].sort()).toEqual(['sourceLang', 'targetLang']);
     expect(differsFromDefaults(choices, defaults)).toBe(true);
-  });
-
-  it('detects the same-language (gloss) case', () => {
-    expect(isSameLanguage({ sourceLang: 'en', targetLang: 'en' })).toBe(true);
-    expect(isSameLanguage(defaults)).toBe(false);
   });
 });
 

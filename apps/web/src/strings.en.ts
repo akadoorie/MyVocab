@@ -72,8 +72,8 @@ export const en = {
   setup: {
     /** The start card's name, for screen readers. */
     title: 'Your practice',
-    source: 'From',
-    target: 'To',
+    direction: 'Direction',
+    directionTranslation: (from: string, to: string) => `${from} → ${to} (translation)`,
     topic: 'Topic',
     /** No topic filter: every term (D-039; was "General"). */
     general: 'All topics',
@@ -82,7 +82,6 @@ export const en = {
     /** The learner's saved cards in this direction, known ones too (FR-L85). */
     savedCards: 'Saved cards',
     amount: 'Cards per practice',
-    swapLanguages: 'Switch From and To',
     /** The − and + beside the amount. */
     fewerCards: 'Fewer cards',
     moreCards: 'More cards',
@@ -92,7 +91,6 @@ export const en = {
     reset: 'Reset to defaults',
     start: 'Start',
     starting: 'Starting…',
-    sameLanguageNote: 'Same language: the back shows a gloss',
     /** Under a guest's Start. */
     guestNote: (n: number) => `${n} cards, no sign-in needed`,
     /** After the count, which is shown in yellow: "1,240 available". */

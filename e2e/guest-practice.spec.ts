@@ -12,8 +12,7 @@ test('a guest starts with the defaults and plays a practice to the summary', asy
 
   // Defaults: EN → HE, the Sample set (D-038), amount locked at 5, all "default".
   const startCard = page.getByRole('region', { name: 'Your practice' });
-  await expect(startCard.getByLabel('From', { exact: true })).toHaveValue('en');
-  await expect(startCard.getByLabel('To', { exact: true })).toHaveValue('he');
+  await expect(startCard.getByLabel('Direction', { exact: true })).toHaveValue('en:he');
   await expect(startCard.getByLabel('Topic', { exact: true })).toHaveValue('sample');
   // The locked entries are drawn grey in the open list, "Sample set" stays bright (D-041):
   // "All topics" and a topic under the separator line, all top-level, disabled and unselectable

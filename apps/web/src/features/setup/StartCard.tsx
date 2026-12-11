@@ -4,7 +4,6 @@ import {
   defaultFields,
   differsFromDefaults,
   fitSize,
-  isSameLanguage,
   type StartChoices,
 } from '@myvocab/core';
 import { useQuery } from '@tanstack/react-query';
@@ -15,7 +14,7 @@ import { ButtonText } from '../../components/ButtonText';
 import { Button3D } from '../../components/Button3D';
 import { Deck } from '../../components/Deck';
 import { Field, Stepper } from '../../components/Field';
-import { LockIcon, SwapIcon } from '../../components/Icons';
+import { LockIcon } from '../../components/Icons';
 import { api } from '../../lib/api';
 import { useKeptState } from '../../lib/kept-state';
 import { startGoogleSignIn, type SessionState } from '../../lib/session';
@@ -174,7 +173,18 @@ export function StartCard({
   const nothingLeft = count === 0;
   const blockedByMaintenance = meta.maintenance.enabled && session.user?.role !== 'admin';
   const guestsDisabled = isGuest && !meta.guest.enabled;
-  const languageOptions = meta.languages.map((l) => ({ value: l.code, label: languageName(l) }));
+  // Every direction, translations first, then the same-language ones, which show a gloss (D-258).
+  const pairs = meta.languages.flatMap((from) => meta.languages.map((to) => ({ from, to })));
+  const directionOptions = [
+    ...pairs.filter(({ from, to }) => from.code !== to.code),
+    ...pairs.filter(({ from, to }) => from.code === to.code),
+  ].map(({ from, to }) => ({
+    value: `${from.code}:${to.code}`,
+    label:
+      from.code === to.code
+        ? strings.known.directionGloss(languageName(from))
+        : strings.setup.directionTranslation(languageName(from), languageName(to)),
+  }));
 
   const startButton = guestsDisabled ? (
     <Button3D size="lg" className="w-full" onClick={startGoogleSignIn}>
@@ -250,162 +260,139 @@ export function StartCard({
     </button>
   );
 
-  // From ⇄ To on one line, Topic and the amount on the next (D-055). One grid for both lines, so
-  // Topic sits exactly under From and the amount under To (D-056).
+  // The direction on one line, Topic and the amount on the next (D-258). Topic gets more room than
+  // the amount, as topic names can be long (D-257).
   const fields = (
-    <div className="grid grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)] items-center gap-x-1 gap-y-2">
-      <Field label={strings.setup.source} isDefault={defaultSet.has('sourceLang')}>
-        {({ id, className }) => (
-          <select
-            id={id}
-            className={`${className} ${SELECT}`}
-            value={choices.sourceLang}
-            onChange={(e) => set('sourceLang', e.target.value)}
-          >
-            {languageOptions.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      <button
-        type="button"
-        aria-label={strings.setup.swapLanguages}
-        title={strings.setup.swapLanguages}
-        disabled={isSameLanguage(choices)}
-        onClick={() => {
-          setError(null);
-          setChoices((c) => ({ ...c, sourceLang: c.targetLang, targetLang: c.sourceLang }));
-        }}
-        className="grid size-11 place-items-center rounded-full text-muted transition-colors hover:text-text disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-muted [&>svg]:size-5"
-      >
-        <SwapIcon />
-      </button>
-      <Field label={strings.setup.target} isDefault={defaultSet.has('targetLang')}>
-        {({ id, className }) => (
-          <select
-            id={id}
-            className={`${className} ${SELECT}`}
-            value={choices.targetLang}
-            onChange={(e) => set('targetLang', e.target.value)}
-          >
-            {languageOptions.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      {isSameLanguage(choices) && (
-        <p className="col-span-3 text-sm text-muted" role="note">
-          {strings.setup.sameLanguageNote}
-        </p>
-      )}
-      <Field
-        label={strings.setup.topic}
-        isDefault={isGuest || (defaultSet.has('topicId') && !choices.sample && !choices.saved)}
-      >
-        {({ id, className }) =>
-          isGuest ? (
-            // Guests play the sample set (D-038). The other topics are listed, greyed out
-            // and unselectable, to show what signing in unlocks.
-            <>
-              <select
-                id={id}
-                className={`${className} locked-select topic-select pe-8`}
-                value="sample"
-                onChange={() => {}}
-              >
-                <option value="sample" className="topic-special">
-                  {strings.setup.sampleSet}
-                </option>
-                <option value="" disabled className="topic-special">
-                  {withCount(strings.setup.general, counts?.all)}
-                </option>
-                {/* Saved cards need signing in (FR-L80): listed, locked. */}
-                <option value="saved" disabled className="topic-special">
-                  {strings.setup.savedCards}
-                </option>
-                {/* A line between the special choices and the topics, all left-aligned (D-062).
-                        No optgroup: desktop Chrome draws disabled options inside a group in its
-                        own light grey and ignores ours (D-041). */}
-                {meta.topics.length > 0 && <hr />}
-                {meta.topics.map((c) => (
-                  <option key={c.id} value={c.id} disabled>
-                    {/* The full count: what signing in unlocks (D-064). */}
-                    {withCount(topicName(c), topicCount(c.id))}
-                  </option>
-                ))}
-              </select>
-              {/* In place of the arrow. */}
-              <span className="lock-badge field__lock" aria-hidden="true">
-                <LockIcon />
-              </span>
-            </>
-          ) : (
+    <div className="grid grid-cols-[minmax(0,calc(50%+18px))_minmax(0,1fr)] items-center gap-2">
+      <div className="col-span-2">
+        <Field
+          label={strings.setup.direction}
+          isDefault={defaultSet.has('sourceLang') && defaultSet.has('targetLang')}
+        >
+          {({ id, className }) => (
             <select
               id={id}
-              className={`${className} ${SELECT} topic-select`}
-              value={chosenTopic}
-              onKeyDown={(e) => {
-                const at = Date.now();
-                topicKey.current = { key: e.key, at, index: e.currentTarget.selectedIndex };
-              }}
+              className={`${className} ${SELECT}`}
+              value={`${choices.sourceLang}:${choices.targetLang}`}
               onChange={(e) => {
-                const v = e.target.value;
-                // Arrow keys on the closed box step through the list with a tick up or down;
-                // anything else is a topic picked (D-213). The phone's own picker reports only
-                // the final choice.
-                const k = topicKey.current;
-                const stepped =
-                  k !== null &&
-                  Date.now() - k.at < 150 && // the arrow's own change comes at once
-                  (k.key === 'ArrowUp' || k.key === 'ArrowDown');
-                if (stepped) playCue(e.target.selectedIndex < k.index ? 'topicUp' : 'topicDown');
-                else playCue('topicPicked');
+                const [sourceLang, targetLang] = e.target.value.split(':') as [string, string];
                 setError(null);
-                setChoices(({ sample: _sample, saved: _saved, ...c }) =>
-                  v === 'sample'
-                    ? { ...c, topicId: null, sample: true }
-                    : v === 'saved'
-                      ? { ...c, topicId: null, saved: true }
-                      : { ...c, topicId: v === '' ? null : Number(v) },
-                );
+                setChoices((c) => ({ ...c, sourceLang, targetLang }));
               }}
             >
-              {isAdmin && (
-                // Admins can play exactly what guests get (D-038).
-                <option value="sample" className="topic-special">
-                  {withCount(strings.setup.sampleSet, unlessChosen('sample', counts?.sample))}
-                </option>
-              )}
-              <option value="" className="topic-special">
-                {withCount(strings.setup.general, unlessChosen('', counts?.all))}
-              </option>
-              {/* The learner's saved cards in this direction, known ones too (FR-L85). */}
-              <option value="saved" className="topic-special">
-                {withCount(
-                  strings.setup.savedCards,
-                  unlessChosen('saved', counts?.saved ?? undefined),
-                )}
-              </option>
-              {/* A line between the special choices and the real topics, all left-aligned
-                      (D-062; replaces the "Topics" heading of D-040). */}
-              {meta.topics.length > 0 && <hr />}
-              {meta.topics.map((c) => (
-                // A topic with nothing left to play is greyed out (D-064).
-                <option key={c.id} value={c.id} disabled={topicCount(c.id) === 0}>
-                  {withCount(topicName(c), unlessChosen(c.id, topicCount(c.id)))}
+              {directionOptions.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
                 </option>
               ))}
             </select>
-          )
-        }
-      </Field>
-      <div className="col-start-3">
+          )}
+        </Field>
+      </div>
+      <div>
+        <Field
+          label={strings.setup.topic}
+          isDefault={isGuest || (defaultSet.has('topicId') && !choices.sample && !choices.saved)}
+        >
+          {({ id, className }) =>
+            isGuest ? (
+              // Guests play the sample set (D-038). The other topics are listed, greyed out
+              // and unselectable, to show what signing in unlocks.
+              <>
+                <select
+                  id={id}
+                  className={`${className} locked-select topic-select pe-8`}
+                  value="sample"
+                  onChange={() => {}}
+                >
+                  <option value="sample" className="topic-special">
+                    {strings.setup.sampleSet}
+                  </option>
+                  <option value="" disabled className="topic-special">
+                    {withCount(strings.setup.general, counts?.all)}
+                  </option>
+                  {/* Saved cards need signing in (FR-L80): listed, locked. */}
+                  <option value="saved" disabled className="topic-special">
+                    {strings.setup.savedCards}
+                  </option>
+                  {/* A line between the special choices and the topics, all left-aligned (D-062).
+                        No optgroup: desktop Chrome draws disabled options inside a group in its
+                        own light grey and ignores ours (D-041). */}
+                  {meta.topics.length > 0 && <hr />}
+                  {meta.topics.map((c) => (
+                    <option key={c.id} value={c.id} disabled>
+                      {/* The full count: what signing in unlocks (D-064). */}
+                      {withCount(topicName(c), topicCount(c.id))}
+                    </option>
+                  ))}
+                </select>
+                {/* In place of the arrow. */}
+                <span className="lock-badge field__lock" aria-hidden="true">
+                  <LockIcon />
+                </span>
+              </>
+            ) : (
+              <select
+                id={id}
+                className={`${className} ${SELECT} topic-select`}
+                value={chosenTopic}
+                onKeyDown={(e) => {
+                  const at = Date.now();
+                  topicKey.current = { key: e.key, at, index: e.currentTarget.selectedIndex };
+                }}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  // Arrow keys on the closed box step through the list with a tick up or down;
+                  // anything else is a topic picked (D-213). The phone's own picker reports only
+                  // the final choice.
+                  const k = topicKey.current;
+                  const stepped =
+                    k !== null &&
+                    Date.now() - k.at < 150 && // the arrow's own change comes at once
+                    (k.key === 'ArrowUp' || k.key === 'ArrowDown');
+                  if (stepped) playCue(e.target.selectedIndex < k.index ? 'topicUp' : 'topicDown');
+                  else playCue('topicPicked');
+                  setError(null);
+                  setChoices(({ sample: _sample, saved: _saved, ...c }) =>
+                    v === 'sample'
+                      ? { ...c, topicId: null, sample: true }
+                      : v === 'saved'
+                        ? { ...c, topicId: null, saved: true }
+                        : { ...c, topicId: v === '' ? null : Number(v) },
+                  );
+                }}
+              >
+                {isAdmin && (
+                  // Admins can play exactly what guests get (D-038).
+                  <option value="sample" className="topic-special">
+                    {withCount(strings.setup.sampleSet, unlessChosen('sample', counts?.sample))}
+                  </option>
+                )}
+                <option value="" className="topic-special">
+                  {withCount(strings.setup.general, unlessChosen('', counts?.all))}
+                </option>
+                {/* The learner's saved cards in this direction, known ones too (FR-L85). */}
+                <option value="saved" className="topic-special">
+                  {withCount(
+                    strings.setup.savedCards,
+                    unlessChosen('saved', counts?.saved ?? undefined),
+                  )}
+                </option>
+                {/* A line between the special choices and the real topics, all left-aligned
+                      (D-062; replaces the "Topics" heading of D-040). */}
+                {meta.topics.length > 0 && <hr />}
+                {meta.topics.map((c) => (
+                  // A topic with nothing left to play is greyed out (D-064).
+                  <option key={c.id} value={c.id} disabled={topicCount(c.id) === 0}>
+                    {withCount(topicName(c), unlessChosen(c.id, topicCount(c.id)))}
+                  </option>
+                ))}
+              </select>
+            )
+          }
+        </Field>
+      </div>
+      <div>
         {isGuest ? (
           <div className="relative">
             <button

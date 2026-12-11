@@ -70,11 +70,6 @@ export function differsFromDefaults(choices: StartChoices, defaults: StartChoice
   return defaultFields(choices, defaults).size < Object.keys(choices).length;
 }
 
-/** Same language → the back shows the gloss (FR-L5). */
-export function isSameLanguage(choices: Pick<StartChoices, 'sourceLang' | 'targetLang'>): boolean {
-  return choices.sourceLang === choices.targetLang;
-}
-
 /**
  * The amount choices worth offering for the available card count (D-057): those not above it.
  * The smallest choice always stays, since a practice simply starts with every card there is
