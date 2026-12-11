@@ -277,23 +277,18 @@ test('the knock tilts the card and settles; the card does not slide out and back
   expect(seen.filter((s) => s.startsWith('card:'))).toEqual([]);
 });
 
-test('the logo asks which version is live, and goes Home only where there is no house (D-163, D-238)', async ({
+test('the logo asks which version is live and stays on the page; the house goes Home (D-163, D-238)', async ({
   page,
-}, testInfo) => {
+}) => {
   await page.goto('/privacy');
   await expect(page.getByRole('banner').getByRole('button', { name: /Google/ })).toBeVisible();
   const asked = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/version');
   await page.getByRole('link', { name: 'FlipGloss' }).click();
   await asked;
-  if (testInfo.project.name === 'desktop') {
-    // The house is there: the logo plays and the page stays.
-    await expect(page.locator('.logo-name')).toHaveClass(/is-playing/);
-    await expect(page).toHaveURL(/\/privacy$/);
-    await page.getByRole('banner').getByRole('link', { name: 'Home' }).click();
-  }
-  // A guest's phone has no room for the house, so there the logo itself goes Home.
+  // Locally no version is deployed, so nothing reloads.
+  await expect(page).toHaveURL(/\/privacy$/);
+  await page.getByRole('banner').getByRole('link', { name: 'Home' }).click();
   await expect(page).toHaveURL(/\/$/);
-  // Locally no version is deployed, so it stays: the usual move to Home, no reload.
   await expect(page.getByRole('region', { name: 'Your practice' })).toBeVisible();
 });
 

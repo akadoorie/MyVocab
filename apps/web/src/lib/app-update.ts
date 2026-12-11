@@ -10,14 +10,14 @@ async function liveVersion(): Promise<{ ok: boolean; version: string | null }> {
 }
 
 /**
- * The logo (D-163, D-238): when tapped, a different deployed version reloads the app (`reload`: Home,
- * or the page it was tapped on), so whoever keeps it open (the installed app above all) gets the new
+ * The logo (D-163, D-238): when tapped, a different deployed version reloads the app (the page
+ * it was tapped on), so whoever keeps it open (the installed app above all) gets the new
  * one. Nothing when the versions match, either is unknown (local), or the check fails (offline).
  * Marks still waiting to be sent go as the page unloads (ProgressProvider's pagehide, D-137).
  */
 export async function reloadIfNewVersion(
   pageVersion: string | undefined = import.meta.env.VITE_APP_VERSION,
-  reload: () => void = () => window.location.assign('/'),
+  reload: () => void = () => window.location.reload(),
 ): Promise<boolean> {
   if (!pageVersion) return false;
   const { version } = await liveVersion();

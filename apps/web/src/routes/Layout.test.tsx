@@ -36,7 +36,7 @@ describe('Layout', () => {
     expect(name()).not.toBe(before);
   });
 
-  it('tapped on another page, the logo plays there, again on each tap, and stays on the page (D-238)', async () => {
+  it('tapped, the logo plays, again on each tap, and stays on the page (D-238)', async () => {
     mockFetch({});
     const { router } = renderRoutes(routes, ['/known']);
     expect(await screen.findByText('known page')).toBeInTheDocument();
@@ -52,23 +52,21 @@ describe('Layout', () => {
     expect(router.state.location.pathname).toBe('/known');
   });
 
-  it('without the house, the logo goes Home (D-238)', async () => {
+  it('has the house on every page: the way Home, and off on Home itself', async () => {
     mockFetch({});
     const { router } = renderRoutes(routes, ['/known']);
     expect(await screen.findByText('known page')).toBeInTheDocument();
-    screen.getByRole('link', { name: 'Home' }).style.display = 'none';
-    fireEvent.click(screen.getByRole('link', { name: /^FlipGloss/ }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
-  });
-
-  it('offers a Home link on every page except the start page', async () => {
-    mockFetch({});
-    const { router } = renderRoutes(routes, ['/known']);
-    expect(await screen.findByText('known page')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('link', { name: /Home/ }));
+    const before = (house: HTMLElement) => house.previousElementSibling;
+    expect(before(screen.getByRole('link', { name: 'Home' }))).toBe(
+      screen.getByTestId('language-switch'),
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'Home' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(screen.getByText('start page')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Home/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Home' })).not.toBeInTheDocument();
+    const off = screen.getByRole('button', { name: 'Home' });
+    expect(off).toBeDisabled();
+    expect(before(off)).toBe(screen.getByTestId('language-switch'));
   });
 
   it('has the sound and language switches on every page (D-236)', async () => {
