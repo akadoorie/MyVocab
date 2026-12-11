@@ -1,30 +1,28 @@
 import type { HomeResponse } from '@myvocab/contracts';
 import type { StartChoices } from '@myvocab/core';
 import { useEffect, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
+import { backState } from '../components/BackLink';
 import { StartCard } from '../features/setup/StartCard';
 import { useAutoReload } from '../lib/auto-reload';
 import { checkForUpdateDaily } from '../lib/app-update';
-import { DEFAULT_IDLE_EXIT_MINUTES } from '../features/practice/useIdle';
-import { startGoogleSignIn, useHome, useSession } from '../lib/session';
+import { useHome, useSession } from '../lib/session';
 import { strings } from '../strings';
-import { ButtonGuide } from './ButtonGuide';
+import { DemoCard } from './DemoCard';
 import { HERO_TITLE_CLASS, HeroTitle } from './HeroTitle';
-import { ButtonText } from '../components/ButtonText';
+import { AfterEachCard, AfterEachRound, HowItWorks, SignInPanel } from './HowItWorks';
 import { SameHeight } from '../components/SameHeight';
-import { en } from '../strings.en';
-import { he } from '../strings.he';
+import { LANGUAGES } from '../components/SameText';
 
-/** Each language with its direction, for the invisible copies that keep the size (D-201). */
-const LANGUAGES = [
-  { lang: 'en', dir: 'ltr', s: en },
-  { lang: 'he', dir: 'rtl', s: he },
-] as const;
 const SUBTITLE_CLASS = 'mt-1 text-xl font-semibold md:text-3xl';
 
+const LINK =
+  'grid min-h-12 place-items-center rounded-[10px] border border-border px-2 text-center text-[0.9375rem] transition-colors hover:border-accent';
+
 /**
- * Landing page (PRD FR-L1): hero, "How it works" and the start card. It never shows real
- * vocabulary (PRD §9.7).
+ * Landing page (PRD FR-L1): the title, a card and the start card, then how a practice works. A
+ * guest's card is one to flip, above the settings; a learner's card holds the settings. On wider
+ * screens the card is beside the title. It never shows real vocabulary (PRD §9.7).
  */
 export function Landing() {
   const session = useSession();
@@ -32,7 +30,8 @@ export function Landing() {
   // One request for the whole page (PRD §12.1); asked again each time the page opens, since the
   // counts change after a practice.
   const meta = useHome({ refetchOnMount: 'always' });
-  const idleMinutes = meta.data?.idleExitMinutes ?? DEFAULT_IDLE_EXIT_MINUTES;
+  const ready = Boolean(meta.data) && !session.loading;
+  const isGuest = ready && session.isGuest;
   const retry = useAutoReload(meta.isError ? 'failed' : meta.data ? 'ok' : 'loading');
   // Once a day, when Home appears (opened, or back from the background): a newer version reloads
   // Home before anything is pressed (D-171).
@@ -67,7 +66,7 @@ export function Landing() {
   return (
     <main
       id="main"
-      className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 pb-10 md:grid-cols-2 md:items-start md:gap-8 md:pt-8 lg:gap-12"
+      className="mx-auto grid w-full max-w-6xl flex-1 content-start gap-x-8 gap-y-5 px-4 pb-10 md:grid-cols-2 md:items-start md:gap-y-7 md:pt-8 lg:gap-x-16"
     >
       {signInNotice && (
         <div
@@ -88,86 +87,42 @@ export function Landing() {
           </button>
         </div>
       )}
-      <div className="flex flex-col gap-6">
-        <div className="@container">
-          {/* As tall as the tallest language's title and line under it, so switching the language
+      <div className="@container">
+        {/* As tall as the tallest language's title and line under it, so switching the language
               doesn't move the banner, the Start button or the card (D-201). */}
-          <SameHeight
-            shown={
+        <SameHeight
+          shown={
+            <>
+              <HeroTitle text={strings.landing.heroTitle} />
+              {strings.landing.heroSubtitle && (
+                <p className={`${SUBTITLE_CLASS} text-[#ffb38a]`}>{strings.landing.heroSubtitle}</p>
+              )}
+            </>
+          }
+          others={LANGUAGES.map(({ lang, dir, s }) => ({
+            lang,
+            dir,
+            node: (
               <>
-                <HeroTitle text={strings.landing.heroTitle} />
-                {strings.landing.heroSubtitle && (
-                  <p className={`${SUBTITLE_CLASS} text-[#ffb38a]`}>
-                    {strings.landing.heroSubtitle}
-                  </p>
+                <p className={HERO_TITLE_CLASS}>{s.landing.heroTitle}</p>
+                {s.landing.heroSubtitle && (
+                  <p className={SUBTITLE_CLASS}>{s.landing.heroSubtitle}</p>
                 )}
               </>
-            }
-            others={LANGUAGES.map(({ lang, dir, s }) => ({
-              lang,
-              dir,
-              node: (
-                <>
-                  <p className={HERO_TITLE_CLASS}>{s.landing.heroTitle}</p>
-                  {s.landing.heroSubtitle && (
-                    <p className={SUBTITLE_CLASS}>{s.landing.heroSubtitle}</p>
-                  )}
-                </>
-              ),
-            }))}
-          />
-          {meta.data && (
-            <RegisteredUsers home={meta.data} isAdmin={session.user?.role === 'admin'} />
-          )}
-        </div>
-        {session.isGuest && !session.loading && (
-          // A light runs round the frame two or three times, then the frame keeps a soft glow (D-033).
-          <p className="glass sign-in-glow px-4 py-3 text-sm text-muted">
-            <SameHeight
-              as="span"
-              shown={
-                <>
-                  <button
-                    type="button"
-                    onClick={startGoogleSignIn}
-                    className="font-semibold text-accent underline underline-offset-2 hover:text-text"
-                  >
-                    {strings.landing.guestBannerLink}
-                  </button>
-                  {strings.landing.guestBannerRest}
-                </>
-              }
-              others={LANGUAGES.map(({ lang, dir, s }) => ({
-                lang,
-                dir,
-                node: (
-                  <>
-                    <span className="font-semibold underline">{s.landing.guestBannerLink}</span>
-                    {s.landing.guestBannerRest}
-                  </>
-                ),
-              }))}
-            />
-          </p>
-        )}
-        <section aria-labelledby="how-title" className="hidden md:block">
-          <h2 id="how-title" className="mb-3 text-[#ffc56b] text-lg font-semibold">
-            {strings.landing.howItWorks}
-          </h2>
-          <SameHeight
-            shown={<HowSteps s={strings} idleMinutes={idleMinutes} />}
-            others={LANGUAGES.map(({ lang, dir, s }) => ({
-              lang,
-              dir,
-              node: <HowSteps s={s} idleMinutes={idleMinutes} />,
-            }))}
-          />
-          <ButtonGuide isGuest={session.isGuest} headingId="buttons-title" />
-        </section>
+            ),
+          }))}
+        />
+        {meta.data && <RegisteredUsers home={meta.data} isAdmin={session.user?.role === 'admin'} />}
       </div>
 
-      <div>
-        {meta.data && !session.loading ? (
+      {isGuest && (
+        <div className="md:col-start-2 md:row-span-2">
+          <DemoCard />
+        </div>
+      )}
+
+      <div className={isGuest ? 'md:col-start-1' : 'md:col-start-2 md:row-span-2'}>
+        {meta.data && ready ? (
           <StartCard
             key={session.isGuest ? 'guest' : 'user'}
             meta={meta.data}
@@ -181,67 +136,38 @@ export function Landing() {
             {retry === 'retrying' ? strings.setup.genericRetrying : strings.setup.genericError}
           </p>
         ) : (
-          <div className="glass h-96 animate-pulse" aria-busy="true" />
+          <div className="glass h-80 animate-pulse" aria-busy="true" />
         )}
       </div>
 
-      <section aria-labelledby="how-title-m" className="md:hidden">
-        <h2 id="how-title-m" className="mb-3 text-[#ffc56b] text-lg font-semibold">
-          {strings.landing.howItWorks}
-        </h2>
-        <SameHeight
-          shown={<HowSteps s={strings} idleMinutes={idleMinutes} compact />}
-          others={LANGUAGES.map(({ lang, dir, s }) => ({
-            lang,
-            dir,
-            node: <HowSteps s={s} idleMinutes={idleMinutes} compact />,
-          }))}
-        />
-        <ButtonGuide isGuest={session.isGuest} headingId="buttons-title-m" />
-      </section>
-    </main>
-  );
-}
-
-/**
- * "How it works": the steps and the idle note in one language (`compact`: the phone's plain list).
- * Laid with the other languages' copies, so the button guide under it stays put (D-201).
- */
-function HowSteps({
-  s,
-  idleMinutes,
-  compact = false,
-}: {
-  s: typeof strings;
-  idleMinutes: number;
-  compact?: boolean;
-}) {
-  return (
-    <>
-      {compact ? (
-        <ol className="list-inside list-decimal space-y-2">
-          {s.landing.steps.map((step) => (
-            <li key={step}>
-              <ButtonText text={step} s={s} />
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <ol className="space-y-3">
-          {s.landing.steps.map((step, i) => (
-            <li key={step} className="flex items-start gap-3">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#3e2d7e] to-[#251a50] text-sm font-bold text-[#c4b5ff] shadow-[0_0_16px_rgba(109,76,255,0.35)]">
-                {i + 1}
-              </span>
-              <span className="pt-0.5">
-                <ButtonText text={step} s={s} />
-              </span>
-            </li>
-          ))}
-        </ol>
+      {meta.data && isGuest && (
+        <div className="mt-4 grid gap-8 md:col-span-2 md:grid-cols-2 lg:grid-cols-3 lg:gap-12">
+          <AfterEachCard isGuest />
+          <AfterEachRound />
+          <div className="md:max-lg:col-span-2">
+            <SignInPanel maxCards={Math.max(...meta.data.sizeOptions)} />
+          </div>
+        </div>
       )}
-      <p className="mt-3 text-sm text-muted">{s.landing.idleNote(idleMinutes)}</p>
-    </>
+
+      {ready && !isGuest && (
+        <div className="md:col-start-1">
+          {/* On phones only: wider screens have room for them in the top bar and its menu. */}
+          <nav
+            aria-label={strings.landing.myCards}
+            className="mb-5 grid grid-cols-2 gap-2 md:hidden"
+          >
+            <Link to="/saved" state={backState(strings.nav.home, '/')} className={LINK}>
+              {strings.nav.savedCards}
+            </Link>
+            <Link to="/known" state={backState(strings.nav.home, '/')} className={LINK}>
+              {strings.nav.knownTerms}
+            </Link>
+          </nav>
+          <HowItWorks />
+        </div>
+      )}
+    </main>
   );
 }
 

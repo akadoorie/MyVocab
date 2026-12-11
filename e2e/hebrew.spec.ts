@@ -12,8 +12,8 @@ test('a first visit is in Hebrew, right-to-left, and switches to English', async
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'he');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  const startCard = page.getByRole('region', { name: 'הגדרת לולאת תרגול' });
-  await expect(startCard.getByText(/זמינ/)).toBeVisible();
+  const startCard = page.getByRole('region', { name: 'התרגול שלכם' });
+  await expect(startCard.getByText('5 כרטיסיות, בלי להתחבר')).toBeVisible();
   await expect(startCard.getByLabel('משפה', { exact: true })).toHaveValue('en');
   await expect(startCard.getByLabel('משפה', { exact: true }).locator('option:checked')).toHaveText(
     'אנגלית',
@@ -31,19 +31,55 @@ test('a first visit is in Hebrew, right-to-left, and switches to English', async
   ).toHaveText('En');
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
-  await expect(page.getByRole('region', { name: 'Configure a Practice loop' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Your practice' })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('region', { name: 'Configure a Practice loop' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Your practice' })).toBeVisible();
   await page.getByRole('button', { name: 'עברית' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 });
+
+for (const who of ['guest', 'user'] as const) {
+  test(`switching the language moves nothing up or down on Home (${who}, D-201)`, async ({
+    page,
+    baseURL,
+  }, testInfo) => {
+    if (who === 'user') {
+      const res = await page.request.post('/api/test/session', {
+        data: { role: 'user', email: `e2e-home-${testInfo.project.name}@example.test` },
+        headers: { Origin: baseURL! },
+      });
+      expect(res.status()).toBe(200);
+    }
+    const places = () =>
+      page
+        .getByRole('main')
+        .evaluate((main) =>
+          [...main.querySelectorAll('section, .deck, select, .btn3d, h2, li, nav a, details')]
+            .filter((e) => !e.closest('[aria-hidden=true]') && e.getClientRects().length > 0)
+            .map((e) => [e.tagName, Math.round(e.getBoundingClientRect().top)]),
+        );
+    const widths = testInfo.project.name === 'mobile' ? [320, 360, 390, 430] : [768, 1024, 1280];
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/');
+      await expect(page.locator('.deck')).toBeVisible();
+      if (who === 'user' && width === widths[0]) await page.locator('summary').click();
+      const before = await places();
+      expect(before.length).toBeGreaterThan(8);
+      const lang = await page.locator('html').getAttribute('lang');
+      await page.getByTestId('language-switch').click();
+      await expect(page.locator('html')).not.toHaveAttribute('lang', lang!);
+      expect(await places(), `at ${width}px`).toEqual(before);
+    }
+  });
+}
 
 test('a Hebrew practice: Hebrew buttons in the English order, Flip still bottom-right, direction on the left', async ({
   page,
 }, testInfo) => {
   await page.goto('/');
   await page
-    .getByRole('region', { name: 'הגדרת לולאת תרגול' })
+    .getByRole('region', { name: 'התרגול שלכם' })
     .getByRole('button', { name: 'התחלה' })
     .click();
   await expect(page).toHaveURL(/\/practice$/);
@@ -86,7 +122,7 @@ test('on touch in Hebrew, the swipes match the buttons: left is Next, right is B
 }) => {
   await page.goto('/');
   await page
-    .getByRole('region', { name: 'הגדרת לולאת תרגול' })
+    .getByRole('region', { name: 'התרגול שלכם' })
     .getByRole('button', { name: 'התחלה' })
     .click();
   const progress = page.getByTestId('progress');
@@ -103,7 +139,7 @@ test("the card's labels follow its languages, not the app's: English hints, Hebr
 }) => {
   await page.goto('/');
   await page
-    .getByRole('region', { name: 'הגדרת לולאת תרגול' })
+    .getByRole('region', { name: 'התרגול שלכם' })
     .getByRole('button', { name: 'התחלה' })
     .click();
   // The Sample set's five cards all come up in round 1; go to sample-word-2 (it has a synonym).

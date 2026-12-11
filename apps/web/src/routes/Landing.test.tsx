@@ -43,58 +43,104 @@ describe('Landing: back from a failed sign-in (FR-L56)', () => {
   });
 });
 
-describe('Landing: the Buttons guide under How it works (D-030)', () => {
-  const guide = async () =>
-    (await screen.findAllByRole('region', { name: 'Buttons' }))[0] as HTMLElement;
+/** The three answer buttons, in their order, with what each does. */
+const answers = () =>
+  within(screen.getByRole('region', { name: 'After each card' }))
+    .getAllByRole('listitem')
+    .map((li) => [
+      li.querySelector('.mini-btn')?.textContent,
+      li.querySelector('[data-shown]')?.textContent,
+      li.querySelector('.is-locked') !== null,
+    ]);
 
-  it('explains the three answer buttons to a signed-in learner', async () => {
-    mockFetch({});
-    renderRoutes(routes, ['/']);
-    const section = await guide();
-    // The signed-in state loads first (until then the page shows the guest version).
-    await waitFor(() =>
-      expect(section).toHaveTextContent(
-        "I know: Never show the term again. You can bring it back from 'My known terms'.",
-      ),
-    );
-    expect(section).toHaveTextContent(
-      'I know: Don’t show the term again in this practice; it shows up again in future practices.',
-    );
-    expect(section).toHaveTextContent(
-      'I don’t know: Repeat the term later in this practice, until you know it.',
-    );
-    expect(section.querySelector('.is-locked')).toBeNull();
-  });
-
-  it('shows guests the green button locked, with "(Sign-in to enable)" (D-042)', async () => {
+describe('Landing: a guest', () => {
+  it('can flip an example card, which does nothing on its own', async () => {
     mockFetch({}, null);
     renderRoutes(routes, ['/']);
-    const section = await guide();
-    expect(section).toHaveTextContent(
-      "I know: Never show the term again. You can bring it back from 'My known terms'. (Sign-in to enable)",
-    );
-    expect(section).toHaveTextContent(
-      'I know: Don’t show the term again in this practice; it shows up again in future practices.',
-    );
-    expect(section).not.toHaveTextContent('sign-in to use');
-    expect(section.querySelector('.mini-btn--know.is-locked')).not.toBeNull();
-    expect(section.querySelectorAll('.mini-btn__lock')).toHaveLength(1);
-    expect(section.querySelector('.mini-btn--again.is-locked')).toBeNull();
-    // "Sign-in to enable" is one link that starts sign-in (D-043, D-071).
-    expect(within(section).getByRole('button', { name: 'Sign-in to enable' })).toBeInTheDocument();
+    const card = await screen.findByRole('button', { name: /Tap to flip/ });
+    expect(card).toHaveAttribute('data-side', 'front');
+    fireEvent.click(card);
+    expect(card).toHaveAttribute('data-side', 'back');
+    // Only the side that shows is read out.
+    expect(card).toHaveAccessibleName(/להפוך.*Flip the card to see the other side/);
+    fireEvent.click(card);
+    expect(card).toHaveAttribute('data-side', 'front');
+  });
+
+  it('sees the answer buttons in the practice’s order, the green one locked (D-042)', async () => {
+    mockFetch({}, null);
+    renderRoutes(routes, ['/']);
+    await screen.findByTestId('demo-card');
+    expect(answers()).toEqual([
+      ['I don’t know', 'Show in next round', false],
+      ['I know', 'Show in future', false],
+      ['I know', 'Never show again', true],
+    ]);
+    expect(screen.getByText('(Sign-in to enable)')).toBeInTheDocument();
+  });
+
+  it('sees the rounds shrink until nothing is left', async () => {
+    mockFetch({}, null);
+    renderRoutes(routes, ['/']);
+    const rounds = await screen.findByRole('region', { name: 'After each round' });
+    expect(
+      within(rounds)
+        .getAllByRole('listitem')
+        .map((li) => li.querySelectorAll('.pile__card').length),
+    ).toEqual([5, 3, 1, 1]);
+    expect(rounds).toHaveTextContent('Round 3: 1 card');
+    expect(rounds).toHaveTextContent('All known');
+  });
+
+  it('is told what signing in adds, saved cards too, and can sign in from there (FR-L9)', async () => {
+    mockFetch({}, null);
+    renderRoutes(routes, ['/']);
+    const panel = await screen.findByRole('region', { name: 'Sign in to get more' });
+    for (const gain of [
+      'The terms you know are remembered',
+      'Every topic, up to 50 cards at a time',
+      'Save cards and practise only them',
+    ])
+      expect(within(panel).getByText(gain)).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Sign-in with Google' })).toBeInTheDocument();
+    expect(screen.queryByText('How it works')).toBeNull();
   });
 });
 
-describe('Landing: guest sign-in banner (FR-L9, D-033)', () => {
-  it('shows guests the glowing banner whose first words start sign-in', async () => {
-    mockFetch({}, null);
+describe('Landing: a learner', () => {
+  it('finds "How it works" folded, and this device remembers it open', async () => {
+    window.localStorage.clear();
+    mockFetch({});
     renderRoutes(routes, ['/']);
-    const link = await screen.findByRole('button', { name: 'Sign-in with Google' });
-    const banner = link.closest('p');
-    expect(banner).toHaveClass('sign-in-glow');
-    expect(banner).toHaveTextContent(
-      'Sign-in with Google to remember the words you already know, choose different topics and bigger practices.',
+    const fold = (await screen.findByText('How it works')).closest('details')!;
+    expect(fold.open).toBe(false);
+    expect(screen.queryByTestId('demo-card')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Sign in to get more' })).toBeNull();
+    fold.open = true;
+    fireEvent(fold, new Event('toggle'));
+    expect(answers().map(([, , locked]) => locked)).toEqual([false, false, false]);
+    cleanup();
+    vi.restoreAllMocks();
+
+    mockFetch({});
+    renderRoutes(routes, ['/']);
+    expect((await screen.findByText('How it works')).closest('details')!.open).toBe(true);
+    window.localStorage.clear();
+  });
+
+  it('has links to the saved cards and the known terms, which lead back to Home', async () => {
+    mockFetch({});
+    const { router } = renderRoutes(
+      [...routes, { path: '/saved', element: <p>saved page</p> }],
+      ['/'],
     );
+    expect(await screen.findByRole('link', { name: 'My known terms' })).toHaveAttribute(
+      'href',
+      '/known',
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'My saved cards' }));
+    expect(await screen.findByText('saved page')).toBeInTheDocument();
+    expect(router.state.location.state).toEqual({ back: { label: 'Home', path: '/' } });
   });
 });
 
@@ -133,20 +179,6 @@ describe('Landing: registered users (D-036)', () => {
     mockFetch(count(0, admin), admin);
     renderRoutes(routes, ['/']);
     expect(await screen.findByTestId('registered-users')).toHaveTextContent('Registered users: 0');
-  });
-});
-
-describe('Landing: the idle note (D-137)', () => {
-  it('says after how many minutes an idle practice ends (from the settings), and that the marks are kept', async () => {
-    mockFetch({}, null);
-    renderRoutes(routes, ['/']);
-    expect(
-      (
-        await screen.findAllByText(
-          'If a practice is left idle for 60 minutes, it ends and you’re taken back to Home; what you marked is kept.',
-        )
-      ).length,
-    ).toBeGreaterThan(0);
   });
 });
 

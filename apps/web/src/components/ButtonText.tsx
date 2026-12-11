@@ -1,8 +1,8 @@
 import { strings } from '../strings';
 import { BookmarkIcon } from './Icons';
 
-/** The buttons a text can show: `{start}`, `{know}`, `{again}`, `{dontKnow}` and `{bookmark}`. */
-const PLACE = /\{(start|know|again|dontKnow|bookmark)\}/;
+/** The buttons a text can show: `{know}`, `{again}`, `{dontKnow}` and `{bookmark}`. */
+const PLACE = /\{(know|again|dontKnow|bookmark)\}/;
 
 /**
  * A text that shows a button instead of describing it (D-239): each `{know}` and the like becomes a
@@ -13,7 +13,6 @@ const PLACE = /\{(start|know|again|dontKnow|bookmark)\}/;
  */
 export function ButtonText({ text, s = strings }: { text: string; s?: typeof strings }) {
   const labels: Record<string, string> = {
-    start: s.setup.start,
     know: s.practice.know,
     again: s.practice.know,
     dontKnow: s.practice.dontKnow,

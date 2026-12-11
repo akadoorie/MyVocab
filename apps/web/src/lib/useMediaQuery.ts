@@ -19,6 +19,3 @@ export function useMediaQuery(query: string, fallback = false): boolean {
     () => fallback,
   );
 }
-
-/** Tailwind's `md` breakpoint: tablets and desktops. */
-export const DESKTOP_QUERY = '(min-width: 768px)';

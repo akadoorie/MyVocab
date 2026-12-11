@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/Toast';
@@ -90,11 +90,17 @@ function setup(session: typeof guest | typeof learner = guest) {
 const field = (label: string) =>
   screen.getByLabelText(label, { exact: true }).closest('[data-default]');
 const TOAST = 'Sign-in to change';
-/** The "N cards available" line's text. */
+/** The "N available" line's text. */
 const availableLine = () =>
   screen.queryAllByText(
-    (_, el) => el?.tagName === 'P' && /cards? available$/.test(el.textContent ?? ''),
+    (_, el) => el?.tagName === 'P' && / available$/.test(el.textContent ?? ''),
   )[0]?.textContent;
+const fewer = () => screen.getByRole('button', { name: 'Fewer cards' });
+const more = () => screen.getByRole('button', { name: 'More cards' });
+/** The chosen amount, between − and +. */
+const amount = () =>
+  within(screen.getByRole('group', { name: 'Cards per practice' })).getByRole('status').textContent;
+const deckEdges = () => document.querySelectorAll('.deck__edge[data-in="true"]').length;
 /** The toast's text is split: a "Sign-in" link, then the rest of the sentence (D-043). */
 const toastShown = () => screen.queryAllByRole('status').some((s) => s.textContent === TOAST);
 /** The message covers the Cards per practice field, never a toast (D-044, D-070). */
@@ -116,64 +122,65 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('StartCard', () => {
-  it('starts with every field in the default style and the available count', async () => {
-    mockApi();
-    setup();
+  it('a learner starts with every field in the default style and the available count', () => {
+    mockApi(undefined, 1240);
+    setup(learner);
     for (const label of ['From', 'To', 'Topic'])
       expect(field(label)).toHaveAttribute('data-default', 'true');
-    // From and To; a guest's Topic and Amount are locked, with no tag (no Type, D-046; D-204).
-    expect(screen.getAllByText('Default')).toHaveLength(2);
-    expect(
-      await screen.findByText(
-        (_, el) => el?.tagName === 'P' && el.textContent === '6 cards available',
-      ),
-    ).toBeInTheDocument();
+    expect(amount()).toBe('10');
+    expect(availableLine()).toBe('1,240 available');
     expect(screen.queryByText('Reset to defaults')).not.toBeInTheDocument();
   });
 
-  it('puts Start above the settings on phones and below them on wider screens', () => {
+  it('a guest sees no count, only what they get without signing in', () => {
     mockApi();
-    const startBeforeHeading = () =>
-      Boolean(
-        screen
-          .getByRole('button', { name: 'Start' })
-          .compareDocumentPosition(
-            screen.getByRole('heading', { name: 'Configure a Practice loop' }),
-          ) & Node.DOCUMENT_POSITION_FOLLOWING,
-      );
-    setup(learner); // no matchMedia in jsdom: the desktop layout
-    expect(startBeforeHeading()).toBe(false);
-    cleanup();
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: false,
-      media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }));
-    setup(learner);
-    expect(startBeforeHeading()).toBe(true);
-    vi.unstubAllGlobals();
+    setup();
+    expect(availableLine()).toBeUndefined();
+    expect(screen.getByText('5 cards, no sign-in needed')).toBeInTheDocument();
+    expect(document.querySelector('.deck')).toBeNull();
+    // A changed direction can be taken back.
+    fireEvent.click(screen.getByRole('button', { name: 'Switch From and To' }));
+    fireEvent.click(screen.getByText('Reset to defaults'));
+    expect(screen.getByLabelText('From', { exact: true })).toHaveValue('en');
   });
 
-  it('greys out the amounts above the available count (D-057)', async () => {
+  it('− and + step through the amounts, and the deck gets thicker with them', () => {
+    mockApi(undefined, 100);
+    setup(learner);
+    expect(fewer()).toHaveAttribute('aria-disabled', 'true');
+    const thin = deckEdges();
+    fireEvent.click(fewer());
+    expect(amount()).toBe('10');
+    fireEvent.click(more());
+    expect(amount()).toBe('20');
+    expect(deckEdges()).toBe(thin + 1);
+    for (let i = 0; i < 5; i++) fireEvent.click(more());
+    expect(amount()).toBe('50');
+    expect(more()).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(fewer());
+    expect(amount()).toBe('40');
+  });
+
+  it('+ stops at the available count (D-057)', () => {
     mockApi(undefined, 23);
     setup(learner);
-    const radio = (n: string) => screen.getByRole('radio', { name: n });
-    await waitFor(() => expect(radio('30')).toBeDisabled());
-    expect(radio('40')).toBeDisabled();
-    expect(radio('50')).toBeDisabled();
-    expect(radio('10')).toBeEnabled();
-    expect(radio('20')).toBeEnabled();
+    fireEvent.click(more());
+    expect(amount()).toBe('20');
+    expect(more()).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(more());
+    expect(amount()).toBe('20');
   });
 
-  it('shows a chosen amount above the count as the largest allowed one (D-057)', async () => {
-    mockApi(undefined, 6);
+  it('a chosen amount above a smaller count shows as the largest allowed one, and comes back (D-057)', () => {
+    mockApi(undefined, 100, { topics: { '1': 6 } });
     setup(learner);
-    fireEvent.click(screen.getByRole('radio', { name: '50' })); // before the count arrives
-    await waitFor(() =>
-      expect(screen.getByRole('radio', { name: '10' })).toHaveAttribute('aria-checked', 'true'),
-    );
-    expect(screen.getByRole('radio', { name: '50' })).toBeDisabled();
+    for (let i = 0; i < 4; i++) fireEvent.click(more());
+    const topic = screen.getByLabelText('Topic', { exact: true });
+    fireEvent.change(topic, { target: { value: '1' } });
+    expect(amount()).toBe('10');
+    expect(more()).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.change(topic, { target: { value: '' } });
+    expect(amount()).toBe('50');
   });
 
   it('switches From and To, and disables the switch when they match (D-055)', () => {
@@ -190,14 +197,14 @@ describe('StartCard', () => {
   });
 
   it('switches a changed field to the selected style and offers a reset', () => {
-    mockApi();
+    mockApi(undefined, 50);
     setup(learner);
     fireEvent.change(screen.getByLabelText('Topic', { exact: true }), { target: { value: '1' } });
     expect(field('Topic')).toHaveAttribute('data-default', 'false');
-    fireEvent.click(screen.getByRole('radio', { name: '20' }));
+    fireEvent.click(more());
     fireEvent.click(screen.getByText('Reset to defaults'));
     expect(field('Topic')).toHaveAttribute('data-default', 'true');
-    expect(screen.getByRole('radio', { name: '10' })).toHaveAttribute('aria-checked', 'true');
+    expect(amount()).toBe('10');
   });
 
   it('notes when the back will show a gloss', () => {
@@ -209,32 +216,16 @@ describe('StartCard', () => {
 
   it('locks the guest amount at 5 and shows the sign-in message once per session and on tap', async () => {
     mockApi();
-    setup(); // no matchMedia in jsdom: desktop, so the message covers the Amount field (D-044)
+    setup();
     await waitFor(() => expect(fieldTipShown()).toBe(true));
     expect(toastShown()).toBe(false);
     // "Sign-in" is a link that starts sign-in; there is no separate button.
     expect(screen.getByRole('button', { name: 'Sign-in' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sign-in with Google' })).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('radiogroup', { name: 'Cards per practice' }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More cards' })).not.toBeInTheDocument();
     expect(window.sessionStorage.getItem('myvocab.guestAmountToast')).toBe('1');
     fireEvent.click(screen.getByRole('button', { name: /Cards per practice: 5/ }));
     expect(fieldTipShown()).toBe(true);
-  });
-
-  it('on phones too the guest message covers the field, not a toast (D-070)', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: false,
-      media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }));
-    mockApi();
-    setup();
-    await waitFor(() => expect(fieldTipShown()).toBe(true));
-    expect(toastShown()).toBe(false);
-    vi.unstubAllGlobals();
   });
 
   it('does not show the guest toast automatically twice in a session', () => {
@@ -247,7 +238,7 @@ describe('StartCard', () => {
   it('learners choose the amount and see no guest toast', () => {
     mockApi();
     setup(learner);
-    expect(screen.getByRole('radiogroup', { name: 'Cards per practice' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Cards per practice' })).toBeInTheDocument();
     expect(shown()).toBe(false);
   });
 
@@ -390,7 +381,7 @@ describe('StartCard', () => {
       const router = setup(admin);
       fireEvent.change(topic(), { target: { value: 'sample' } });
       expect(topic().value).toBe('sample');
-      await waitFor(() => expect(availableLine()).toBe('4 cards available'));
+      await waitFor(() => expect(availableLine()).toBe('4 available'));
       fireEvent.click(screen.getByRole('button', { name: 'Start' }));
       await waitFor(() => expect(router.state.location.pathname).toBe('/practice'));
       const post = fetchSpy.mock.calls.find(([u]) => u === '/api/practices');
@@ -409,12 +400,18 @@ describe('StartCard', () => {
     await waitFor(() =>
       expect([...topic.options].map((o) => o.textContent)).toEqual([
         'Sample set [4]',
-        'All topics [9]',
+        'All topics', // chosen: its count is the line above
         'Saved cards [0]',
         'Home [0]',
       ]),
     );
+    expect(availableLine()).toBe('9 available');
     expect([...topic.options].map((o) => o.disabled)).toEqual([false, false, false, true]);
+    fireEvent.change(topic, { target: { value: 'sample' } });
+    expect([...topic.options].slice(0, 2).map((o) => o.textContent)).toEqual([
+      'Sample set',
+      'All topics [9]',
+    ]);
   });
 
   it('the default direction’s counts come with the home data; another direction asks once (D-064)', async () => {
@@ -422,9 +419,9 @@ describe('StartCard', () => {
     setup(learner);
     const calls = () =>
       fetchSpy.mock.calls.filter(([u]) => String(u).startsWith('/api/practices/counts'));
-    await waitFor(() => expect(availableLine()).toBe('9 cards available'));
+    await waitFor(() => expect(availableLine()).toBe('9 available'));
     fireEvent.change(screen.getByLabelText('Topic', { exact: true }), { target: { value: '1' } });
-    expect(availableLine()).toBe('3 cards available');
+    expect(availableLine()).toBe('3 available');
     expect(calls()).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Switch From and To' }));
     await waitFor(() => expect(calls()).toHaveLength(1));
@@ -437,7 +434,7 @@ describe('StartCard', () => {
     fireEvent.change(screen.getByLabelText('Topic', { exact: true }), {
       target: { value: 'saved' },
     });
-    await waitFor(() => expect(availableLine()).toBe('2 cards available'));
+    await waitFor(() => expect(availableLine()).toBe('2 available'));
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/practice'));
     const post = fetchSpy.mock.calls.find(([u]) => u === '/api/practices');
@@ -456,7 +453,6 @@ describe('StartCard', () => {
         'Home [4]',
       ]),
     );
-    expect(availableLine()).toBe('5 cards available');
   });
 
   it('lists the topics under a line, apart from "All topics", all at the top level (D-062)', () => {
@@ -464,7 +460,7 @@ describe('StartCard', () => {
     setup(learner);
     const topic = screen.getByLabelText('Topic', { exact: true }) as HTMLSelectElement;
     expect([...topic.children].map((c) => (c.tagName === 'HR' ? '---' : c.textContent))).toEqual([
-      'All topics [6]',
+      'All topics',
       'Saved cards [0]',
       '---',
       'Home [6]',

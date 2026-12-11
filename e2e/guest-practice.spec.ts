@@ -11,7 +11,7 @@ test('a guest starts with the defaults and plays a practice to the summary', asy
   await page.goto('/');
 
   // Defaults: EN → HE, the Sample set (D-038), amount locked at 5, all "default".
-  const startCard = page.getByRole('region', { name: 'Configure a Practice loop' });
+  const startCard = page.getByRole('region', { name: 'Your practice' });
   await expect(startCard.getByLabel('From', { exact: true })).toHaveValue('en');
   await expect(startCard.getByLabel('To', { exact: true })).toHaveValue('he');
   await expect(startCard.getByLabel('Topic', { exact: true })).toHaveValue('sample');
@@ -38,9 +38,14 @@ test('a guest starts with the defaults and plays a practice to the summary', asy
     topicDisabled: true,
     enabled: 1,
   });
-  // From and To; the locked Topic and Cards per practice show their lock instead (D-204).
-  await expect(startCard.getByText('Default')).toHaveCount(2);
-  await expect(startCard.getByText(/cards? available/)).toBeVisible();
+  await expect(startCard.getByText('5 cards, no sign-in needed')).toBeVisible();
+
+  // The example card above the settings turns when tapped, and back.
+  const demo = page.getByTestId('demo-card');
+  await demo.click();
+  await expect(demo).toHaveAttribute('data-side', 'back');
+  await demo.click();
+  await expect(demo).toHaveAttribute('data-side', 'front');
 
   // The sign-in message appears once automatically, and again when tapping the locked amount.
   // "Sign-in" is a link at the start (D-043). It covers the field itself, on phones too (D-044,
@@ -171,7 +176,7 @@ test('a guest starts with the defaults and plays a practice to the summary', asy
 test('on touch, swipe left is Next and swipe right is Back', async ({ page }) => {
   await page.goto('/');
   await page
-    .getByRole('region', { name: 'Configure a Practice loop' })
+    .getByRole('region', { name: 'Your practice' })
     .getByRole('button', { name: 'Start' })
     .click();
   await expect(progress(page)).toHaveText('Round 1 · Card 1/5 · 0 known');
@@ -198,7 +203,7 @@ test('Home asks first, then ends the practice and returns home (no Stop, D-072)'
 }) => {
   await page.goto('/');
   await page
-    .getByRole('region', { name: 'Configure a Practice loop' })
+    .getByRole('region', { name: 'Your practice' })
     .getByRole('button', { name: 'Start' })
     .click();
   await expect(page).toHaveURL(/\/practice$/);
@@ -221,7 +226,7 @@ test('an idle practice knocks every 2 minutes and goes Home after 60, with no me
   await page.clock.install();
   await page.goto('/');
   await page
-    .getByRole('region', { name: 'Configure a Practice loop' })
+    .getByRole('region', { name: 'Your practice' })
     .getByRole('button', { name: 'Start' })
     .click();
   await expect(page).toHaveURL(/\/practice$/);
@@ -243,7 +248,7 @@ test('the knock tilts the card and settles; the card does not slide out and back
   await page.clock.install();
   await page.goto('/');
   await page
-    .getByRole('region', { name: 'Configure a Practice loop' })
+    .getByRole('region', { name: 'Your practice' })
     .getByRole('button', { name: 'Start' })
     .click();
   await expect(page.getByTestId('flip-card')).toBeVisible();
@@ -289,7 +294,7 @@ test('the logo asks which version is live, and goes Home only where there is no 
   // A guest's phone has no room for the house, so there the logo itself goes Home.
   await expect(page).toHaveURL(/\/$/);
   // Locally no version is deployed, so it stays: the usual move to Home, no reload.
-  await expect(page.getByRole('region', { name: 'Configure a Practice loop' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Your practice' })).toBeVisible();
 });
 
 test('two meanings: a box per meaning in the hints, each gloss paired with its translation (D-227)', async ({
@@ -297,7 +302,7 @@ test('two meanings: a box per meaning in the hints, each gloss paired with its t
 }) => {
   await page.goto('/');
   await page
-    .getByRole('region', { name: 'Configure a Practice loop' })
+    .getByRole('region', { name: 'Your practice' })
     .getByRole('button', { name: 'Start' })
     .click();
   // The Sample set's five cards all come up in round 1; go to sample-word-2 (two meanings).

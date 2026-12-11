@@ -48,37 +48,28 @@ export const en = {
     heroTitle: 'Learn words and expressions effectively',
     /** A line under the title, a little smaller; none in English (D-170). */
     heroSubtitle: '',
+    /** Under the word on the card a guest can flip. */
+    demoTap: 'Tap to flip',
+    /** The name of the two links under a learner's deck, on phones. */
+    myCards: 'My cards and terms',
     howItWorks: 'How it works',
-    /** `{start}`, `{know}`, … show the button itself, small (ButtonText, D-239). */
-    steps: [
-      'Pick languages and a topic, or just press {start}',
-      'Use Hints or Flip, then mark what you know',
-      'Repeat the terms that you didn’t know, till nothing is left',
-    ],
+    /** The answer buttons, in one row. */
+    afterCard: 'After each card',
+    /** The example's piles of cards, smaller every round. */
+    afterRound: 'After each round',
+    allKnown: 'All known',
+    afterRoundNote: 'Only what you didn’t know comes back, until nothing is left.',
+    /** What signing in adds (FR-L9). */
+    signInMore: 'Sign in to get more',
+    gainKnown: 'The terms you know are remembered',
+    gainTopics: (max: number) => `Every topic, up to ${max} cards at a time`,
+    gainSaved: 'Save cards and practise only them',
     /** Under the slogan, for everyone (D-036). */
     registeredUsersLabel: 'Registered users:',
-    /** The guest banner: the first words start sign-in (D-033). */
-    guestBannerLink: 'Sign-in with Google',
-    guestBannerRest:
-      ' to remember the words you already know, choose different topics and bigger practices.',
-    /** Under "How it works" (D-137). */
-    /** The idle exit (D-138), with the minutes from the settings. */
-    idleNote: (minutes: number) =>
-      `If a practice is left idle for ${minutes} minutes, it ends and you’re taken back to Home; what you marked is kept.`,
-    /** The answer buttons, explained under "How it works" (D-030). */
-    buttonsTitle: 'Buttons',
-    buttonGuide: {
-      know: "Never show the term again. You can bring it back from 'My known terms'.",
-      /** For guests the green button is locked (D-042): the text, then "(Sign-in to enable)", the
-          whole "Sign-in to enable" a link (D-043, D-071). */
-      knowGuest: "Never show the term again. You can bring it back from 'My known terms'.",
-      toEnable: 'to enable',
-      again: 'Don’t show the term again in this practice; it shows up again in future practices.',
-      dontKnow: 'Repeat the term later in this practice, until you know it.',
-    },
   },
   setup: {
-    title: 'Configure a Practice loop',
+    /** The start card's name, for screen readers. */
+    title: 'Your practice',
     source: 'From',
     target: 'To',
     topic: 'Topic',
@@ -90,13 +81,20 @@ export const en = {
     savedCards: 'Saved cards',
     amount: 'Cards per practice',
     swapLanguages: 'Switch From and To',
-    defaultTag: 'Default',
+    /** The − and + beside the amount. */
+    fewerCards: 'Fewer cards',
+    moreCards: 'More cards',
+    cards: (n: number) => `${n} ${n === 1 ? 'card' : 'cards'}`,
+    /** After the amount, which is shown large: "10 cards". */
+    cardsWord: 'cards',
     reset: 'Reset to defaults',
     start: 'Start',
     starting: 'Starting…',
     sameLanguageNote: 'Same language: the back shows a gloss',
-    /** After the count, which is shown in yellow: "8 cards available". */
-    availableSuffix: (n: number) => `${n === 1 ? 'card' : 'cards'} available`,
+    /** Under a guest's Start. */
+    guestNote: (n: number) => `${n} cards, no sign-in needed`,
+    /** After the count, which is shown in yellow: "1,240 available". */
+    availableSuffix: (_n: number) => 'available',
     checking: 'Checking…',
     guestAmountLocked: 'Guests always get 5 cards',
     /** After the "Sign-in" link, over the Cards per practice field (D-043, D-070): "Sign-in to change". */

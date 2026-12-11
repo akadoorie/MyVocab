@@ -60,9 +60,13 @@ test('Know and save → one request at Home → My known terms and My saved card
   await expect(page.getByText('Sign-in with Google to remember')).toHaveCount(0);
 
   // Amounts above the available count are greyed out (D-057); the default 10 always stays.
-  const startCard = page.getByRole('region', { name: 'Configure a Practice loop' });
-  await expect(startCard.getByText(`${enHe} cards available`)).toBeVisible();
-  if (enHe < 20) await expect(startCard.getByRole('radio', { name: '20' })).toBeDisabled();
+  const startCard = page.getByRole('region', { name: 'Your practice' });
+  await expect(startCard.getByText(`${enHe} available`)).toBeVisible();
+  if (enHe < 20)
+    await expect(startCard.getByRole('button', { name: 'More cards' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   await startCard.getByRole('button', { name: 'Start' }).click();
   await expect(page).toHaveURL(/\/practice$/);
   if (enHe < 10) await expect(page.getByText(`Only ${enHe} new cards in All topics`)).toBeVisible();
@@ -112,7 +116,7 @@ test('Know and save → one request at Home → My known terms and My saved card
   // A "Saved cards" practice deals it, although it is known (FR-L85).
   await page.goto('/');
   await startCard.getByLabel('Topic', { exact: true }).selectOption('saved');
-  await expect(startCard.getByText('1 card available')).toBeVisible();
+  await expect(startCard.getByText('1 available')).toBeVisible();
   await startCard.getByRole('button', { name: 'Start' }).click();
   await expect(page).toHaveURL(/\/practice$/);
   await expect(page.getByTestId('front-text')).toHaveText(known);

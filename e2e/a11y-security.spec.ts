@@ -35,13 +35,13 @@ async function session(page: Page, baseURL: string, role: 'user' | 'admin', name
 test('guest pages: no accessibility violations and no CSP violations', async ({ page }) => {
   const csp = collectCspViolations(page);
   await page.goto('/');
-  await expect(page.getByText(/cards? available/)).toBeVisible();
+  await expect(page.getByText('5 cards, no sign-in needed')).toBeVisible();
   // The build-time version (D-032): "v1.N", read as "Version v1.N".
   await expect(page.getByTestId('app-version')).toHaveText(/^Version v1\.\d+$/);
   await expectNoViolations(page, 'landing');
 
   await page
-    .getByRole('region', { name: 'Configure a Practice loop' })
+    .getByRole('region', { name: 'Your practice' })
     .getByRole('button', { name: 'Start' })
     .click();
   await expect(page).toHaveURL(/\/practice$/);
@@ -98,7 +98,7 @@ test('signed-in and admin pages: no accessibility violations', async ({
 test('the practice works with the keyboard only', async ({ page }) => {
   await page.goto('/');
   const start = page
-    .getByRole('region', { name: 'Configure a Practice loop' })
+    .getByRole('region', { name: 'Your practice' })
     .getByRole('button', { name: 'Start' });
   await start.focus();
   await page.keyboard.press('Enter');

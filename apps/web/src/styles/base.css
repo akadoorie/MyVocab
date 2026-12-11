@@ -136,13 +136,6 @@ body {
 }
 
 /* Component classes live in the components layer so Tailwind utilities (hidden, md:…) win. */
-/* The angle of the light running round the guest sign-in banner (D-033). */
-@property --glow-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-
 @layer components {
   /* The name in the header (D-146). On Home it plays once per visit: "Flip" turns over like a
      card while "Gloss" gets a wet shine, a soft glow and three sparkles, large and bright enough to
@@ -1356,11 +1349,6 @@ body {
     line-height: 1.35;
     white-space: nowrap;
   }
-  .text-btn--start {
-    --top: var(--accent-top);
-    --bottom: var(--accent-bottom);
-    --c-ledge: var(--accent-ledge);
-  }
   .text-btn--know {
     --top: var(--know-top);
     --bottom: var(--know-bottom);
@@ -1398,15 +1386,14 @@ body {
     }
   }
 
-  /* The small answer buttons under "How it works" (D-030): a scaled-down copy of the practice's
-     pills (D-058): the same gradient, glossy top edge, coloured glow and ledge, label only. */
+  /* The small answer buttons on Home (D-030): a scaled-down copy of the practice's pills (D-058):
+     the same gradient, glossy top edge, coloured glow and ledge, label only. */
   .mini-btn {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
-    height: 2.25rem;
-    width: 8rem; /* all three the same width, as in a practice */
-    padding: 0 10px;
+    height: 2.625rem;
+    padding: 0 4px;
     border-radius: var(--radius-practice);
     background: linear-gradient(180deg, var(--top), var(--bottom));
     box-shadow:
@@ -1415,18 +1402,8 @@ body {
       0 4px 0 var(--c-ledge),
       0 6px 16px var(--glow);
     color: var(--on-color);
-    font-size: 0.9375rem;
+    font-size: min(0.9rem, 3.9vw);
     font-weight: 700;
-    white-space: nowrap;
-  }
-  /* The caption under it, as under the practice's pills. */
-  .mini-btn__caption {
-    margin-top: 10px;
-    color: var(--text-muted);
-    font-size: 0.6875rem;
-    font-style: italic;
-    font-weight: 500;
-    line-height: 1;
     white-space: nowrap;
   }
   .mini-btn--know {
@@ -1451,21 +1428,185 @@ body {
   .mini-btn.is-locked {
     filter: brightness(0.55) saturate(0.85);
   }
-  /* The guests' locked start-card fields (Topic, Cards per practice): hung on the box's top edge at
-     the end (right; left in Hebrew), away from the label above the start (D-204); above the guest
-     message too. */
+  /* The guests' locked start-card fields (Topic, the amount): a lock at the end, where the arrow is. */
   .field__lock {
-    z-index: 1;
-    top: -8px;
+    top: 50%;
     inset-inline-end: 10px;
+    width: 18px;
+    height: 18px;
+    margin-top: -10px;
+  }
+  .locked-select {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .mini-btn__lock {
+    top: -7px;
+    right: 5px;
     width: 16px;
     height: 16px;
   }
-  .mini-btn__lock {
-    top: -6px;
-    right: 6px;
-    width: 13px;
-    height: 13px;
+
+  /* The deck on Home: a card with the edges of the cards under it. An edge not in the deck (data-in)
+     waits behind the card, and slides out when the deck gets thicker. */
+  .deck {
+    --step: 4px;
+    position: relative;
+    padding-bottom: calc(var(--room) * var(--step));
+  }
+  .deck__edge {
+    position: absolute;
+    inset: 0 calc(var(--k) * 3px) calc(var(--room) * var(--step));
+    border: 1px solid rgba(139, 108, 255, 0.5);
+    border-radius: var(--radius-flip-card);
+    background: linear-gradient(180deg, #1d1638, #1b1436);
+  }
+  .deck__edge[data-in='true'] {
+    transform: translateY(calc(var(--k) * var(--step)));
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .deck__edge {
+      transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+  }
+  /* The practice card's face. */
+  .deck__face {
+    position: relative;
+    background:
+      radial-gradient(120% 90% at 50% 0%, rgba(139, 108, 255, 0.16), transparent 60%),
+      linear-gradient(180deg, #1d1638, #15102a);
+    border: 1px solid rgba(139, 108, 255, 0.55);
+    border-radius: var(--radius-flip-card);
+    box-shadow:
+      var(--card-glow),
+      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  /* The card a guest can flip on Home: the whole card is the button. */
+  .demo-card {
+    position: relative;
+    display: block;
+    width: 100%;
+    border-radius: var(--radius-flip-card);
+    text-align: start;
+    cursor: pointer;
+    perspective: 1600px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .demo-card__turn {
+    display: grid;
+    transform-style: preserve-3d;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .demo-card__turn {
+      transition: transform 450ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+  }
+  .demo-card[data-side='back'] .demo-card__turn,
+  .demo-card__back {
+    transform: rotateY(180deg);
+  }
+  .demo-card__face {
+    grid-area: 1 / 1;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    height: 11.75rem;
+    padding: 16px;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .demo-card__word {
+    place-self: center;
+    font-size: 2.875rem;
+    font-weight: 600;
+    line-height: 1.1;
+  }
+  /* A small copy of the practice's Flip button. */
+  .demo-card__flip {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 4px;
+    border-radius: var(--radius-practice);
+    background: linear-gradient(180deg, var(--round-top), var(--round-bottom));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      0 4px 0 var(--round-ledge);
+    color: var(--text);
+  }
+  .demo-card__flip svg {
+    width: 22px;
+    height: 22px;
+  }
+  @media (min-width: 768px) {
+    .demo-deck {
+      --step: 7px;
+    }
+    .demo-card__face {
+      height: 20rem;
+      padding: 24px;
+    }
+    .demo-card__word {
+      font-size: 4.5rem;
+    }
+  }
+
+  /* A round's pile of cards on Home, its number on the top card. */
+  .pile {
+    position: relative;
+    display: block;
+    height: 92px;
+  }
+  .pile__card {
+    position: absolute;
+    bottom: calc(6px + var(--i) * 4px);
+    left: 50%;
+    display: grid;
+    place-items: center;
+    width: 54px;
+    height: 66px;
+    margin-left: -27px;
+    border: 1px solid rgba(139, 108, 255, 0.5);
+    border-radius: var(--radius-practice);
+    background: linear-gradient(180deg, #2c2158, #1b1436);
+    color: var(--text);
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+  .pile__card:last-child {
+    border-color: var(--accent);
+    background: linear-gradient(180deg, var(--round-top), var(--round-bottom));
+  }
+  .pile--done .pile__card {
+    border: 1px dashed var(--know-top);
+    background: none;
+    color: var(--know-top);
+  }
+  .pile--done svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  /* "How it works", folded: our own arrow at the end of the line. */
+  .how-fold summary {
+    list-style: none;
+  }
+  .how-fold summary::-webkit-details-marker {
+    display: none;
+  }
+  .how-fold summary::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    margin-inline-end: 4px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+  .how-fold[open] summary::after {
+    transform: translateY(2px) rotate(225deg);
   }
 
   /* Glassy panel for cards and screens (PRD §9.1). */
@@ -1688,71 +1829,6 @@ body {
   @keyframes slogan-fade {
     from {
       opacity: 0;
-    }
-  }
-
-  /* The guest sign-in banner (D-033): a soft light runs round the frame three times (7s a lap),
-     then fades, and the frame keeps a steady faint glow. Reduced motion: the glow only. */
-  .sign-in-glow {
-    position: relative;
-    animation: sign-in-steady 1.2s ease 20.4s both;
-  }
-  .sign-in-glow::before {
-    content: '';
-    position: absolute;
-    inset: -1px;
-    padding: 1.5px;
-    border-radius: inherit;
-    background: conic-gradient(
-      from var(--glow-angle),
-      transparent 0deg 250deg,
-      var(--accent) 330deg,
-      transparent 360deg
-    );
-    /* Only the 1.5px ring between the padding box and the content box shows. */
-    -webkit-mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    mask-composite: exclude;
-    filter: drop-shadow(0 0 4px var(--accent-glow));
-    pointer-events: none;
-    animation:
-      sign-in-lap 7s linear 3,
-      sign-in-fade 1.2s ease 20.4s forwards;
-  }
-  @keyframes sign-in-lap {
-    to {
-      --glow-angle: 360deg;
-    }
-  }
-  @keyframes sign-in-fade {
-    to {
-      opacity: 0;
-    }
-  }
-  @keyframes sign-in-steady {
-    from {
-      border-color: rgba(139, 108, 255, 0.28);
-      box-shadow: var(--card-shadow);
-    }
-    to {
-      border-color: rgba(155, 130, 255, 0.55);
-      box-shadow:
-        var(--card-shadow),
-        0 0 16px rgba(124, 92, 255, 0.28);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .sign-in-glow {
-      animation-delay: 0s;
-      animation-duration: 0s;
-    }
-    .sign-in-glow::before {
-      display: none;
     }
   }
 
