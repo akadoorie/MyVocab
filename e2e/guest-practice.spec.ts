@@ -445,3 +445,40 @@ async function expectScrollOnlyWhenNeeded(page: Page, side: 'front' | 'back') {
   expect(seen.at(-2)).toBe(true);
   expect(seen.at(-1)).toBe(seen[0]); // short again: as it was
 }
+
+test('after an answer, everything in the top row stays on the card, also on a narrow phone (D-253)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // measured while nothing moves
+  const { width: full, height } = page.viewportSize()!;
+  for (const lang of ['en', 'he']) {
+    await page.goto('/');
+    await page.evaluate((l) => {
+      sessionStorage.clear();
+      localStorage.setItem('myvocab.locale', l);
+    }, lang);
+    await page.goto('/');
+    await page.locator('.btn3d--lg').first().click();
+    await expect(page.getByTestId('flip-card')).toBeVisible();
+    await page.getByRole('button', { name: lang === 'en' ? /^I don’t know/ : /^לא ידעתי/ }).click();
+    const back = page.locator('.flip-card__back');
+    await expect(back.locator('.answer-chip')).toBeVisible();
+    for (const width of [full, 360]) {
+      await page.setViewportSize({ width, height });
+      // How far the row's parts reach past the card's edge, in pixels.
+      const past = () =>
+        back.evaluate((face) => {
+          const card = face.getBoundingClientRect();
+          const parts = face.querySelectorAll('.flip-card__row :is(.chip, .listen, .bookmark)');
+          return Math.max(
+            ...[...parts].flatMap((e) => {
+              const r = e.getBoundingClientRect();
+              return [r.right - card.right, card.left - r.left];
+            }),
+          );
+        });
+      await expect.poll(past, `${lang} at ${width}px`).toBeLessThan(0);
+    }
+    await page.setViewportSize({ width: full, height });
+  }
+});

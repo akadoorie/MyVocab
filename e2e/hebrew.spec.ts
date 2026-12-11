@@ -125,6 +125,8 @@ test('switching the language keeps what was chosen on the page; leaving it does 
     // Left and opened again, the page starts over as before.
     await page.getByRole('contentinfo').getByRole('link').first().click();
     await expect(page).toHaveURL(/\/privacy$/);
+    // The address changes a moment before the page does; going back in between never leaves the page.
+    await expect(selects).toHaveCount(0);
     await page.goBack();
     await expect(selects.first()).toBeVisible();
     await expect.poll(values).toEqual(defaults);

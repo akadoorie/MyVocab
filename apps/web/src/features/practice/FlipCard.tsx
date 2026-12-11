@@ -13,17 +13,18 @@ import type { BookmarkState, CardView } from './card-view';
 
 /**
  * The "Clicked: …" chip on a card reached with Back (FR-L29a, D-049): short, its colour tells the
- * two Knows apart; the orange one's caption is there for screen readers only.
+ * two Knows apart; the orange one's caption is there for screen readers only, and so is "Clicked:"
+ * on phones, where it pushed the bookmark off the card (D-253).
  */
 // A function, not a constant: it must read the strings of the language active now (D-080).
 const chips = (): Record<CardAnswer, { color: string; text: string; extra?: string }> => ({
-  know: { color: 'text-know', text: strings.card.answeredKnow },
+  know: { color: 'text-know', text: strings.card.answeredKnowShort },
   knowAgain: {
     color: 'text-again',
-    text: strings.card.answeredKnowAgainShort,
+    text: strings.card.answeredKnowShort,
     extra: strings.card.answeredKnowAgainExtra,
   },
-  dontKnow: { color: 'text-dontknow', text: strings.card.answeredDontKnow },
+  dontKnow: { color: 'text-dontknow', text: strings.card.answeredDontKnowShort },
 });
 
 /** The smallest size the main text may shrink to (D-095). */
@@ -758,6 +759,7 @@ export function FlipCard({
         className={`chip answer-chip shrink-0 whitespace-nowrap ${CHIP[answer].color} ${answerAnimated ? 'answer-chip--animated' : ''}`}
         data-testid={face === 'front' ? tid('answer-chip') : undefined}
       >
+        <span className="max-md:sr-only">{strings.card.answeredPrefix}</span>
         {CHIP[answer].text}
         {/* No ✓ / ✗: the answer buttons have none either (D-089). */}
         {CHIP[answer].extra && <span className="sr-only">{CHIP[answer].extra}</span>}

@@ -293,7 +293,9 @@ export const he: Strings = {
     answeredKnow: 'נבחר: ידעתי',
     answeredKnowAgain: 'נבחר: ידעתי (הצג שוב בעתיד)',
     answeredDontKnow: 'נבחר: לא ידעתי',
-    answeredKnowAgainShort: 'נבחר: ידעתי',
+    answeredPrefix: 'נבחר: ',
+    answeredKnowShort: 'ידעתי',
+    answeredDontKnowShort: 'לא ידעתי',
     answeredKnowAgainExtra: ' (הצג שוב בעתיד)',
     backTo: (card: number, size: number, answer: string | null) =>
       `כרטיסיה ${card} מתוך ${size}${answer ? `. ${answer}` : ''}`,

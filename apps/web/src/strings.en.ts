@@ -340,8 +340,11 @@ export const en = {
     answeredKnow: 'Clicked: I know',
     answeredKnowAgain: 'Clicked: I know (show in future)',
     answeredDontKnow: 'Clicked: I don’t know',
-    /** The orange chip's visible text; the caption stays for screen readers. */
-    answeredKnowAgainShort: 'Clicked: I know',
+    /** The same in parts, for the chip: phones have no room for "Clicked:" (D-253). Both Knows read
+        the same; the orange one's caption stays for screen readers. */
+    answeredPrefix: 'Clicked: ',
+    answeredKnowShort: 'I know',
+    answeredDontKnowShort: 'I don’t know',
     answeredKnowAgainExtra: ' (show in future)',
     /** Announced when Back lands on a card (screen readers). */
     backTo: (card: number, size: number, answer: string | null) =>

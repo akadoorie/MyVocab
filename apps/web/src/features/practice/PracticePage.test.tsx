@@ -219,7 +219,10 @@ describe('PracticePage', () => {
     expect(document.activeElement).toBe(btn('Next'));
     // The "Clicked" chip shows at once, on both faces (D-104).
     expect(screen.getByTestId('answer-chip')).toHaveTextContent('Clicked: I don’t know');
-    expect(screen.getAllByText('Clicked: I don’t know')).toHaveLength(2);
+    const chips = [...document.querySelectorAll('.answer-chip')];
+    expect(chips.map((c) => c.textContent)).toEqual(Array(2).fill('Clicked: I don’t know'));
+    // On phones "Clicked:" is for screen readers only (D-253).
+    expect(chips[0]!.querySelector('span')).toHaveClass('max-md:sr-only');
     // Tinted, and it pops in and tilts as on a card reached with Back (D-161).
     expect(screen.getByTestId('answer-chip')).toHaveClass('answer-chip', 'answer-chip--animated');
     // The hints cover is on the front only (the back shows the hints uncovered).
