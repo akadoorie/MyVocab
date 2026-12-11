@@ -1,11 +1,12 @@
 import type { HomeResponse } from '@myvocab/contracts';
 import type { StartChoices } from '@myvocab/core';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { backState } from '../components/BackLink';
 import { StartCard } from '../features/setup/StartCard';
 import { useAutoReload } from '../lib/auto-reload';
 import { checkForUpdateDaily } from '../lib/app-update';
+import { useKeptState } from '../lib/kept-state';
 import { useHome, useSession } from '../lib/session';
 import { strings } from '../strings';
 import { DemoCard } from './DemoCard';
@@ -50,15 +51,12 @@ export function Landing() {
   // sign in) or `?signin=error` (anything else), never the reason (PRD FR-L56). The notice stays
   // until dismissed; the address is cleaned at once, so a refresh doesn't repeat it.
   const signin = params.get('signin');
-  const [signInNotice, setSignInNotice] = useState<string | null>(() =>
-    signin === 'refused'
-      ? strings.auth.signInRefused
-      : signin === 'error'
-        ? strings.auth.signInFailed
-        : null,
+  const [signInNotice, setSignInNotice] = useKeptState<'refused' | 'error' | null>(
+    'home.signInNotice',
+    signin === 'refused' || signin === 'error' ? signin : null,
   );
   // Remembered for this visit: the address is cleaned right away, but the guest toast stays quiet.
-  const [backFromSignIn] = useState(signin !== null);
+  const [backFromSignIn] = useKeptState('home.backFromSignIn', signin !== null);
   useEffect(() => {
     if (signin) setParams({}, { replace: true });
   }, [signin, setParams]);
@@ -76,7 +74,9 @@ export function Landing() {
           <span aria-hidden="true" className="pt-0.5 text-hint">
             ⓘ
           </span>
-          <p className="flex-1 text-text">{signInNotice}</p>
+          <p className="flex-1 text-text">
+            {signInNotice === 'refused' ? strings.auth.signInRefused : strings.auth.signInFailed}
+          </p>
           <button
             type="button"
             aria-label={strings.auth.dismiss}

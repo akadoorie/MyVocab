@@ -10,6 +10,7 @@ import { SignInPrompt } from '../../components/SignInPrompt';
 import { useToast } from '../../components/Toast';
 import { api } from '../../lib/api';
 import { playCue } from '../../lib/cues';
+import { useKeptState } from '../../lib/kept-state';
 import { HOME_QUERY_KEY, useHome, useSession } from '../../lib/session';
 import { dateLocale, languageName, strings, topicName } from '../../strings';
 import { useDebounced } from '../setup/useDebounced';
@@ -67,13 +68,13 @@ function KnownList() {
     sort: useId(),
   };
 
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useKeptState('known.search', '');
   /** "from:to", e.g. "en:he" (D-028); empty = every direction. */
-  const [direction, setDirection] = useState('');
-  const [topicId, setTopicId] = useState('');
-  const [sort, setSort] = useState<TermListSort>('newest');
+  const [direction, setDirection] = useKeptState('known.direction', '');
+  const [topicId, setTopicId] = useKeptState('known.topicId', '');
+  const [sort, setSort] = useKeptState<TermListSort>('known.sort', 'newest');
   const q = useDebounced(search.trim(), 300);
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [selected, setSelected] = useKeptState<ReadonlySet<string>>('known.selected', new Set());
   const [confirming, setConfirming] = useState(false);
 
   const filter: TermListFilter = useMemo(() => {

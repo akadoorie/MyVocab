@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import { Deck } from '../components/Deck';
 import { FlipIcon } from '../components/Icons';
+import { useKeptState } from '../lib/kept-state';
 import { strings } from '../strings';
 
 /**
@@ -9,7 +9,7 @@ import { strings } from '../strings';
  * direction at the top left, Flip at the bottom right. It turns only when pressed.
  */
 export function DemoCard() {
-  const [flipped, setFlipped] = useState(false);
+  const [flipped, setFlipped] = useKeptState('demo.flipped', false);
   const face = (side: 'front' | 'back') => (
     <span
       className={`deck__face demo-card__face demo-card__${side}`}

@@ -17,6 +17,7 @@ import { Deck } from '../../components/Deck';
 import { Field, Stepper } from '../../components/Field';
 import { LockIcon, SwapIcon } from '../../components/Icons';
 import { api } from '../../lib/api';
+import { useKeptState } from '../../lib/kept-state';
 import { startGoogleSignIn, type SessionState } from '../../lib/session';
 import { readFlag, writeFlag } from '../../lib/storage';
 import { languageName, strings, topicName } from '../../strings';
@@ -79,10 +80,12 @@ export function StartCard({
     }),
     [meta, isGuest],
   );
-  const [choices, setChoices] = useState<StartChoices>(() =>
-    initialSelection
-      ? { ...initialSelection, size: isGuest ? meta.guest.practiceSize : initialSelection.size }
-      : defaults,
+  const [choices, setChoices] = useKeptState<StartChoices>(
+    `start.${isGuest ? 'guest' : 'user'}`,
+    () =>
+      initialSelection
+        ? { ...initialSelection, size: isGuest ? meta.guest.practiceSize : initialSelection.size }
+        : defaults,
   );
 
   // The guest amount message (FR-L6): "Sign-in to change" covers the Cards per practice field

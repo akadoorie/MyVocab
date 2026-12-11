@@ -74,6 +74,63 @@ for (const who of ['guest', 'user'] as const) {
   });
 }
 
+test('switching the language keeps what was chosen on the page; leaving it does not (D-250)', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const switchLanguage = async () => {
+    const lang = await page.locator('html').getAttribute('lang');
+    await page.getByTestId('language-switch').click();
+    await expect(page.locator('html')).not.toHaveAttribute('lang', lang!);
+  };
+  const values = () =>
+    page
+      .getByRole('main')
+      .locator('select, input')
+      .evaluateAll((els) => els.map((e) => (e as HTMLSelectElement).value));
+
+  // A guest: the example card stays flipped.
+  await page.goto('/');
+  await page.getByTestId('demo-card').click();
+  await switchLanguage();
+  await expect(page.getByTestId('demo-card')).toHaveAttribute('data-side', 'back');
+
+  const res = await page.request.post('/api/test/session', {
+    data: { role: 'user', email: `e2e-kept-${testInfo.project.name}@example.test` },
+    headers: { Origin: baseURL! },
+  });
+  expect(res.status()).toBe(200);
+
+  for (const path of ['/', '/saved', '/known']) {
+    await page.goto(path);
+    const selects = page.getByRole('main').locator('select');
+    await expect(selects.first()).toBeVisible();
+    const defaults = await values();
+    // Another choice in every list, and a search where there is one.
+    for (const select of await selects.all()) {
+      const other = await select.evaluate(
+        (s: HTMLSelectElement) =>
+          [...s.options].find((o) => !o.disabled && o.value !== s.value)?.value,
+      );
+      if (other) await select.selectOption(other);
+    }
+    const search = page.getByRole('searchbox');
+    if (path !== '/') await search.fill('zz');
+    const chosen = await values();
+    expect(chosen).not.toEqual(defaults);
+    for (let i = 0; i < 2; i++) {
+      await switchLanguage();
+      expect(await values(), path).toEqual(chosen);
+    }
+    // Left and opened again, the page starts over as before.
+    await page.getByRole('contentinfo').getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/privacy$/);
+    await page.goBack();
+    await expect(selects.first()).toBeVisible();
+    await expect.poll(values).toEqual(defaults);
+  }
+});
+
 test('a Hebrew practice: Hebrew buttons in the English order, Flip still bottom-right, direction on the left', async ({
   page,
 }, testInfo) => {

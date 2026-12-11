@@ -7,6 +7,7 @@ import { BookmarkIcon } from '../../components/Icons';
 import { SignInPrompt } from '../../components/SignInPrompt';
 import { api } from '../../lib/api';
 import { playCue } from '../../lib/cues';
+import { keptValue, useKeep, useKeptState } from '../../lib/kept-state';
 import { useHome, useSession } from '../../lib/session';
 import { readJson, writeJson } from '../../lib/storage';
 import { dateLocale, languageName, strings, topicName } from '../../strings';
@@ -57,10 +58,10 @@ function SavedList() {
   });
   const home = useHome();
   const ids = { search: useId(), direction: useId(), topic: useId(), sort: useId() };
-  const [search, setSearch] = useState('');
-  const [direction, setDirection] = useState('');
-  const [topicId, setTopicId] = useState('');
-  const [sort, setSort] = useState<TermListSort>('newest');
+  const [search, setSearch] = useKeptState('saved.search', '');
+  const [direction, setDirection] = useKeptState('saved.direction', '');
+  const [topicId, setTopicId] = useKeptState('saved.topicId', '');
+  const [sort, setSort] = useKeptState<TermListSort>('saved.sort', 'newest');
   const [view, setView] = useState<View>(
     () => readJson('local', VIEW_KEY, (v): v is View => v === 'list' || v === 'cards') ?? 'list',
   );
@@ -106,7 +107,11 @@ function SavedList() {
   const total = (list.data?.pages[0]?.total ?? 0) - (loaded.length - shown);
   // The counter (D-247). The list without filters says how many cards are saved; that is remembered
   // while a filter or a search shows only some of them, less what is removed meanwhile.
-  const [known, setKnown] = useState<{ saved: number; limit: number } | null>(null);
+  const [known, setKnown] = useState<{ saved: number; limit: number } | null>(
+    () => keptValue('saved.counter') ?? null,
+  );
+  // After a language switch nothing counts as removed, so it is kept without the removed ones.
+  useKeep('saved.counter', known && { ...known, saved: known.saved - removals.count });
   const limit = list.data?.pages[0]?.limit ?? known?.limit;
   const saved = list.data && !hasFilters ? total + removals.count : known?.saved;
   if (
@@ -367,8 +372,8 @@ function SavedRow({ card, removed, onRemove }: { card: SavedCard } & CardActions
 /** The Cards view: a flippable card in its saved direction, hints on request, the bookmark to remove. */
 function SavedTile({ card, removed, onRemove }: { card: SavedCard } & CardActions) {
   const ref = useDust(removed);
-  const [side, setSide] = useState<'front' | 'back'>('front');
-  const [hintsShown, setHintsShown] = useState(false);
+  const [side, setSide] = useKeptState<'front' | 'back'>(`saved.side.${rowKey(card)}`, 'front');
+  const [hintsShown, setHintsShown] = useKeptState(`saved.hints.${rowKey(card)}`, false);
   if (!card.card) return null;
   const view: CardView = {
     ...card.card,

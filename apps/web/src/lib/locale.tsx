@@ -79,6 +79,7 @@ type PathSource = {
 /**
  * Holds the chosen language and re-mounts `children` when the active one changes (a switch, or
  * entering/leaving the admin area), so every component renders with the new `strings`.
+ * What the learner chose on the page is kept (`useKeptState`).
  */
 export function LocaleProvider({ router, children }: { router: PathSource; children: ReactNode }) {
   const [choice, setChoice] = useState<Locale>(readSavedLocale);
