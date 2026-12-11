@@ -29,11 +29,24 @@ describe('FlipCard', () => {
   it('shows the term on the front with its direction label, and hides hints until Hints', () => {
     render(<FlipCard card={makeCard(1)} side="front" hintsShown={false} onFlip={vi.fn()} />);
     // Just the direction (D-046), on both faces in the same row (D-091).
-    expect(screen.getAllByText('EN → HE')).toHaveLength(2);
+    for (const side of ['front', 'back'] as const) {
+      const label = face(side).querySelector('.chip')!;
+      expect(label).toHaveTextContent(/^EN → HE$/);
+      // The side's own language is the bright one (D-252).
+      expect(label.querySelector('.text-text')).toHaveTextContent(side === 'front' ? 'EN' : 'HE');
+    }
     expect(screen.queryByTestId('front-hints')).not.toBeInTheDocument();
     expect(face('front')).toHaveAttribute('aria-hidden', 'false');
     expect(face('back')).toHaveAttribute('aria-hidden', 'true');
     expect(face('back')).toHaveAttribute('inert');
+  });
+
+  it('cuts the corner at the top right on the front, so at the top left on the back (D-252)', () => {
+    render(<FlipCard card={makeCard(1)} side="front" hintsShown={false} onFlip={vi.fn()} />);
+    const cut = (side: 'front' | 'back') =>
+      face(side).querySelector('[data-card-cut]')!.getAttribute('data-card-cut');
+    expect(cut('front')).toBe('right');
+    expect(cut('back')).toBe('left');
   });
 
   it('labels the answer chip in the active language (D-080)', () => {

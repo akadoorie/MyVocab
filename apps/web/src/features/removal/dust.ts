@@ -144,6 +144,22 @@ function drawElement(g: CanvasRenderingContext2D, el: Element) {
       }
     }
   }
+  const corner = el.getAttribute('data-card-cut');
+  if (corner) cutCorner(g, r, corner === 'right', parseFloat(s.getPropertyValue('--card-cut')));
+}
+
+/** A flip card's cut corner (D-252). What is on the card is drawn after it, so only the corner goes. */
+function cutCorner(g: CanvasRenderingContext2D, r: DOMRect, right: boolean, cut: number) {
+  const x = right ? r.right : r.left;
+  g.save();
+  g.globalCompositeOperation = 'destination-out';
+  g.beginPath();
+  g.moveTo(x, r.top);
+  g.lineTo(x + (right ? -cut : cut), r.top);
+  g.lineTo(x, r.top + cut);
+  g.fillStyle = '#000';
+  g.fill();
+  g.restore();
 }
 
 /** The card's picture, cut into particles. `null` where a canvas can't be drawn (tests). */

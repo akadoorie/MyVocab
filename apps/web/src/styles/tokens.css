@@ -68,6 +68,8 @@
   /* The practice screen is square with softened corners (D-101): the card, its buttons and chips. */
   --radius-practice: 4px;
   --radius-flip-card: var(--radius-practice);
+  /* The cut corner of a flip card (D-252); larger where the card is (base.css). */
+  --card-cut: 28px;
   --radius-card: 18px;
   /* The 3D buttons everywhere (Start, Continue, New practice, dialogs…) match the practice screen (D-102). */
   --radius-button: var(--radius-practice);

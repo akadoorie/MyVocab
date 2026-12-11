@@ -1,3 +1,4 @@
+import { CardShape, DirectionLabel } from '../components/CardShape';
 import { Deck } from '../components/Deck';
 import { FlipIcon } from '../components/Icons';
 import { useKeptState } from '../lib/kept-state';
@@ -12,10 +13,13 @@ export function DemoCard() {
   const [flipped, setFlipped] = useKeptState('demo.flipped', false);
   const face = (side: 'front' | 'back') => (
     <span
-      className={`deck__face demo-card__face demo-card__${side}`}
+      className={`demo-card__face demo-card__${side}`}
       aria-hidden={flipped !== (side === 'back')}
     >
-      <span className="chip justify-self-start">EN → HE</span>
+      <CardShape side={side} />
+      <span className="chip justify-self-start">
+        <DirectionLabel from="en" to="he" side={side} />
+      </span>
       {side === 'front' ? (
         <span lang="en" className="demo-card__word">
           flip

@@ -1,5 +1,6 @@
 import { emphasizeHint, type CardAnswer, type CardLabels, type CardSide } from '@myvocab/core';
 import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { CardShape, DirectionLabel } from '../../components/CardShape';
 import { BookmarkIcon, FlipIcon, LockIcon } from '../../components/Icons';
 import { PracticeButton } from './ButtonBar';
 import { strings } from '../../strings';
@@ -436,6 +437,27 @@ function useTermFlight(props: {
   }, [enabled, side, cardKey, card, frontText, chip]);
 }
 
+/** The line that races around the card's edge after "I don't know" (D-106), along the cut corner too. */
+function EdgeTrace({ side }: { side: CardSide }) {
+  const svg = useRef<SVGSVGElement>(null);
+  const line = useRef<SVGPathElement>(null);
+  useLayoutEffect(() => {
+    const box = svg.current;
+    if (!box) return;
+    const { clientWidth: w, clientHeight: h } = box;
+    const cut = parseFloat(getComputedStyle(box).getPropertyValue('--card-cut')) || 0;
+    line.current?.setAttribute(
+      'd',
+      side === 'front' ? `M0 0H${w - cut}L${w} ${cut}V${h}H0Z` : `M${cut} 0H${w}V${h}H0V${cut}Z`,
+    );
+  }, [side]);
+  return (
+    <svg ref={svg} className="dk-trace" aria-hidden="true">
+      <path ref={line} pathLength={100} />
+    </svg>
+  );
+}
+
 const hasExtras = (card: CardView) =>
   card.extras.some((e) => e.hints.length > 0 || e.synonyms.length > 0);
 
@@ -725,7 +747,6 @@ export function FlipCard({
     frontText,
     chip: termChip,
   });
-  const label = `${card.direction.langSource.toUpperCase()} → ${card.direction.langTarget.toUpperCase()}`;
   const front = side === 'front';
   // On both faces; the test id goes on the front one only.
   const CHIP = chips();
@@ -747,7 +768,13 @@ export function FlipCard({
   // right-to-left pages, so the answer chip and the bookmark go right (the chip just before it).
   const topRow = (face: 'front' | 'back') => (
     <div className="flip-card__row flex items-center justify-between gap-2 rtl:flex-row-reverse">
-      <p className="chip shrink-0">{label}</p>
+      <p className="chip shrink-0">
+        <DirectionLabel
+          from={card.direction.langSource}
+          to={card.direction.langTarget}
+          side={face}
+        />
+      </p>
       <div className="flex min-w-0 items-center gap-2 rtl:flex-row-reverse">
         {answerChip(face)}
         {/* Listen (D-184): English only, just before the bookmark; not on the decorative copies. */}
@@ -792,114 +819,118 @@ export function FlipCard({
       {trace && (
         // Decorative, outside the turning faces: a "repeat" loop around the edge; the "Clicked" chip
         // says it in words.
-        <svg className="dk-trace" aria-hidden="true">
-          <rect x="0" y="0" width="100%" height="100%" rx="4" pathLength={100} />
-        </svg>
+        <EdgeTrace side={side} />
       )}
       <div className="flip-card__inner" data-testid={tid('flip-card')} data-side={side}>
         <div className="flip-card__face flip-card__front" inert={!front} aria-hidden={!front}>
-          {topRow('front')}
-          {/* The item sits above the line and never moves; hints and synonyms appear below the
+          <CardShape side="front" />
+          <div className="flip-card__body">
+            {topRow('front')}
+            {/* The item sits above the line and never moves; hints and synonyms appear below the
               line, at 54% of the card's height on both faces (PRD §9.3, D-095, D-162). A long item
               shrinks to stay on one line, down to 70%; past that it takes two even lines, both
               centred, at the largest size that fits (useFitText, D-164). */}
-          <div
-            ref={frontTop}
-            className="flip-card__top flex flex-col items-center gap-4 py-4 text-center [justify-content:safe_center]"
-          >
-            <p
-              ref={frontText}
-              lang={card.direction.langSource}
-              dir={card.direction.sourceDir}
-              data-testid={tid('front-text')}
-              data-fit-main
-              className="max-w-full text-[calc(var(--fit,1)*clamp(2.5rem,8vw,5.5rem))] leading-tight font-bold tracking-tight text-balance break-words"
-              {...partProps('text')}
+            <div
+              ref={frontTop}
+              className="flip-card__top flex flex-col items-center gap-4 py-4 text-center [justify-content:safe_center]"
             >
-              {card.front.text}
-            </p>
-            {card.multipleMeanings && (
-              <span className="rounded-[var(--radius-practice)] bg-surface-2 px-3 py-1 text-sm text-accent">
-                ◆ {strings.card.multipleMeanings}
-              </span>
-            )}
-          </div>
-          {/* Hints and synonyms under a live cover; nothing to cover when there are none (D-047). */}
-          <div
-            className="flip-card__hints flex min-h-0 flex-1 flex-col border-t border-border pt-4"
-            data-testid={hintsShown ? tid('front-hints') : undefined}
-          >
-            {!hasExtras(card) ? (
-              <Extras card={card} />
-            ) : (
-              <HintsCover
-                open={hintsShown}
-                onToggle={onToggleHints}
-                active={front && !decorative}
-                learned={coverLearned}
-                onLearned={onCoverLearned}
+              <p
+                ref={frontText}
+                lang={card.direction.langSource}
+                dir={card.direction.sourceDir}
+                data-testid={tid('front-text')}
+                data-fit-main
+                className="max-w-full text-[calc(var(--fit,1)*clamp(2.5rem,8vw,5.5rem))] leading-tight font-bold tracking-tight text-balance break-words"
+                {...partProps('text')}
               >
-                <Extras card={card} />
-              </HintsCover>
-            )}
-          </div>
-          {hintsShown && hasExtras(card) && (
-            // A tap on the hints covers them again (D-078); this button stays for the keyboard and
-            // screen readers, out of sight until it has keyboard focus.
-            <button
-              type="button"
-              className="hints-hide sr-only focus-visible:not-sr-only"
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleHints();
-              }}
+                {card.front.text}
+              </p>
+              {card.multipleMeanings && (
+                <span className="rounded-[var(--radius-practice)] bg-surface-2 px-3 py-1 text-sm text-accent">
+                  ◆ {strings.card.multipleMeanings}
+                </span>
+              )}
+            </div>
+            {/* Hints and synonyms under a live cover; nothing to cover when there are none (D-047). */}
+            <div
+              className="flip-card__hints flex min-h-0 flex-1 flex-col border-t border-border pt-4"
+              data-testid={hintsShown ? tid('front-hints') : undefined}
             >
-              {strings.card.hideHints}
-            </button>
-          )}
-          {flipButton}
+              {!hasExtras(card) ? (
+                <Extras card={card} />
+              ) : (
+                <HintsCover
+                  open={hintsShown}
+                  onToggle={onToggleHints}
+                  active={front && !decorative}
+                  learned={coverLearned}
+                  onLearned={onCoverLearned}
+                >
+                  <Extras card={card} />
+                </HintsCover>
+              )}
+            </div>
+            {hintsShown && hasExtras(card) && (
+              // A tap on the hints covers them again (D-078); this button stays for the keyboard and
+              // screen readers, out of sight until it has keyboard focus.
+              <button
+                type="button"
+                className="hints-hide sr-only focus-visible:not-sr-only"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleHints();
+                }}
+              >
+                {strings.card.hideHints}
+              </button>
+            )}
+            {flipButton}
+          </div>
         </div>
 
         <div className="flip-card__face flip-card__back" inert={front} aria-hidden={front}>
-          {topRow('back')}
-          {/* The term, small, to remind what the answer is for (D-162): on its own row under the
+          <CardShape side="back" />
+          <div className="flip-card__body">
+            {topRow('back')}
+            {/* The term, small, to remind what the answer is for (D-162): on its own row under the
               top one, on the left in every language like the direction chip. A long term gets a
               smaller font to fit the width; the row's height is taken from the answer's part, so
               the line stays where it is on the front. */}
-          <div className="flip-card__term-row">
-            <span
-              ref={termChip}
-              lang={card.direction.langSource}
-              dir={card.direction.sourceDir}
-              title={card.front.text}
-              data-testid={tid('term-chip')}
-              className="flip-card__term"
-              {...partProps('text')}
-            >
-              {card.front.text}
-            </span>
-          </div>
-          {/* The answer starts on the side its language reads from (right for Hebrew) and shrinks
+            <div className="flip-card__term-row">
+              <span
+                ref={termChip}
+                lang={card.direction.langSource}
+                dir={card.direction.sourceDir}
+                title={card.front.text}
+                data-testid={tid('term-chip')}
+                className="flip-card__term"
+                {...partProps('text')}
+              >
+                {card.front.text}
+              </span>
+            </div>
+            {/* The answer starts on the side its language reads from (right for Hebrew) and shrinks
               to fit above the line (D-095). Each line has its label first, in the answer's
               language, then its entries (D-097). */}
-          <div
-            ref={backTop}
-            dir={card.direction.targetDir}
-            lang={card.direction.langTarget}
-            className="flip-card__top flex flex-col py-2 text-start [justify-content:safe_center]"
-          >
-            <Back card={card} tid={tid} />
+            <div
+              ref={backTop}
+              dir={card.direction.targetDir}
+              lang={card.direction.langTarget}
+              className="flip-card__top flex flex-col py-2 text-start [justify-content:safe_center]"
+            >
+              <Back card={card} tid={tid} />
+            </div>
+            <div
+              className="flip-card__hints flex min-h-0 flex-1 flex-col border-t border-border pt-4"
+              data-testid={tid('back-hints')}
+            >
+              {/* Long hints scroll on their own under the answer (D-050). */}
+              <HintsArea>
+                <Extras card={card} />
+              </HintsArea>
+            </div>
+            {flipButton}
           </div>
-          <div
-            className="flip-card__hints flex min-h-0 flex-1 flex-col border-t border-border pt-4"
-            data-testid={tid('back-hints')}
-          >
-            {/* Long hints scroll on their own under the answer (D-050). */}
-            <HintsArea>
-              <Extras card={card} />
-            </HintsArea>
-          </div>
-          {flipButton}
         </div>
       </div>
     </div>
