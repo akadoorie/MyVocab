@@ -57,12 +57,14 @@ describe('Landing: a guest', () => {
   it('can flip an example card, which does nothing on its own', async () => {
     mockFetch({}, null);
     renderRoutes(routes, ['/']);
-    const card = await screen.findByRole('button', { name: /Tap to flip/ });
+    const card = await screen.findByRole('button', {
+      name: /This side shows the term to learn \(tap\sto\sflip\)/,
+    });
     expect(card).toHaveAttribute('data-side', 'front');
     fireEvent.click(card);
     expect(card).toHaveAttribute('data-side', 'back');
     // Only the side that shows is read out.
-    expect(card).toHaveAccessibleName(/להפוך.*Flip the card to see the other side/);
+    expect(card).toHaveAccessibleName(/להפוך.*This side shows its translation or gloss/);
     fireEvent.click(card);
     expect(card).toHaveAttribute('data-side', 'front');
   });

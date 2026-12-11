@@ -30,14 +30,11 @@ export function DemoCard() {
         </span>
       )}
       <span className="flex items-center justify-between gap-3 text-sm text-muted md:text-base">
-        {side === 'front' ? (
-          <span dir="auto">{strings.landing.demoTap}</span>
-        ) : (
-          // The example is in the card's own language, whatever the app's.
-          <span lang="en" className="text-start">
-            <b className="text-text">Flip</b> the card to see the other side.
-          </span>
-        )}
+        {/* In the app's language, inside a left-to-right card: its own direction, so the Hebrew
+            parentheses face the right way. */}
+        <span dir="auto" className="text-start">
+          {side === 'front' ? strings.landing.demoFront : strings.landing.demoBack}
+        </span>
         <span className="demo-card__flip" aria-hidden="true">
           <FlipIcon />
         </span>

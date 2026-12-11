@@ -42,7 +42,8 @@ export const he: Strings = {
   landing: {
     heroTitle: 'ללמוד מילים וביטויים ביעילות',
     heroSubtitle: 'מתאים לפסיכומטרי',
-    demoTap: 'לחצו כדי להפוך',
+    demoFront: 'בצד הזה מופיע המונח הנלמד (לחצו\u00a0כדי\u00a0להפוך)',
+    demoBack: 'בצד הזה מופיע התרגום או הפירוש שלו',
     myCards: 'הכרטיסיות והמונחים שלי',
     howItWorks: 'איך זה עובד',
     afterCard: 'אחרי כל כרטיסיה',

@@ -48,8 +48,10 @@ export const en = {
     heroTitle: 'Learn words and expressions effectively',
     /** A line under the title, a little smaller; none in English (D-170). */
     heroSubtitle: '',
-    /** Under the word on the card a guest can flip. */
-    demoTap: 'Tap to flip',
+    /** Under the word on the card a guest can flip: what each side of a card shows (D-254). The
+        no-break spaces keep the part in parentheses on one line. */
+    demoFront: 'This side shows the term to learn (tap\u00a0to\u00a0flip)',
+    demoBack: 'This side shows its translation or gloss',
     /** The name of the two links under a learner's deck, on phones. */
     myCards: 'My cards and terms',
     howItWorks: 'How it works',
