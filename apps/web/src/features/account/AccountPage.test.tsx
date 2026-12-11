@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Layout } from '../../routes/Layout';
 import { mockFetch, renderRoutes, TEST_USER } from '../../test/render';
@@ -96,8 +96,9 @@ describe('header (FR-L70)', () => {
     expect(screen.queryByRole('button', { name: 'Sign-in with Google' })).toBeNull();
     fireEvent.click(button);
     expect(button).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getAllByRole('link', { name: 'My known terms' }).length).toBeGreaterThan(0);
-    expect(screen.getByRole('link', { name: 'My saved cards' })).toHaveAttribute('href', '/saved');
+    // Home is in the bar, and the two lists are on Home (D-251).
+    const menu = within(screen.getByRole('navigation', { name: 'Account menu' }));
+    expect(menu.getAllByRole('link').map((l) => l.textContent)).toEqual(['Account']);
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(button).toHaveAttribute('aria-expanded', 'false');

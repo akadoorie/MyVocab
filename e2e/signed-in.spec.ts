@@ -34,10 +34,11 @@ async function available(request: APIRequestContext, langSource: string, langTar
   return ((await res.json()) as { all: number }).all;
 }
 
-async function openMenuLink(page: Page, name: string, url: RegExp) {
-  // Through the account menu (present on every viewport), scoped to the menu's own links.
-  await page.getByRole('button', { name: 'Account menu' }).click();
-  await page.getByRole('navigation', { name: 'Account menu' }).getByRole('link', { name }).click();
+/** Home has the links to the two lists, on every screen size (D-251). */
+async function openFromHome(page: Page, name: string, url: RegExp) {
+  const house = page.getByRole('banner').getByRole('link', { name: 'Home' });
+  if (new URL(page.url()).pathname !== '/') await house.click();
+  await page.getByRole('main').getByRole('link', { name }).click();
   await expect(page).toHaveURL(url);
 }
 
@@ -95,7 +96,7 @@ test('Know and save → one request at Home → My known terms and My saved card
   expect(body.saved).toHaveLength(1);
 
   // It appears in My known terms…
-  await openMenuLink(page, 'My known terms', /\/known$/);
+  await openFromHome(page, 'My known terms', /\/known$/);
   const row = page.getByRole('listitem').filter({ hasText: known });
   await expect(row).toBeVisible();
   await expect(row.getByText('Already knew')).toBeVisible();
@@ -107,7 +108,7 @@ test('Know and save → one request at Home → My known terms and My saved card
   expect(await available(page.request, 'en', 'en')).toBe(enEn);
 
   // My saved cards: the saved card, in the List view and the Cards view.
-  await openMenuLink(page, 'My saved cards', /\/saved$/);
+  await openFromHome(page, 'My saved cards', /\/saved$/);
   await expect(page.getByRole('listitem').filter({ hasText: known })).toBeVisible();
   await expect(page.getByTestId('saved-counter')).toHaveText(/^1 \/ \d+ saved$/);
   await page.getByRole('button', { name: 'Cards', exact: true }).click();
@@ -125,7 +126,7 @@ test('Know and save → one request at Home → My known terms and My saved card
   await page.getByRole('dialog').getByRole('button', { name: 'Yes' }).click();
 
   // Return to practices, and remove the saved card: back where we started.
-  await openMenuLink(page, 'My known terms', /\/known$/);
+  await openFromHome(page, 'My known terms', /\/known$/);
   // The row turns to dust; until Undo is over the term is still known (D-241).
   const knownRow = page.getByTestId('swipe-row');
   const knownPlace = (await knownRow.boundingBox())!;
@@ -144,7 +145,7 @@ test('Know and save → one request at Home → My known terms and My saved card
   expect(await knownRow.boundingBox()).toEqual(knownPlace);
   await row.getByRole('button', { name: 'Return to practice' }).click();
   await expect(page.getByText('No known terms yet')).toBeVisible();
-  await openMenuLink(page, 'My saved cards', /\/saved$/); // leaving doesn't wait for Undo
+  await openFromHome(page, 'My saved cards', /\/saved$/); // leaving doesn't wait for Undo
   await expect.poll(() => available(page.request, 'en', 'he')).toBe(enHe);
   // Still in the Cards view. The card turns to dust at once; Undo rebuilds it in the same place
   // (D-234).

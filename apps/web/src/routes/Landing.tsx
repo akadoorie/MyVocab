@@ -152,11 +152,8 @@ export function Landing() {
 
       {ready && !isGuest && (
         <div className="md:col-start-1">
-          {/* On phones only: wider screens have room for them in the top bar and its menu. */}
-          <nav
-            aria-label={strings.landing.myCards}
-            className="mb-5 grid grid-cols-2 gap-2 md:hidden"
-          >
+          {/* The only way to these two pages, on every screen size (D-251). */}
+          <nav aria-label={strings.landing.myCards} className="mb-5 grid grid-cols-2 gap-2">
             <Link to="/saved" state={backState(strings.nav.home, '/')} className={LINK}>
               {strings.nav.savedCards}
             </Link>

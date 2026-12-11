@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { useUnlockSound } from '../lib/audio';
 import { useButtonSounds } from '../lib/cues';
 import { AppVersion } from '../components/AppVersion';
@@ -145,17 +145,6 @@ export function Layout() {
                   <SameWidth shown={strings.nav.admin} others={[en.nav.admin, he.nav.admin]} />
                 </a>
               )}
-              <NavLink
-                to="/known"
-                className={({ isActive }) =>
-                  `hidden min-h-11 items-center rounded-[10px] border px-3 hover:border-accent hover:text-text sm:flex ${isActive ? 'border-accent text-text' : 'border-border text-muted'}`
-                }
-              >
-                <SameWidth
-                  shown={strings.nav.knownTerms}
-                  others={[en.nav.knownTerms, he.nav.knownTerms]}
-                />
-              </NavLink>
               <UserMenu user={session.user} />
             </>
           ) : (
