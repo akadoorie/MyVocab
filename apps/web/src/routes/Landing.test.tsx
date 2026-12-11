@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SessionUser } from '@myvocab/contracts';
 import { homeFor } from '../test/fixtures';
@@ -54,7 +54,33 @@ const answers = () =>
     ]);
 
 describe('Landing: a guest', () => {
-  it('can flip an example card, which does nothing on its own', async () => {
+  it('left alone on its back for 20 s, the example card turns to its front (D-255)', async () => {
+    mockFetch({}, null);
+    renderRoutes(routes, ['/']);
+    const card = await screen.findByTestId('demo-card');
+    vi.useFakeTimers();
+    try {
+      const pass = (seconds: number) => act(() => void vi.advanceTimersByTime(seconds * 1000));
+      fireEvent.click(card);
+      pass(19);
+      expect(card).toHaveAttribute('data-side', 'back');
+      // A touch, a key or a scroll anywhere starts the wait again.
+      for (const touch of [fireEvent.pointerDown, fireEvent.keyDown, fireEvent.scroll]) {
+        touch(document.body);
+        pass(19);
+        expect(card).toHaveAttribute('data-side', 'back');
+      }
+      pass(1);
+      expect(card).toHaveAttribute('data-side', 'front');
+      // The front stays, however long it is left.
+      pass(120);
+      expect(card).toHaveAttribute('data-side', 'front');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('can flip an example card, there and back', async () => {
     mockFetch({}, null);
     renderRoutes(routes, ['/']);
     const card = await screen.findByRole('button', {
