@@ -78,6 +78,7 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
   const topics = new D1TopicRepository(db);
   const audit = new D1AuditRepository(db);
   const settings = new SettingsService(new D1SettingsRepository(db));
+  const settingsWriter = new D1AdminSettingsRepository(db, d1);
   const limits = new UsageLimitService(new D1UsageRepository(db), audit);
   const graph = new D1TermGraph(db);
   const termRepo = new D1TermRepository(db, d1);
@@ -164,6 +165,8 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
         topics: new D1AdminTopicRepository(db, d1),
         languages,
         adminLanguages: new D1AdminLanguageRepository(db, d1),
+        settings,
+        settingsWriter,
       }),
       users: new UserAdminService({
         users: new D1AdminUserRepository(db, d1),
@@ -171,7 +174,7 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
       }),
       ops: new OpsAdminService({
         settings,
-        settingsWriter: new D1AdminSettingsRepository(db, d1),
+        settingsWriter,
         audit: new D1AuditQueryRepository(db),
         stats: new D1StatsRepository(db),
         languages,

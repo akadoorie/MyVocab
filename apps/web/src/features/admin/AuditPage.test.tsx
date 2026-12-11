@@ -36,7 +36,7 @@ function render() {
           ],
           nextCursor: null,
         }),
-      'GET /api/admin/languages': () => Response.json({ languages: [] }),
+      'GET /api/admin/languages': () => Response.json({ languages: [], directions: [] }),
     },
     ADMIN,
   );

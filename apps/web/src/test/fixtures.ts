@@ -41,6 +41,12 @@ export const META: HomeResponse = {
     { code: 'en', name: 'English', nativeName: 'English', dir: 'ltr', labels: DEFAULT_CARD_LABELS },
     { code: 'he', name: 'Hebrew', nativeName: 'עברית', dir: 'rtl', labels: HE_CARD_LABELS },
   ],
+  directions: [
+    { langSource: 'en', langTarget: 'he' },
+    { langSource: 'he', langTarget: 'en' },
+    { langSource: 'en', langTarget: 'en' },
+    { langSource: 'he', langTarget: 'he' },
+  ],
   topics: [{ id: 1, slug: 'home', name: 'Home', nameHe: 'בית' }],
   defaults: { langSource: 'en', langTarget: 'he', topicId: null, size: 10 },
   sizeOptions: [10, 20, 30, 40, 50],
@@ -57,6 +63,17 @@ export const META: HomeResponse = {
   direction: { langSource: 'en', langTarget: 'he' },
   counts: { all: 50, sample: 20, saved: null, topics: { '1': 12 } },
 };
+
+/** The admin's list of directions between some languages (D-259): all on but the ones in `off`. */
+export const directionsOf = (codes: readonly string[], off: readonly string[] = [], cards = 0) =>
+  codes.flatMap((langSource) =>
+    codes.map((langTarget) => ({
+      langSource,
+      langTarget,
+      isOn: !off.includes(`${langSource}:${langTarget}`),
+      cards,
+    })),
+  );
 
 /** The home data as a given user sees it. */
 export function homeFor(user: SessionUser | null, over: Partial<HomeResponse> = {}): HomeResponse {

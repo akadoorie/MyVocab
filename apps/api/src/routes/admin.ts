@@ -24,6 +24,7 @@ import {
   langCodeSchema,
   languageCreateSchema,
   languagePatchSchema,
+  directionSwitchSchema,
   purgeRequestSchema,
   settingsUpdateSchema,
 } from '@myvocab/contracts';
@@ -240,22 +241,21 @@ export const adminRoutes = new Hono<AppEnv>()
   })
 
   // Languages
-  .get('/languages', async (c) =>
-    c.json({ languages: await c.get('container').admin.catalog.listLanguages() }),
-  )
+  .get('/languages', async (c) => c.json(await c.get('container').admin.catalog.listLanguages()))
   .post('/languages', async (c) => {
     const body = parseOrThrow(languageCreateSchema, await readJson(c.req));
-    return c.json(
-      { languages: await c.get('container').admin.catalog.createLanguage(body, c.get('actor')) },
-      201,
-    );
+    return c.json(await c.get('container').admin.catalog.createLanguage(body, c.get('actor')), 201);
   })
   .patch('/languages/:code', async (c) => {
     const { code } = parseOrThrow(codeParam, c.req.param());
     const patch = parseOrThrow(languagePatchSchema, await readJson(c.req));
-    return c.json({
-      languages: await c.get('container').admin.catalog.updateLanguage(code, patch, c.get('actor')),
-    });
+    return c.json(
+      await c.get('container').admin.catalog.updateLanguage(code, patch, c.get('actor')),
+    );
+  })
+  .put('/languages/directions', async (c) => {
+    const body = parseOrThrow(directionSwitchSchema, await readJson(c.req));
+    return c.json(await c.get('container').admin.catalog.setDirection(body, c.get('actor')));
   })
 
   // Users

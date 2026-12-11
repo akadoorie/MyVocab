@@ -32,7 +32,7 @@ function render(body: AdminLogs, path = '/admin/logs') {
       'GET /api/admin/stats': () => Response.json({}),
       'GET /api/admin/usage': () => Response.json({}),
       'GET /api/admin/backups': () => Response.json({}),
-      'GET /api/admin/languages': () => Response.json({ languages: [] }),
+      'GET /api/admin/languages': () => Response.json({ languages: [], directions: [] }),
     },
     ADMIN,
   );

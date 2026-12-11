@@ -1,3 +1,5 @@
+import type { HomeResponse } from '@myvocab/contracts';
+import type { StartChoices } from '@myvocab/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -62,15 +64,23 @@ function mockApi(cards = [makeCard(1), makeCard(2)], available = 6, counts?: Par
   });
 }
 
-function setup(session: typeof guest | typeof learner = guest) {
+function setup(
+  session: typeof guest | typeof learner = guest,
+  over: Partial<HomeResponse> = {},
+  selection?: StartChoices,
+) {
   const meta = {
     ...META,
+    ...over,
     user: session.user,
     counts: { saved: session.user ? 0 : null, ...homeCounts },
   };
   const router = createMemoryRouter(
     [
-      { path: '/', element: <StartCard meta={meta} session={session} /> },
+      {
+        path: '/',
+        element: <StartCard meta={meta} session={session} initialSelection={selection} />,
+      },
       { path: '/practice', element: <p>practice page</p> },
     ],
     { initialEntries: ['/'] },
@@ -287,6 +297,34 @@ describe('StartCard', () => {
     // Sign in takes Start's place: Start would only be refused again.
     expect(screen.getByRole('button', { name: 'Sign-in with Google' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+  });
+
+  it('only the directions that are on; a chosen one turned off gives way to the default (D-259)', () => {
+    mockApi();
+    const directions = META.directions.filter((d) => d.langSource !== 'he');
+    const off = { sourceLang: 'he', targetLang: 'en', topicId: 1, size: 20 };
+    setup(learner, { directions }, off);
+    expect([...direction().options].map((o) => o.value)).toEqual(['en:he', 'en:en']);
+    expect(direction()).toHaveValue('en:he');
+    // The rest of the choices stay.
+    expect(screen.getByLabelText('Topic', { exact: true })).toHaveValue('1');
+  });
+
+  it('a direction turned off while the page was open: says so, without trying again (D-259)', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () =>
+        Response.json(
+          { error: { code: 'CONFLICT', message: 'x', details: { reason: 'direction_off' } } },
+          { status: 409 },
+        ),
+      );
+    setup(learner);
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This direction isn’t available right now. Please choose another one.',
+    );
+    expect(fetchSpy.mock.calls.filter(([u]) => u === '/api/practices')).toHaveLength(1);
   });
 
   it('the daily-limit message says "later today" or "tomorrow" by the visitor’s own date', () => {

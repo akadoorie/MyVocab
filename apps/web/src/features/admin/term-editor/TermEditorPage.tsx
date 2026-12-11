@@ -389,7 +389,7 @@ function Editor({
           topics={topics}
           onEdit={(change) => edit((d) => ({ ...d, ...change }))}
         />
-        <CardTabs options={options} target={target} ready={ready} onChoose={setChosen} />
+        <CardTabs own={own} options={options} target={target} ready={ready} onChoose={setChosen} />
       </div>
 
       {term.awaitingApproval && (

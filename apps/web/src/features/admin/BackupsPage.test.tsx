@@ -53,7 +53,7 @@ function render(body: AdminBackups, path = '/admin/backups') {
     {
       'GET /api/admin/backups': () => Response.json(body),
       'GET /api/admin/stats': () => Response.json(STATS),
-      'GET /api/admin/languages': () => Response.json({ languages: [] }),
+      'GET /api/admin/languages': () => Response.json({ languages: [], directions: [] }),
     },
     ADMIN,
   );

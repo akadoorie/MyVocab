@@ -381,7 +381,24 @@ export const adminLanguageSchema = z.object({
   labels: cardLabelsDraftSchema,
 });
 export type AdminLanguage = z.infer<typeof adminLanguageSchema>;
-export const adminLanguageListSchema = z.object({ languages: z.array(adminLanguageSchema) });
+/** One direction between two languages, active or not (D-259). */
+export const adminDirectionSchema = z.object({
+  langSource: langCodeSchema,
+  langTarget: langCodeSchema,
+  /** Learners can practise it, once both languages are active. */
+  isOn: z.boolean(),
+  /** Cards ready to practise. */
+  cards: z.number().int().nonnegative(),
+});
+export type AdminDirection = z.infer<typeof adminDirectionSchema>;
+export const adminLanguageListSchema = z.object({
+  languages: z.array(adminLanguageSchema),
+  directions: z.array(adminDirectionSchema),
+});
+export type AdminLanguageList = z.infer<typeof adminLanguageListSchema>;
+/** PUT /api/admin/languages/directions: turn one direction on or off (D-259). */
+export const directionSwitchSchema = adminDirectionSchema.omit({ cards: true }).strict();
+export type DirectionSwitch = z.infer<typeof directionSwitchSchema>;
 const languageName = z.string().trim().min(1, 'Required').max(40);
 /** ISO 15924, e.g. 'Arab'. The server also checks that Unicode knows it (core isSupportedScript). */
 export const scriptCodeSchema = z

@@ -278,6 +278,15 @@ export class D1AdminLanguageRepository implements AdminLanguageRepository {
     return result?.meta.changes === 1;
   }
 
+  directionCards() {
+    return this.db.all<{ langSource: string; langTarget: string; cards: number }>(sql`
+      SELECT s.code AS langSource, t.code AS langTarget, COALESCE(c.count, 0) AS cards
+      FROM languages AS s CROSS JOIN languages AS t
+      LEFT JOIN practice_counts AS c
+        ON c.lang_source = s.code AND c.lang_target = t.code AND c.topic_id = 0 AND c.sample = 0
+      ORDER BY s.sort_order, s.code, t.sort_order, t.code`);
+  }
+
   async update(
     code: string,
     changes: LanguageChanges,

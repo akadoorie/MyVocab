@@ -1,7 +1,8 @@
-import type { AdminLanguage, SessionUser } from '@myvocab/contracts';
+import type { AdminLanguage, DirectionSwitch, SessionUser } from '@myvocab/contracts';
 import { EMPTY_CARD_LABELS } from '@myvocab/core';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { directionsOf } from '../../test/fixtures';
 import { mockFetch, renderRoutes, TEST_USER } from '../../test/render';
 import { AdminApp } from './AdminApp';
 import { slugify } from './CatalogPages';
@@ -126,9 +127,19 @@ describe('LanguagesPage (FR-A35, D-027)', () => {
     const posts: unknown[] = [];
     const patches: { url: string; body: unknown }[] = [];
     let languages = [...LANGS];
+    const off = new Set<string>();
+    const switches: DirectionSwitch[] = [];
+    const list = () => ({
+      languages,
+      directions: directionsOf(
+        languages.map((l) => l.code),
+        [...off],
+        1234,
+      ),
+    });
     mockFetch(
       {
-        'GET /api/admin/languages': () => Response.json({ languages }),
+        'GET /api/admin/languages': () => Response.json(list()),
         'POST /api/admin/languages': (init) => {
           const body = JSON.parse(String(init?.body)) as Omit<
             AdminLanguage,
@@ -144,19 +155,32 @@ describe('LanguagesPage (FR-A35, D-027)', () => {
               sortOrder: 3,
             },
           ];
-          return Response.json({ languages }, { status: 201 });
+          return Response.json(list(), { status: 201 });
+        },
+        'PUT /api/admin/languages/directions': (init) => {
+          const body = JSON.parse(String(init?.body)) as DirectionSwitch;
+          switches.push(body);
+          const key = `${body.langSource}:${body.langTarget}`;
+          if (key === 'en:he') {
+            const message =
+              'English → Hebrew is the default direction. Choose another default in Settings first.';
+            return Response.json({ error: { code: 'CONFLICT', message } }, { status: 409 });
+          }
+          if (body.isOn) off.delete(key);
+          else off.add(key);
+          return Response.json(list());
         },
         'PATCH /api/admin/languages/he': (init, url) => {
           const body = JSON.parse(String(init?.body)) as Partial<AdminLanguage>;
           patches.push({ url, body });
           languages = languages.map((l) => (l.code === 'he' ? { ...l, ...body } : l));
-          return Response.json({ languages });
+          return Response.json(list());
         },
       },
       ADMIN,
     );
     renderRoutes([{ path: '/admin/*', element: <AdminApp /> }], ['/admin/languages']);
-    return { posts, patches };
+    return { posts, patches, switches };
   }
 
   it('a preset fills the details; the new language is added inactive', async () => {
@@ -191,7 +215,8 @@ describe('LanguagesPage (FR-A35, D-027)', () => {
         },
       ]),
     );
-    const row = (await screen.findByText('Arabic')).closest('li')!;
+    const list = screen.getByRole('list', { name: 'Languages' });
+    const row = (await within(list).findByText('Arabic')).closest('li')!;
     expect(within(row).getByRole('checkbox', { name: 'Arabic active' })).not.toBeChecked();
     expect(within(row).getByText('Inactive')).toBeVisible();
     expect(await screen.findByText('Arabic added (inactive)')).toBeVisible();
@@ -239,7 +264,27 @@ describe('LanguagesPage (FR-A35, D-027)', () => {
         },
       ]),
     );
-    expect(await screen.findByText('Modern Hebrew')).toBeVisible();
+    const list = screen.getByRole('list', { name: 'Languages' });
+    expect(await within(list).findByText('Modern Hebrew')).toBeVisible();
     expect(await screen.findByText('Language saved')).toBeVisible();
+  });
+
+  it('turns one direction off and on; the default one stays, with the reason (D-259)', async () => {
+    const { switches } = setupLanguages();
+    const grid = await screen.findByRole('region', { name: 'Practice directions' });
+    const box = (name: string) => within(grid).getByRole('checkbox', { name });
+    expect(within(grid).getAllByRole('checkbox')).toHaveLength(4);
+    const heEn = 'Hebrew → English, 1234 cards';
+    expect(box(heEn)).toBeChecked();
+    fireEvent.click(box(heEn));
+    await waitFor(() => expect(box(heEn)).not.toBeChecked());
+    expect(switches).toEqual([{ langSource: 'he', langTarget: 'en', isOn: false }]);
+    fireEvent.click(box(heEn));
+    await waitFor(() => expect(box(heEn)).toBeChecked());
+
+    const enHe = 'English → Hebrew, 1234 cards';
+    fireEvent.click(box(enHe));
+    expect(await screen.findByText(/is the default direction\. Choose another/)).toBeVisible();
+    expect(box(enHe)).toBeChecked();
   });
 });

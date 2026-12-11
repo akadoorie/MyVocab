@@ -5,6 +5,7 @@ import { CardLabelsProvider } from '../../practice/card-labels';
 import { CardPartProvider, type CardPart } from '../../practice/card-parts';
 import type { CardView } from '../../practice/card-view';
 import { PreviewSides } from '../editor-shared';
+import { useIsDirectionOff } from '../term-parts';
 import { keysOnCard } from './term-draft';
 
 /**
@@ -65,6 +66,7 @@ export function CardPanel({
   field: string | null;
   onField: (field: string) => void;
 }) {
+  const isOff = useIsDirectionOff();
   const shown = keysOnCard(data, target.code);
   const isGloss = target.code === own.code;
   const card: CardView = {
@@ -113,6 +115,7 @@ export function CardPanel({
     ...[own, ...(isGloss ? [] : [target])]
       .filter((l) => !l.isActive)
       .map((l) => s.editor.previewInactiveNote(l.name)),
+    ...(isOff(own, target) ? [s.editor.previewOffNote(own.name, target.name)] : []),
   ];
   return (
     <section aria-label={s.editor.preview} className="flex flex-col gap-3">

@@ -2,6 +2,7 @@ import type { AdminTerm, AdminTermSave, SessionUser } from '@myvocab/contracts';
 import { EMPTY_CARD_LABELS } from '@myvocab/core';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { directionsOf } from '../../../test/fixtures';
 import { mockFetch, renderRoutes, TEST_USER } from '../../../test/render';
 import { AdminApp } from '../AdminApp';
 
@@ -76,6 +77,8 @@ function open(
   options: {
     term?: AdminTerm;
     onSave?: (body: AdminTermSave) => Response;
+    /** Directions turned off in Languages (D-259). */
+    off?: string[];
     routes?: Parameters<typeof mockFetch>[0];
   } = {},
 ) {
@@ -89,6 +92,7 @@ function open(
             language('en', 'English', 'ltr', 'Latn', 0),
             language('he', 'Hebrew', 'rtl', 'Hebr', 1),
           ],
+          directions: directionsOf(['en', 'he'], options.off),
         }),
       'GET /api/admin/topics': () =>
         Response.json({ topics: [topic(1, 'Home'), topic(2, 'Nature')] }),
@@ -205,6 +209,19 @@ describe('the term editor (D-242)', () => {
     ]);
     expect(await screen.findByText('Changes saved')).toBeVisible();
     expect(screen.getByRole('heading', { level: 1, name: 'renamed-term' })).toBeInTheDocument();
+  });
+
+  it('a card in a direction that is off is marked in its tab and under the card (D-259)', async () => {
+    open({ off: ['en:en'] });
+    await loaded();
+    expect(screen.getByRole('button', { name: 'Hebrew card, ready' })).toBeVisible();
+    expect(screen.queryByText(/ is off: learners/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'English card (off), ready' }));
+    expect(
+      screen.getByText(
+        'English → English is off: learners won’t see this card until it is switched on in Languages.',
+      ),
+    ).toBeVisible();
   });
 
   it('Ctrl+S saves from a field; Discard brings back what is saved', async () => {

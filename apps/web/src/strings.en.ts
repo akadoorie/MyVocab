@@ -111,6 +111,7 @@ export const en = {
     botCheckFailed: 'The security check didn’t pass. Please try again.',
     genericError: 'Something went wrong. Please refresh the page.',
     genericRetrying: 'Something went wrong. Refreshing in 2 seconds.',
+    directionOff: 'This direction isn’t available right now. Please choose another one.',
     dailyCap: (remaining: number) =>
       remaining > 0
         ? `You’ve reached today’s card limit. You can still get ${remaining} ${remaining === 1 ? 'card' : 'cards'} today: choose a smaller amount.`

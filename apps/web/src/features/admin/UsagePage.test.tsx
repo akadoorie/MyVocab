@@ -47,7 +47,7 @@ function render(path: string, body: AdminUsage) {
     {
       'GET /api/admin/usage': () => Response.json(body),
       'GET /api/admin/stats': () => Response.json(STATS),
-      'GET /api/admin/languages': () => Response.json({ languages: [] }),
+      'GET /api/admin/languages': () => Response.json({ languages: [], directions: [] }),
     },
     ADMIN,
   );
@@ -175,7 +175,7 @@ describe('Usage page (FR-A80)', () => {
             calls += 1;
             return Response.json(body);
           },
-          'GET /api/admin/languages': () => Response.json({ languages: [] }),
+          'GET /api/admin/languages': () => Response.json({ languages: [], directions: [] }),
         },
         ADMIN,
       );

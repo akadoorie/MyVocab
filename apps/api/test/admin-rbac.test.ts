@@ -69,6 +69,7 @@ describe('admin RBAC in development/test (lock 1)', () => {
       ['DELETE', '/admin/topics/1'],
       ['GET', '/admin/languages'],
       ['PATCH', '/admin/languages/en'],
+      ['PUT', '/admin/languages/directions'],
       ['GET', '/admin/users'],
       ['PATCH', '/admin/users/x'],
       ['GET', '/admin/settings'],

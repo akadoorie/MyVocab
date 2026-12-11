@@ -40,7 +40,7 @@ function render(details: AdminUsageDetails = DETAILS, path = '/admin/performance
         ranges.push(new URL(url, 'http://x.invalid').search);
         return Response.json(details);
       },
-      'GET /api/admin/languages': () => Response.json({ languages: [] }),
+      'GET /api/admin/languages': () => Response.json({ languages: [], directions: [] }),
     },
     ADMIN,
   );

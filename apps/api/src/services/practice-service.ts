@@ -4,10 +4,12 @@ import type {
   PracticeSelectionInput,
   StartPracticeResponse,
 } from '@myvocab/contracts';
+import { directionKey } from '@myvocab/core';
 import { signPracticeToken } from '../auth/practice-token';
 import type { BotCheck } from '../auth/turnstile';
 import {
   BotCheckFailedError,
+  ConflictError,
   ForbiddenError,
   RateLimitedError,
   UnauthorizedError,
@@ -59,11 +61,18 @@ export class PracticeService {
     return (await this.deps.languages.listAll()).filter((l) => l.isActive);
   }
 
-  private async checkLanguages(langSource: string, langTarget: string): Promise<LanguageRow[]> {
-    const languages = await this.activeLanguages();
+  /** Refuses a language that isn't active and a direction that is off (D-259). */
+  private async checkDirection(langSource: string, langTarget: string): Promise<LanguageRow[]> {
+    const [languages, settings] = await Promise.all([
+      this.activeLanguages(),
+      this.deps.settings.get(),
+    ]);
     const codes = new Set(languages.map((l) => l.code));
     if (!codes.has(langSource) || !codes.has(langTarget)) {
       throw new ValidationError('Unknown or inactive language');
+    }
+    if (settings['directions.off'].includes(directionKey(langSource, langTarget))) {
+      throw new ConflictError('This direction is off', { reason: 'direction_off' });
     }
     return languages;
   }
@@ -78,7 +87,16 @@ export class PracticeService {
     langTarget: string,
     requester: Requester,
   ): Promise<PracticeCounts> {
-    await this.checkLanguages(langSource, langTarget);
+    await this.checkDirection(langSource, langTarget);
+    return this.countsOf(langSource, langTarget, requester);
+  }
+
+  /** The same for a direction known to be offered (the default one). */
+  async countsOf(
+    langSource: string,
+    langTarget: string,
+    requester: Requester,
+  ): Promise<PracticeCounts> {
     const cache = this.deps.publicCache ?? ((_key, compute) => compute());
     const total = await cache(`counts:${langSource}:${langTarget}`, () =>
       this.deps.pool.counts(langSource, langTarget),
@@ -150,7 +168,7 @@ export class PracticeService {
       }
     }
     // Reads only: an invalid language or topic is refused before anything is counted.
-    const languages = await this.checkLanguages(input.langSource, input.langTarget);
+    const languages = await this.checkDirection(input.langSource, input.langTarget);
     const selection = await this.poolSelection(input, requester);
 
     if (requester.kind === 'guest') {

@@ -1,13 +1,28 @@
-import type { AdminTopic, AdminLanguage, LanguageCreate, LanguagePatch } from '@myvocab/contracts';
-import { EMPTY_CARD_LABELS, isSupportedScript, type CardLabelKey } from '@myvocab/core';
+import type {
+  AdminLanguageList,
+  AdminTopic,
+  DirectionSwitch,
+  LanguageCreate,
+  LanguagePatch,
+} from '@myvocab/contracts';
+import {
+  directionKey,
+  EMPTY_CARD_LABELS,
+  isSupportedScript,
+  offeredDirections,
+  resolveDefaultDirection,
+  type CardLabelKey,
+} from '@myvocab/core';
 import { ConflictError, NotFoundError, ValidationError } from '../../middleware/errors';
 import type {
   Actor,
   AdminTopicRepository,
   AdminLanguageRepository,
+  AdminSettingsRepository,
   LanguageChanges,
   LanguageRepository,
 } from '../../repositories/interfaces';
+import type { SettingsService } from '../settings-service';
 
 /** Topics (FR-A30) and languages (FR-A35). Every change is audited in the same batch. */
 export class CatalogAdminService {
@@ -16,6 +31,8 @@ export class CatalogAdminService {
       topics: AdminTopicRepository;
       languages: LanguageRepository;
       adminLanguages: AdminLanguageRepository;
+      settings: SettingsService;
+      settingsWriter: AdminSettingsRepository;
       now?: () => number;
     },
   ) {}
@@ -173,24 +190,86 @@ export class CatalogAdminService {
     return this.deps.topics.listWithCounts();
   }
 
-  async listLanguages(): Promise<AdminLanguage[]> {
-    return (await this.deps.languages.listAll()).map((l) => ({
-      code: l.code,
-      name: l.name,
-      nativeName: l.nativeName,
-      dir: l.dir,
-      script: l.script,
-      isActive: l.isActive,
-      sortOrder: l.sortOrder,
-      labels: l.labels,
-    }));
+  /** Every language, and every direction between them (D-259); `off` when it was just changed. */
+  async listLanguages(off?: readonly string[]): Promise<AdminLanguageList> {
+    const [languages, directions, settings] = await Promise.all([
+      this.deps.languages.listAll(),
+      this.deps.adminLanguages.directionCards(),
+      this.deps.settings.get(),
+    ]);
+    const turnedOff = off ?? settings['directions.off'];
+    return {
+      languages: languages.map((l) => ({
+        code: l.code,
+        name: l.name,
+        nativeName: l.nativeName,
+        dir: l.dir,
+        script: l.script,
+        isActive: l.isActive,
+        sortOrder: l.sortOrder,
+        labels: l.labels,
+      })),
+      directions: directions.map((d) => ({
+        ...d,
+        isOn: !turnedOff.includes(directionKey(d.langSource, d.langTarget)),
+      })),
+    };
+  }
+
+  /**
+   * Turns one direction on or off for learners and guests (D-259). Its cards, and what learners
+   * marked or saved in it, stay. The default direction can't be turned off, so one always stays on.
+   */
+  async setDirection(input: DirectionSwitch, actor: Actor): Promise<AdminLanguageList> {
+    const [languages, settings] = await Promise.all([
+      this.deps.languages.listAll(),
+      this.deps.settings.get(),
+    ]);
+    const nameOf = (code: string) => {
+      const language = languages.find((l) => l.code === code);
+      if (!language) throw new NotFoundError('Language not found');
+      return language.name;
+    };
+    const name = `${nameOf(input.langSource)} → ${nameOf(input.langTarget)}`;
+    const key = directionKey(input.langSource, input.langTarget);
+    const off = settings['directions.off'];
+    if (off.includes(key) !== input.isOn) return this.listLanguages();
+    if (!input.isOn) {
+      const stored = {
+        langSource: settings['defaults.sourceLang'],
+        langTarget: settings['defaults.targetLang'],
+      };
+      // The stored default, and the one used in its place while one of its languages is inactive.
+      const active = languages.filter((l) => l.isActive).map((l) => l.code);
+      const inUse = resolveDefaultDirection(stored, active, off);
+      if ([stored, inUse].some((d) => directionKey(d.langSource, d.langTarget) === key)) {
+        throw new ConflictError(
+          `${name} is the default direction. Choose another default in Settings first.`,
+          { reason: 'default_direction' },
+        );
+      }
+    }
+    const next = input.isOn ? off.filter((k) => k !== key) : [...off, key].sort();
+    const state = (isOn: boolean) => (isOn ? 'on' : 'off');
+    await this.deps.settingsWriter.write(
+      { 'directions.off': next },
+      actor,
+      {
+        action: 'direction.update',
+        details: {
+          changes: { [name]: { before: state(!input.isOn), after: state(input.isOn) } },
+        },
+      },
+      this.now(),
+    );
+    return this.listLanguages(next);
   }
 
   /**
    * Adds a language (D-027). It starts inactive, so its content can be prepared before learners
    * see it. The code, direction and script are fixed from then on.
    */
-  async createLanguage(input: LanguageCreate, actor: Actor): Promise<AdminLanguage[]> {
+  async createLanguage(input: LanguageCreate, actor: Actor): Promise<AdminLanguageList> {
     if (!isSupportedScript(input.script)) {
       throw new ValidationError('Invalid language', [
         {
@@ -216,9 +295,14 @@ export class CatalogAdminService {
 
   /**
    * Activate / deactivate, rename, or change card labels (D-229; only the ones that differ are
-   * written). At least one language stays active (the start card needs one).
+   * written). At least one language stays active, with a direction that is on (the start card needs
+   * one).
    */
-  async updateLanguage(code: string, patch: LanguagePatch, actor: Actor): Promise<AdminLanguage[]> {
+  async updateLanguage(
+    code: string,
+    patch: LanguagePatch,
+    actor: Actor,
+  ): Promise<AdminLanguageList> {
     const all = await this.deps.languages.listAll();
     const language = all.find((l) => l.code === code);
     if (!language) throw new NotFoundError('Language not found');
@@ -234,8 +318,15 @@ export class CatalogAdminService {
     );
     if (Object.keys(labels).length > 0) changes.labels = labels;
     if (Object.keys(changes).length === 0) return this.listLanguages();
-    if (changes.isActive === false && all.filter((l) => l.isActive).length <= 1) {
-      throw new ConflictError('At least one language must stay active');
+    if (changes.isActive === false) {
+      const left = all.filter((l) => l.isActive && l.code !== code).map((l) => l.code);
+      if (left.length === 0) throw new ConflictError('At least one language must stay active');
+      const { 'directions.off': off } = await this.deps.settings.get();
+      if (offeredDirections(left, off).length === 0) {
+        throw new ConflictError(
+          'No direction would be left to practise. Turn one on between the other languages first.',
+        );
+      }
     }
     await this.deps.adminLanguages.update(code, changes, actor, this.now());
     return this.listLanguages();

@@ -168,6 +168,11 @@ export function useStartPractice({
         setOfferSignIn(true);
       } else if (e instanceof ApiError && e.code === 'UNAUTHORIZED')
         setError(strings.setup.guestsDisabled);
+      // Turned off in Languages after this page was loaded (D-259).
+      else if (e instanceof ApiError && e.code === 'CONFLICT') {
+        setError(strings.setup.directionOff);
+        void queryClient.invalidateQueries({ queryKey: HOME_QUERY_KEY });
+      }
       // Maintenance: the admin's own message (written in any language), or ours.
       else if (e instanceof ApiError && e.code === 'FORBIDDEN')
         setError(meta.maintenance.message || strings.nav.maintenance);

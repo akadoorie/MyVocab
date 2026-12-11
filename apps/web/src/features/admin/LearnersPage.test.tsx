@@ -33,7 +33,7 @@ function render(body: AdminLearners) {
   mockFetch(
     {
       'GET /api/admin/learners': () => Response.json(body),
-      'GET /api/admin/languages': () => Response.json({ languages: [] }),
+      'GET /api/admin/languages': () => Response.json({ languages: [], directions: [] }),
     },
     ADMIN,
   );

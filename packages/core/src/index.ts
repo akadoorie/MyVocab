@@ -23,6 +23,7 @@ export * from './practice/round-order';
 export * from './practice/reducer';
 
 export * from './setup/defaults';
+export * from './setup/directions';
 
 export * from './csv/rfc4180';
 export * from './csv/columns';

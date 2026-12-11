@@ -167,6 +167,8 @@ export interface AdminLanguageRepository {
     now: number,
   ): Promise<boolean>;
   update(code: string, changes: LanguageChanges, actor: Actor, now: number): Promise<boolean>;
+  /** The ready cards of every direction, inactive languages too (D-259), in the languages' order. */
+  directionCards(): Promise<{ langSource: string; langTarget: string; cards: number }[]>;
 }
 
 export type AdminUserRow = {

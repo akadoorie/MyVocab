@@ -1,4 +1,5 @@
 import type { LangCode } from '../lang/languages';
+import { resolveDefaultDirection } from './directions';
 
 /**
  * Start-card defaults (PRD FR-L2–FR-L4, §7.7): admin settings → the values a fresh visit starts
@@ -26,6 +27,8 @@ export type StartSettings = {
   sizeOptions: readonly number[];
   defaultSize: number;
   guestPracticeSize: number;
+  /** The directions turned off in Languages (D-259). */
+  directionsOff: readonly string[];
 };
 
 export type StartContext = {
@@ -38,13 +41,15 @@ export type StartContext = {
 
 export function resolveStartDefaults(ctx: StartContext): StartChoices {
   const { settings, activeLanguages, activeTopicIds, isGuest } = ctx;
-  const first = activeLanguages[0];
-  if (first === undefined) throw new Error('No active languages');
-  const pick = (code: LangCode) => (activeLanguages.includes(code) ? code : first);
-  const { topicId } = settings.defaults;
+  const { sourceLang, targetLang, topicId } = settings.defaults;
+  const direction = resolveDefaultDirection(
+    { langSource: sourceLang, langTarget: targetLang },
+    activeLanguages,
+    settings.directionsOff,
+  );
   return {
-    sourceLang: pick(settings.defaults.sourceLang),
-    targetLang: pick(settings.defaults.targetLang),
+    sourceLang: direction.langSource,
+    targetLang: direction.langTarget,
     topicId: topicId !== null && activeTopicIds.includes(topicId) ? topicId : null,
     size: isGuest ? settings.guestPracticeSize : resolveSize(settings),
   };

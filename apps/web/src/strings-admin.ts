@@ -745,6 +745,10 @@ export const adminStrings = {
     playTopics: 'Topics:',
     playNoTopics: 'none',
     previewInactive: 'inactive',
+    /** A direction turned off in Languages (D-259). */
+    previewOff: 'off',
+    previewOffNote: (from: string, to: string) =>
+      `${from} → ${to} is off: learners won’t see this card until it is switched on in Languages.`,
     previewInactiveNote: (name: string) =>
       `${name} is inactive: learners won’t see this card until it is switched on in Languages.`,
     /** Inactive languages in the editor (D-027). */
@@ -887,6 +891,15 @@ export const adminStrings = {
     direction: 'Direction',
     script: 'Script',
     activeLabel: (name: string) => `${name} active`,
+    /** The directions grid (D-259). */
+    directionsTitle: 'Practice directions',
+    directionsHelp:
+      'Learners and guests can practise a ticked direction when both languages are active. The number is its cards ready to practise; the same language twice means gloss cards.',
+    termIn: 'Term in',
+    answerIn: 'Answer in',
+    inactiveMark: 'inactive',
+    directionLabel: (from: string, to: string, cards: number) =>
+      `${from} → ${to}, ${cards} ${cards === 1 ? 'card' : 'cards'}`,
     addTitle: 'Add a language',
     addHelp:
       'A new language starts inactive. Add its terms and glosses, check them in the preview, then tick Active.',

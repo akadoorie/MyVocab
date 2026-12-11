@@ -6,6 +6,7 @@ import {
   authed,
   topicId,
   count,
+  markKnown,
   meaningOf,
   termId,
   saveCards,
@@ -302,6 +303,131 @@ describe('languages (FR-A35)', () => {
       noHints: 'Hint is not available',
     });
     expect(home.languages.find((l) => l.code === 'he')?.labels.gloss).toBe('פירוש');
+  });
+
+  describe('practice directions (D-259)', () => {
+    type Direction = { langSource: string; langTarget: string; isOn: boolean; cards: number };
+    const turn = (langSource: string, langTarget: string, isOn: boolean) =>
+      req('/admin/languages/directions', { method: 'PUT', json: { langSource, langTarget, isOn } });
+    const home = async () =>
+      (await api('/home')).json<{
+        directions: { langSource: string; langTarget: string }[];
+        defaults: { langSource: string; langTarget: string };
+      }>();
+    const offered = async () =>
+      (await home()).directions.map((d) => `${d.langSource}:${d.langTarget}`);
+    const listed = async () =>
+      (await (await req('/admin/languages')).json<{ directions: Direction[] }>()).directions;
+
+    it('lists every direction with its ready cards, on by default', async () => {
+      expect(await listed()).toEqual([
+        { langSource: 'en', langTarget: 'en', isOn: true, cards: 7 },
+        { langSource: 'en', langTarget: 'he', isOn: true, cards: 7 },
+        { langSource: 'he', langTarget: 'en', isOn: true, cards: 1 },
+        { langSource: 'he', langTarget: 'he', isOn: true, cards: 1 },
+      ]);
+      expect(await offered()).toEqual(['en:he', 'he:en', 'en:en', 'he:he']);
+    });
+
+    it('a direction that is off is hidden and refused, one way only; back on, all is as before', async () => {
+      const learner = await signIn('user');
+      const start = (langSource: string, langTarget: string) =>
+        authed(learner.cookie, '/practices', {
+          method: 'POST',
+          json: { langSource, langTarget, selection: { kind: 'all' }, size: 10 },
+        });
+      const res = await turn('he', 'en', false);
+      expect(res.status).toBe(200);
+      const changed = (await res.json<{ directions: Direction[] }>()).directions;
+      expect(changed.filter((d) => !d.isOn)).toEqual([
+        { langSource: 'he', langTarget: 'en', isOn: false, cards: 1 },
+      ]);
+      expect(await listed()).toEqual(changed);
+      expect(await offered()).toEqual(['en:he', 'en:en', 'he:he']);
+
+      const refused = await start('he', 'en');
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toMatchObject({
+        error: { code: 'CONFLICT', details: { reason: 'direction_off' } },
+      });
+      expect((await api('/practices/counts?langSource=he&langTarget=en')).status).toBe(409);
+      expect((await start('en', 'he')).status).toBe(200);
+      const stats = await (
+        await req('/admin/stats')
+      ).json<{ terms: { sampleByDirection: Direction[] } }>();
+      expect(
+        stats.terms.sampleByDirection.map((d) => `${d.langSource}:${d.langTarget}`),
+      ).not.toContain('he:en');
+
+      await turn('he', 'en', true);
+      // Asking for what it already is changes nothing and writes nothing.
+      await turn('he', 'en', true);
+      expect((await start('he', 'en')).status).toBe(200);
+      expect((await actions()).filter((a) => a === 'direction.update')).toHaveLength(2);
+      const log = await (
+        await req('/admin/audit?action=direction.update')
+      ).json<{ entries: { details: unknown }[] }>();
+      expect(log.entries.at(-1)!.details).toEqual({
+        changes: { 'Hebrew → English': { before: 'on', after: 'off' } },
+      });
+    });
+
+    it('terms marked and cards saved in it stay in the learner’s lists', async () => {
+      const learner = await signIn('user');
+      const id = await termId('fx-word-1');
+      await markKnown(learner, [{ termId: id, langTarget: 'en' }]);
+      await saveCards(learner, [{ termId: id, langTarget: 'en' }]);
+      const lists = async () => [
+        (await (await authed(learner.cookie, '/me/known')).json<{ total: number }>()).total,
+        (await (await authed(learner.cookie, '/me/saved')).json<{ total: number }>()).total,
+      ];
+      const before = await lists();
+      expect((await turn('en', 'en', false)).status).toBe(200);
+      expect(await lists()).toEqual(before);
+      expect(before).toEqual([1, 1]);
+    });
+
+    it('the default direction stays on, and a direction that is off can’t become the default', async () => {
+      const refused = await turn('en', 'he', false);
+      expect(refused.status).toBe(409);
+      expect(await refused.text()).toContain(
+        'English → Hebrew is the default direction. Choose another default in Settings first.',
+      );
+      await turn('en', 'en', false);
+      const settings = (json: unknown) => req('/admin/settings', { method: 'PUT', json });
+      const res = await settings({ 'defaults.targetLang': 'en' });
+      expect(res.status).toBe(400);
+      expect(await res.text()).toContain('This direction is off in Languages');
+      // The list of directions isn't one of the Settings page's values.
+      expect((await settings({ 'directions.off': ['en:he'] })).status).toBe(400);
+      expect((await turn('en', 'xx', false)).status).toBe(404);
+    });
+
+    it('deactivating a language always leaves a direction to practise', async () => {
+      const hebrew = (isActive: boolean) =>
+        req('/admin/languages/he', { method: 'PATCH', json: { isActive } });
+      await turn('en', 'en', false);
+      const refused = await hebrew(false);
+      expect(refused.status).toBe(409);
+      expect(await refused.text()).toContain('No direction would be left to practise');
+      await turn('en', 'en', true);
+      expect((await hebrew(false)).status).toBe(200);
+      // English → English now stands in for the default, so it can't be turned off either.
+      expect((await home()).defaults).toMatchObject({ langSource: 'en', langTarget: 'en' });
+      expect((await turn('en', 'en', false)).status).toBe(409);
+    });
+
+    it('a new language’s directions start on, and can be turned off before it goes live', async () => {
+      await addArabic();
+      expect((await listed()).filter((d) => d.isOn)).toHaveLength(9);
+      await turn('ar', 'en', false);
+      expect(await offered()).toEqual(['en:he', 'he:en', 'en:en', 'he:he']);
+      await req('/admin/languages/ar', { method: 'PATCH', json: { isActive: true } });
+      const now = await offered();
+      expect(now).toContain('ar:he');
+      expect(now).toContain('en:ar');
+      expect(now).not.toContain('ar:en');
+    });
   });
 
   it('an inactive language can be edited, imported and previewed, but stays hidden from learners', async () => {

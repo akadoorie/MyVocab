@@ -83,6 +83,7 @@ test('signed-in and admin pages: no accessibility violations', async ({
     [`/admin/terms/${terms.terms[0]!.termId}/old`, 'Preview as learner'],
     ['/admin/trash', 'Trash'],
     ['/admin/topics', 'Topics'],
+    ['/admin/languages', 'Languages'],
     ['/admin/users', 'Users'],
     ['/admin/settings', 'Settings'],
     ['/admin/import', 'CSV import'],

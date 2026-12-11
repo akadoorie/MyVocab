@@ -6,7 +6,7 @@ import {
   type PracticeCounts,
   type StartPracticeResponse,
 } from '@myvocab/contracts';
-import { resolveCardLabels, resolveStartDefaults } from '@myvocab/core';
+import { offeredDirections, resolveCardLabels, resolveStartDefaults } from '@myvocab/core';
 import { Hono } from 'hono';
 import type { AppEnv } from '../app';
 import { parseOrThrow, readJson } from '../lib/validate';
@@ -19,8 +19,9 @@ export const publicRoutes = new Hono<AppEnv>()
     const q = parseOrThrow(directionQuerySchema, c.req.query());
     const { settings, languages, topics, accounts, practices, publicCache } = c.get('container');
     const siteKey = c.get('config').TURNSTILE_SITE_KEY;
-    // The same for everyone: cached briefly. The user and their own counts are added after.
-    const shared = await publicCache('home', async () => {
+    // The same for everyone: cached briefly. The user and their own counts are added after. A change
+    // of shape needs a new key, so a copy cached before the release is never served after it.
+    const shared = await publicCache('home:2', async () => {
       const [s, langs, cats, registeredUsers] = await Promise.all([
         settings.get(),
         languages.listAll(),
@@ -29,6 +30,7 @@ export const publicRoutes = new Hono<AppEnv>()
       ]);
       const activeLangs = langs.filter((l) => l.isActive);
       const english = langs.find((l) => l.code === 'en');
+      const activeCodes = activeLangs.map((l) => l.code);
       const activeCats = cats.filter((x) => x.isActive);
       const defaults = resolveStartDefaults({
         settings: {
@@ -40,8 +42,9 @@ export const publicRoutes = new Hono<AppEnv>()
           sizeOptions: s['practice.sizeOptions'],
           defaultSize: s['practice.defaultSize'],
           guestPracticeSize: s['guests.practiceSize'],
+          directionsOff: s['directions.off'],
         },
-        activeLanguages: activeLangs.map((l) => l.code),
+        activeLanguages: activeCodes,
         activeTopicIds: activeCats.map((x) => x.id),
         isGuest: false,
       });
@@ -54,6 +57,7 @@ export const publicRoutes = new Hono<AppEnv>()
           // English where the language has none, from the English row's own (D-229).
           labels: resolveCardLabels(labels, english?.labels),
         })),
+        directions: offeredDirections(activeCodes, s['directions.off']),
         topics: activeCats.map(({ id, slug, name, nameHe }) => ({ id, slug, name, nameHe })),
         defaults: {
           langSource: defaults.sourceLang,
@@ -78,7 +82,12 @@ export const publicRoutes = new Hono<AppEnv>()
       langTarget: q.langTarget ?? shared.defaults.langTarget,
     };
     const [user, requester] = await Promise.all([c.get('currentUser')(), c.get('requester')()]);
-    const counts = await practices.counts(direction.langSource, direction.langTarget, requester);
+    // The default direction needs no check: a cached copy may be a minute behind a change in Languages,
+    // and the home page must open all the same.
+    const counts =
+      q.langSource || q.langTarget
+        ? await practices.counts(direction.langSource, direction.langTarget, requester)
+        : await practices.countsOf(direction.langSource, direction.langTarget, requester);
     return c.json<HomeResponse>({ ...shared, user, direction, counts });
   })
   /** The counts for another direction (when the languages change). */

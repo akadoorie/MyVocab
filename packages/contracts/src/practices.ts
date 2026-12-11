@@ -40,6 +40,8 @@ export const homeResponseSchema = z.object({
       labels: cardLabelsSchema,
     }),
   ),
+  /** What can be practised, in the order to show (D-259): translations, then same-language ones. */
+  directions: z.array(z.object({ langSource: langCode, langTarget: langCode })),
   topics: z.array(topicRefSchema.extend({ slug: z.string() })),
   defaults: z.object({
     langSource: langCode,

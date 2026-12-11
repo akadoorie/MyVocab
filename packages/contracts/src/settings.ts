@@ -4,6 +4,11 @@ import { z } from 'zod';
 export const settingsSchema = z.object({
   'defaults.sourceLang': z.string().default('en'),
   'defaults.targetLang': z.string().default('he'),
+  /**
+   * The practice directions turned off, e.g. "ar:en" (D-259). Changed on the Languages page only
+   * (PUT /api/admin/languages/directions), never with the other settings.
+   */
+  'directions.off': z.array(z.string().regex(/^[a-z0-9-]+:[a-z0-9-]+$/)).default([]),
   'defaults.topicId': z.number().int().positive().nullable().default(null),
   'practice.sizeOptions': z
     .array(z.number().int().min(1).max(200))
@@ -45,6 +50,8 @@ export type SettingKey = keyof Settings;
 export const SETTING_KEYS = Object.keys(settingsSchema.shape) as SettingKey[];
 
 type SettingsShape = typeof settingsSchema.shape;
+type EditableKey = Exclude<SettingKey, 'directions.off'>;
+const EDITABLE_KEYS = SETTING_KEYS.filter((key): key is EditableKey => key !== 'directions.off');
 
 /**
  * PUT /api/admin/settings: any subset of the settings, without defaults (a missing key keeps its
@@ -54,8 +61,8 @@ type SettingsShape = typeof settingsSchema.shape;
 export const settingsUpdateSchema = z
   .object(
     Object.fromEntries(
-      SETTING_KEYS.map((key) => [key, settingsSchema.shape[key].unwrap().optional()]),
-    ) as { [K in SettingKey]: z.ZodOptional<ReturnType<SettingsShape[K]['unwrap']>> },
+      EDITABLE_KEYS.map((key) => [key, settingsSchema.shape[key].unwrap().optional()]),
+    ) as { [K in EditableKey]: z.ZodOptional<ReturnType<SettingsShape[K]['unwrap']>> },
   )
   .strict();
 export type SettingsUpdate = z.infer<typeof settingsUpdateSchema>;

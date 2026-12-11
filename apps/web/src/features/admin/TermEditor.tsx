@@ -63,6 +63,7 @@ import {
   MeaningGuard,
   TermFields,
   TermPicker,
+  useIsDirectionOff,
   type GuardMeaning,
   type TermFieldsValue,
 } from './term-parts';
@@ -357,6 +358,7 @@ function Editor({
             </div>
             {target && (
               <AnswerLanguagePicker
+                own={own}
                 options={answerOptions}
                 target={target}
                 ready={ready}
@@ -1577,25 +1579,30 @@ const PICKER_BUTTONS_MAX = 6;
  * (D-027). It picks the preview's card, and the editor shows only the fields of that card.
  */
 function AnswerLanguagePicker({
+  own,
   options,
   target,
   ready,
   onChoose,
 }: {
+  own: AdminLanguage | undefined;
   options: AdminLanguage[];
   target: AdminLanguage;
   ready: (code: string) => boolean;
   onChoose: (code: string) => void;
 }) {
   const pickerId = useId();
+  const isOff = useIsDirectionOff();
+  /** Inactive (D-027), or a direction that is off (D-259). */
+  const hidden = (l: AdminLanguage) =>
+    !l.isActive ? s.editor.previewInactive : own && isOff(own, l) ? s.editor.previewOff : null;
   const mark = (code: string) => (ready(code) ? '✓' : '✗');
   const status = (l: AdminLanguage) =>
     [
       ready(l.code) ? s.editor.previewReady : s.editor.previewNotReady,
-      ...(l.isActive ? [] : [s.editor.previewInactive]),
+      ...(hidden(l) ? [hidden(l)] : []),
     ].join(', ');
-  const label = (l: AdminLanguage) =>
-    l.isActive ? l.name : `${l.name} (${s.editor.previewInactive})`;
+  const label = (l: AdminLanguage) => (hidden(l) ? `${l.name} (${hidden(l)})` : l.name);
   return (
     <div
       data-editor-pinned
@@ -1637,12 +1644,12 @@ function AnswerLanguagePicker({
                 aria-pressed={on}
                 aria-label={`${l.name}, ${status(l)}`}
                 onClick={() => onChoose(l.code)}
-                className={`min-h-10 rounded-full border px-3 text-sm ${on ? 'border-accent bg-accent-strong text-[var(--on-color)]' : 'border-border text-muted hover:text-text'} ${l.isActive ? '' : 'border-dashed'}`}
+                className={`min-h-10 rounded-full border px-3 text-sm ${on ? 'border-accent bg-accent-strong text-[var(--on-color)]' : 'border-border text-muted hover:text-text'} ${hidden(l) ? 'border-dashed' : ''}`}
               >
                 {l.name}
-                {!l.isActive && (
+                {hidden(l) && (
                   // Red, unlike the yellow headings; plain on the chosen chip, for contrast.
-                  <span className={on ? '' : 'text-dontknow'}> ({s.editor.previewInactive})</span>
+                  <span className={on ? '' : 'text-dontknow'}> ({hidden(l)})</span>
                 )}{' '}
                 <span
                   aria-hidden="true"
@@ -1684,6 +1691,7 @@ function Preview({
 }) {
   const own = languages.find((l) => l.code === term.lang);
   const isGloss = target.code === term.lang;
+  const isOff = useIsDirectionOff();
   const card: CardView | null = ready
     ? {
         ...buildCard(data, target.code),
@@ -1731,6 +1739,9 @@ function Preview({
         )}
         {!target.isActive && (
           <p className="text-sm text-dontknow">{s.editor.previewInactiveNote(target.name)}</p>
+        )}
+        {own && isOff(own, target) && (
+          <p className="text-sm text-dontknow">{s.editor.previewOffNote(own.name, target.name)}</p>
         )}
       </div>
       {/* The note's room is always kept (an invisible copy), so the cards don't move when it comes

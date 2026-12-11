@@ -79,13 +79,21 @@ export function StartCard({
     }),
     [meta, isGuest],
   );
-  const [choices, setChoices] = useKeptState<StartChoices>(
+  const [chosen, setChoices] = useKeptState<StartChoices>(
     `start.${isGuest ? 'guest' : 'user'}`,
     () =>
       initialSelection
         ? { ...initialSelection, size: isGuest ? meta.guest.practiceSize : initialSelection.size }
         : defaults,
   );
+
+  // A direction turned off since it was chosen gives way to the default one (D-259).
+  const offered = meta.directions.some(
+    (d) => d.langSource === chosen.sourceLang && d.langTarget === chosen.targetLang,
+  );
+  const choices: StartChoices = offered
+    ? chosen
+    : { ...chosen, sourceLang: defaults.sourceLang, targetLang: defaults.targetLang };
 
   // The guest amount message (FR-L6): "Sign-in to change" covers the Cards per practice field
   // itself for a few seconds, on phones and desktop alike (D-044, D-070), so it shows where the
@@ -173,17 +181,15 @@ export function StartCard({
   const nothingLeft = count === 0;
   const blockedByMaintenance = meta.maintenance.enabled && session.user?.role !== 'admin';
   const guestsDisabled = isGuest && !meta.guest.enabled;
-  // Every direction, translations first, then the same-language ones, which show a gloss (D-258).
-  const pairs = meta.languages.flatMap((from) => meta.languages.map((to) => ({ from, to })));
-  const directionOptions = [
-    ...pairs.filter(({ from, to }) => from.code !== to.code),
-    ...pairs.filter(({ from, to }) => from.code === to.code),
-  ].map(({ from, to }) => ({
-    value: `${from.code}:${to.code}`,
+  // The directions that are on (D-259): translations, then the same-language ones, which show a
+  // gloss (D-258).
+  const nameOf = (code: string) => languageName(meta.languages.find((l) => l.code === code)!);
+  const directionOptions = meta.directions.map(({ langSource, langTarget }) => ({
+    value: `${langSource}:${langTarget}`,
     label:
-      from.code === to.code
-        ? strings.known.directionGloss(languageName(from))
-        : strings.setup.directionTranslation(languageName(from), languageName(to)),
+      langSource === langTarget
+        ? strings.known.directionGloss(nameOf(langSource))
+        : strings.setup.directionTranslation(nameOf(langSource), nameOf(langTarget)),
   }));
 
   const startButton = guestsDisabled ? (

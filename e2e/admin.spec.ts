@@ -297,3 +297,42 @@ test('charts side by side share their zero line, whatever is above or below them
     sameInEachRow(await baselines());
   }
 });
+
+test('a direction the admin turns off leaves Home at once, and comes back (D-259)', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const res = await page.request.post('/api/test/session', {
+    data: { role: 'admin', email: `e2e-dir-${testInfo.project.name}@example.test` },
+    headers: { Origin: baseURL! },
+  });
+  expect(res.status()).toBe(200);
+  const box = (name: RegExp) =>
+    page.getByRole('region', { name: 'Practice directions' }).getByRole('checkbox', { name });
+  const heEn = box(/^Hebrew → English,/);
+  const enHe = box(/^English → Hebrew,/);
+  const offered = async () => {
+    await page.goto('/');
+    const select = page.getByLabel('Direction', { exact: true });
+    await expect(select).toBeVisible();
+    return select.locator('option').allTextContents();
+  };
+  const all = await offered();
+  const option = 'Hebrew → English (translation)';
+  expect(all).toContain(option);
+
+  await page.goto('/admin/languages');
+  await heEn.click();
+  await expect(heEn).not.toBeChecked();
+  expect(await offered()).toEqual(all.filter((o) => o !== option));
+
+  await page.goto('/admin/languages');
+  await expect(heEn).not.toBeChecked();
+  // The default direction stays on, and the page says why.
+  await enHe.click();
+  await expect(page.getByText(/is the default direction\. Choose another/)).toBeVisible();
+  await expect(enHe).toBeChecked();
+  await heEn.click();
+  await expect(heEn).toBeChecked();
+  expect(await offered()).toEqual(all);
+});

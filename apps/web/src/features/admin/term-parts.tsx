@@ -22,6 +22,21 @@ export function useCatalog() {
   };
 }
 
+/**
+ * Whether a card is in a direction between two active languages that is off in Languages (D-259).
+ * An inactive language has its own mark, which says more.
+ */
+export function useIsDirectionOff() {
+  const { data } = useQuery({ queryKey: ['admin', 'languages'], queryFn: adminApi.languages });
+  return (from: AdminLanguage, to: AdminLanguage) =>
+    from.isActive &&
+    to.isActive &&
+    (data?.directions.some(
+      (d) => d.langSource === from.code && d.langTarget === to.code && !d.isOn,
+    ) ??
+      false);
+}
+
 /** The term's own language first, then the others in their order (inactive ones marked). */
 export function languagesFor(own: string, languages: readonly AdminLanguage[]): AdminLanguage[] {
   const first = languages.find((l) => l.code === own);

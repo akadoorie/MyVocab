@@ -1,4 +1,5 @@
 import type { AdminStats, AuditEntryView, Settings, SettingsUpdate } from '@myvocab/contracts';
+import { directionKey } from '@myvocab/core';
 import { ValidationError } from '../../middleware/errors';
 import type {
   Actor,
@@ -55,6 +56,11 @@ export class OpsAdminService {
     if (!active.has(next['defaults.targetLang'])) {
       problem('defaults.targetLang', 'Must be an active language');
     }
+    const isOff = (langSource: string, langTarget: string) =>
+      current['directions.off'].includes(directionKey(langSource, langTarget));
+    if (isOff(next['defaults.sourceLang'], next['defaults.targetLang'])) {
+      problem('defaults.targetLang', 'This direction is off in Languages');
+    }
     const topicId = next['defaults.topicId'];
     if (topicId !== null && !topics.some((c) => c.id === topicId && c.isActive)) {
       problem('defaults.topicId', 'Must be an active topic or All topics');
@@ -103,7 +109,10 @@ export class OpsAdminService {
 
   /** The Dashboard's counts. */
   async stats(): Promise<AdminStats> {
-    const languages = await this.deps.languages.listAll();
+    const [languages, settings] = await Promise.all([
+      this.deps.languages.listAll(),
+      this.deps.settings.get(),
+    ]);
     const s = await this.deps.stats.stats(
       languages.filter((l) => l.isActive).map((l) => l.code),
       this.now() - DAY,
@@ -119,7 +128,10 @@ export class OpsAdminService {
         noHints: s.noHints,
         multipleMeanings: s.multipleMeanings,
         sampleSet: s.sampleSet,
-        sampleByDirection: s.sampleByDirection,
+        // What guests can play: not the directions that are off (D-259).
+        sampleByDirection: s.sampleByDirection.filter(
+          (d) => !settings['directions.off'].includes(directionKey(d.langSource, d.langTarget)),
+        ),
       },
       users: { total: s.users, admins: s.admins },
       trash: s.trash,

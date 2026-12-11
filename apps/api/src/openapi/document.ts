@@ -45,6 +45,7 @@ import {
   langTargetQuerySchema,
   languageCreateSchema,
   languagePatchSchema,
+  directionSwitchSchema,
   meaningOrderSchema,
   meaningPatchSchema,
   meaningTermsOrderSchema,
@@ -504,6 +505,14 @@ export const ENDPOINTS: readonly Endpoint[] = [
     summary: 'Edit or switch a language',
     params: z.object({ code: langCodeSchema }),
     body: languagePatchSchema,
+    response: adminLanguageListSchema,
+  },
+  {
+    method: 'put',
+    path: '/api/admin/languages/directions',
+    tag: 'Admin: languages',
+    summary: 'Turn a practice direction on or off',
+    body: directionSwitchSchema,
     response: adminLanguageListSchema,
   },
   {

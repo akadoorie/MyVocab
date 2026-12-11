@@ -3,6 +3,7 @@ import {
   langCodeSchema,
   type AdminTopic,
   type AdminLanguage,
+  type AdminLanguageList,
   type LanguageCreate,
 } from '@myvocab/contracts';
 import {
@@ -18,6 +19,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi, errorMessage } from './admin-api';
+import { DirectionsGrid } from './DirectionsGrid';
 import { LANGUAGE_PRESETS } from './language-presets';
 import { Badge, ErrorState, Field, ghostButton, inputClass, Loading, PageTitle } from './ui';
 import { useReorderAnimation } from './useReorderAnimation';
@@ -433,7 +435,7 @@ export function LanguagesPage() {
     nativeName: string;
     labels: Record<CardLabelKey, string>;
   } | null>(null);
-  const applied = (data: { languages: AdminLanguage[] }) => {
+  const applied = (data: AdminLanguageList) => {
     queryClient.setQueryData(['admin', 'languages'], data);
     // The learners' languages and card labels come with the home data.
     void queryClient.invalidateQueries({ queryKey: HOME_QUERY_KEY });
@@ -570,6 +572,7 @@ export function LanguagesPage() {
               </li>
             ))}
           </ul>
+          <DirectionsGrid {...list.data} onChanged={applied} onError={fail} />
           <AddLanguageForm languages={languages} onAdded={applied} onError={fail} />
         </>
       )}
@@ -655,7 +658,7 @@ function AddLanguageForm({
   onError,
 }: {
   languages: AdminLanguage[];
-  onAdded: (data: { languages: AdminLanguage[] }) => void;
+  onAdded: (data: AdminLanguageList) => void;
   onError: (e: unknown) => void;
 }) {
   const toast = useToast();

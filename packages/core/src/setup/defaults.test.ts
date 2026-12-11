@@ -14,6 +14,7 @@ const ctx: StartContext = {
     sizeOptions: [10, 20, 30, 40, 50],
     defaultSize: 10,
     guestPracticeSize: 5,
+    directionsOff: [],
   },
   activeLanguages: ['en', 'he'],
   activeTopicIds: [1, 2],

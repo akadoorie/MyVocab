@@ -2,6 +2,7 @@ import type { AdminTerm, SessionUser } from '@myvocab/contracts';
 import { EMPTY_CARD_LABELS } from '@myvocab/core';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { directionsOf } from '../../test/fixtures';
 import { mockFetch, renderRoutes, TEST_USER } from '../../test/render';
 import { AdminApp } from './AdminApp';
 import { deployedText } from './Dashboard';
@@ -64,6 +65,7 @@ const LANGUAGES = {
       sortOrder: 1,
     },
   ],
+  directions: directionsOf(['en', 'he']),
 };
 
 const emptyList = () => Response.json({ terms: [], nextCursor: null, total: 0, pageSize: 50 });
@@ -1316,6 +1318,7 @@ describe('AdminApp', () => {
           sortOrder: 2,
         },
       ],
+      directions: directionsOf(['en', 'he', 'ar']),
     };
     render(`/admin/terms/${TERM_ID}/old`, {
       [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
@@ -1332,6 +1335,22 @@ describe('AdminApp', () => {
     expect(
       screen.getByText(
         'Not shown to learners yet: add a translation or gloss in Arabic to a meaning.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('a card in a direction that is off is marked, with a note under it (D-259)', async () => {
+    render(`/admin/terms/${TERM_ID}/old`, {
+      [`GET /api/admin/terms/${TERM_ID}`]: () => Response.json(TERM),
+      'GET /api/admin/languages': () =>
+        Response.json({ ...LANGUAGES, directions: directionsOf(['en', 'he'], ['en:he']) }),
+    });
+    const picker = await screen.findByRole('group', { name: 'Show the answer in' });
+    expect(within(picker).getByRole('button', { name: /^Hebrew, .*, off$/ })).toBeVisible();
+    expect(within(picker).queryByRole('button', { name: /^English, .*off$/ })).toBeNull();
+    expect(
+      screen.getByText(
+        'English → Hebrew is off: learners won’t see this card until it is switched on in Languages.',
       ),
     ).toBeVisible();
   });

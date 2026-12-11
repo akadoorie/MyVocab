@@ -29,6 +29,7 @@ import {
   type AdminUsageDetailsQuery,
   type AdminUserPatch,
   type AuditQuery,
+  type DirectionSwitch,
   type LanguageCreate,
   type NewMeaning,
   type SettingsUpdate,
@@ -186,6 +187,8 @@ export const adminApi = {
   languages: () => adminRequest('/languages', adminLanguageListSchema),
   setLanguageActive: (code: string, isActive: boolean) =>
     adminRequest(`/languages/${code}`, adminLanguageListSchema, json('PATCH', { isActive })),
+  setDirection: (body: DirectionSwitch) =>
+    adminRequest('/languages/directions', adminLanguageListSchema, json('PUT', body)),
   createLanguage: (body: LanguageCreate) =>
     adminRequest('/languages', adminLanguageListSchema, json('POST', body)),
   /** Rename, or change its card labels (D-229). */
