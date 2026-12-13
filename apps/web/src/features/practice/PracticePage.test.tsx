@@ -13,6 +13,77 @@ import { loadPractice, savePractice } from './practice-storage';
 import { KNOCK_START_DELAY_MS } from './GlassKnock';
 import { PracticePage, type KnownSink } from './PracticePage';
 import { ProgressProvider } from './ProgressProvider';
+import { unlockSound } from '../../lib/audio';
+
+/** A stand-in for the browser's audio gain node. */
+const fakeGain = () => ({
+  gain: {
+    value: 1,
+    setValueAtTime: vi.fn(),
+    linearRampToValueAtTime: vi.fn(),
+    exponentialRampToValueAtTime: vi.fn(),
+    setTargetAtTime: vi.fn(),
+  },
+  connect: (n: unknown) => n,
+  disconnect: vi.fn(),
+});
+/** The fanfares played (the only sound with its own wave): their output nodes. */
+const fanfares: ReturnType<typeof fakeGain>[] = [];
+let lastGain: ReturnType<typeof fakeGain> | null = null;
+class FakeAudioContext {
+  state = 'running';
+  currentTime = 0;
+  destination = {};
+  resume() {
+    return Promise.resolve();
+  }
+  close() {
+    return Promise.resolve();
+  }
+  createBuffer() {
+    return { getChannelData: () => new Float32Array(1) };
+  }
+  createBufferSource() {
+    return { buffer: null, connect: (n: unknown) => n, start: vi.fn(), stop: vi.fn() };
+  }
+  createBiquadFilter() {
+    return {
+      type: '',
+      Q: { value: 1 },
+      frequency: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+      connect: (n: unknown) => n,
+    };
+  }
+  createGain() {
+    lastGain = fakeGain();
+    return lastGain;
+  }
+  createPeriodicWave() {
+    fanfares.push(lastGain!);
+    return {};
+  }
+  createOscillator() {
+    return {
+      type: 'sine',
+      setPeriodicWave: vi.fn(),
+      frequency: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+      connect: (n: unknown) => n,
+      start: vi.fn(),
+      stop: vi.fn(),
+    };
+  }
+}
+
+/** The browser's audio, unlocked as a tap would: how many fanfares played, and was the last stopped. */
+function fakeFanfare() {
+  fanfares.length = 0;
+  vi.stubGlobal('AudioContext', FakeAudioContext);
+  unlockSound();
+  return {
+    played: () => fanfares.length,
+    stopped: () => fanfares.at(-1)!.disconnect.mock.calls.length > 0,
+  };
+}
 
 const CARDS = [makeCard(1), makeCard(2), makeCard(3)];
 
@@ -822,25 +893,23 @@ describe('PracticePage', () => {
     expect(progress()).toBe('Round 1 · Card 2/3 · 1 known');
   });
 
-  it('Practice completed plays the applause; the sound switch turns it off and is remembered', () => {
+  it('Practice completed plays the fanfare (D-267); the sound switch turns it off and is remembered', () => {
     window.localStorage.clear();
-    const play = vi
-      .spyOn(HTMLMediaElement.prototype, 'play')
-      .mockImplementation(() => Promise.resolve());
-    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    const audio = fakeFanfare();
     setup();
     for (let i = 0; i < 3; i++) fireEvent.click(btn('I know Show in future'));
-    expect(play).toHaveBeenCalledTimes(1);
+    expect(audio.played()).toBe(1);
     // The switch sits in the summary's top bar, beside the language switch.
     const toggle = screen.getByRole('button', { name: 'Sound' });
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
     expect(toggle).toHaveAttribute('title', 'Sound on');
     fireEvent.click(toggle);
-    expect(pause).toHaveBeenCalled();
+    expect(audio.stopped()).toBe(true);
     expect(screen.getByRole('button', { name: 'Sound' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: 'Sound' })).toHaveAttribute('title', 'Sound off');
     expect(window.localStorage.getItem('myvocab.sound.v1')).toBe('false');
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('the practice header has the sound switch beside the language switch', () => {
@@ -855,33 +924,28 @@ describe('PracticePage', () => {
 
   it('celebrates once: after Back and Next the summary returns without sound, crown still there', () => {
     window.localStorage.clear();
-    const play = vi
-      .spyOn(HTMLMediaElement.prototype, 'play')
-      .mockImplementation(() => Promise.resolve());
-    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    const audio = fakeFanfare();
     setup();
     for (let i = 0; i < 3; i++) fireEvent.click(btn('I know Show in future'));
-    expect(play).toHaveBeenCalledTimes(1);
+    expect(audio.played()).toBe(1);
     expect(screen.getByTestId('crown')).toBeInTheDocument(); // reduced motion here: no flight
     fireEvent.click(screen.getByRole('button', { name: /Back to the last card/ }));
     expect(loadPractice()?.celebrated).toBe(true); // survives a refresh too
     fireEvent.click(btn('Next'));
     expect(screen.getByRole('heading', { name: 'Practice completed' })).toBeInTheDocument();
-    expect(play).toHaveBeenCalledTimes(1);
+    expect(audio.played()).toBe(1);
     expect(screen.getByTestId('crown')).toBeInTheDocument();
     expect(screen.queryByTestId('confetti')).not.toBeInTheDocument();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('celebrates again when a new round was started after the celebration', () => {
     window.localStorage.clear();
-    const play = vi
-      .spyOn(HTMLMediaElement.prototype, 'play')
-      .mockImplementation(() => Promise.resolve());
-    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    const audio = fakeFanfare();
     setup();
     for (let i = 0; i < 3; i++) fireEvent.click(btn('I know Show in future'));
-    expect(play).toHaveBeenCalledTimes(1);
+    expect(audio.played()).toBe(1);
     // Back, change the last card to Don't know, then Back to Know again: no new round, no repeat.
     fireEvent.click(screen.getByRole('button', { name: /Back to the last card/ }));
     fireEvent.click(btn('I don’t know Show in next round'));
@@ -889,7 +953,7 @@ describe('PracticePage', () => {
     fireEvent.click(btn('Next')); // card 3 again, answered Don't know
     fireEvent.click(btn('I know Show in future')); // changed back: the practice is completed again
     expect(screen.getByRole('heading', { name: 'Practice completed' })).toBeInTheDocument();
-    expect(play).toHaveBeenCalledTimes(1);
+    expect(audio.played()).toBe(1);
     // Now a real new round: Back, Don't know, Next → round break → Continue → Know → completed.
     fireEvent.click(screen.getByRole('button', { name: /Back to the last card/ }));
     fireEvent.click(btn('I don’t know Show in next round'));
@@ -897,8 +961,9 @@ describe('PracticePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.click(btn('I know Show in future'));
     expect(screen.getByRole('heading', { name: 'Practice completed' })).toBeInTheDocument();
-    expect(play).toHaveBeenCalledTimes(2);
+    expect(audio.played()).toBe(2);
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('the round break and the summary go back to the last card', () => {

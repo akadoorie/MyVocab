@@ -8,7 +8,7 @@ import { silenceCues } from '../../lib/cues';
  * finished and the next one. When the break first appears, the finished round's dot gets its check
  * with a pop and a small burst of stars, the line grows to the next round, and that dot pulses.
  * After Back (or a refresh) it is simply there. With "reduce motion", no movement; the sound still
- * plays if on, as the knock's and the applause do.
+ * plays if on, as the knock's and the fanfare do.
  */
 
 /** A short pause first, so the break is drawn before it starts. */

@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { silenceCues } from '../../lib/cues';
+import { awakeSound } from '../../lib/audio';
 
 /**
- * The "Practice completed" celebration (PRD FR-L32a): a burst of confetti and a short applause.
+ * The "Practice completed" celebration (PRD FR-L32a): a burst of confetti and a short fanfare (D-267).
  * Confetti is skipped with "reduce motion"; the sound can be turned off and stays off on this device.
  */
 
@@ -177,17 +178,55 @@ export function Crown({ fly }: { fly: boolean }) {
 export { isSoundOn, useSoundSetting } from '../../lib/sound';
 
 /**
- * Plays the applause when the screen appears (the last tap allows sound in browsers). Turning the
+ * The fanfare (D-267): a soft brass "ta-ta-ta-taaa", G4 three times and a held C5, about 1.6 s.
+ * Web Audio, no file, like the knock and the round break. Returns a stop.
+ */
+export function playFanfare(context: AudioContext): () => void {
+  const out = context.createGain();
+  out.gain.value = 0.32;
+  out.connect(context.destination);
+  // A brass-like tone: the first six harmonics, each quieter than the one before.
+  const harmonics = 7;
+  const real = new Float32Array(harmonics);
+  const imag = new Float32Array(harmonics);
+  for (let k = 1; k < harmonics; k++) imag[k] = 1 / k ** 1.3;
+  const wave = context.createPeriodicWave(real, imag);
+  const now = context.currentTime + 0.02;
+  const note = (freq: number, at: number, dur: number, decay: number) => {
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+    osc.setPeriodicWave(wave);
+    osc.frequency.setValueAtTime(freq, now + at);
+    gain.gain.setValueAtTime(0, now + at);
+    gain.gain.linearRampToValueAtTime(1, now + at + 0.03);
+    gain.gain.setTargetAtTime(0, now + at + 0.03, 1 / decay);
+    osc.connect(gain).connect(out);
+    osc.start(now + at);
+    osc.stop(now + at + dur);
+  };
+  note(392, 0, 0.37, 14);
+  note(392, 0.14, 0.37, 14);
+  note(392, 0.28, 0.37, 14);
+  note(523.25, 0.42, 1.25, 2.5);
+  return () => out.disconnect();
+}
+
+/**
+ * Plays the fanfare when the screen appears (the last tap allows sound in browsers). Turning the
  * sound off stops it; turning it on plays it again, as a preview.
  */
-export function useApplause(enabled: boolean) {
+export function useFanfare(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
-    silenceCues(); // the applause takes the place of the last button's sound (D-207)
-    const a = new Audio('/sounds/applause.wav');
-    a.volume = 0.8;
-    // A browser may still refuse (no recent tap); the confetti alone is fine then.
-    void a.play()?.catch(() => undefined);
-    return () => a.pause();
+    const context = awakeSound();
+    if (!context) return;
+    let stop = () => undefined as void;
+    try {
+      silenceCues(); // the fanfare takes the place of the last button's sound (D-207)
+      stop = playFanfare(context);
+    } catch {
+      // A browser may refuse; the confetti alone is fine then.
+    }
+    return () => stop();
   }, [enabled]);
 }

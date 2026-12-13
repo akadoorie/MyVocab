@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { readJson, writeJson } from './storage';
 
 /**
- * Sound on/off for this device (on by default): the applause on the summary, the knock on the
+ * Sound on/off for this device (on by default): the fanfare on the summary, the knock on the
  * glass and the button sounds (D-207) read it. One shared value, so every sound switch on screen (Home, the practice header, the
  * round break, the summary) shows the same state.
  */

@@ -49,7 +49,7 @@ type Noise = {
   attack?: number;
 };
 
-/** Where every cue plays, so a bigger sound (the round break, the applause) can cut them short. */
+/** Where every cue plays, so a bigger sound (the round break, the fanfare) can cut them short. */
 let bus: GainNode | null = null;
 let noiseBuffer: AudioBuffer | null = null;
 /** The context the noise was made on: a fresh context (D-211) makes its own. */
@@ -280,7 +280,7 @@ export function playStep(index: number): void {
   }
 }
 
-/** Cuts every cue short: a bigger sound (the round break, the applause) takes their place. */
+/** Cuts every cue short: a bigger sound (the round break, the fanfare) takes their place. */
 export function silenceCues(): void {
   if (!bus) return;
   bus.disconnect();

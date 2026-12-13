@@ -10,7 +10,7 @@ import { en } from '../../strings.en';
 import { he } from '../../strings.he';
 import { startGoogleSignIn } from '../../lib/session';
 import { strings } from '../../strings';
-import { CELEBRATION_MS, Confetti, Crown, useApplause, useSoundSetting } from './Celebration';
+import { CELEBRATION_MS, Confetti, Crown, useFanfare, useSoundSetting } from './Celebration';
 import { RoundPath } from './RoundPath';
 import { SummaryTermsPanel, type SummaryTermLists } from './SummaryTerms';
 import { useCountdown } from './useCountdown';
@@ -198,12 +198,12 @@ export function Summary({
   turnstileRef?: Ref<HTMLDivElement>;
 }) {
   const focusRef = useFocusOnMount<HTMLButtonElement>();
-  // The celebration (FR-L32a), once per practice: confetti (not with "reduce motion") and applause
+  // The celebration (FR-L32a), once per practice: confetti (not with "reduce motion") and a fanfare
   // (if sound is on), then the crown flies onto the card. On later visits the crown just sits there.
   const [first] = useState(celebrate);
   const [motion] = useState(motionAllowed);
   const [sound] = useSoundSetting();
-  useApplause(sound && first);
+  useFanfare(sound && first);
   const [crown, setCrown] = useState<'none' | 'fly' | 'sit'>(first && motion ? 'none' : 'sit');
   const [invite, setInvite] = useState(false);
   useEffect(() => {
