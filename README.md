@@ -252,9 +252,9 @@ data itself (this round trip is tested). `--remote` writes to production and ask
 
 - **CI** (`ci.yml`): every pull request and push. **CodeQL** (`codeql.yml`): code scanning.
   **Dependabot** (`.github/dependabot.yml`): weekly npm and GitHub Actions updates.
-- **Deploy** (`deploy.yml`): starts on every push to `main` (or "Run workflow"), then **waits for
-  your Approve click** in the GitHub `production` Environment. After approval it runs the checks
-  again, applies D1 migrations (`wrangler d1 migrations apply myvocab-prod --remote`) and deploys
+- **Deploy** (`deploy.yml`): starts only once **CI has passed** on a push to `main`, on the commit
+  CI checked (or with "Run workflow", which runs the checks itself), then **waits for your Approve
+  click** in the GitHub `production` Environment. After approval it applies D1 migrations (`wrangler d1 migrations apply myvocab-prod --remote`) and deploys
   the Worker (`wrangler deploy`). It never seeds, exports or prints data.
 - `wrangler.jsonc` defaults to **production** and fails closed: the app refuses to serve until
   Cloudflare Access, an https `APP_URL` and real Turnstile/Google settings are configured. Local

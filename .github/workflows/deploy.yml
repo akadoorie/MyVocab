@@ -1,5 +1,7 @@
-# Production deploy (PRD §16). Runs on pushes to main (and manually) in two jobs:
-# 1. "checks": the checks again and the SPA build, with no credentials at all;
+# Production deploy (PRD §16). Runs once CI has passed on a push to main (D-261), or manually, in two
+# jobs:
+# 1. "checks": the SPA build, with no credentials at all (a manual run also repeats the checks, as no
+#    CI run vouches for it);
 # 2. "deploy": targets the GitHub Environment "production", whose required reviewer (the owner)
 #    must click Approve. Only then: D1 migrations → wrangler deploy, from a fresh install with no
 #    install scripts and none of the tests or build tools running, so dependency code that ran in
@@ -8,7 +10,11 @@
 name: Deploy
 
 on:
-  push:
+  # After CI, on the commit CI checked (D-261): a red CI never deploys. A pull request's CI run can't
+  # start it (the job's `if`), even from a fork's branch named main.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -22,6 +28,11 @@ concurrency:
 jobs:
   checks:
     name: Checks and build
+    if: >-
+      github.event_name == 'workflow_dispatch' || (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -32,6 +43,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The commit CI passed (main may have moved on since); a manual run: the chosen branch.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           # Full history: the app version is the commit count (D-032).
           fetch-depth: 0
 
@@ -47,10 +60,13 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      # CI ran these (and more) on this commit; a manual run has no CI run behind it.
       - name: Guard - no vocabulary in the public repo
+        if: github.event_name == 'workflow_dispatch'
         run: pnpm check:no-vocabulary
 
       - name: Lint, typecheck, test
+        if: github.event_name == 'workflow_dispatch'
         run: |
           pnpm lint
           pnpm typecheck
@@ -83,6 +99,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The same commit as the build: its migrations and its Worker.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
