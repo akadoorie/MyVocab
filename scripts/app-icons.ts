@@ -15,8 +15,15 @@ import { join } from 'node:path';
 import { chromium } from '@playwright/test';
 
 const OUT = 'apps/web/public';
-/** The app's background (theme-color in index.html). */
-const BG = '#0e0b1a';
+/** The icon's background, "Aurora": cyan → indigo → violet, from the top left (D-266). */
+const BG_FILL = `
+  <defs>
+    <linearGradient id="icon-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22d3ee" />
+      <stop offset="0.55" stop-color="#6366f1" />
+      <stop offset="1" stop-color="#a855f7" />
+    </linearGradient>
+  </defs>`;
 
 /** LogoMark's shapes, in its 32×32 box. */
 const LOGO = `
@@ -34,7 +41,8 @@ function iconSvg(scale: number, radius = 0): string {
   const offset = (16 * (1 - scale)).toFixed(3);
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">` +
-    `<rect width="32" height="32" rx="${radius}" fill="${BG}" />` +
+    BG_FILL +
+    `<rect width="32" height="32" rx="${radius}" fill="url(#icon-bg)" />` +
     `<g transform="translate(${offset} ${offset}) scale(${scale})">${LOGO}</g></svg>`
   );
 }
@@ -57,7 +65,7 @@ try {
   for (const { file, size, scale } of PNGS) {
     await page.setViewportSize({ width: size, height: size });
     await page.setContent(
-      `<html><body style="margin:0;background:${BG}">` +
+      `<html><body style="margin:0">` +
         iconSvg(scale).replace(
           '<svg ',
           `<svg width="${size}" height="${size}" style="display:block" `,
