@@ -183,7 +183,7 @@ export { isSoundOn, useSoundSetting } from '../../lib/sound';
  */
 export function playFanfare(context: AudioContext): () => void {
   const out = context.createGain();
-  out.gain.value = 0.32;
+  out.gain.value = 0.16; // half the first level (D-267)
   out.connect(context.destination);
   // A brass-like tone: the first six harmonics, each quieter than the one before.
   const harmonics = 7;
