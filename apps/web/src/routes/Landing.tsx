@@ -2,7 +2,7 @@ import type { HomeResponse } from '@myvocab/contracts';
 import type { StartChoices } from '@myvocab/core';
 import { useEffect } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
-import { backState } from '../components/BackLink';
+import { sitePageBackState } from '../components/BackLink';
 import { StartCard } from '../features/setup/StartCard';
 import { useAutoReload } from '../lib/auto-reload';
 import { checkForUpdateDaily } from '../lib/app-update';
@@ -154,10 +154,10 @@ export function Landing() {
         <div className="md:col-start-1">
           {/* The only way to these two pages, on every screen size (D-251). */}
           <nav aria-label={strings.landing.myCards} className="mb-5 grid grid-cols-2 gap-2">
-            <Link to="/saved" state={backState(strings.nav.home, '/')} className={LINK}>
+            <Link to="/saved" state={sitePageBackState('home', '/')} className={LINK}>
               {strings.nav.savedCards}
             </Link>
-            <Link to="/known" state={backState(strings.nav.home, '/')} className={LINK}>
+            <Link to="/known" state={sitePageBackState('home', '/')} className={LINK}>
               {strings.nav.knownTerms}
             </Link>
           </nav>

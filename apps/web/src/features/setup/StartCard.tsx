@@ -9,7 +9,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { backState } from '../../components/BackLink';
+import { sitePageBackState } from '../../components/BackLink';
 import { ButtonText } from '../../components/ButtonText';
 import { Button3D } from '../../components/Button3D';
 import { Deck } from '../../components/Deck';
@@ -219,7 +219,7 @@ export function StartCard({
       {!isGuest && (
         <Link
           to="/known"
-          state={backState(strings.nav.home, '/')}
+          state={sitePageBackState('home', '/')}
           className="mt-3 inline-block text-sm text-accent hover:underline"
         >
           {strings.setup.emptyKnownLink}

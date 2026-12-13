@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BackLink, useBackFrom } from '../components/BackLink';
 import { ToastProvider } from '../components/Toast';
 import { Layout } from '../routes/Layout';
 import { en } from '../strings.en';
@@ -15,6 +16,10 @@ afterEach(() => vi.restoreAllMocks());
 // Components, not elements: they read `strings` when they render.
 const Page = () => <p>{strings.notFound.title}</p>;
 const AdminPage = () => <p>admin: {strings.notFound.title}</p>;
+function BackPage() {
+  const back = useBackFrom();
+  return back ? <BackLink text={strings.nav.backTo(back.label)} /> : <Page />;
+}
 
 function renderApp(path = '/') {
   const router = createMemoryRouter(
@@ -25,6 +30,7 @@ function renderApp(path = '/') {
         children: [
           { index: true, Component: Page },
           { path: 'privacy', Component: Page },
+          { path: 'licenses', Component: BackPage },
         ],
       },
       { path: '/admin', Component: AdminPage },
@@ -73,6 +79,19 @@ describe('UI language (D-080)', () => {
     expect(toHebrew).toHaveTextContent('עב');
     fireEvent.click(toHebrew);
     expect(await screen.findByText(he.notFound.title)).toBeInTheDocument();
+  });
+
+  it('"Back to …" names the page in the language shown now, also after a switch (D-263)', async () => {
+    mockFetch({}, null);
+    renderApp();
+    fireEvent.click(await screen.findByRole('link', { name: he.nav.licenses }));
+    expect(
+      await screen.findByRole('button', { name: he.nav.backTo(he.nav.home) }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    expect(
+      await screen.findByRole('button', { name: en.nav.backTo(en.nav.home) }),
+    ).toBeInTheDocument();
   });
 
   it('shows the switch on every site page (D-236)', async () => {

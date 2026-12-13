@@ -168,7 +168,7 @@ describe('Landing: a learner', () => {
     );
     fireEvent.click(screen.getByRole('link', { name: 'My saved cards' }));
     expect(await screen.findByText('saved page')).toBeInTheDocument();
-    expect(router.state.location.state).toEqual({ back: { label: 'Home', path: '/' } });
+    expect(router.state.location.state).toEqual({ back: { page: 'home', path: '/' } });
   });
 });
 

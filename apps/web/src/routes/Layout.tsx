@@ -3,7 +3,7 @@ import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { useUnlockSound } from '../lib/audio';
 import { useButtonSounds } from '../lib/cues';
 import { AppVersion } from '../components/AppVersion';
-import { backState } from '../components/BackLink';
+import { sitePageBackState, type SitePage } from '../components/BackLink';
 import { LanguageSwitch } from '../components/LanguageSwitch';
 import { SoundSwitch } from '../components/SoundSwitch';
 import { SameWidth } from '../components/SameWidth';
@@ -25,16 +25,16 @@ export function Layout() {
   const onHome = location.pathname === '/';
   const meta = useHome();
   const maintenance = meta.data?.maintenance;
-  // The footer's links say which page they were opened from, for "← Back to …" (D-157).
-  const pageNames: Record<string, string> = {
-    '/': strings.nav.home,
-    '/known': strings.nav.knownTerms,
-    '/saved': strings.nav.savedCards,
-    '/account': strings.nav.account,
-    '/privacy': strings.nav.privacy,
-    '/licenses': strings.nav.licenses,
+  // The footer's links say which page they were opened from, for "← Back to …" (D-157, D-263).
+  const sitePages: Record<string, SitePage> = {
+    '/': 'home',
+    '/known': 'knownTerms',
+    '/saved': 'savedCards',
+    '/account': 'account',
+    '/privacy': 'privacy',
+    '/licenses': 'licenses',
   };
-  const here = pageNames[location.pathname];
+  const here = sitePages[location.pathname];
   // The logo tapped: its name plays on that page, again on each tap (D-238).
   const [logoTap, setLogoTap] = useState({ page: '', count: 0 });
   const logoTaps = logoTap.page === location.key ? logoTap.count : 0;
@@ -178,7 +178,7 @@ export function Layout() {
       <footer className="mx-auto mt-auto flex w-full max-w-6xl gap-4 px-4 py-6 text-sm text-muted">
         <Link
           to="/privacy"
-          state={here ? backState(here, location.pathname) : undefined}
+          state={here ? sitePageBackState(here, location.pathname) : undefined}
           className="hover:text-text"
         >
           {strings.nav.privacy}
@@ -186,7 +186,7 @@ export function Layout() {
         {/* An app page, not the raw file: an installed app has no browser Back (D-160). */}
         <Link
           to="/licenses"
-          state={here ? backState(here, location.pathname) : undefined}
+          state={here ? sitePageBackState(here, location.pathname) : undefined}
           className="hover:text-text"
         >
           {strings.nav.licenses}

@@ -1,7 +1,7 @@
 import type { SavedCard } from '@myvocab/contracts';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backState } from '../../components/BackLink';
+import { sitePageBackState } from '../../components/BackLink';
 import { homeFor } from '../../test/fixtures';
 import { mockFetch, renderRoutes, TEST_USER } from '../../test/render';
 import { SavedPage } from './SavedPage';
@@ -66,7 +66,7 @@ describe('SavedPage (FR-L84)', () => {
       ],
       ['/'],
     );
-    await act(() => router.navigate('/saved', { state: backState('Home', '/') }));
+    await act(() => router.navigate('/saved', { state: sitePageBackState('home', '/') }));
     fireEvent.click(await screen.findByRole('button', { name: 'Back to Home' }));
     expect(await screen.findByText('home page')).toBeInTheDocument();
     await act(() => router.navigate('/saved'));
