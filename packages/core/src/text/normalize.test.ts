@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanText, normalize } from './normalize';
+import { cleanText, hasVowels, lettersKey, normalize } from './normalize';
 
 describe('cleanText', () => {
   it('trims and collapses internal whitespace', () => {
@@ -26,16 +26,29 @@ describe('normalize', () => {
     expect(normalize("Don't")).toBe("don't");
   });
 
-  it('removes Hebrew niqqud so pointed and unpointed text match', () => {
-    expect(normalize('שָׁלוֹם')).toBe(normalize('שלום'));
-    expect(normalize('שָׁלוֹם')).toBe('שלום');
+  // Made-up letters only (synthetic content).
+  it('keeps Hebrew vowel marks: the same letters with other vowels are another term (D-269)', () => {
+    expect(normalize('קֶלֶמ')).not.toBe(normalize('קַלָּמ'));
+    expect(normalize('קֶלֶמ')).not.toBe(normalize('קלמ'));
+    expect(normalize('קֶלֶמ')).toBe('קֶלֶמ');
+    // The shin and sin dots count too.
+    expect(normalize('שׁקמ')).not.toBe(normalize('שׂקמ'));
   });
 
-  it('removes Arabic harakat and the tatweel so vowelled, stretched and plain text match (D-027)', () => {
-    expect(normalize('كَتَبَ')).toBe('كتب');
+  it('ignores the order the marks were typed in', () => {
+    // Dagesh before the vowel, and after it: NFC puts them in one order.
+    expect(normalize('ק\u05BC\u05B8למ')).toBe(normalize('ק\u05B8\u05BCלמ'));
+  });
+
+  it('removes the Hebrew marks that never change a word: cantillation, meteg, maqaf', () => {
+    expect(normalize('קֶ\u0591לֶמ')).toBe(normalize('קֶלֶמ'));
+    expect(normalize('קֶ\u05BDלֶמ')).toBe(normalize('קֶלֶמ'));
+  });
+
+  it('keeps Arabic harakat but removes the tatweel and Quranic marks (D-027, D-269)', () => {
+    expect(normalize('كَتَبَ')).not.toBe(normalize('كتب'));
     expect(normalize('كـــتب')).toBe('كتب');
-    expect(normalize('مُدَرِّسٌ')).toBe(normalize('مدرس'));
-    // The letters themselves are kept: different words stay different.
+    expect(normalize('كتب\u06D6')).toBe('كتب');
     expect(normalize('كتب')).not.toBe(normalize('كلب'));
   });
 
@@ -45,5 +58,22 @@ describe('normalize', () => {
 
   it('returns an empty string for punctuation-only input', () => {
     expect(normalize(' ?! ')).toBe('');
+  });
+});
+
+describe('lettersKey and hasVowels (D-269)', () => {
+  it('drops every vowel mark, so the same letters match whatever their vowels', () => {
+    expect(lettersKey('קֶלֶמ')).toBe('קלמ');
+    expect(lettersKey('קַלָּמ')).toBe('קלמ');
+    expect(lettersKey('مُدَرِّسٌ')).toBe(lettersKey('مدرس'));
+    expect(lettersKey('  "Swift!" ')).toBe('swift');
+  });
+
+  it('says whether a text has vowel marks; partial vowels count, cantillation does not', () => {
+    expect(hasVowels('קלמ')).toBe(false);
+    expect(hasVowels('קֶלמ')).toBe(true);
+    expect(hasVowels('ק\u0591למ')).toBe(false);
+    expect(hasVowels('كَتب')).toBe(true);
+    expect(hasVowels('sample')).toBe(false);
   });
 });

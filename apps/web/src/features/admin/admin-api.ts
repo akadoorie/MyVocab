@@ -229,6 +229,21 @@ export function fieldErrors(error: unknown): Record<string, string> {
   return out;
 }
 
+/**
+ * The terms a same-letters refusal names (D-269): one set of letters is either one term without
+ * vowels or only terms with vowels. Each is linked so the admin can open it.
+ */
+export function sameLettersTerms(error: unknown): { termId: string; text: string }[] {
+  if (!(error instanceof ApiError)) return [];
+  const d = error.details as { reason?: unknown; terms?: unknown } | undefined;
+  if (d?.reason !== 'same-letters' || !Array.isArray(d.terms)) return [];
+  return (d.terms as { termId?: unknown; text?: unknown }[]).flatMap((t) =>
+    typeof t.termId === 'string' && typeof t.text === 'string'
+      ? [{ termId: t.termId, text: t.text }]
+      : [],
+  );
+}
+
 export function errorMessage(error: unknown, fallback: string): string {
   if (!(error instanceof ApiError)) return fallback;
   // The server's message is often the first field's own: don't say it twice.

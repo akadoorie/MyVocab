@@ -1,5 +1,5 @@
 import type { LangCode } from '../lang/languages';
-import { normalize } from '../text/normalize';
+import { lettersKey } from '../text/normalize';
 import { isPlayable } from '../card/strategies';
 import { translationCount, type TermData } from '../term/types';
 
@@ -35,11 +35,14 @@ export function termGaps(term: TermData, langs: readonly LangCode[]): TermGap[] 
 
 const WORD_SPLIT = /[\s\p{P}\p{S}]+/u;
 
-/** The distinct normalized words of a text (PRD §11.1 `term_search_words`). */
+/**
+ * The distinct words of a text without vowel marks (PRD §11.1 `term_search_words`): a search
+ * finds a term whatever its vowels (D-269).
+ */
 export function searchWords(text: string): string[] {
   return [
     ...new Set(
-      normalize(text)
+      lettersKey(text)
         .split(WORD_SPLIT)
         .filter((w) => w.length > 0),
     ),

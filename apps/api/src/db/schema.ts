@@ -162,7 +162,11 @@ export const terms = sqliteTable(
       .notNull()
       .references(() => languages.code),
     text: text('text').notNull(),
+    // The identity key (PRD §8.2): vowel marks count, so the same letters with other vowels are
+    // another term (D-269).
     normalizedText: text('normalized_text').notNull(),
+    // The same without vowel marks: search, A–Z order and the same-letters rule (D-269).
+    lettersText: text('letters_text').notNull().default(''),
     // Practised as a card of its own; a term typed as a new translation starts as No.
     isCard: integer('is_card', { mode: 'boolean' }).notNull().default(true),
     // Created by an agent and not yet approved by an admin.
@@ -222,7 +226,11 @@ export const terms = sqliteTable(
       .on(t.createdAt, t.id)
       .where(sql`deleted_at IS NULL`),
     index('ix_terms_text')
-      .on(t.normalizedText, t.id)
+      .on(t.lettersText, t.id)
+      .where(sql`deleted_at IS NULL`),
+    // The terms with the same letters (D-269).
+    index('ix_terms_letters')
+      .on(t.lang, t.lettersText)
       .where(sql`deleted_at IS NULL`),
   ],
 );

@@ -336,3 +336,35 @@ test('a direction the admin turns off leaves Home at once, and comes back (D-259
   await expect(heEn).toBeChecked();
   expect(await offered()).toEqual(all);
 });
+
+test('terms with the same letters and other vowels are separate; without vowels is refused with a link (D-269)', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  await page.request.post('/api/test/session', {
+    data: { role: 'admin', email: `e2e-vowels-${testInfo.project.name}@example.test` },
+    headers: { Origin: baseURL! },
+  });
+  // Made-up letters, made unique per run with letters for the digits of the time.
+  const tag = `${testInfo.project.name === 'mobile' ? 'נ' : 'ד'}${[...String(Date.now()).slice(-7)]
+    .map((d) => 'אבגדהוזחטי'[Number(d)])
+    .join('')}`;
+  const [first, second, bare] = [`קֶלֶמ-${tag}`, `קַלָּמ-${tag}`, `קלמ-${tag}`];
+  for (const text of [first, second]) {
+    const res = await page.request.post('/api/admin/terms', {
+      data: { lang: 'he', text },
+      headers: { Origin: baseURL! },
+    });
+    expect(res.status(), await res.text()).toBe(201);
+  }
+
+  await page.goto('/admin/terms/new');
+  await page.getByLabel('Language').selectOption('he');
+  await page.getByLabel('Text (front of the card)', { exact: true }).fill(bare);
+  await page.getByRole('button', { name: 'Create and add another' }).click();
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('which have vowels: write this one with vowels too');
+  await alert.getByRole('link', { name: `Open “${second}”` }).click();
+  await expect(page).toHaveURL(/\/admin\/terms\/[0-9a-f-]{36}$/);
+  await expect(page.getByLabel('Text (front of the card)', { exact: true })).toHaveValue(second);
+});

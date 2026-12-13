@@ -23,7 +23,7 @@ export type LearnerCursor = { key: number | string; termId: string; langTarget: 
 export type LearnerRow = {
   termId: string;
   text: string;
-  normalizedText: string;
+  lettersText: string;
   lang: string;
   langTarget: string;
   at: number;
@@ -90,7 +90,7 @@ function order(kind: LearnerListKind, sort: LearnerSort): SQL {
     case 'oldest':
       return sql`${at} ASC, k.term_id ASC, k.lang_target ASC`;
     case 'az':
-      return sql`t.normalized_text ASC, k.term_id ASC, k.lang_target ASC`;
+      return sql`t.letters_text ASC, k.term_id ASC, k.lang_target ASC`;
   }
 }
 
@@ -102,7 +102,7 @@ function after(kind: LearnerListKind, sort: LearnerSort, c: LearnerCursor): SQL 
     case 'oldest':
       return sql`(${at}, k.term_id, k.lang_target) > (${c.key}, ${c.termId}, ${c.langTarget})`;
     case 'az':
-      return sql`(t.normalized_text, k.term_id, k.lang_target) > (${c.key}, ${c.termId}, ${c.langTarget})`;
+      return sql`(t.letters_text, k.term_id, k.lang_target) > (${c.key}, ${c.termId}, ${c.langTarget})`;
   }
 }
 
@@ -124,14 +124,14 @@ export class D1LearnerTerms {
     const rows = await this.db.all<{
       term_id: string;
       text: string;
-      normalized_text: string;
+      letters_text: string;
       lang: string;
       lang_target: string;
       at: number;
       round: number | null;
       card: string | null;
     }>(sql`
-      SELECT k.term_id, t.text, t.normalized_text, t.lang, k.lang_target, ${src.at} AS at,
+      SELECT k.term_id, t.text, t.letters_text, t.lang, k.lang_target, ${src.at} AS at,
              ${src.round} AS round, c.card
       FROM ${src.table} AS k
       JOIN terms AS t ON t.id = k.term_id
@@ -142,7 +142,7 @@ export class D1LearnerTerms {
     return rows.map((r) => ({
       termId: r.term_id,
       text: r.text,
-      normalizedText: r.normalized_text,
+      lettersText: r.letters_text,
       lang: r.lang,
       langTarget: r.lang_target,
       at: r.at,

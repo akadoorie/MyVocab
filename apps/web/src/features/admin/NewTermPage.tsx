@@ -8,7 +8,7 @@ import { useToast } from '../../components/Toast';
 import { ApiError } from '../../lib/api';
 import { BackLink, backState, useBackFrom } from '../../components/BackLink';
 import { adminStrings as s } from '../../strings-admin';
-import { adminApi, errorMessage, fieldErrors } from './admin-api';
+import { adminApi, errorMessage, fieldErrors, sameLettersTerms } from './admin-api';
 import {
   languagesFor,
   MeaningGuard,
@@ -312,6 +312,16 @@ export function NewTermPage() {
               {s.editor.duplicate}
             </Link>
           )}
+          {sameLettersTerms(error).map((t) => (
+            <Link
+              key={t.termId}
+              to={`/admin/terms/${t.termId}`}
+              state={backState(s.editor.newTitle, '/admin/terms/new')}
+              className="me-3 text-accent underline"
+            >
+              {s.editor.openTerm(t.text)}
+            </Link>
+          ))}
         </p>
       )}
       <div className="flex flex-wrap gap-3">

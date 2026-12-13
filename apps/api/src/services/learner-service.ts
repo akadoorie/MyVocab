@@ -35,7 +35,7 @@ const cursorSchema = z.tuple([
 ]);
 
 function encode(sort: LearnerSort, row: LearnerRow): string {
-  return encodeCursor([sort === 'az' ? row.normalizedText : row.at, row.termId, row.langTarget]);
+  return encodeCursor([sort === 'az' ? row.lettersText : row.at, row.termId, row.langTarget]);
 }
 
 function decode(sort: LearnerSort, raw: string): LearnerCursor {

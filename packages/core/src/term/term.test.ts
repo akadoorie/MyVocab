@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LANGS, makeIdiom, makeTerm, meaning } from '../test-fixtures';
-import { isUuid, termIdentityKey } from './identity';
+import { isUuid, sameLettersNeed, termIdentityKey, termLettersKey } from './identity';
 import { TERM_LIMITS } from './limits';
 import { translationCount, translationsIn } from './types';
 import {
@@ -196,5 +196,17 @@ describe('termIssues', () => {
       'meanings[0].otherSynonyms[0]',
     ]);
     expect(mixedScriptWarnings(makeIdiom(), { ...LANGS, en: undefined as never })).toEqual([]);
+  });
+});
+
+describe('sameLettersNeed (D-269)', () => {
+  // Made-up letters only.
+  it('one set of letters: one term without vowels, or only terms with vowels', () => {
+    expect(sameLettersNeed('קלמ', [])).toBeNull();
+    expect(sameLettersNeed('קַלָּמ', [{ text: 'קֶלֶמ' }])).toBeNull();
+    expect(sameLettersNeed('קלמ', [{ text: 'קֶלֶמ' }])).toBe('vowels-here');
+    expect(sameLettersNeed('קַלָּמ', [{ text: 'קלמ' }])).toBe('vowels-there');
+    expect(termLettersKey('he', 'קֶלֶמ')).toBe(termLettersKey('he', 'קלמ'));
+    expect(termIdentityKey('he', 'קֶלֶמ')).not.toBe(termIdentityKey('he', 'קלמ'));
   });
 });

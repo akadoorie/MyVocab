@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { termIdentityKey } from '../term/identity';
+import { termIdentityKey, termLettersKey } from '../term/identity';
 import { LANGS } from '../test-fixtures';
 import {
   guardCell,
@@ -372,6 +372,37 @@ describe('planImport', () => {
       ctxWith({ existingTerms: new Map([[termIdentityKey('en', 'a'), existing]]) }),
     );
     expect(plan.termUpdates[0]?.changed).toBe(false);
+  });
+});
+
+describe('planImport: the same letters with and without vowels (D-269)', () => {
+  // Made-up letters only.
+  const errorsOf = (csv: string, over: Partial<PlanContext> = {}) =>
+    planImport(rowsOf(`meaning,lang,text\n${csv}`), ctxWith(over)).errors.map((e) => e.message);
+
+  it('two terms with the same letters and different vowels are both new terms', () => {
+    const plan = planImport(rowsOf('meaning,lang,text\nm1,he,קֶלֶמ\nm2,he,קַלָּמ'), ctxWith());
+    expect(plan.errors).toEqual([]);
+    expect(plan.termCreates.map((t) => t.text)).toEqual(['קֶלֶמ', 'קַלָּמ']);
+  });
+
+  it('a row without vowels among rows with them, in the file, is refused', () => {
+    expect(errorsOf('m1,he,קֶלֶמ\nm2,he,קלמ')).toEqual([
+      '"\u2068קלמ\u2069" has the same letters without vowels: add vowels to it first',
+      'Same letters as "\u2068קֶלֶמ\u2069", which has vowels: write this term with vowels too',
+    ]);
+  });
+
+  it('against existing terms: vowels are needed here, or on the existing term first', () => {
+    const withVowels = new Map([[termLettersKey('he', 'קלמ'), [{ text: 'קֶלֶמ' }]]]);
+    expect(errorsOf('m,he,קלמ', { sameLetters: withVowels })).toEqual([
+      'Same letters as "\u2068קֶלֶמ\u2069", which has vowels: write this term with vowels too',
+    ]);
+    const without = new Map([[termLettersKey('he', 'קלמ'), [{ text: 'קלמ' }]]]);
+    expect(errorsOf('m,he,קַלָּמ', { sameLetters: without })).toEqual([
+      '"\u2068קלמ\u2069" has the same letters without vowels: add vowels to it first',
+    ]);
+    expect(errorsOf('m,he,קַלָּמ', { sameLetters: withVowels })).toEqual([]);
   });
 });
 

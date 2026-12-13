@@ -132,6 +132,7 @@ erDiagram
     text id PK "UUID"
     text lang FK
     text normalized_text "unique per lang while live"
+    text letters_text "without vowel marks"
     text created_by FK
     text deleted_by FK
   }
@@ -411,7 +412,8 @@ One row per term: a word, an expression or an idiom, in one language.
 | `id`                          | text PK | UUID                                                                                                            |
 | `lang`                        | text FK | → `languages.code`                                                                                              |
 | `text`                        | text    | As the admin typed it                                                                                           |
-| `normalized_text`             | text    | Derived from `text` (lower case, tidied): finds duplicates and sorts A→Z                                        |
+| `normalized_text`             | text    | Derived from `text` (lower case, tidied, vowel marks kept): finds duplicates (D-269)                            |
+| `letters_text`                | text    | The same without vowel marks: search, A→Z order, and the same-letters rule (D-269)                              |
 | `is_card`                     | 0/1     | Practised as a card of its own. A term added as a new translation starts at 0, but still appears on other cards |
 | `awaiting_approval`           | 0/1     | Created by an agent and not yet approved by an admin                                                            |
 | `in_sample_set`               | 0/1     | Guests practise only these terms                                                                                |
@@ -435,7 +437,8 @@ One row per term: a word, an expression or an idiom, in one language.
 | `ix_terms_multiple` | `lang` (`meaning_count > 1`) | The "Multiple meanings" filter                  |
 | `ix_terms_updated`  | `updated_at`, `id`           | The admin Terms list sorted by last change      |
 | `ix_terms_created`  | `created_at`, `id`           | … sorted by creation                            |
-| `ix_terms_text`     | `normalized_text`, `id`      | … sorted A→Z across languages                   |
+| `ix_terms_text`     | `letters_text`, `id`         | … sorted A→Z across languages                   |
+| `ix_terms_letters`  | `lang`, `letters_text`       | The terms with the same letters (D-269)         |
 
 ### `meanings`
 
@@ -745,10 +748,12 @@ SELECT * FROM term_search_words    WHERE term_id = '<term id>';
 
 ### Find a term by its text
 
+Whatever its vowel marks (`letters_text` has none, D-269):
+
 ```sql
 SELECT id, lang, text, is_card, meaning_count
 FROM terms
-WHERE lang = 'en' AND normalized_text = 'sample-word-2' AND deleted_at IS NULL;
+WHERE lang = 'en' AND letters_text = 'sample-word-2' AND deleted_at IS NULL;
 ```
 
 ### A term's translations and exact synonyms, per meaning
@@ -797,7 +802,7 @@ FROM topics tp
 JOIN term_topics tt ON tt.topic_id = tp.id
 JOIN terms t        ON t.id = tt.term_id AND t.deleted_at IS NULL
 WHERE tp.slug = 'home'
-ORDER BY t.lang, t.normalized_text;
+ORDER BY t.lang, t.letters_text;
 ```
 
 ### Terms per topic
@@ -817,7 +822,7 @@ ORDER BY tp.sort_order;
 SELECT id, lang, text, meaning_count
 FROM terms
 WHERE meaning_count > 1 AND deleted_at IS NULL
-ORDER BY normalized_text;
+ORDER BY letters_text;
 ```
 
 ### English terms with no Hebrew translation (from the derived gaps)
@@ -827,7 +832,7 @@ SELECT t.id, t.text
 FROM term_gaps g
 JOIN terms t ON t.id = g.term_id AND t.deleted_at IS NULL
 WHERE g.kind = 'no_translation' AND g.lang = 'he' AND t.lang = 'en'
-ORDER BY t.normalized_text;
+ORDER BY t.letters_text;
 ```
 
 ### Search by the start of a word

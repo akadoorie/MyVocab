@@ -481,8 +481,8 @@ describe('GET /api/admin/terms', () => {
       const text = `מונח-${String(i).padStart(3, '0')}`;
       stmts.push(
         env.DB.prepare(
-          `INSERT INTO terms (id, lang, text, normalized_text, created_at, updated_at) VALUES (?, 'he', ?, ?, ?, ?)`,
-        ).bind(crypto.randomUUID(), text, text, now + i, now + i),
+          `INSERT INTO terms (id, lang, text, normalized_text, letters_text, created_at, updated_at) VALUES (?, 'he', ?, ?, ?, ?, ?)`,
+        ).bind(crypto.randomUUID(), text, text, text, now + i, now + i),
       );
     }
     await env.DB.batch(stmts);

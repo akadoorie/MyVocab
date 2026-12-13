@@ -439,6 +439,36 @@ describe('the term editor (D-242)', () => {
     expect(unsaved()).toBe('');
   });
 
+  it('the same letters as terms with vowels: Save says so and links each of them (D-269)', async () => {
+    const message = 'Same letters as “קֶלֶמ”, which has vowels: write this one with vowels too';
+    open({
+      onSave: () =>
+        Response.json(
+          {
+            error: {
+              code: 'CONFLICT',
+              message,
+              details: {
+                reason: 'same-letters',
+                need: 'vowels-here',
+                terms: [{ termId: OTHER, text: 'קֶלֶמ' }],
+              },
+            },
+          },
+          { status: 409 },
+        ),
+    });
+    type(await loaded(), 'typed');
+    fireEvent.click(save());
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(message);
+    expect(within(alert).getByRole('link', { name: 'Open “קֶלֶמ”' })).toHaveAttribute(
+      'href',
+      `/admin/terms/${OTHER}`,
+    );
+    expect(unsaved()).toBe('1 unsaved change');
+  });
+
   it('a refused save says where the problem is, counting the meanings as on the page', async () => {
     open({
       onSave: () =>

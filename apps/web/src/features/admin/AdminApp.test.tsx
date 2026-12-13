@@ -1387,6 +1387,37 @@ describe('AdminApp', () => {
     expect(await screen.findByLabelText('Text (front of the card)')).toHaveValue('');
   });
 
+  it('quick add: the same letters as a term without vowels says to add vowels there first, with a link (D-269)', async () => {
+    const message = '“קלמ” has the same letters without vowels: add vowels to it first';
+    render('/admin/terms/new', {
+      'POST /api/admin/terms': () =>
+        Response.json(
+          {
+            error: {
+              code: 'CONFLICT',
+              message,
+              details: {
+                reason: 'same-letters',
+                need: 'vowels-there',
+                terms: [{ termId: TERM.termId, text: 'קלמ' }],
+              },
+            },
+          },
+          { status: 409 },
+        ),
+    });
+    fireEvent.change(await screen.findByLabelText('Text (front of the card)'), {
+      target: { value: 'קַלָּמ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create and add another' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(message);
+    expect(within(alert).getByRole('link', { name: 'Open “קלמ”' })).toHaveAttribute(
+      'href',
+      `/admin/terms/${TERM.termId}`,
+    );
+  });
+
   it('quick add: Create takes a translation still in its box, even while Enter is looking it up', async () => {
     const posts: { firstMeaning?: unknown }[] = [];
     const lookups: (() => void)[] = [];

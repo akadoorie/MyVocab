@@ -1,4 +1,4 @@
-import { normalize, searchWords } from '@myvocab/core';
+import { lettersKey, normalize, searchWords } from '@myvocab/core';
 import { sql, type SQL } from 'drizzle-orm';
 import { runBatch } from '../../db/batch';
 import type { Db } from '../../db/client';
@@ -189,7 +189,7 @@ const SAVED_COUNT = sql`(SELECT COUNT(DISTINCT s.user_id) FROM user_saved_cards 
 const SORTS: Record<TermListFilter['sort'], { key: SQL; dir: 'ASC' | 'DESC' }> = {
   updated: { key: sql`t.updated_at`, dir: 'DESC' },
   created: { key: sql`t.created_at`, dir: 'DESC' },
-  text: { key: sql`t.normalized_text`, dir: 'ASC' },
+  text: { key: sql`t.letters_text`, dir: 'ASC' },
   saved: { key: SAVED_COUNT, dir: 'DESC' },
 };
 
@@ -212,30 +212,43 @@ export class D1TermRepository {
     return row ? toRecord(row) : null;
   }
 
-  /** A term outside Trash with this identity (other than `excludeId`). */
-  async findDuplicate(
+  /**
+   * The terms outside Trash with the letters of this text, whatever their vowels (D-269), other
+   * than `excludeId`.
+   */
+  async sameLetters(
     lang: string,
-    normalizedText: string,
+    text: string,
     excludeId?: string,
-  ): Promise<string | null> {
-    const row = await this.db.get<{ id: string }>(sql`
-      SELECT id FROM terms
-      WHERE lang = ${lang} AND normalized_text = ${normalizedText} AND deleted_at IS NULL
-        ${excludeId === undefined ? sql`` : sql`AND id <> ${excludeId}`}`);
-    return row?.id ?? null;
+  ): Promise<{ id: string; text: string }[]> {
+    return this.db.all<{ id: string; text: string }>(sql`
+      SELECT id, text FROM terms
+      WHERE lang = ${lang} AND letters_text = ${lettersKey(text)} AND deleted_at IS NULL
+        ${excludeId === undefined ? sql`` : sql`AND id <> ${excludeId}`}
+      ORDER BY created_at, id`);
   }
 
-  /** Terms outside Trash by identity, keyed by `lang + \0 + normalized text`. */
-  async findByIdentities(keys: readonly { lang: string; normalizedText: string }[]) {
-    const out = new Map<string, TermRecord>();
-    if (keys.length === 0) return out;
-    const rows = await this.db.all<TermDbRow>(sql`
-      SELECT ${TERM_COLUMNS}
-      FROM json_each(${JSON.stringify(keys.map((k) => [k.lang, k.normalizedText]))}) AS j
-      JOIN terms AS t ON t.lang = json_extract(j.value, '$[0]')
-        AND t.normalized_text = json_extract(j.value, '$[1]') AND t.deleted_at IS NULL`);
-    for (const r of rows) out.set(`${r.lang}\u0000${r.normalized_text}`, toRecord(r));
-    return out;
+  /**
+   * A term outside Trash with this identity (other than `excludeId`). Compared on the texts, so a
+   * term whose stored key isn't re-keyed yet (D-269 migration) is still found.
+   */
+  async findDuplicate(lang: string, text: string, excludeId?: string): Promise<string | null> {
+    const key = normalize(text);
+    const rows = await this.sameLetters(lang, text, excludeId);
+    return rows.find((r) => normalize(r.text) === key)?.id ?? null;
+  }
+
+  /** Terms outside Trash with the letters of these texts (D-269), whatever their vowels. */
+  async findByLetters(keys: readonly { lang: string; text: string }[]): Promise<TermRecord[]> {
+    if (keys.length === 0) return [];
+    const pairs = [...new Set(keys.map((k) => JSON.stringify([k.lang, lettersKey(k.text)])))];
+    return (
+      await this.db.all<TermDbRow>(sql`
+        SELECT ${TERM_COLUMNS}
+        FROM json_each(${`[${pairs.join(',')}]`}) AS j
+        JOIN terms AS t ON t.lang = json_extract(j.value, '$[0]')
+          AND t.letters_text = json_extract(j.value, '$[1]') AND t.deleted_at IS NULL`)
+    ).map(toRecord);
   }
 
   /** A term's meanings, in its order, with the other terms on each (not in Trash). */
@@ -541,9 +554,9 @@ export type NewTermRow = {
 
 export function insertTerm(t: NewTermRow, now: number): SQL {
   return sql`
-    INSERT INTO terms (id, lang, text, normalized_text, is_card, awaiting_approval, in_sample_set,
-      literal, literal_same_as_translation, created_by, created_at, updated_at)
-    VALUES (${t.id}, ${t.lang}, ${t.text}, ${normalize(t.text)}, ${t.isCard ? 1 : 0},
+    INSERT INTO terms (id, lang, text, normalized_text, letters_text, is_card, awaiting_approval,
+      in_sample_set, literal, literal_same_as_translation, created_by, created_at, updated_at)
+    VALUES (${t.id}, ${t.lang}, ${t.text}, ${normalize(t.text)}, ${lettersKey(t.text)}, ${t.isCard ? 1 : 0},
       ${t.awaitingApproval ? 1 : 0}, ${t.inSampleSet ? 1 : 0}, ${JSON.stringify(t.literal)},
       ${JSON.stringify(t.literalSameAsTranslation)}, ${t.createdBy}, ${now}, ${now})`;
 }

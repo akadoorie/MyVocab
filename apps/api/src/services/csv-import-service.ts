@@ -1,10 +1,10 @@
 import {
   LITERAL_SAME_MARKER,
-  normalize,
   perLanguageColumn,
   parseImportCsv,
   planImport,
   termIdentityKey,
+  termLettersKey,
   toLanguageMap,
   type CsvIssue,
   type ExistingMeaning,
@@ -67,10 +67,20 @@ export class CsvImportService {
     },
   ) {}
 
-  /** Existing terms the file names, with their topics and meaning links. */
-  private async existingTerms(keys: { lang: string; normalizedText: string }[]) {
-    const found = await this.deps.terms.findByIdentities(keys);
-    const ids = [...found.values()].map((t) => t.id);
+  /**
+   * Existing terms the file names, with their topics and meaning links, and every existing term
+   * with the letters of a row, for the same-letters rule (D-269).
+   */
+  private async existingTerms(keys: { lang: string; text: string }[]) {
+    const alike = await this.deps.terms.findByLetters(keys);
+    const sameLetters = new Map<string, { text: string }[]>();
+    for (const t of alike) {
+      const lKey = termLettersKey(t.lang, t.text);
+      sameLetters.set(lKey, [...(sameLetters.get(lKey) ?? []), { text: t.text }]);
+    }
+    const named = new Set(keys.map((k) => termIdentityKey(k.lang, k.text)));
+    const found = alike.filter((t) => named.has(termIdentityKey(t.lang, t.text)));
+    const ids = found.map((t) => t.id);
     const links = ids.length
       ? await this.deps.db.all<{
           term_id: string;
@@ -82,7 +92,7 @@ export class CsvImportService {
           JOIN term_meanings AS tm ON tm.term_id = j.value ORDER BY tm.term_id, tm.position_in_term`)
       : [];
     const out = new Map<string, ExistingTerm & { version: number }>();
-    for (const t of found.values()) {
+    for (const t of found) {
       out.set(termIdentityKey(t.lang, t.text), {
         id: t.id,
         lang: t.lang,
@@ -101,7 +111,7 @@ export class CsvImportService {
         version: t.version,
       });
     }
-    return out;
+    return { terms: out, sameLetters };
   }
 
   private async existingMeanings(ids: string[]): Promise<Map<string, ExistingMeaning>> {
@@ -232,20 +242,22 @@ export class CsvImportService {
     report.errors.push(...parsed.errors);
     if (parsed.errors.some((e) => e.row <= 1)) return report; // file-level problems: stop here
 
-    const keys = parsed.rows.map((r) => ({ lang: r.lang, normalizedText: normalize(r.text) }));
+    const keys = parsed.rows.map((r) => ({ lang: r.lang, text: r.text }));
     const meaningUuids = [
       ...new Set(
         parsed.rows.flatMap((r) => (r.meaning && 'id' in r.meaning ? [r.meaning.id] : [])),
       ),
     ];
-    const [existingTerms, existingMeanings, topics] = await Promise.all([
+    const [existing, existingMeanings, topics] = await Promise.all([
       this.existingTerms(keys),
       this.existingMeanings(meaningUuids),
       this.deps.topics.listAll(),
     ]);
+    const existingTerms = existing.terms;
     const plan = planImport(parsed.rows, {
       languages,
       existingTerms,
+      sameLetters: existing.sameLetters,
       existingMeanings,
       knownTopics: new Set(topics.map((c) => c.slug)),
       createMissingTopics: input.createMissingTopics,

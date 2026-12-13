@@ -15,7 +15,7 @@ import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { useToast } from '../../../components/Toast';
 import { ApiError } from '../../../lib/api';
 import { adminStrings as s } from '../../../strings-admin';
-import { adminApi, errorMessage, fieldErrors } from '../admin-api';
+import { adminApi, errorMessage, fieldErrors, sameLettersTerms } from '../admin-api';
 import { isStale, TermPage, useLeaveGuard } from '../editor-shared';
 import { literalShown } from '../editor-view';
 import { MeaningGuard } from '../term-parts';
@@ -57,7 +57,13 @@ export function TermEditorPage() {
 }
 
 /** Why the last Save didn't go through. */
-type Problem = { message: string; stale?: boolean; duplicateOf?: string };
+type Problem = {
+  message: string;
+  stale?: boolean;
+  duplicateOf?: string;
+  /** The terms with the same letters a refusal names (D-269). */
+  sameLetters?: { termId: string; text: string }[];
+};
 
 /** "Is it one of these?": a term with meanings, typed into a meaning that has no terms yet. */
 type Guard = { key: string; lang: string; text: string; found: TermMeaningsBrief };
@@ -286,6 +292,7 @@ function Editor({
     return {
       message: `${s.editor.saveFailed} ${message}`,
       ...(details?.termId ? { duplicateOf: details.termId } : {}),
+      sameLetters: sameLettersTerms(e),
     };
   }
 
@@ -380,6 +387,11 @@ function Editor({
                   {s.editor.duplicate}
                 </Link>
               )}
+              {problem.sameLetters?.map((t) => (
+                <Link key={t.termId} to={`/admin/terms/${t.termId}`} className="text-accent">
+                  {s.editor.openTerm(t.text)}
+                </Link>
+              ))}
             </div>
           )}
         </div>

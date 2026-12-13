@@ -498,9 +498,9 @@ describe('known terms (FR-L54, FR-L60–63)', () => {
       const text = `bulk-${String(i).padStart(3, '0')}`;
       stmts.push(
         env.DB.prepare(
-          `INSERT INTO terms (id, lang, text, normalized_text, created_at, updated_at)
-           VALUES (?, 'en', ?, ?, ?, ?)`,
-        ).bind(crypto.randomUUID(), text, text, now, now),
+          `INSERT INTO terms (id, lang, text, normalized_text, letters_text, created_at, updated_at)
+           VALUES (?, 'en', ?, ?, ?, ?, ?)`,
+        ).bind(crypto.randomUUID(), text, text, text, now, now),
       );
     }
     await env.DB.batch(stmts);

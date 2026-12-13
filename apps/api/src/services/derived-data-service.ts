@@ -1,4 +1,4 @@
-import { buildCard, isPlayable, searchWords, termGaps } from '@myvocab/core';
+import { buildCard, isPlayable, lettersKey, normalize, searchWords, termGaps } from '@myvocab/core';
 import { sql, type SQL } from 'drizzle-orm';
 import { runBatch } from '../db/batch';
 import type { Db } from '../db/client';
@@ -134,6 +134,13 @@ export class DerivedDataService {
           SET meaning_count = (SELECT json_extract(value, '$[1]') FROM json_each(${json(rows.meaningCounts)})
                                WHERE json_extract(value, '$[0]') = terms.id)
           WHERE id IN (SELECT json_extract(value, '$[0]') FROM json_each(${json(rows.meaningCounts)}))`,
+      // The text's two keys, from the text (D-269: the migration marked every term to re-key it).
+      sql`UPDATE terms
+          SET normalized_text = (SELECT json_extract(value, '$[1]') FROM json_each(${json(rows.keys)})
+                                 WHERE json_extract(value, '$[0]') = terms.id),
+              letters_text = (SELECT json_extract(value, '$[2]') FROM json_each(${json(rows.keys)})
+                              WHERE json_extract(value, '$[0]') = terms.id)
+          WHERE id IN (SELECT json_extract(value, '$[0]') FROM json_each(${json(rows.keys)}))`,
       // A change marked after this rebuild started keeps its mark (it gets its own rebuild).
       sql`DELETE FROM term_derived_pending
           WHERE term_id IN ${inList(ids)} AND marked_at <= ${startedAt}`,
@@ -148,10 +155,12 @@ export class DerivedDataService {
     const gaps: [string, string, string][] = [];
     const words: [string, string, string][] = [];
     const meaningCounts: [string, number][] = [];
+    const keys: [string, string, string][] = [];
     const key = this.deps.randKey ?? randKey;
     for (const node of nodes) {
       const term = node.data;
       meaningCounts.push([term.id, term.meanings.length]);
+      keys.push([term.id, normalize(term.text), lettersKey(term.text)]);
       if (node.deleted) continue;
       for (const target of langs) {
         if (!isPlayable(term, target)) continue;
@@ -166,6 +175,6 @@ export class DerivedDataService {
       for (const gap of termGaps(term, langs)) gaps.push([gap.kind, gap.lang, term.id]);
       for (const word of searchWords(term.text)) words.push([term.lang, word, term.id]);
     }
-    return { cards, pool, gaps, words, meaningCounts };
+    return { cards, pool, gaps, words, meaningCounts, keys };
   }
 }

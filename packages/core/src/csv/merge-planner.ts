@@ -1,9 +1,9 @@
 import type { LangCode, LanguageMap } from '../lang/languages';
-import { termIdentityKey } from '../term/identity';
+import { sameLettersNeed, termIdentityKey, termLettersKey } from '../term/identity';
 import { TERM_LIMITS, type TermListName } from '../term/limits';
 import type { TermData } from '../term/types';
 import { mixedScriptWarnings } from '../term/validate';
-import { normalize } from '../text/normalize';
+import { hasVowels, normalize } from '../text/normalize';
 import { CSV_COLUMNS, perLanguageColumn } from './columns';
 import { toCsvIssue, type CsvIssue, type ParsedRow } from './parse-rows';
 
@@ -37,6 +37,8 @@ export type PlanContext = {
   languages: LanguageMap;
   /** Terms not in Trash, keyed by `termIdentityKey`. */
   existingTerms: ReadonlyMap<string, ExistingTerm>;
+  /** Terms not in Trash with the letters of a row, keyed by `termLettersKey` (D-269). */
+  sameLetters?: ReadonlyMap<string, readonly { text: string }[]>;
   /** The existing meanings the file names by UUID. */
   existingMeanings: ReadonlyMap<string, ExistingMeaning>;
   knownTopics: ReadonlySet<string>;
@@ -451,6 +453,40 @@ export function planImport(rows: readonly ParsedRow[], ctx: PlanContext): Import
       changed: link.isNew || link.counts.hints.added > 0 || link.counts.otherSynonyms.added > 0,
       rows: link.rows,
     });
+  }
+
+  // ── the same-letters rule (D-269): a new term against the other terms with its letters ──
+  const byLetters = new Map<string, TermState[]>();
+  for (const term of terms.values()) {
+    const first = term.rows[0] as ParsedRow;
+    const lKey = termLettersKey(first.lang, first.text);
+    byLetters.set(lKey, [...(byLetters.get(lKey) ?? []), term]);
+  }
+  for (const [lKey, group] of byLetters) {
+    const existing = (ctx.sameLetters?.get(lKey) ?? []).filter(
+      (e) => !group.some((t) => t.existing && termIdentityKey(t.existing.lang, e.text) === t.key),
+    );
+    for (const term of group) {
+      if (term.existing) continue;
+      const first = term.rows[0] as ParsedRow;
+      const others = [
+        ...existing,
+        ...group.filter((t) => t !== term).map((t) => ({ text: (t.rows[0] as ParsedRow).text })),
+      ];
+      const need = sameLettersNeed(first.text, others);
+      if (!need) continue;
+      // Each name keeps its own direction, so a Hebrew name doesn't scramble the sentence.
+      const quote = (text: string) => `"\u2068${text}\u2069"`;
+      const names = others.map((o) => quote(o.text)).join(', ');
+      plan.errors.push({
+        row: first.row,
+        column: CSV_COLUMNS.text,
+        message:
+          need === 'vowels-here'
+            ? `Same letters as ${names}, which ${others.length > 1 ? 'have' : 'has'} vowels: write this term with vowels too`
+            : `${others.filter((o) => !hasVowels(o.text)).map((o) => quote(o.text))[0] ?? names} has the same letters without vowels: add vowels to it first`,
+      });
+    }
   }
 
   // ── warnings: mixed scripts, per term, on what the file brings ──

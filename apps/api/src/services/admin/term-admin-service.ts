@@ -13,8 +13,11 @@ import {
   type TrashTerm,
 } from '@myvocab/contracts';
 import {
+  hasVowels,
+  lettersKey,
   normalize,
   playableTargets,
+  sameLettersNeed,
   termIssues,
   toLanguageMap,
   translationCount,
@@ -22,6 +25,7 @@ import {
   validateTermFields,
   validateTermMeaningLists,
   type LanguageMap,
+  type SameLettersNeed,
   type TermData,
   type TermIssue,
 } from '@myvocab/core';
@@ -81,6 +85,26 @@ const duplicateError = (termId?: string | null) =>
     reason: 'duplicate',
     ...(termId ? { termId } : {}),
   });
+/**
+ * The same letters as other terms, against the rule that one set of letters is either one term
+ * without vowels or only terms with vowels (D-269). `terms` are the ones the message names.
+ */
+const sameLettersMessage = (need: SameLettersNeed, terms: readonly { text: string }[]) => {
+  // Each name keeps its own direction, so a Hebrew name doesn't scramble an English sentence.
+  const names = terms.map((t) => `“\u2068${t.text}\u2069”`).join(', ');
+  return need === 'vowels-here'
+    ? `Same letters as ${names}, which ${terms.length > 1 ? 'have' : 'has'} vowels: write this one with vowels too`
+    : `${names} has the same letters without vowels: add vowels to it first`;
+};
+const sameLettersError = (need: SameLettersNeed, terms: readonly { id: string; text: string }[]) =>
+  new ConflictError(sameLettersMessage(need, terms), {
+    reason: 'same-letters',
+    need,
+    terms: terms.map((t) => ({ termId: t.id, text: t.text })),
+  });
+/** The terms a same-letters refusal names: those with vowels, or the one without. */
+const namedBy = <T extends { text: string }>(need: SameLettersNeed, others: readonly T[]) =>
+  need === 'vowels-here' ? others : others.filter((o) => !hasVowels(o.text));
 const staleError = () =>
   new ConflictError('This term was changed by someone else. Your last change was not saved.', {
     reason: 'stale',
@@ -175,6 +199,18 @@ export class TermAdminService {
     const results = await this.deps.terms.run([...statements, ...invalidateDerived(unique, now)]);
     await this.deps.derived.refresh(unique);
     return results;
+  }
+
+  /**
+   * A term's text may be given (a new term, or a new text for `exceptId`): refused when another
+   * term has the same identity, or the same letters against the rule of D-269.
+   */
+  private async checkIdentity(lang: string, text: string, exceptId?: string): Promise<void> {
+    const others = await this.deps.terms.sameLetters(lang, text, exceptId);
+    const dup = others.find((o) => normalize(o.text) === normalize(text));
+    if (dup) throw duplicateError(dup.id);
+    const need = sameLettersNeed(text, others);
+    if (need) throw sameLettersError(need, namedBy(need, others));
   }
 
   private async checkTopics(ids: readonly number[] | undefined): Promise<number[] | undefined> {
@@ -288,7 +324,7 @@ export class TermAdminService {
 
   /** A term by text and its meanings (the "Is it one of these?" guard), or null. */
   async lookup(lang: string, text: string): Promise<TermMeaningsBrief | null> {
-    const id = await this.deps.terms.findDuplicate(lang, normalize(text));
+    const id = await this.deps.terms.findDuplicate(lang, text);
     if (!id) return null;
     const [rec, meanings] = await Promise.all([this.live(id), this.deps.terms.meaningsOf(id)]);
     return {
@@ -325,12 +361,25 @@ export class TermAdminService {
     if (errors.length > 0) {
       throw issuesError(path === undefined ? errors : errors.map((e) => ({ ...e, path })));
     }
-    const existing = await this.deps.terms.findDuplicate(value.lang, normalize(value.text));
-    if (existing) return existing;
+    const others = await this.deps.terms.sameLetters(value.lang, value.text);
+    const existing = others.find((o) => normalize(o.text) === normalize(value.text));
+    if (existing) return existing.id;
     const dup = created.find(
       (c) => c.lang === value.lang && normalize(c.text) === normalize(value.text),
     );
     if (dup) return dup.id;
+    // Never a guess between terms with the same letters (D-269): the admin picks one or adds vowels.
+    const alike = [
+      ...others,
+      ...created.filter(
+        (c) => c.lang === value.lang && lettersKey(c.text) === lettersKey(value.text),
+      ),
+    ];
+    const need = sameLettersNeed(value.text, alike);
+    if (need) {
+      const message = sameLettersMessage(need, namedBy(need, alike));
+      throw issuesError([{ path: path ?? 'text', code: 'DUPLICATE', message }]);
+    }
     const id = this.newId();
     statements.push(
       insertTerm(
@@ -416,8 +465,7 @@ export class TermAdminService {
     const { value, errors } = validateTermFields(input, { languages: ctx.map });
     if (errors.length > 0) throw issuesError(errors);
     const topicIds = (await this.checkTopics(input.topicIds)) ?? [];
-    const dup = await this.deps.terms.findDuplicate(value.lang, normalize(value.text));
-    if (dup) throw duplicateError(dup);
+    await this.checkIdentity(value.lang, value.text);
 
     const id = this.newId();
     const statements: SQL[] = [
@@ -530,7 +578,10 @@ export class TermAdminService {
       columns.push(sql`${column} = ${dbValue}`);
     };
     change('text', sql`text`, rec.text, value.text, value.text);
-    if (changes.text !== undefined) columns.push(sql`normalized_text = ${normalize(value.text)}`);
+    if (changes.text !== undefined) {
+      columns.push(sql`normalized_text = ${normalize(value.text)}`);
+      columns.push(sql`letters_text = ${lettersKey(value.text)}`);
+    }
     change('literal', sql`literal`, rec.literal, value.literal, JSON.stringify(value.literal));
     change(
       'literalSameAsTranslation',
@@ -554,10 +605,7 @@ export class TermAdminService {
     if (topicsChanged) audit.topicIds = { before: rec.topicIds, after: topicIds };
     if (Object.keys(audit).length === 0) return this.get(id);
 
-    if (changes.text !== undefined) {
-      const dup = await this.deps.terms.findDuplicate(rec.lang, normalize(value.text), id);
-      if (dup) throw duplicateError(dup);
-    }
+    if (changes.text !== undefined) await this.checkIdentity(rec.lang, value.text, id);
     const now = this.now();
     const current = sql`EXISTS (SELECT 1 FROM terms WHERE id = ${id} AND version = ${patch.version} AND deleted_at IS NULL)`;
     const statements: SQL[] = [];
@@ -819,6 +867,7 @@ export class TermAdminService {
       value.text,
       sql`text = ${value.text}`,
       sql`normalized_text = ${ownKey}`,
+      sql`letters_text = ${lettersKey(value.text)}`,
     );
     change('literal', rec.literal, value.literal, sql`literal = ${JSON.stringify(value.literal)}`);
     change(
@@ -842,8 +891,7 @@ export class TermAdminService {
     if (statements.length === 0 && Object.keys(changes).length === 0) return this.get(id);
 
     if (changes.text) {
-      const dup = await this.deps.terms.findDuplicate(rec.lang, ownKey, id);
-      if (dup) throw duplicateError(dup);
+      await this.checkIdentity(rec.lang, value.text, id);
       // A new text shows on the cards of the terms that share its meanings.
       for (const t of await this.deps.graph.related([id])) affected.add(t);
     }
@@ -1351,12 +1399,22 @@ export class TermAdminService {
   /** FR-A21: blocked while a duplicate exists; links, known marks and saved cards come back. */
   async restore(id: string, actor: Actor): Promise<void> {
     const rec = await this.trashed(id);
-    const dup = await this.deps.terms.findDuplicate(rec.lang, rec.normalizedText);
+    const others = await this.deps.terms.sameLetters(rec.lang, rec.text, id);
+    const dup = others.find((o) => normalize(o.text) === normalize(rec.text));
     if (dup) {
       throw new ConflictError(
         'Restore is blocked: another term with the same text now exists in this language. Delete or rename it first.',
-        { reason: 'duplicate', termId: dup },
+        { reason: 'duplicate', termId: dup.id },
       );
+    }
+    const need = sameLettersNeed(rec.text, others);
+    if (need) {
+      const named = namedBy(need, others);
+      throw new ConflictError(`Restore is blocked. ${sameLettersMessage(need, named)}`, {
+        reason: 'same-letters',
+        need,
+        terms: named.map((t) => ({ termId: t.id, text: t.text })),
+      });
     }
     const meanings = await this.deps.terms.meaningsOf(id);
     const now = this.now();
