@@ -82,6 +82,7 @@ export function TextList({
                 value={entry}
                 onChange={(next) => onChange(entries.map((e, at) => (at === i ? next : e)))}
                 onEnter={addField}
+                clearable={false}
                 lang={lang}
                 dir={dir}
                 maxLength={maxLength}

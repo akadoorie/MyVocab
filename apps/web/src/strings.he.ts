@@ -19,6 +19,10 @@ export const he: Strings = {
     name: 'FlipGloss',
     tagline: 'ללמוד מילים וביטויים ביעילות',
   },
+  field: {
+    clear: 'ניקוי',
+    clearNamed: (name: string) => `ניקוי ${name}`,
+  },
   nav: {
     version: 'גרסה',
     home: 'דף הבית',

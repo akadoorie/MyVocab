@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Clearable } from '../../../components/ClearableField';
 
 /** The small parts the term editor's fields are made of (D-242). */
 
@@ -121,6 +122,7 @@ export function TextField({
   dir,
   placeholder,
   maxLength,
+  clearable = true,
 }: {
   id?: string;
   /** Its name, when no visible label points at it. */
@@ -133,6 +135,8 @@ export function TextField({
   dir: 'ltr' | 'rtl';
   placeholder?: string;
   maxLength: number;
+  /** With the ✕ that empties it (D-268); not where the line has its own × that removes it. */
+  clearable?: boolean;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
   // Browsers without `field-sizing` (Firefox): the height follows the text.
@@ -143,25 +147,27 @@ export function TextField({
     el.style.height = `${el.scrollHeight + 2}px`;
   }, [value]);
   return (
-    <textarea
-      ref={area}
-      id={id}
-      aria-label={label}
-      rows={1}
-      lang={lang}
-      dir={dir}
-      value={value}
-      maxLength={maxLength}
-      placeholder={placeholder === undefined ? undefined : ltrText(placeholder)}
-      onChange={(e) => onChange(e.target.value.replace(/\s*\n\s*/g, ' '))}
-      onKeyDown={(e) => {
-        if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
-        e.preventDefault();
-        if (onEnter) onEnter();
-        else e.currentTarget.blur();
-      }}
-      className="block field-sizing-content min-h-9 w-full resize-none rounded-md border border-transparent bg-transparent px-2.5 py-1.5 leading-snug outline-none! group-hover/row:bg-surface-2 placeholder:text-muted focus:border-accent focus:bg-surface-2"
-    />
+    <Clearable quiet top off={!clearable} className="w-full min-w-0">
+      <textarea
+        ref={area}
+        id={id}
+        aria-label={label}
+        rows={1}
+        lang={lang}
+        dir={dir}
+        value={value}
+        maxLength={maxLength}
+        placeholder={placeholder === undefined ? undefined : ltrText(placeholder)}
+        onChange={(e) => onChange(e.target.value.replace(/\s*\n\s*/g, ' '))}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          if (onEnter) onEnter();
+          else e.currentTarget.blur();
+        }}
+        className="block field-sizing-content min-h-9 w-full resize-none rounded-md border border-transparent bg-transparent px-2.5 py-1.5 leading-snug outline-none! group-hover/row:bg-surface-2 placeholder:text-muted focus:border-accent focus:bg-surface-2"
+      />
+    </Clearable>
   );
 }
 

@@ -7,6 +7,7 @@ import { HOME_QUERY_KEY } from '../../lib/session';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi, errorMessage, fieldErrors } from './admin-api';
 import { ErrorState, inputClass, Loading, PageTitle } from './ui';
+import { Clearable } from '../../components/ClearableField';
 
 type Draft = Omit<Settings, 'practice.sizeOptions'> & { 'practice.sizeOptions': string };
 
@@ -322,15 +323,17 @@ function TextField({
       <label htmlFor={fieldId} className="text-sm text-muted">
         {label}
       </label>
-      <input
-        autoComplete="off"
-        id={fieldId}
-        value={value}
-        maxLength={maxLength}
-        onChange={(e) => onChange(e.target.value)}
-        className={inputClass}
-        aria-invalid={error ? true : undefined}
-      />
+      <Clearable label={label}>
+        <input
+          autoComplete="off"
+          id={fieldId}
+          value={value}
+          maxLength={maxLength}
+          onChange={(e) => onChange(e.target.value)}
+          className={inputClass}
+          aria-invalid={error ? true : undefined}
+        />
+      </Clearable>
       {error && <p className="text-sm text-dontknow">{error}</p>}
     </div>
   );

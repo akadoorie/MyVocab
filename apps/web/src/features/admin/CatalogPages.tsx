@@ -23,6 +23,7 @@ import { DirectionsGrid } from './DirectionsGrid';
 import { LANGUAGE_PRESETS } from './language-presets';
 import { Badge, ErrorState, Field, ghostButton, inputClass, Loading, PageTitle } from './ui';
 import { useReorderAnimation } from './useReorderAnimation';
+import { Clearable } from '../../components/ClearableField';
 
 /**
  * A slug suggestion from a topic name: "Home & Garden" → "home-garden". Accents are dropped;
@@ -164,48 +165,54 @@ export function TopicsPage() {
         }}
       >
         <Field id={ids.name} label={s.topics.name}>
-          <input
-            autoComplete="off"
-            id={ids.name}
-            value={name}
-            maxLength={60}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (slugAuto) setSlug(slugify(e.target.value));
-            }}
-            className={inputClass}
-          />
+          <Clearable label={s.topics.name}>
+            <input
+              autoComplete="off"
+              id={ids.name}
+              value={name}
+              maxLength={60}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (slugAuto) setSlug(slugify(e.target.value));
+              }}
+              className={inputClass}
+            />
+          </Clearable>
         </Field>
         {/* The name learners see in the Hebrew UI (D-080); empty = they see the Name. */}
         <Field id={ids.nameHe} label={s.topics.nameHe}>
-          <input
-            autoComplete="off"
-            id={ids.nameHe}
-            value={nameHe}
-            maxLength={60}
-            dir="rtl"
-            lang="he"
-            onChange={(e) => setNameHe(e.target.value)}
-            className={inputClass}
-          />
+          <Clearable label={s.topics.nameHe}>
+            <input
+              autoComplete="off"
+              id={ids.nameHe}
+              value={nameHe}
+              maxLength={60}
+              dir="rtl"
+              lang="he"
+              onChange={(e) => setNameHe(e.target.value)}
+              className={inputClass}
+            />
+          </Clearable>
         </Field>
         <Field id={ids.slug} label={s.topics.slug}>
-          <input
-            autoComplete="off"
-            id={ids.slug}
-            value={slug}
-            maxLength={50}
-            onChange={(e) => {
-              const next = e.target.value.toLowerCase();
-              setSlug(next);
-              // Clearing the field hands it back to the Name; any other edit takes it over.
-              setSlugAuto(next === '');
-            }}
-            className={inputClass}
-            placeholder="home-garden"
-            aria-invalid={slugError ? true : undefined}
-            aria-describedby={ids.slugNote}
-          />
+          <Clearable label={s.topics.slug}>
+            <input
+              autoComplete="off"
+              id={ids.slug}
+              value={slug}
+              maxLength={50}
+              onChange={(e) => {
+                const next = e.target.value.toLowerCase();
+                setSlug(next);
+                // Clearing the field hands it back to the Name; any other edit takes it over.
+                setSlugAuto(next === '');
+              }}
+              className={inputClass}
+              placeholder="home-garden"
+              aria-invalid={slugError ? true : undefined}
+              aria-describedby={ids.slugNote}
+            />
+          </Clearable>
           <p
             id={ids.slugNote}
             className={`text-sm ${slugError ? 'text-dontknow' : 'text-muted'}`}
@@ -263,35 +270,41 @@ export function TopicsPage() {
                       });
                     }}
                   >
-                    <input
-                      autoComplete="off"
-                      aria-label={s.topics.name}
-                      value={editing.name}
-                      maxLength={60}
-                      onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                      className={inputClass}
-                    />
-                    <input
-                      autoComplete="off"
-                      aria-label={s.topics.nameHe}
-                      placeholder={s.topics.nameHe}
-                      value={editing.nameHe}
-                      maxLength={60}
-                      dir="rtl"
-                      lang="he"
-                      onChange={(e) => setEditing({ ...editing, nameHe: e.target.value })}
-                      className={inputClass}
-                    />
-                    <input
-                      autoComplete="off"
-                      aria-label={s.topics.slug}
-                      value={editing.slug}
-                      maxLength={50}
-                      onChange={(e) =>
-                        setEditing({ ...editing, slug: e.target.value.toLowerCase() })
-                      }
-                      className={inputClass}
-                    />
+                    <Clearable>
+                      <input
+                        autoComplete="off"
+                        aria-label={s.topics.name}
+                        value={editing.name}
+                        maxLength={60}
+                        onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+                        className={inputClass}
+                      />
+                    </Clearable>
+                    <Clearable>
+                      <input
+                        autoComplete="off"
+                        aria-label={s.topics.nameHe}
+                        placeholder={s.topics.nameHe}
+                        value={editing.nameHe}
+                        maxLength={60}
+                        dir="rtl"
+                        lang="he"
+                        onChange={(e) => setEditing({ ...editing, nameHe: e.target.value })}
+                        className={inputClass}
+                      />
+                    </Clearable>
+                    <Clearable>
+                      <input
+                        autoComplete="off"
+                        aria-label={s.topics.slug}
+                        value={editing.slug}
+                        maxLength={50}
+                        onChange={(e) =>
+                          setEditing({ ...editing, slug: e.target.value.toLowerCase() })
+                        }
+                        className={inputClass}
+                      />
+                    </Clearable>
                     <div className="flex gap-2">
                       <button type="submit" className={ghostButton}>
                         {s.common.save}
@@ -488,24 +501,28 @@ export function LanguagesPage() {
                       });
                     }}
                   >
-                    <input
-                      autoComplete="off"
-                      aria-label={s.languages.name}
-                      value={editing.name}
-                      maxLength={40}
-                      onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                      className={`${inputClass} md:w-56`}
-                    />
-                    <input
-                      autoComplete="off"
-                      aria-label={s.languages.nativeName}
-                      lang={l.code}
-                      dir={l.dir}
-                      value={editing.nativeName}
-                      maxLength={40}
-                      onChange={(e) => setEditing({ ...editing, nativeName: e.target.value })}
-                      className={`${inputClass} md:w-56`}
-                    />
+                    <Clearable className="md:w-56">
+                      <input
+                        autoComplete="off"
+                        aria-label={s.languages.name}
+                        value={editing.name}
+                        maxLength={40}
+                        onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+                        className={inputClass}
+                      />
+                    </Clearable>
+                    <Clearable className="md:w-56">
+                      <input
+                        autoComplete="off"
+                        aria-label={s.languages.nativeName}
+                        lang={l.code}
+                        dir={l.dir}
+                        value={editing.nativeName}
+                        maxLength={40}
+                        onChange={(e) => setEditing({ ...editing, nativeName: e.target.value })}
+                        className={inputClass}
+                      />
+                    </Clearable>
                     <CardLabelFields
                       lang={l.code}
                       dir={l.dir}
@@ -620,17 +637,21 @@ function CardLabelFields({
                 {s.languages.labelFields[key]}
               </label>
               {key === 'translationAlsoLiteral' ? (
-                <textarea
-                  {...props}
-                  rows={2}
-                  className={`${inputClass} resize-none`}
-                  onChange={(e) => onChange({ ...labels, [key]: e.target.value })}
-                />
+                <Clearable label={s.languages.labelFields[key]} top>
+                  <textarea
+                    {...props}
+                    rows={2}
+                    className={`${inputClass} resize-none`}
+                    onChange={(e) => onChange({ ...labels, [key]: e.target.value })}
+                  />
+                </Clearable>
               ) : (
-                <input
-                  {...props}
-                  onChange={(e) => onChange({ ...labels, [key]: e.target.value })}
-                />
+                <Clearable label={s.languages.labelFields[key]}>
+                  <input
+                    {...props}
+                    onChange={(e) => onChange({ ...labels, [key]: e.target.value })}
+                  />
+                </Clearable>
               )}
             </div>
           );
@@ -758,17 +779,19 @@ function AddLanguageForm({
         {preset !== '' && (
           <>
             <Field id={ids.code} label={s.languages.code}>
-              <input
-                autoComplete="off"
-                id={ids.code}
-                value={form.code}
-                maxLength={12}
-                onChange={(e) => set('code', e.target.value.toLowerCase())}
-                className={inputClass}
-                placeholder="ar"
-                aria-invalid={codeError ? true : undefined}
-                aria-describedby={ids.codeNote}
-              />
+              <Clearable label={s.languages.code}>
+                <input
+                  autoComplete="off"
+                  id={ids.code}
+                  value={form.code}
+                  maxLength={12}
+                  onChange={(e) => set('code', e.target.value.toLowerCase())}
+                  className={inputClass}
+                  placeholder="ar"
+                  aria-invalid={codeError ? true : undefined}
+                  aria-describedby={ids.codeNote}
+                />
+              </Clearable>
               <p
                 id={ids.codeNote}
                 className={`text-sm ${codeError ? 'text-dontknow' : 'text-muted'}`}
@@ -778,17 +801,19 @@ function AddLanguageForm({
               </p>
             </Field>
             <Field id={ids.script} label={s.languages.script}>
-              <input
-                autoComplete="off"
-                id={ids.script}
-                value={form.script}
-                maxLength={4}
-                onChange={(e) => set('script', e.target.value)}
-                className={inputClass}
-                placeholder="Arab"
-                aria-invalid={scriptError ? true : undefined}
-                aria-describedby={ids.scriptNote}
-              />
+              <Clearable label={s.languages.script}>
+                <input
+                  autoComplete="off"
+                  id={ids.script}
+                  value={form.script}
+                  maxLength={4}
+                  onChange={(e) => set('script', e.target.value)}
+                  className={inputClass}
+                  placeholder="Arab"
+                  aria-invalid={scriptError ? true : undefined}
+                  aria-describedby={ids.scriptNote}
+                />
+              </Clearable>
               <p
                 id={ids.scriptNote}
                 className={`text-sm ${scriptError ? 'text-dontknow' : 'text-muted'}`}
@@ -798,26 +823,30 @@ function AddLanguageForm({
               </p>
             </Field>
             <Field id={ids.name} label={s.languages.name}>
-              <input
-                autoComplete="off"
-                id={ids.name}
-                value={form.name}
-                maxLength={40}
-                onChange={(e) => set('name', e.target.value)}
-                className={inputClass}
-              />
+              <Clearable label={s.languages.name}>
+                <input
+                  autoComplete="off"
+                  id={ids.name}
+                  value={form.name}
+                  maxLength={40}
+                  onChange={(e) => set('name', e.target.value)}
+                  className={inputClass}
+                />
+              </Clearable>
             </Field>
             <Field id={ids.nativeName} label={s.languages.nativeName}>
-              <input
-                autoComplete="off"
-                id={ids.nativeName}
-                value={form.nativeName}
-                maxLength={40}
-                lang={code || undefined}
-                dir={form.dir}
-                onChange={(e) => set('nativeName', e.target.value)}
-                className={inputClass}
-              />
+              <Clearable label={s.languages.nativeName}>
+                <input
+                  autoComplete="off"
+                  id={ids.nativeName}
+                  value={form.nativeName}
+                  maxLength={40}
+                  lang={code || undefined}
+                  dir={form.dir}
+                  onChange={(e) => set('nativeName', e.target.value)}
+                  className={inputClass}
+                />
+              </Clearable>
             </Field>
             <fieldset className="md:col-span-2">
               <legend className="mb-2 text-sm text-muted">{s.languages.direction}</legend>

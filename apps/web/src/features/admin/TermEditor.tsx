@@ -413,6 +413,7 @@ function Editor({
                 )}
               </div>
               <TermFields
+                clearable={false}
                 value={fields}
                 onChange={setFields}
                 topics={topics}
@@ -969,6 +970,7 @@ function NewMeaningBox({
                       </span>
                     ))}
                     <TermPicker
+                      clearable={false}
                       lang={l.code}
                       dir={l.dir}
                       label={s.editor.addTermLabel(kind, l.name)}
@@ -1291,6 +1293,7 @@ function MeaningBox({
                         </span>
                       ))}
                       <TermPicker
+                        clearable={false}
                         lang={l.code}
                         dir={l.dir}
                         label={s.editor.addTermLabel(kind, l.name)}

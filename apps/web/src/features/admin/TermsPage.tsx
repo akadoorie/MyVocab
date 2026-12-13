@@ -24,6 +24,7 @@ import {
   Loading,
   PageTitle,
 } from './ui';
+import { Clearable } from '../../components/ClearableField';
 
 type YesNo = '' | 'true' | 'false';
 type Sort = 'updated' | 'text' | 'created' | 'saved';
@@ -236,16 +237,18 @@ export function TermsPage() {
 
       <div className="grid grid-cols-2 gap-3 rounded-[14px] border border-border bg-surface p-4 lg:grid-cols-4">
         <Field id={ids.q} label={s.common.search} className="col-span-2">
-          <input
-            autoComplete="off"
-            id={ids.q}
-            type="search"
-            value={state.search}
-            maxLength={100}
-            placeholder={s.terms.searchPlaceholder}
-            onChange={(e) => set('search', e.target.value)}
-            className={inputClass}
-          />
+          <Clearable label={s.common.search}>
+            <input
+              autoComplete="off"
+              id={ids.q}
+              type="search"
+              value={state.search}
+              maxLength={100}
+              placeholder={s.terms.searchPlaceholder}
+              onChange={(e) => set('search', e.target.value)}
+              className={inputClass}
+            />
+          </Clearable>
         </Field>
         {select(ids.lang, s.terms.language, state.lang, (v) => set('lang', v), [
           ['', s.common.all],

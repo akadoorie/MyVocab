@@ -19,6 +19,11 @@ export const en = {
     name: 'FlipGloss',
     tagline: 'Learn words and expressions effectively',
   },
+  /** The ✕ at the end of a text field: empties it (D-268). */
+  field: {
+    clear: 'Clear',
+    clearNamed: (name: string) => `Clear ${name}`,
+  },
   nav: {
     version: 'Version',
     home: 'Home',

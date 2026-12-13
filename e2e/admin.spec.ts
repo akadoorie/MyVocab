@@ -53,14 +53,14 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
 
   // Quick add (PRD §7): the term and its first meaning on one screen.
   await expect(page.getByLabel('Language')).toHaveValue('en');
-  await page.getByLabel('Text (front of the card)').fill(text);
+  await page.getByLabel('Text (front of the card)', { exact: true }).fill(text);
   const box = page.getByRole('combobox', { name: 'Add to Hebrew translations' });
   await box.fill(translation);
   await box.press('Enter');
   await expect(page.getByText(translation)).toBeVisible();
   await page.getByRole('button', { name: 'Create and open the editor' }).click();
   await expect(page).toHaveURL(/\/admin\/terms\/[0-9a-f-]{36}$/);
-  await expect(page.getByLabel('Text (front of the card)')).toHaveValue(text);
+  await expect(page.getByLabel('Text (front of the card)', { exact: true })).toHaveValue(text);
 
   // The editor (D-242): everything is open, and the cards show each key as it is typed. Both sides at
   // once, each in a phone-sized frame; EN → HE (translation), then EN → EN (gloss).
@@ -116,7 +116,7 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
   const home = topics.topics.find((t) => t.slug === 'home')!.id;
   const inHome = await count(page, 'en', 'he', home);
   await openNav(page, 'Terms');
-  await page.getByLabel('Search').fill(text);
+  await page.getByLabel('Search', { exact: true }).fill(text);
   // The search has run: one term listed (a new search clears the ticks, as it should).
   await expect(page.getByText('1 term', { exact: true })).toBeVisible();
   const row = page.getByRole('listitem').filter({ hasText: text });
@@ -152,20 +152,20 @@ test('the old term editor still saves, and the new one says when a term was chan
   });
   const text = `e2e-old-${testInfo.project.name}-${Date.now()}`;
   await page.goto('/admin/terms/new');
-  await page.getByLabel('Text (front of the card)').fill(text);
+  await page.getByLabel('Text (front of the card)', { exact: true }).fill(text);
   const box = page.getByRole('combobox', { name: 'Add to Hebrew translations' });
   await box.fill(`ישן-${text}`);
   await box.press('Enter');
   // At once, while it is still being looked up: Create takes it from its box.
   await page.getByRole('button', { name: 'Create and open the editor' }).click();
   await expect(page).toHaveURL(/\/admin\/terms\/[0-9a-f-]{36}$/);
-  const field = page.getByLabel('Text (front of the card)');
+  const field = page.getByLabel('Text (front of the card)', { exact: true });
   await expect(field).toHaveValue(text);
 
   // The old editor in a second tab, from the list's link.
   const old = await page.context().newPage();
   await old.goto('/admin/terms');
-  await old.getByLabel('Search').fill(text);
+  await old.getByLabel('Search', { exact: true }).fill(text);
   await old.getByRole('link', { name: `Old editor: ${text}` }).click();
   await expect(old).toHaveURL(/\/old$/);
   const meaning = old.getByTestId('meaning-1');
@@ -254,7 +254,7 @@ test('CSV import: a dry run with errors and warnings, then a commit', async ({
   await expect(page.getByRole('heading', { name: 'Import complete' })).toBeVisible();
 
   await page.goto('/admin/terms');
-  await page.getByLabel('Search').fill(`csv-ok-${suffix}`);
+  await page.getByLabel('Search', { exact: true }).fill(`csv-ok-${suffix}`);
   await expect(page.getByRole('link', { name: `csv-ok-${suffix}`, exact: true })).toBeVisible();
 });
 

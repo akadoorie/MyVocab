@@ -9,6 +9,7 @@ import { UNDO_MS } from '../../lib/undo';
 import { useReportDraft } from './preview-drafts';
 import { bareInput, ltrText } from './term-editor/fields';
 import { ghostButton, inputClass, useCopyText } from './ui';
+import { Clearable } from '../../components/ClearableField';
 
 /** Shared pieces of the term editor and the quick-add page (PRD §7, FR-A11). */
 
@@ -58,6 +59,7 @@ export function TermFields({
   errors,
   lang,
   dir,
+  clearable = true,
 }: {
   value: TermFieldsValue;
   onChange: (next: TermFieldsValue) => void;
@@ -65,6 +67,8 @@ export function TermFields({
   errors: Record<string, string>;
   lang: string;
   dir: 'ltr' | 'rtl';
+  /** With the ✕ that empties the field (D-268); not in the old term editor. */
+  clearable?: boolean;
 }) {
   const ids = { text: useId(), sample: useId(), card: useId() };
   const set = <K extends keyof TermFieldsValue>(key: K, v: TermFieldsValue[K]) =>
@@ -75,17 +79,19 @@ export function TermFields({
         <label htmlFor={ids.text} className="text-sm text-muted">
           {s.editor.text}
         </label>
-        <input
-          autoComplete="off"
-          id={ids.text}
-          lang={lang}
-          dir={dir}
-          value={value.text}
-          maxLength={TERM_LIMITS.textMax}
-          onChange={(e) => set('text', e.target.value)}
-          className={inputClass}
-          aria-invalid={errors.text ? true : undefined}
-        />
+        <Clearable label={s.editor.text} off={!clearable}>
+          <input
+            autoComplete="off"
+            id={ids.text}
+            lang={lang}
+            dir={dir}
+            value={value.text}
+            maxLength={TERM_LIMITS.textMax}
+            onChange={(e) => set('text', e.target.value)}
+            className={inputClass}
+            aria-invalid={errors.text ? true : undefined}
+          />
+        </Clearable>
         {errors.text && <p className="text-sm text-dontknow">{errors.text}</p>}
       </div>
       <fieldset className="flex flex-col gap-1.5" aria-describedby={`${ids.card}-help`}>
@@ -181,6 +187,7 @@ export function TermPicker({
   onTypedChange,
   previewKey,
   bare = false,
+  clearable = true,
 }: {
   lang: string;
   dir: 'ltr' | 'rtl';
@@ -196,6 +203,8 @@ export function TermPicker({
   previewKey?: string;
   /** Without a box of its own: the chips around it have one (D-242). */
   bare?: boolean;
+  /** With the ✕ that empties the field (D-268); not in the old term editor. */
+  clearable?: boolean;
 }) {
   const [own, setOwn] = useState('');
   const value = typed ?? own;
@@ -241,47 +250,49 @@ export function TermPicker({
 
   return (
     <div className={`relative flex-1 ${bare ? 'min-w-52' : 'min-w-[10rem]'}`}>
-      <input
-        ref={inputRef}
-        type="text"
-        role="combobox"
-        aria-expanded={shown}
-        aria-controls={listId}
-        aria-autocomplete="list"
-        aria-activedescendant={shown && active >= 0 ? `${listId}-${active}` : undefined}
-        aria-label={label}
-        placeholder={bare ? ltrText(s.editor.addTermPlaceholder) : s.editor.addTermPlaceholder}
-        autoComplete="off"
-        lang={lang}
-        dir={dir}
-        value={value}
-        disabled={disabled}
-        // Not disabled: the field would lose the focus, and the next term is typed right away.
-        readOnly={busy}
-        maxLength={TERM_LIMITS.textMax}
-        onChange={(e) => {
-          setValue(e.target.value);
-          setOpen(true);
-          setActive(-1);
-        }}
-        onBlur={() => window.setTimeout(() => setOpen(false), 150)}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown' && options.length > 0) {
-            e.preventDefault();
+      <Clearable off={!clearable}>
+        <input
+          ref={inputRef}
+          type="text"
+          role="combobox"
+          aria-expanded={shown}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={shown && active >= 0 ? `${listId}-${active}` : undefined}
+          aria-label={label}
+          placeholder={bare ? ltrText(s.editor.addTermPlaceholder) : s.editor.addTermPlaceholder}
+          autoComplete="off"
+          lang={lang}
+          dir={dir}
+          value={value}
+          disabled={disabled}
+          // Not disabled: the field would lose the focus, and the next term is typed right away.
+          readOnly={busy}
+          maxLength={TERM_LIMITS.textMax}
+          onChange={(e) => {
+            setValue(e.target.value);
             setOpen(true);
-            setActive((i) => (i + 1) % options.length);
-          } else if (e.key === 'ArrowUp' && options.length > 0) {
-            e.preventDefault();
-            setActive((i) => (i <= 0 ? options.length - 1 : i - 1));
-          } else if (e.key === 'Escape') {
-            setOpen(false);
-          } else if (e.key === 'Enter') {
-            e.preventDefault();
-            void add(shown && active >= 0 ? (options[active]?.text ?? value) : value);
-          }
-        }}
-        className={bare ? bareInput : `${inputClass} min-h-10`}
-      />
+            setActive(-1);
+          }}
+          onBlur={() => window.setTimeout(() => setOpen(false), 150)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown' && options.length > 0) {
+              e.preventDefault();
+              setOpen(true);
+              setActive((i) => (i + 1) % options.length);
+            } else if (e.key === 'ArrowUp' && options.length > 0) {
+              e.preventDefault();
+              setActive((i) => (i <= 0 ? options.length - 1 : i - 1));
+            } else if (e.key === 'Escape') {
+              setOpen(false);
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              void add(shown && active >= 0 ? (options[active]?.text ?? value) : value);
+            }
+          }}
+          className={bare ? bareInput : `${inputClass} min-h-10`}
+        />
+      </Clearable>
       {shown && (
         <ul
           id={listId}

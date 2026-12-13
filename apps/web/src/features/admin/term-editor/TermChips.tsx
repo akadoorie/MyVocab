@@ -6,6 +6,7 @@ import { TermPicker } from '../term-parts';
 import { Badge } from '../ui';
 import { bareInput, ChipBox, ltrText } from './fields';
 import { sameText, type DraftTerm } from './term-draft';
+import { Clearable } from '../../../components/ClearableField';
 
 const removeButton = 'rounded px-1 text-muted hover:text-dontknow';
 
@@ -150,27 +151,29 @@ export function WordList({
       ))}
       {words.length < max && (
         <div className="min-w-52 flex-1">
-          <input
-            id={id}
-            type="text"
-            autoComplete="off"
-            aria-label={s.editor.addTo(label)}
-            placeholder={ltrText(placeholder)}
-            lang={lang}
-            dir={dir}
-            value={typed}
-            maxLength={maxLength}
-            onChange={(e) => onTyped(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
-              e.preventDefault();
-              const word = typed.trim();
-              if (!word) return;
-              if (!words.some((w) => sameText(w, word))) onChange([...words, word]);
-              onTyped('');
-            }}
-            className={bareInput}
-          />
+          <Clearable quiet>
+            <input
+              id={id}
+              type="text"
+              autoComplete="off"
+              aria-label={s.editor.addTo(label)}
+              placeholder={ltrText(placeholder)}
+              lang={lang}
+              dir={dir}
+              value={typed}
+              maxLength={maxLength}
+              onChange={(e) => onTyped(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                const word = typed.trim();
+                if (!word) return;
+                if (!words.some((w) => sameText(w, word))) onChange([...words, word]);
+                onTyped('');
+              }}
+              className={bareInput}
+            />
+          </Clearable>
         </div>
       )}
     </ChipBox>

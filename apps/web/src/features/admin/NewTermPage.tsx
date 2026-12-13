@@ -20,6 +20,7 @@ import {
   type TermFieldsValue,
 } from './term-parts';
 import { ghostButton, inputClass, Loading, PageTitle } from './ui';
+import { Clearable } from '../../components/ClearableField';
 
 type FirstMeaning = {
   glosses: Record<string, string>;
@@ -273,21 +274,23 @@ export function NewTermPage() {
                     )}
                     <label className="flex flex-col gap-1">
                       <span className="text-sm text-muted">{s.editor.gloss}</span>
-                      <input
-                        lang={l.code}
-                        dir={l.dir}
-                        autoComplete="off"
-                        maxLength={TERM_LIMITS.glossMax}
-                        placeholder={s.editor.glossPlaceholder}
-                        value={meaning.glosses[l.code] ?? ''}
-                        onChange={(e) =>
-                          setMeaning((m) => ({
-                            ...m,
-                            glosses: { ...m.glosses, [l.code]: e.target.value },
-                          }))
-                        }
-                        className={inputClass}
-                      />
+                      <Clearable label={s.editor.gloss}>
+                        <input
+                          lang={l.code}
+                          dir={l.dir}
+                          autoComplete="off"
+                          maxLength={TERM_LIMITS.glossMax}
+                          placeholder={s.editor.glossPlaceholder}
+                          value={meaning.glosses[l.code] ?? ''}
+                          onChange={(e) =>
+                            setMeaning((m) => ({
+                              ...m,
+                              glosses: { ...m.glosses, [l.code]: e.target.value },
+                            }))
+                          }
+                          className={inputClass}
+                        />
+                      </Clearable>
                     </label>
                   </div>
                 </div>

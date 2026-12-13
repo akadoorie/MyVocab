@@ -334,6 +334,23 @@ describe('the term editor (D-242)', () => {
     expect(part(back, '0.synonyms')).toHaveAttribute('data-lit');
   });
 
+  it('the ✕ empties a field as one unsaved change; Discard brings the text back (D-268)', async () => {
+    open();
+    const field = await loaded();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Text (front of the card)' }));
+    expect(field).toHaveValue('');
+    expect(field).toHaveFocus();
+    expect(unsaved()).toBe('1 unsaved change');
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(field).toHaveValue('sample-term');
+    // A hint already added has its own × that removes it, so no ✕ of its own; the next one has.
+    const add = meaning(1).getByRole('textbox', { name: 'Add: Hints' });
+    type(add, 'Typed hint.');
+    fireEvent.click(meaning(1).getByRole('button', { name: 'Clear Add: Hints' }));
+    expect(add).toHaveValue('');
+    expect(meaning(1).queryByRole('button', { name: /^Clear Hints/ })).toBeNull();
+  });
+
   it('hints: Enter adds, ↑ ↓ on the handle moves, × removes', async () => {
     open();
     await loaded();

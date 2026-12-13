@@ -6,6 +6,7 @@ import { useDebounced } from '../setup/useDebounced';
 import { deployedText } from './Dashboard';
 import { adminApi } from './admin-api';
 import { ErrorState, Field, ghostButton, inputClass, Loading, PageTitle, IdBadge } from './ui';
+import { Clearable } from '../../components/ClearableField';
 
 /** `/admin/audit` (FR-A70): read-only, filters, detail JSON. */
 export function AuditPage() {
@@ -40,36 +41,42 @@ export function AuditPage() {
       <PageTitle>{s.audit.title}</PageTitle>
       <div className="grid grid-cols-2 gap-3 rounded-[14px] border border-border bg-surface p-4 lg:grid-cols-5">
         <Field id={ids.actor} label={s.audit.actor} className="col-span-2 lg:col-span-1">
-          <input
-            autoComplete="off"
-            id={ids.actor}
-            value={actor}
-            maxLength={200}
-            onChange={(e) => setActor(e.target.value)}
-            className={inputClass}
-          />
+          <Clearable label={s.audit.actor}>
+            <input
+              autoComplete="off"
+              id={ids.actor}
+              value={actor}
+              maxLength={200}
+              onChange={(e) => setActor(e.target.value)}
+              className={inputClass}
+            />
+          </Clearable>
         </Field>
         <Field id={ids.action} label={s.audit.action}>
-          <input
-            autoComplete="off"
-            id={ids.action}
-            value={action}
-            maxLength={60}
-            placeholder="item."
-            onChange={(e) => setAction(e.target.value)}
-            className={inputClass}
-          />
+          <Clearable label={s.audit.action}>
+            <input
+              autoComplete="off"
+              id={ids.action}
+              value={action}
+              maxLength={60}
+              placeholder="item."
+              onChange={(e) => setAction(e.target.value)}
+              className={inputClass}
+            />
+          </Clearable>
         </Field>
         <Field id={ids.type} label={s.audit.entityType}>
-          <input
-            autoComplete="off"
-            id={ids.type}
-            value={entityType}
-            maxLength={40}
-            placeholder="item"
-            onChange={(e) => setEntityType(e.target.value)}
-            className={inputClass}
-          />
+          <Clearable label={s.audit.entityType}>
+            <input
+              autoComplete="off"
+              id={ids.type}
+              value={entityType}
+              maxLength={40}
+              placeholder="item"
+              onChange={(e) => setEntityType(e.target.value)}
+              className={inputClass}
+            />
+          </Clearable>
         </Field>
         <Field id={ids.from} label={s.audit.from}>
           <input

@@ -23,6 +23,7 @@ import { UndoBar } from '../removal/UndoBar';
 import { useDust } from '../removal/use-dust';
 import { useRemovals } from '../removal/use-removals';
 import { useSwipeAway } from '../removal/use-swipe-away';
+import { Clearable } from '../../components/ClearableField';
 
 /** "My known terms" (PRD §6.5, `/known`). */
 export function KnownPage() {
@@ -175,15 +176,17 @@ function KnownList() {
           <label htmlFor={ids.search} className="text-sm text-muted">
             {strings.known.search}
           </label>
-          <input
-            id={ids.search}
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={strings.known.searchPlaceholder}
-            maxLength={100}
-            className={selectClass}
-          />
+          <Clearable label={strings.known.search}>
+            <input
+              id={ids.search}
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={strings.known.searchPlaceholder}
+              maxLength={100}
+              className={selectClass}
+            />
+          </Clearable>
         </div>
         <FilterSelect
           id={ids.direction}

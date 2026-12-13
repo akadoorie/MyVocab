@@ -3334,3 +3334,10 @@ body {
   vertical-align: -0.2em;
   color: var(--color-text);
 }
+
+/* Search boxes have the app's own ✕ (D-268): Chrome's and Safari's built-in one would make two. */
+input[type='search']::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}

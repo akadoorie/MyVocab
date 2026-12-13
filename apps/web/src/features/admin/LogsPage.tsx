@@ -7,6 +7,7 @@ import { adminStrings as s } from '../../strings-admin';
 import { deployedText } from './Dashboard';
 import { adminApi } from './admin-api';
 import { ErrorState, Field, ghostButton, inputClass, Loading, PageTitle } from './ui';
+import { Clearable } from '../../components/ClearableField';
 
 const l = s.logs;
 
@@ -118,17 +119,19 @@ export function LogsPage() {
               submitRay();
             }}
           >
-            <input
-              id={ids.ray}
-              autoComplete="off"
-              spellCheck={false}
-              value={rayInput}
-              maxLength={40}
-              placeholder={l.rayHint}
-              onChange={(e) => setRayInput(e.target.value)}
-              onBlur={submitRay}
-              className={`${inputClass} min-w-0 flex-1 font-mono`}
-            />
+            <Clearable label={l.ray} className="min-w-0 flex-1">
+              <input
+                id={ids.ray}
+                autoComplete="off"
+                spellCheck={false}
+                value={rayInput}
+                maxLength={40}
+                placeholder={l.rayHint}
+                onChange={(e) => setRayInput(e.target.value)}
+                onBlur={submitRay}
+                className={`${inputClass} font-mono`}
+              />
+            </Clearable>
             {ray !== '' && (
               <button type="button" className={ghostButton} onClick={() => set({ ray: null })}>
                 {l.clearRay}

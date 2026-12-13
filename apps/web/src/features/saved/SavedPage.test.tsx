@@ -167,7 +167,9 @@ describe('SavedPage (FR-L84)', () => {
     expect(await screen.findByText('1 matching card')).toBeVisible();
     expect(await counter()).toHaveTextContent('11 / 20 saved');
 
-    fireEvent.change(search, { target: { value: '' } });
+    // The ✕ empties the search, as deleting the text would (D-268).
+    fireEvent.click(screen.getByRole('button', { name: /^Clear / }));
+    expect(search).toHaveValue('');
     await waitFor(() => expect(screen.queryByText(/matching/)).toBeNull());
     expect(await counter()).toHaveTextContent('11 / 20 saved');
     await act(() => vi.advanceTimersByTimeAsync(500));

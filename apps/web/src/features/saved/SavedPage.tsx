@@ -24,6 +24,7 @@ import { useRemovals } from '../removal/use-removals';
 import { useSwipeAway } from '../removal/use-swipe-away';
 import { useDebounced } from '../setup/useDebounced';
 import { SavedCounter } from './SavedCounter';
+import { Clearable } from '../../components/ClearableField';
 
 /** "My saved cards" (FR-L84, `/saved`). */
 export function SavedPage() {
@@ -166,15 +167,17 @@ function SavedList() {
           <label htmlFor={ids.search} className="text-sm text-muted">
             {strings.known.search}
           </label>
-          <input
-            id={ids.search}
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={strings.known.searchPlaceholder}
-            maxLength={100}
-            className={selectClass}
-          />
+          <Clearable label={strings.known.search}>
+            <input
+              id={ids.search}
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={strings.known.searchPlaceholder}
+              maxLength={100}
+              className={selectClass}
+            />
+          </Clearable>
         </div>
         <Select
           id={ids.direction}

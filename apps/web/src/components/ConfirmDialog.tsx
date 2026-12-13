@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button3D } from './Button3D';
+import { Clearable } from './ClearableField';
 
 /**
  * A small modal confirmation (no `window.confirm`): focus moves into the dialog, Tab stays inside
@@ -104,14 +105,16 @@ export function ConfirmDialog({
             <label htmlFor={inputId} className="text-sm text-muted">
               {requireTextLabel ?? requireText}
             </label>
-            <input
-              id={inputId}
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-              className="min-h-11 rounded-[10px] border border-border bg-surface-2 px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            />
+            <Clearable label={requireTextLabel ?? requireText}>
+              <input
+                id={inputId}
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                className="min-h-11 rounded-[10px] border border-border bg-surface-2 px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent w-full"
+              />
+            </Clearable>
           </div>
         )}
         <div className="mt-6 flex justify-end gap-3">

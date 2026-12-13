@@ -19,6 +19,7 @@ import {
   Loading,
   PageTitle,
 } from './ui';
+import { Clearable } from '../../components/ClearableField';
 
 /** A learner's own saved-cards limit (FR-A43): empty = the default from Settings. */
 function SavedLimit({
@@ -117,16 +118,18 @@ export function UsersPage() {
       {back && <BackLink text={s.nav.backTo(back.label)} className="text-sm" />}
       <PageTitle>{s.users.title}</PageTitle>
       <Field id={searchId} label={s.common.search} className="max-w-md">
-        <input
-          autoComplete="off"
-          id={searchId}
-          type="search"
-          value={search}
-          maxLength={100}
-          placeholder={s.users.searchPlaceholder}
-          onChange={(e) => setSearch(e.target.value)}
-          className={inputClass}
-        />
+        <Clearable label={s.common.search}>
+          <input
+            autoComplete="off"
+            id={searchId}
+            type="search"
+            value={search}
+            maxLength={100}
+            placeholder={s.users.searchPlaceholder}
+            onChange={(e) => setSearch(e.target.value)}
+            className={inputClass}
+          />
+        </Clearable>
       </Field>
       {list.isPending ? (
         <Loading />
@@ -237,14 +240,16 @@ export function UsersPage() {
             <label htmlFor={reasonId} className="text-sm text-muted">
               {s.users.banReason}
             </label>
-            <input
-              autoComplete="off"
-              id={reasonId}
-              value={reason}
-              maxLength={200}
-              onChange={(e) => setReason(e.target.value)}
-              className={inputClass}
-            />
+            <Clearable label={s.users.banReason}>
+              <input
+                autoComplete="off"
+                id={reasonId}
+                value={reason}
+                maxLength={200}
+                onChange={(e) => setReason(e.target.value)}
+                className={inputClass}
+              />
+            </Clearable>
           </div>
         </ConfirmDialog>
       )}

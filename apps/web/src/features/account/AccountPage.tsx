@@ -11,6 +11,7 @@ import { markSignedOut, useSession } from '../../lib/session';
 import { strings } from '../../strings';
 import { useProgress } from '../practice/ProgressProvider';
 import { useSignOut } from './useSignOut';
+import { Clearable } from '../../components/ClearableField';
 
 /** Account page (PRD FR-L70–71): profile, sign out, delete my account. */
 export function AccountPage() {
@@ -111,15 +112,17 @@ function Account({ user }: { user: SessionUser }) {
         <label htmlFor={confirmId} className="mt-4 block text-sm text-muted">
           {strings.account.deleteConfirmLabel}
         </label>
-        <input
-          id={confirmId}
-          value={confirm}
-          onChange={(e) => setConfirm(e.target.value)}
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          className="mt-1.5 min-h-11 w-full max-w-xs rounded-[10px] border border-border bg-surface-2 px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-dontknow"
-        />
+        <Clearable label={strings.account.deleteConfirmLabel} className="mt-1.5 max-w-xs">
+          <input
+            id={confirmId}
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            className="min-h-11 w-full rounded-[10px] border border-border bg-surface-2 px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-dontknow"
+          />
+        </Clearable>
         {error && (
           <p role="alert" className="mt-3 text-sm text-dontknow">
             {error}
