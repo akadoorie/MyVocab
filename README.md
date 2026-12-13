@@ -125,8 +125,8 @@ rate limits, the hourly cron and the non-secret settings. Commands that touch pr
   the admin term editor, quick add, bulk topics and Trash, CSV import, an axe accessibility scan
   of every page, keyboard-only use and the security headers. The first run needs
   `pnpm exec playwright install chromium`.
-- CI (`.github/workflows/ci.yml`) runs all of it on every pull request and push. It never sees
-  real vocabulary or secrets.
+- CI (`.github/workflows/ci.yml`) runs all of it except `pnpm e2e` on every pull request and push;
+  the end-to-end tests run locally before every push. It never sees real vocabulary or secrets.
 
 ## Content workflow
 
