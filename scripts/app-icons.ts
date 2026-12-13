@@ -15,13 +15,12 @@ import { join } from 'node:path';
 import { chromium } from '@playwright/test';
 
 const OUT = 'apps/web/public';
-/** The icon's background, "Aurora": cyan → indigo → violet, from the top left (D-266). */
+/** The icon's background, "Ocean blue": bright blue to deep blue, from the top left (D-266). */
 const BG_FILL = `
   <defs>
     <linearGradient id="icon-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#22d3ee" />
-      <stop offset="0.55" stop-color="#6366f1" />
-      <stop offset="1" stop-color="#a855f7" />
+      <stop offset="0" stop-color="#3b82f6" />
+      <stop offset="1" stop-color="#1e3a8a" />
     </linearGradient>
   </defs>`;
 
