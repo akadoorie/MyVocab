@@ -48,15 +48,15 @@ export const en = {
     heroTitle: 'Learn words and expressions effectively',
     /** A line under the title, a little smaller; none in English (D-170). */
     heroSubtitle: '',
-    /** Under the word on the card a guest can flip: what each side of a card shows (D-254). The
-        no-break spaces keep the part in parentheses on one line. */
-    demoFront: 'This side shows the term to learn (tap\u00a0to\u00a0flip)',
+    /** Under the word on the card a guest can flip: what each side of a card shows (D-254); the
+        pulsing Flip button says it turns (D-264). */
+    demoFront: 'This side shows the term to learn',
     demoBack: 'This side shows its translation or gloss',
     /** The name of the two links under a learner's deck, on phones. */
     myCards: 'My cards and terms',
     howItWorks: 'How it works',
-    /** The answer buttons, in one row. */
-    afterCard: 'After each card',
+    /** Over the answer buttons, in one row: they are examples, not buttons (D-264). */
+    afterCard: 'For each card, tap one of the buttons:',
     /** The example's piles of cards, smaller every round. */
     afterRound: 'After each round',
     allKnown: 'All known',
@@ -64,7 +64,8 @@ export const en = {
     /** What signing in adds (FR-L9). */
     signInMore: 'Sign in to get more',
     gainKnown: 'The terms you know are remembered',
-    gainTopics: (max: number) => `Every topic, up to ${max} cards at a time`,
+    /** `total`: every card in the direction, formatted (D-264). */
+    gainTopics: (total: string, max: number) => `All ${total} terms, up to ${max} cards at a time`,
     gainSaved: 'Save cards and practise only them',
     /** Under the slogan, for everyone (D-036). */
     registeredUsersLabel: 'Registered users:',
@@ -89,10 +90,11 @@ export const en = {
     /** After the amount, which is shown large: "10 cards". */
     cardsWord: 'cards',
     reset: 'Reset to defaults',
-    start: 'Start',
+    start: 'Start a practice',
     starting: 'Starting…',
-    /** Under a guest's Start. */
-    guestNote: (n: number) => `${n} cards, no sign-in needed`,
+    /** Under a guest's Start, then "· 1,240 with sign-in", the count in yellow (D-264). */
+    guestNote: (n: number) => `${n} sample cards now`,
+    withSignIn: 'with sign-in',
     /** After the count, which is shown in yellow: "1,240 available". */
     availableSuffix: (_n: number) => 'available',
     checking: 'Checking…',

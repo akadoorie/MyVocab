@@ -37,7 +37,7 @@ test('a guest starts with the defaults and plays a practice to the summary', asy
     topicDisabled: true,
     enabled: 1,
   });
-  await expect(startCard.getByText('5 cards, no sign-in needed')).toBeVisible();
+  await expect(startCard.getByText('5 sample cards now', { exact: false })).toBeVisible();
 
   // The example card above the settings turns when tapped, and back.
   const demo = page.getByTestId('demo-card');

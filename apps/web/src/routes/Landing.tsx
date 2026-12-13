@@ -142,10 +142,17 @@ export function Landing() {
 
       {meta.data && isGuest && (
         <div className="mt-4 grid gap-8 md:col-span-2 md:grid-cols-2 lg:grid-cols-3 lg:gap-12">
+          {/* What the examples under it are (D-264). */}
+          <h2 className="-mb-4 text-xl font-bold md:col-span-2 lg:col-span-3">
+            {strings.landing.howItWorks}
+          </h2>
           <AfterEachCard isGuest />
           <AfterEachRound />
           <div className="md:max-lg:col-span-2">
-            <SignInPanel maxCards={Math.max(...meta.data.sizeOptions)} />
+            <SignInPanel
+              total={meta.data.counts.all}
+              maxCards={Math.max(...meta.data.sizeOptions)}
+            />
           </div>
         </div>
       )}

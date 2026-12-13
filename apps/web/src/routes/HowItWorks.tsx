@@ -24,9 +24,10 @@ export function AfterEachCard({ isGuest }: { isGuest: boolean }) {
   ] as const;
   return (
     <section aria-labelledby="after-card">
-      <h2 id="after-card" className={HEADING}>
-        {strings.landing.afterCard}
-      </h2>
+      {/* As tall in every language: it wraps on narrow screens in one and not the other (D-201). */}
+      <h3 id="after-card" className={HEADING}>
+        <SameText of={(s) => s.landing.afterCard} />
+      </h3>
       <ul dir="ltr" className="grid grid-cols-3 gap-2.5 text-center">
         {rows.map(({ kind, label, caption }) => {
           const locked = isGuest && kind === 'know';
@@ -83,9 +84,9 @@ function Pile({
 export function AfterEachRound() {
   return (
     <section aria-labelledby="after-round">
-      <h2 id="after-round" className={HEADING}>
+      <h3 id="after-round" className={HEADING}>
         {strings.landing.afterRound}
-      </h2>
+      </h3>
       <ol className="grid grid-cols-4 gap-2 text-center text-[0.8125rem] leading-snug text-muted">
         {ROUNDS.map((cards, i) => (
           <li key={cards}>
@@ -109,10 +110,11 @@ export function AfterEachRound() {
 }
 
 /** What signing in adds (FR-L9), after a guest has seen how a practice works. */
-export function SignInPanel({ maxCards }: { maxCards: number }) {
+export function SignInPanel({ total, maxCards }: { total: number; maxCards: number }) {
+  const all = total.toLocaleString('en-US');
   const gains = [
     (s: typeof strings) => s.landing.gainKnown,
-    (s: typeof strings) => s.landing.gainTopics(maxCards),
+    (s: typeof strings) => s.landing.gainTopics(all, maxCards),
     (s: typeof strings) => s.landing.gainSaved,
   ];
   return (

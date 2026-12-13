@@ -1,9 +1,19 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CardShape, DirectionLabel } from '../components/CardShape';
 import { Deck } from '../components/Deck';
 import { FlipIcon } from '../components/Icons';
 import { useKeptState } from '../lib/kept-state';
+import { readFlag, writeFlag } from '../lib/storage';
 import { strings } from '../strings';
+
+/** Sent when the card is first flipped on this visit to Home: Start shines once (D-264). */
+export const DEMO_FIRST_FLIP = 'myvocab:demo-first-flip';
+/** Remembered on the device: this visitor has flipped the card before. */
+const FLIPPED_KEY = 'myvocab.demoFlipped';
+/** How often the front's Flip button pulses: often until the card is first flipped, then once a
+    minute, so it keeps saying it turns without nagging (D-264). */
+const PULSE_FIRST_MS = 4_000;
+const PULSE_LATER_MS = 60_000;
 
 /** Left on its back this long with the screen untouched, the card turns to its front (D-255). */
 const BACK_TO_FRONT_MS = 20_000;
@@ -18,6 +28,29 @@ const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'scroll'] as const;
  */
 export function DemoCard() {
   const [flipped, setFlipped] = useKeptState('demo.flipped', false);
+  const [flippedBefore, setFlippedBefore] = useState(() => readFlag('local', FLIPPED_KEY));
+  // Each pulse remounts the button, so its one-shot animation plays again; 0 is none yet.
+  const [pulse, setPulse] = useState(() => (flippedBefore ? 0 : 1));
+  const shone = useRef(false);
+  useEffect(() => {
+    if (flipped) return;
+    const id = window.setInterval(
+      () => setPulse((n) => n + 1),
+      flippedBefore ? PULSE_LATER_MS : PULSE_FIRST_MS,
+    );
+    return () => window.clearInterval(id);
+  }, [flipped, flippedBefore]);
+  const flip = () => {
+    setFlipped((f) => !f);
+    if (!flippedBefore) {
+      writeFlag('local', FLIPPED_KEY);
+      setFlippedBefore(true);
+    }
+    if (!shone.current) {
+      shone.current = true;
+      window.dispatchEvent(new Event(DEMO_FIRST_FLIP));
+    }
+  };
   useEffect(() => {
     if (!flipped) return;
     let timer = 0;
@@ -44,22 +77,31 @@ export function DemoCard() {
       </span>
       {side === 'front' ? (
         <span lang="en" className="demo-card__word">
-          flip
+          gloss
         </span>
       ) : (
         <span lang="he" dir="rtl" className="demo-card__word">
-          להפוך
+          פירוש, ביאור
         </span>
       )}
-      <span className="flex items-center justify-between gap-3 text-sm text-muted md:text-base">
-        {/* In the app's language, inside a left-to-right card: its own direction, so the Hebrew
-            parentheses face the right way. */}
+      <span className="flex items-center justify-between gap-3 text-base text-muted md:text-[1.0625rem]">
+        {/* In the app's language, inside a left-to-right card: its own direction. */}
         <span dir="auto" className="text-start">
           {side === 'front' ? strings.landing.demoFront : strings.landing.demoBack}
         </span>
-        <span className="demo-card__flip" aria-hidden="true">
-          <FlipIcon />
-        </span>
+        {side === 'front' ? (
+          <span
+            key={pulse}
+            className={`demo-card__flip ${pulse > 0 ? 'is-pulsing' : ''}`}
+            aria-hidden="true"
+          >
+            <FlipIcon />
+          </span>
+        ) : (
+          <span className="demo-card__flip" aria-hidden="true">
+            <FlipIcon />
+          </span>
+        )}
       </span>
     </span>
   );
@@ -71,7 +113,7 @@ export function DemoCard() {
         data-testid="demo-card"
         data-side={flipped ? 'back' : 'front'}
         data-sound="flip"
-        onClick={() => setFlipped((f) => !f)}
+        onClick={flip}
         className="demo-card"
       >
         <span className="demo-card__turn">

@@ -15,6 +15,7 @@ import { Button3D } from '../../components/Button3D';
 import { Deck } from '../../components/Deck';
 import { Field, Stepper } from '../../components/Field';
 import { LockIcon } from '../../components/Icons';
+import { DEMO_FIRST_FLIP } from '../../routes/DemoCard';
 import { api } from '../../lib/api';
 import { useKeptState } from '../../lib/kept-state';
 import { startGoogleSignIn, type SessionState } from '../../lib/session';
@@ -69,6 +70,15 @@ export function StartCard({
     meta,
     isGuest,
   });
+
+  // A guest who flips the example card sees Start shine once: the real button (D-264).
+  const [shine, setShine] = useState(false);
+  useEffect(() => {
+    if (!isGuest) return;
+    const onFlip = () => setShine(true);
+    window.addEventListener(DEMO_FIRST_FLIP, onFlip);
+    return () => window.removeEventListener(DEMO_FIRST_FLIP, onFlip);
+  }, [isGuest]);
 
   const defaults: StartChoices = useMemo(
     () => ({
@@ -229,7 +239,8 @@ export function StartCard({
   ) : (
     <Button3D
       size="lg"
-      className="w-full"
+      className={`w-full ${shine ? 'is-shining' : ''}`}
+      onAnimationEnd={() => setShine(false)}
       disabled={starting || blockedByMaintenance}
       onClick={() => void start()}
       data-sound="start"
@@ -458,7 +469,19 @@ export function StartCard({
         {startArea}
         <p className="mt-4 flex min-h-5 flex-wrap justify-center gap-x-4 text-sm text-muted">
           {!guestsDisabled && !offerSignIn && !nothingLeft && (
-            <span>{strings.setup.guestNote(meta.guest.practiceSize)}</span>
+            <span>
+              {strings.setup.guestNote(meta.guest.practiceSize)}
+              {/* What signing in opens: every card in this direction (D-264). */}
+              {counts && (
+                <>
+                  {' · '}
+                  <span className="font-semibold text-hint">
+                    {counts.all.toLocaleString('en-US')}
+                  </span>{' '}
+                  {strings.setup.withSignIn}
+                </>
+              )}
+            </span>
           )}
           {reset}
         </p>

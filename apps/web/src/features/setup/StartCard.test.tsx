@@ -147,7 +147,7 @@ describe('StartCard', () => {
     mockApi();
     setup();
     expect(availableLine()).toBeUndefined();
-    expect(screen.getByText('5 cards, no sign-in needed')).toBeInTheDocument();
+    expect(screen.getByText('5 sample cards now', { exact: false })).toBeInTheDocument();
     expect(document.querySelector('.deck')).toBeNull();
     // A changed direction can be taken back.
     fireEvent.change(direction(), { target: { value: 'he:en' } });
@@ -252,7 +252,7 @@ describe('StartCard', () => {
   it('Start runs the bot check for guests, saves the practice and opens it', async () => {
     const fetchSpy = mockApi();
     const router = setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start a practice' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/practice'));
     const post = fetchSpy.mock.calls.find(([u]) => u === '/api/practices');
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({
@@ -284,7 +284,7 @@ describe('StartCard', () => {
           ),
     );
     setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start a practice' }));
     // A guest sees our own words, at the introduction's size (D-118), with the time in their clock.
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(
@@ -296,7 +296,7 @@ describe('StartCard', () => {
     expect(alert).toHaveClass('text-lg');
     // Sign in takes Start's place: Start would only be refused again.
     expect(screen.getByRole('button', { name: 'Sign-in with Google' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Start a practice' })).toBeNull();
   });
 
   it('only the directions that are on; a chosen one turned off gives way to the default (D-259)', () => {
@@ -320,7 +320,7 @@ describe('StartCard', () => {
         ),
       );
     setup(learner);
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start a practice' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'This direction isn’t available right now. Please choose another one.',
     );
@@ -354,7 +354,7 @@ describe('StartCard', () => {
       return Response.json({ error: { code: 'NOT_FOUND', message: 'x' } }, { status: 404 });
     });
     const router = setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start a practice' }));
     await waitFor(() => expect(posts).toBe(1));
     expect(screen.queryByRole('alert')).toBeNull(); // the first retry is quiet
     await waitFor(() => expect(posts).toBe(2), { timeout: 2000 });
@@ -377,7 +377,7 @@ describe('StartCard', () => {
       return Response.json({ error: { code: 'INTERNAL' } }, { status: 500 });
     });
     setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start a practice' }));
     await waitFor(() => expect(posts).toBe(1));
     await vi.advanceTimersByTimeAsync(5000);
     expect(posts).toBe(4);
@@ -417,7 +417,7 @@ describe('StartCard', () => {
       fireEvent.change(topic(), { target: { value: 'sample' } });
       expect(topic().value).toBe('sample');
       await waitFor(() => expect(availableLine()).toBe('4 available'));
-      fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Start a practice' }));
       await waitFor(() => expect(router.state.location.pathname).toBe('/practice'));
       const post = fetchSpy.mock.calls.find(([u]) => u === '/api/practices');
       expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({
@@ -470,7 +470,7 @@ describe('StartCard', () => {
       target: { value: 'saved' },
     });
     await waitFor(() => expect(availableLine()).toBe('2 available'));
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start a practice' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/practice'));
     const post = fetchSpy.mock.calls.find(([u]) => u === '/api/practices');
     expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ selection: { kind: 'saved' } });

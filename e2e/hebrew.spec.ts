@@ -13,7 +13,7 @@ test('a first visit is in Hebrew, right-to-left, and switches to English', async
   await expect(page.locator('html')).toHaveAttribute('lang', 'he');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   const startCard = page.getByRole('region', { name: 'התרגול שלכם' });
-  await expect(startCard.getByText('5 כרטיסיות, בלי להתחבר')).toBeVisible();
+  await expect(startCard.getByText('5 כרטיסיות לדוגמה עכשיו', { exact: false })).toBeVisible();
   await expect(startCard.getByLabel('כיוון', { exact: true }).locator('option:checked')).toHaveText(
     'אנגלית ← עברית (תרגום)',
   );
@@ -138,7 +138,7 @@ test('a Hebrew practice: Hebrew buttons in the English order, Flip still bottom-
   await page.goto('/');
   await page
     .getByRole('region', { name: 'התרגול שלכם' })
-    .getByRole('button', { name: 'התחלה' })
+    .getByRole('button', { name: 'התחלת תרגול' })
     .click();
   await expect(page).toHaveURL(/\/practice$/);
   await expect(page.getByTestId('progress')).toHaveText('סבב 1 · כרטיסיה 1/5 · 0 ידועים');
@@ -181,7 +181,7 @@ test('on touch in Hebrew, the swipes match the buttons: left is Next, right is B
   await page.goto('/');
   await page
     .getByRole('region', { name: 'התרגול שלכם' })
-    .getByRole('button', { name: 'התחלה' })
+    .getByRole('button', { name: 'התחלת תרגול' })
     .click();
   const progress = page.getByTestId('progress');
   await expect(progress).toHaveText(/כרטיסיה 1\/5/);
@@ -198,7 +198,7 @@ test("the card's labels follow its languages, not the app's: English hints, Hebr
   await page.goto('/');
   await page
     .getByRole('region', { name: 'התרגול שלכם' })
-    .getByRole('button', { name: 'התחלה' })
+    .getByRole('button', { name: 'התחלת תרגול' })
     .click();
   // The Sample set's five cards all come up in round 1; go to sample-word-2 (it has a synonym).
   const front = page.getByTestId('front-text');

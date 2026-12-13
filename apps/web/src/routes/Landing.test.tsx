@@ -45,7 +45,7 @@ describe('Landing: back from a failed sign-in (FR-L56)', () => {
 
 /** The three answer buttons, in their order, with what each does. */
 const answers = () =>
-  within(screen.getByRole('region', { name: 'After each card' }))
+  within(screen.getByRole('region', { name: 'For each card, tap one of the buttons:' }))
     .getAllByRole('listitem')
     .map((li) => [
       li.querySelector('.mini-btn')?.textContent,
@@ -84,13 +84,13 @@ describe('Landing: a guest', () => {
     mockFetch({}, null);
     renderRoutes(routes, ['/']);
     const card = await screen.findByRole('button', {
-      name: /This side shows the term to learn \(tap\sto\sflip\)/,
+      name: /gloss.*This side shows the term to learn/,
     });
     expect(card).toHaveAttribute('data-side', 'front');
     fireEvent.click(card);
     expect(card).toHaveAttribute('data-side', 'back');
     // Only the side that shows is read out.
-    expect(card).toHaveAccessibleName(/להפוך.*This side shows its translation or gloss/);
+    expect(card).toHaveAccessibleName(/פירוש, ביאור.*This side shows its translation or gloss/);
     fireEvent.click(card);
     expect(card).toHaveAttribute('data-side', 'front');
   });
@@ -126,12 +126,12 @@ describe('Landing: a guest', () => {
     const panel = await screen.findByRole('region', { name: 'Sign in to get more' });
     for (const gain of [
       'The terms you know are remembered',
-      'Every topic, up to 50 cards at a time',
+      'All 50 terms, up to 50 cards at a time',
       'Save cards and practise only them',
     ])
       expect(within(panel).getByText(gain)).toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: 'Sign-in with Google' })).toBeInTheDocument();
-    expect(screen.queryByText('How it works')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'How it works' })).toBeInTheDocument();
   });
 });
 
