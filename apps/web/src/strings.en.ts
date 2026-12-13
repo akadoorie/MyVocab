@@ -44,6 +44,15 @@ export const en = {
     skipToContent: 'Skip to content',
     maintenance: 'FlipGloss is under maintenance.',
   },
+  /** On a phone, after the first practice (D-265). */
+  install: {
+    label: 'Add to Home Screen',
+    text: 'Add FlipGloss to your Home Screen: it opens full screen, like an app',
+    install: 'Install',
+    how: 'How?',
+    step1: 'In Safari, tap Share',
+    step2: 'Choose “Add to Home Screen”',
+  },
   landing: {
     heroTitle: 'Learn words and expressions effectively',
     /** A line under the title, a little smaller; none in English (D-170). */

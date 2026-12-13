@@ -1,4 +1,5 @@
 import type { HomeResponse } from '@myvocab/contracts';
+import { InstallHint } from '../components/InstallHint';
 import type { StartChoices } from '@myvocab/core';
 import { useEffect } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
@@ -137,6 +138,11 @@ export function Landing() {
           </p>
         ) : (
           <div className="glass h-80 animate-pulse" aria-busy="true" />
+        )}
+        {ready && (
+          <div className="mt-4 empty:hidden">
+            <InstallHint />
+          </div>
         )}
       </div>
 

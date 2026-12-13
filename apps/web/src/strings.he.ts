@@ -39,6 +39,14 @@ export const he: Strings = {
     skipToContent: 'דילוג לתוכן',
     maintenance: 'FlipGloss בתחזוקה כרגע.',
   },
+  install: {
+    label: 'הוספה למסך הבית',
+    text: 'הוסיפו את FlipGloss למסך הבית: ייפתח במסך מלא, כמו אפליקציה',
+    install: 'התקנה',
+    how: 'איך?',
+    step1: 'ב-Safari, הקישו על "שיתוף"',
+    step2: 'בחרו "הוספה למסך הבית"',
+  },
   landing: {
     heroTitle: 'ללמוד מילים וביטויים ביעילות',
     heroSubtitle: 'מתאים לפסיכומטרי',

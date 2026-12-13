@@ -1,4 +1,6 @@
 import type { practiceSummary } from '@myvocab/core';
+import { PRACTICE_DONE_KEY } from '../../components/InstallHint';
+import { writeFlag } from '../../lib/storage';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import { Button3D } from '../../components/Button3D';
 import { ButtonText } from '../../components/ButtonText';
@@ -207,6 +209,7 @@ export function Summary({
   useEffect(() => {
     if (!first) return;
     onCelebrated();
+    writeFlag('local', PRACTICE_DONE_KEY);
     if (!motion) return;
     const id = window.setTimeout(() => setCrown('fly'), CELEBRATION_MS);
     return () => window.clearTimeout(id);

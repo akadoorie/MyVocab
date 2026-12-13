@@ -3300,3 +3300,37 @@ body {
     transition: none;
   }
 }
+
+/* "Add to Home Screen" on phones (D-265): quiet, under the start card. */
+.install-hint__icon {
+  display: grid;
+  place-items: center;
+  color: var(--color-accent);
+}
+.install-hint__action {
+  min-height: 2.25rem;
+  padding-inline: 0.875rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-accent);
+  color: var(--color-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.install-hint__step {
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  flex: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.install-hint__glyph {
+  display: inline-grid;
+  vertical-align: -0.2em;
+  color: var(--color-text);
+}
