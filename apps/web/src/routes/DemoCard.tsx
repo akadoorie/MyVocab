@@ -81,7 +81,7 @@ export function DemoCard() {
         </span>
       ) : (
         <span lang="he" dir="rtl" className="demo-card__word">
-          פירוש, ביאור
+          פירוש; ברק
         </span>
       )}
       <span className="flex items-center justify-between gap-3 text-base text-muted md:text-[1.0625rem]">

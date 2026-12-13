@@ -90,7 +90,7 @@ describe('Landing: a guest', () => {
     fireEvent.click(card);
     expect(card).toHaveAttribute('data-side', 'back');
     // Only the side that shows is read out.
-    expect(card).toHaveAccessibleName(/פירוש, ביאור.*This side shows its translation or gloss/);
+    expect(card).toHaveAccessibleName(/פירוש; ברק.*This side shows its translation or gloss/);
     fireEvent.click(card);
     expect(card).toHaveAttribute('data-side', 'front');
   });
