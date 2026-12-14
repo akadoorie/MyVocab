@@ -171,6 +171,33 @@ describe('the term editor (D-242)', () => {
     expect(meaning(1).getByRole('textbox', { name: 'Hints 1' })).toHaveValue('First hint.');
   });
 
+  it('a meaning not on the chosen card says what it is, from another card, until it is on it', async () => {
+    open();
+    await loaded();
+    // Both meanings are on the Hebrew card: nothing to say.
+    expect(screen.queryAllByTestId('meaning-about')).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'English card, ready' }));
+    expect(meaning(1).queryByTestId('meaning-about')).toBeNull();
+    expect(meaning(2).getByTestId('meaning-about')).toHaveTextContent('Hebrew card: פירוש');
+    // Once it has an English gloss it is on this card, and the fields speak for themselves.
+    type(meaning(2).getByRole('textbox', { name: 'Gloss' }), 'A gloss');
+    expect(meaning(2).queryByTestId('meaning-about')).toBeNull();
+  });
+
+  it('the line has the first hint, without its bold marks', async () => {
+    open({
+      term: {
+        ...TERM,
+        meanings: [TERM.meanings[0]!, { ...TERM.meanings[1]!, hints: ['A **bold** hint.'] }],
+      },
+    });
+    await loaded();
+    fireEvent.click(screen.getByRole('button', { name: 'English card, ready' }));
+    expect(meaning(2).getByTestId('meaning-about')).toHaveTextContent(
+      'Hebrew card: פירושHint: A bold hint.',
+    );
+  });
+
   it('one Save sends every change together, with text typed but not added; then nothing is unsaved', async () => {
     const saved: AdminTerm = {
       ...TERM,

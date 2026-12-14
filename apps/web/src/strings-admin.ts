@@ -799,6 +799,9 @@ export const adminStrings = {
     /** The two parts of a meaning: what only the chosen card shows, and what every card shows. */
     partThisCard: (lang: string) => `${lang} · this card`,
     partEveryCard: (lang: string) => `${lang} · every card`,
+    /** What a meaning not yet on the chosen card is, from another card. */
+    aboutCard: (lang: string) => `${lang} card:`,
+    aboutHint: 'Hint:',
     otherSynonymPlaceholder: 'Add a close word (text only)',
     glossLabel: 'Gloss',
     glossHint: 'A definition or explanation, if it helps',

@@ -24,7 +24,7 @@ import { useReorderAnimation } from '../useReorderAnimation';
 import { CardPanel, placeOf } from './CardPanel';
 import { CardTabs } from './CardTabs';
 import { Row } from './fields';
-import { MeaningCard } from './MeaningCard';
+import { MeaningCard, type MeaningAbout } from './MeaningCard';
 import { SaveBar, TermHeader } from './TermHeader';
 import { TextList } from './TextList';
 import {
@@ -138,6 +138,25 @@ function Editor({
   const target = languages.find((l) => l.code === chosen) ?? own;
   const ready = (code: string) => isPlayable(data, code);
   const onCard = keysOnCard(data, target.code);
+  // A meaning not on the chosen card says what it is: from the first other card it is on, in tab
+  // order, and its first hint.
+  const aboutOf = (key: string): MeaningAbout | null => {
+    const m = data.meanings.find((x) => x.meaningId === key);
+    if (!m || onCard.includes(key)) return null;
+    const card = options.find((l) => l !== target && keysOnCard(data, l.code).includes(key));
+    const hint = m.hints[0]?.replaceAll('**', '');
+    if (!card && !hint) return null;
+    return {
+      card: card
+        ? {
+            lang: card,
+            words: m.terms.filter((t) => t.lang === card.code).map((t) => t.text),
+            gloss: m.glosses[card.code] ?? '',
+          }
+        : null,
+      hint: hint ?? '',
+    };
+  };
 
   // The field with the focus is outlined on the card; a click on the card goes to its field.
   const [field, setField] = useState<string | null>(null);
@@ -450,6 +469,7 @@ function Editor({
               own={own}
               target={target}
               onCard={onCard.includes(m.key)}
+              about={aboutOf(m.key)}
               onEdit={(change) => editMeaning(m.key, change)}
               onAddTerm={(lang, text) => addTerm(m.key, lang, text)}
               onMove={(delta) => move(m.key, delta)}

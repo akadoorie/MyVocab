@@ -9,6 +9,12 @@ import { TermChips, WordList } from './TermChips';
 import { TextList } from './TextList';
 import type { DraftMeaning } from './term-draft';
 
+/** What a meaning not yet on the chosen card is: another card's words and gloss, and its first hint. */
+export type MeaningAbout = {
+  card: { lang: AdminLanguage; words: string[]; gloss: string } | null;
+  hint: string;
+};
+
 /**
  * One meaning, always open (D-242). It shows the fields of the card in the chosen tab, and, until
  * the meaning is on that card, only those that can put it there (D-153, D-154); what the others
@@ -24,6 +30,7 @@ export function MeaningCard({
   own,
   target,
   onCard,
+  about,
   onEdit,
   onAddTerm,
   onMove,
@@ -38,6 +45,7 @@ export function MeaningCard({
   own: AdminLanguage;
   target: AdminLanguage;
   onCard: boolean;
+  about: MeaningAbout | null;
   onEdit: (change: (m: DraftMeaning) => DraftMeaning) => void;
   /** Enter in a "Find a term" field; false keeps the text there. */
   onAddTerm: (lang: string, text: string) => Promise<boolean>;
@@ -122,6 +130,7 @@ export function MeaningCard({
         </span>
       </div>
 
+      {about && <About about={about} own={own} />}
       {joined && <p className="mb-1 text-sm text-hint">{s.editor.joinsOnSave}</p>}
       {thisCard && <PartLabel>{s.editor.partThisCard(target.name)}</PartLabel>}
       {target.code !== own.code &&
@@ -207,5 +216,33 @@ function PartLabel({ divided = false, children }: { divided?: boolean; children:
     >
       {children}
     </h3>
+  );
+}
+
+/** Read only, under the meaning's title: what the meaning is, so the empty fields can be filled. */
+function About({ about: { card, hint }, own }: { about: MeaningAbout; own: AdminLanguage }) {
+  const words = card ? [card.words.join(', '), card.gloss].filter(Boolean).join(' – ') : '';
+  return (
+    <div
+      data-testid="meaning-about"
+      className="mb-1 ms-[2.125rem] text-[0.8125rem] leading-snug text-muted"
+    >
+      {card && words && (
+        <p>
+          <span className="opacity-70">{s.editor.aboutCard(card.lang.name)}</span>{' '}
+          <bdi lang={card.lang.code} dir={card.lang.dir}>
+            {words}
+          </bdi>
+        </p>
+      )}
+      {hint && (
+        <p>
+          <span className="opacity-70">{s.editor.aboutHint}</span>{' '}
+          <bdi lang={own.code} dir={own.dir}>
+            {hint}
+          </bdi>
+        </p>
+      )}
+    </div>
   );
 }
