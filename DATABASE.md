@@ -293,6 +293,28 @@ Here `sample-word-2` has two meanings; each has its own Hebrew translation and i
   - **Languages** use their code (`en`, `he`).
 - **Times** are integers: milliseconds since 1970 (UTC). Show one as a date with
   `datetime(created_at / 1000, 'unixepoch')`.
+- **Vowel marks** (Hebrew niqqud, Arabic harakat) are characters of their own in the text, stored right after their
+  letter; nothing is formatted on top. A query tool shows them in place only because the font draws each mark onto
+  the letter before it. To see what is really stored, ask for the character count and the UTF-8 bytes:
+
+  ```sql
+  SELECT text, letters_text, length(text) AS chars, hex(text) AS hex FROM terms WHERE id = '<term id>';
+  ```
+
+  For a made-up `אָבֶג` (three letters on screen): `chars` is 5 and `hex` is `D790 D6B8 D791 D6B6 D792` (spaces
+  added here):
+
+  | Bytes  | Character | What it is     |
+  | ------ | --------- | -------------- |
+  | `D790` | U+05D0    | letter alef    |
+  | `D6B8` | U+05B8    | qamats (vowel) |
+  | `D791` | U+05D1    | letter bet     |
+  | `D6B6` | U+05B6    | segol (vowel)  |
+  | `D792` | U+05D2    | letter gimel   |
+
+  `text` and `normalized_text` keep the marks (the same letters with other vowels are another term); `letters_text`
+  drops them (`אבג`), for search and A→Z order (D-269).
+
 - **Yes/no** columns are integers 0 or 1, with a `CHECK` where they matter.
 - **Lists and objects** are JSON in text columns, with a `CHECK` that they are valid JSON of the right shape.
   An empty list is `[]`, never null.
