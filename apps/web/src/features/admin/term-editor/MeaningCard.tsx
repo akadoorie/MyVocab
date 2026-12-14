@@ -105,12 +105,6 @@ export function MeaningCard({
           </span>
           {meaning.source.kind === 'new' ? s.editor.newMeaning : s.editor.meaningWord}
         </h2>
-        {/* Its id, once saved; wide screens only. */}
-        {meaning.source.kind !== 'new' && (
-          <span className="hidden md:inline-flex">
-            <IdBadge id={meaning.source.meaningId} nowrap />
-          </span>
-        )}
         <span data-tools className="ms-auto flex gap-0.5">
           {count > 1 && (
             <>
@@ -135,6 +129,12 @@ export function MeaningCard({
           </ToolButton>
         </span>
       </div>
+      {/* Its id, once saved, under "Meaning" (the number badge + gap before it); wide screens only. */}
+      {meaning.source.kind !== 'new' && (
+        <div className="-mt-1.5 mb-1 hidden ps-[2.125rem] md:flex">
+          <IdBadge id={meaning.source.meaningId} nowrap />
+        </div>
+      )}
 
       {about && <About about={about} own={own} />}
       {joined && <p className="mb-1 text-sm text-hint">{s.editor.joinsOnSave}</p>}

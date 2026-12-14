@@ -158,10 +158,6 @@ export function TermHeader({
         <span className="text-muted" title={s.editor.languageFixed}>
           {own.name}
         </span>
-        {/* Wide screens only (on a phone the row has no room for it). */}
-        <span className="hidden md:inline-flex">
-          <IdBadge id={termId} nowrap />
-        </span>
       </span>
       <Switch
         label={s.editor.card}
@@ -219,6 +215,10 @@ export function TermHeader({
             ))
           }
         </PopPanel>
+      </span>
+      {/* The term's id on a line of its own under the title; wide screens only. */}
+      <span className="hidden basis-full md:flex">
+        <IdBadge id={termId} nowrap />
       </span>
     </div>
   );
