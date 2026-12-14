@@ -2,6 +2,7 @@ import type { AdminUser, AdminUserPatch } from '@myvocab/contracts';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { SameWidth } from '../../components/SameWidth';
 import { useToast } from '../../components/Toast';
 import { Avatar } from '../../components/UserMenu';
 import { useSession } from '../../lib/session';
@@ -172,9 +173,11 @@ export function UsersPage() {
                     patch.mutate({ id: u.id, body: { savedCardsLimit } })
                   }
                 />
+                {/* Each button keeps one width whichever label it shows, so every row lines up; mb-5 sits
+                    them on the field's line, above its help text, like Save limit (on a phone they wrap below). */}
                 <button
                   type="button"
-                  className={ghostButton}
+                  className={`${ghostButton} md:mb-5`}
                   disabled={patch.isPending}
                   onClick={() =>
                     patch.mutate({
@@ -183,24 +186,27 @@ export function UsersPage() {
                     })
                   }
                 >
-                  {u.role === 'admin' ? s.users.removeAdmin : s.users.makeAdmin}
+                  <SameWidth
+                    shown={u.role === 'admin' ? s.users.removeAdmin : s.users.makeAdmin}
+                    others={[s.users.removeAdmin, s.users.makeAdmin]}
+                  />
                 </button>
                 {u.banned ? (
                   <button
                     type="button"
-                    className={ghostButton}
+                    className={`${ghostButton} md:mb-5`}
                     disabled={patch.isPending}
                     onClick={() => patch.mutate({ id: u.id, body: { banned: false } })}
                   >
-                    {s.users.unban}
+                    <SameWidth shown={s.users.unban} others={[s.users.ban]} />
                   </button>
                 ) : (
                   <button
                     type="button"
-                    className={`${ghostButton} text-dontknow`}
+                    className={`${ghostButton} md:mb-5 text-dontknow`}
                     onClick={() => setBanning(u)}
                   >
-                    {s.users.ban}
+                    <SameWidth shown={s.users.ban} others={[s.users.unban]} />
                   </button>
                 )}
               </div>
