@@ -171,7 +171,7 @@ describe('the term editor (D-242)', () => {
     expect(meaning(1).getByRole('textbox', { name: 'Hints 1' })).toHaveValue('First hint.');
   });
 
-  it('a meaning not on the chosen card says what it is, from another card, until it is on it', async () => {
+  it('a meaning not on the chosen card says what it is, from another card; the line stays while in the tab', async () => {
     open();
     await loaded();
     // Both meanings are on the Hebrew card: nothing to say.
@@ -179,8 +179,12 @@ describe('the term editor (D-242)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'English card, ready' }));
     expect(meaning(1).queryByTestId('meaning-about')).toBeNull();
     expect(meaning(2).getByTestId('meaning-about')).toHaveTextContent('Hebrew card: פירוש');
-    // Once it has an English gloss it is on this card, and the fields speak for themselves.
+    // Once it has an English gloss it is on this card, but the line stays so nothing moves...
     type(meaning(2).getByRole('textbox', { name: 'Gloss' }), 'A gloss');
+    expect(meaning(2).getByTestId('meaning-about')).toHaveTextContent('Hebrew card: פירוש');
+    // ...until the tab is opened again: then the fields speak for themselves.
+    fireEvent.click(screen.getByRole('button', { name: /^Hebrew card/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^English card/ }));
     expect(meaning(2).queryByTestId('meaning-about')).toBeNull();
   });
 

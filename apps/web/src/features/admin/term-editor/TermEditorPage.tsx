@@ -139,10 +139,17 @@ function Editor({
   const ready = (code: string) => isPlayable(data, code);
   const onCard = keysOnCard(data, target.code);
   // A meaning not on the chosen card says what it is: from the first other card it is on, in tab
-  // order.
+  // order. Once shown, the line stays while the tab is open, also after the meaning gets on the
+  // card, so the fields under it don't move as its first letter is typed (D-273).
+  const notOnCard = data.meanings.map((m) => m.meaningId).filter((k) => !onCard.includes(k));
+  const [kept, setKept] = useState<{ lang: string; keys: string[] }>({ lang: '', keys: [] });
+  const keptKeys = kept.lang === target.code ? kept.keys : [];
+  if (kept.lang !== target.code || notOnCard.some((k) => !keptKeys.includes(k))) {
+    setKept({ lang: target.code, keys: [...new Set([...keptKeys, ...notOnCard])] });
+  }
   const aboutOf = (key: string): MeaningAbout | null => {
     const m = data.meanings.find((x) => x.meaningId === key);
-    if (!m || onCard.includes(key)) return null;
+    if (!m || !(notOnCard.includes(key) || keptKeys.includes(key))) return null;
     const card = options.find((l) => l !== target && keysOnCard(data, l.code).includes(key));
     if (!card) return null;
     return {
