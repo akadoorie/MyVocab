@@ -716,8 +716,6 @@ export const adminStrings = {
     discard: 'Discard',
     saveKeys: 'Ctrl+S',
     more: 'More actions',
-    copyTermId: 'Copy the term’s ID',
-    copyMeaningId: (n: number) => `Copy the ID of meaning ${n}`,
     sampleSet: 'Sample set',
     cardTip: 'On: plays in practices. Terms created as translations start with Card off.',
     sampleSetTip: 'Guests play only Sample-set cards. With Card off, nobody plays it.',

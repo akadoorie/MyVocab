@@ -2,15 +2,14 @@ import type { AdminLanguage, AdminTerm, AdminTopic } from '@myvocab/contracts';
 import { TERM_LIMITS } from '@myvocab/core';
 import { adminStrings as s } from '../../../strings-admin';
 import { EditorLinks } from '../editor-shared';
-import { useCopyText } from '../ui';
+import { IdBadge } from '../ui';
 import { PopPanel } from './fields';
-import type { DraftMeaning, TermDraft } from './term-draft';
+import type { TermDraft } from './term-draft';
 import { Clearable } from '../../../components/ClearableField';
 
 /** The links, what is unsaved, the page's one Save, and the ⋯ menu (D-242). */
 export function SaveBar({
   term,
-  meanings,
   unsaved,
   saving,
   justSaved,
@@ -19,7 +18,6 @@ export function SaveBar({
   onTrash,
 }: {
   term: AdminTerm;
-  meanings: DraftMeaning[];
   unsaved: number;
   saving: boolean;
   justSaved: boolean;
@@ -27,7 +25,6 @@ export function SaveBar({
   onDiscard: () => void;
   onTrash: () => void;
 }) {
-  const copy = useCopyText();
   const item = 'rounded-[5px] px-2.5 py-2 text-start hover:bg-surface';
   const idle = unsaved === 0 || saving;
   return (
@@ -70,34 +67,6 @@ export function SaveBar({
                   </>
                 )}
               </p>
-              <button
-                type="button"
-                className={item}
-                onClick={() => {
-                  copy(term.termId);
-                  close();
-                }}
-              >
-                {s.editor.copyTermId}
-              </button>
-              {meanings.map((m, i) => {
-                // A new meaning has no id until it is saved.
-                if (m.source.kind === 'new') return null;
-                const { meaningId } = m.source;
-                return (
-                  <button
-                    key={m.key}
-                    type="button"
-                    className={item}
-                    onClick={() => {
-                      copy(meaningId);
-                      close();
-                    }}
-                  >
-                    {s.editor.copyMeaningId(i + 1)}
-                  </button>
-                );
-              })}
               <hr className="my-1.5 border-border" />
               <button
                 type="button"
@@ -150,11 +119,13 @@ function Switch({
 
 /** The term itself: its text, language, Card, Sample set and topics, in one row. */
 export function TermHeader({
+  termId,
   draft,
   own,
   topics,
   onEdit,
 }: {
+  termId: string;
   draft: TermDraft;
   own: AdminLanguage;
   topics: AdminTopic[];
@@ -186,6 +157,10 @@ export function TermHeader({
         </Clearable>
         <span className="text-muted" title={s.editor.languageFixed}>
           {own.name}
+        </span>
+        {/* Wide screens only (on a phone the row has no room for it). */}
+        <span className="hidden md:inline-flex">
+          <IdBadge id={termId} nowrap />
         </span>
       </span>
       <Switch

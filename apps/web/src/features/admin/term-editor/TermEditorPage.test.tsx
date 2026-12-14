@@ -553,14 +553,20 @@ describe('the term editor (D-242)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin/terms'));
   });
 
-  it('⋯ has the version, who saved it, the ids and Move to Trash; Escape closes it', async () => {
+  it('the term and each saved meaning show their ids, each with ⧉', async () => {
+    open();
+    await loaded();
+    expect(screen.getByRole('button', { name: `Copy id ${TERM_ID}` })).toBeInTheDocument();
+    expect(meaning(1).getByRole('button', { name: `Copy id ${ONE}` })).toBeInTheDocument();
+    expect(meaning(2).getByRole('button', { name: `Copy id ${TWO}` })).toBeInTheDocument();
+  });
+
+  it('⋯ has the version, who saved it and Move to Trash; Escape closes it', async () => {
     open();
     await loaded();
     const more = screen.getByRole('button', { name: 'More actions' });
     fireEvent.click(more);
     expect(screen.getByText(/Version 3/)).toHaveTextContent('Saved by 2 learners');
-    expect(screen.getByRole('button', { name: 'Copy the term’s ID' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Copy the ID of meaning 2' })).toBeVisible();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('button', { name: 'Move to Trash' })).toBeNull();
     expect(more).toHaveFocus();

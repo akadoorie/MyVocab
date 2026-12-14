@@ -3,7 +3,7 @@ import { emphasizeHint, hasBoldMarks, TERM_LIMITS } from '@myvocab/core';
 import { useId } from 'react';
 import { adminStrings as s } from '../../../strings-admin';
 import { glossShown, listsShown, type EditorView } from '../editor-view';
-import { useCopyText } from '../ui';
+import { IdBadge, useCopyText } from '../ui';
 import { LineTools, Row, TextField, ToolButton, ToolIcon } from './fields';
 import { TermChips, WordList } from './TermChips';
 import { TextList } from './TextList';
@@ -105,7 +105,13 @@ export function MeaningCard({
           </span>
           {meaning.source.kind === 'new' ? s.editor.newMeaning : s.editor.meaningWord}
         </h2>
-        <span className="ms-auto flex gap-0.5">
+        {/* Its id, once saved; wide screens only. */}
+        {meaning.source.kind !== 'new' && (
+          <span className="hidden md:inline-flex">
+            <IdBadge id={meaning.source.meaningId} nowrap />
+          </span>
+        )}
+        <span data-tools className="ms-auto flex gap-0.5">
           {count > 1 && (
             <>
               <ToolButton

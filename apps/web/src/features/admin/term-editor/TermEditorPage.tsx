@@ -188,8 +188,9 @@ function Editor({
     snapshot(key);
     afterChange.current = () => {
       const [up, down] =
-        list.current?.querySelectorAll<HTMLButtonElement>(`[data-id="${key}"] h2 + span button`) ??
-        [];
+        list.current?.querySelectorAll<HTMLButtonElement>(
+          `[data-id="${key}"] [data-tools] button`,
+        ) ?? [];
       const [pressed, other] = delta < 0 ? [up, down] : [down, up];
       (pressed?.disabled ? other : pressed)?.focus({ preventScroll: true });
     };
@@ -379,7 +380,6 @@ function Editor({
         <div className="page-bg sticky top-0 z-20 -mx-4 px-4 md:top-[var(--admin-top,0px)] xl:static xl:mx-0 xl:px-0">
           <SaveBar
             term={base}
-            meanings={draft.meanings}
             unsaved={unsaved}
             saving={saving}
             justSaved={justSaved}
@@ -415,6 +415,7 @@ function Editor({
           )}
         </div>
         <TermHeader
+          termId={term.termId}
           draft={draft}
           own={own}
           topics={topics}
