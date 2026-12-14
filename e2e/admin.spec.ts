@@ -3,16 +3,6 @@ import { expect, test, type Locator, type Page } from './fixtures';
 // Admin journey (PRD §17 E2E) with the test-only session (the Access check is skipped in test).
 // Synthetic content only.
 
-async function addEntries(page: Page, heading: string, entries: string[]) {
-  const section = page.getByRole('region', { name: heading }).first();
-  const input = section.getByRole('textbox').last();
-  for (const entry of entries) {
-    await input.fill(entry);
-    await input.press('Enter');
-    await expect(section.getByRole('button', { name: `Edit “${entry}”` })).toBeVisible();
-  }
-}
-
 const nav = (page: Page, name: string): Locator =>
   page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name, exact: true }).first();
 
@@ -142,19 +132,19 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
   await expect(page.getByText('Term restored')).toBeVisible();
 });
 
-test('the old term editor still saves, and the new one says when a term was changed there (D-242)', async ({
+test('the term editor says when a term was changed in another tab, and keeps what was typed (D-242)', async ({
   page,
   baseURL,
 }, testInfo) => {
   await page.request.post('/api/test/session', {
-    data: { role: 'admin', email: `e2e-old-editor-${testInfo.project.name}@example.test` },
+    data: { role: 'admin', email: `e2e-other-tab-${testInfo.project.name}@example.test` },
     headers: { Origin: baseURL! },
   });
-  const text = `e2e-old-${testInfo.project.name}-${Date.now()}`;
+  const text = `e2e-tab-${testInfo.project.name}-${Date.now()}`;
   await page.goto('/admin/terms/new');
   await page.getByLabel('Text (front of the card)', { exact: true }).fill(text);
   const box = page.getByRole('combobox', { name: 'Add to Hebrew translations' });
-  await box.fill(`ישן-${text}`);
+  await box.fill(`לשונית-${text}`);
   await box.press('Enter');
   // At once, while it is still being looked up: Create takes it from its box.
   await page.getByRole('button', { name: 'Create and open the editor' }).click();
@@ -162,19 +152,18 @@ test('the old term editor still saves, and the new one says when a term was chan
   const field = page.getByLabel('Text (front of the card)', { exact: true });
   await expect(field).toHaveValue(text);
 
-  // The old editor in a second tab, from the list's link.
-  const old = await page.context().newPage();
-  await old.goto('/admin/terms');
-  await old.getByLabel('Search', { exact: true }).fill(text);
-  await old.getByRole('link', { name: `Old editor: ${text}` }).click();
-  await expect(old).toHaveURL(/\/old$/);
-  const meaning = old.getByTestId('meaning-1');
-  await meaning.getByRole('button', { name: /^Meaning 1/ }).click();
+  // The same term in a second tab.
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  const hint = other.getByTestId('meaning-1').getByRole('textbox', { name: 'Add: Hints' });
 
   // Typed here, not saved; then a hint is saved there.
   await field.fill(`${text}-typed`);
-  await addEntries(old, 'Hints', ['A synthetic hint.']);
-  await old.close();
+  await hint.fill('A synthetic hint.');
+  await hint.press('Enter');
+  await other.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(other.getByTestId('unsaved-count')).toHaveText('');
+  await other.close();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('What you typed is still here');
   await expect(field).toHaveValue(`${text}-typed`);

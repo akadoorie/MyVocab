@@ -32,7 +32,7 @@ export function SaveBar({
   const idle = unsaved === 0 || saving;
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-1">
-      <EditorLinks term={term} />
+      <EditorLinks />
       <span className="ms-auto flex flex-wrap items-center gap-2.5">
         <span role="status" className="text-sm">
           <span className="text-hint" data-testid="unsaved-count">

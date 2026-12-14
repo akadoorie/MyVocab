@@ -5,10 +5,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
-import { UNDO_MS } from '../../lib/undo';
-import { useReportDraft } from './preview-drafts';
 import { bareInput, ltrText } from './term-editor/fields';
-import { ghostButton, inputClass, useCopyText } from './ui';
+import { ghostButton, inputClass } from './ui';
 import { Clearable } from '../../components/ClearableField';
 
 /** Shared pieces of the term editor and the quick-add page (PRD §7, FR-A11). */
@@ -59,7 +57,6 @@ export function TermFields({
   errors,
   lang,
   dir,
-  clearable = true,
 }: {
   value: TermFieldsValue;
   onChange: (next: TermFieldsValue) => void;
@@ -67,8 +64,6 @@ export function TermFields({
   errors: Record<string, string>;
   lang: string;
   dir: 'ltr' | 'rtl';
-  /** With the ✕ that empties the field (D-268); not in the old term editor. */
-  clearable?: boolean;
 }) {
   const ids = { text: useId(), sample: useId(), card: useId() };
   const set = <K extends keyof TermFieldsValue>(key: K, v: TermFieldsValue[K]) =>
@@ -79,7 +74,7 @@ export function TermFields({
         <label htmlFor={ids.text} className="text-sm text-muted">
           {s.editor.text}
         </label>
-        <Clearable label={s.editor.text} off={!clearable}>
+        <Clearable label={s.editor.text}>
           <input
             autoComplete="off"
             id={ids.text}
@@ -185,9 +180,7 @@ export function TermPicker({
   disabled = false,
   typed,
   onTypedChange,
-  previewKey,
   bare = false,
-  clearable = true,
 }: {
   lang: string;
   dir: 'ltr' | 'rtl';
@@ -199,23 +192,12 @@ export function TermPicker({
   /** The text being typed, when the owner keeps it (a draft meaning saves it too, D-148). */
   typed?: string;
   onTypedChange?: (value: string) => void;
-  /** In the term editor: the key the text being typed is shown under in the preview (D-152). */
-  previewKey?: string;
   /** Without a box of its own: the chips around it have one (D-242). */
   bare?: boolean;
-  /** With the ✕ that empties the field (D-268); not in the old term editor. */
-  clearable?: boolean;
 }) {
   const [own, setOwn] = useState('');
   const value = typed ?? own;
   const setValue = onTypedChange ?? setOwn;
-  const pending = value.trim();
-  useReportDraft(
-    previewKey,
-    pending && !disabled && !exclude.some((t) => t.toLowerCase() === pending.toLowerCase())
-      ? pending
-      : undefined,
-  );
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [busy, setBusy] = useState(false);
@@ -250,7 +232,7 @@ export function TermPicker({
 
   return (
     <div className={`relative flex-1 ${bare ? 'min-w-52' : 'min-w-[10rem]'}`}>
-      <Clearable off={!clearable}>
+      <Clearable>
         <input
           ref={inputRef}
           type="text"
@@ -320,165 +302,6 @@ export function TermPicker({
           ))}
         </ul>
       )}
-    </div>
-  );
-}
-
-/**
- * One gloss (a meaning in one language): shown, then ✎ to edit it in place, or ✕ to delete it at
- * once, with Undo in its place for 7 seconds (D-158, D-174, as list entries); ⧉ copies it.
- */
-export function GlossField({
-  value,
-  lang,
-  dir,
-  languageName,
-  onSave,
-  previewKey,
-}: {
-  value: string | null;
-  lang: string;
-  dir: 'ltr' | 'rtl';
-  languageName: string;
-  onSave: (next: string | null) => Promise<boolean>;
-  /** In the term editor: the key its unsaved text is shown under in the preview (D-141). */
-  previewKey?: string;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value ?? '');
-  const typed = draft.trim() ? draft.trim() : null;
-  useReportDraft(previewKey, editing && typed !== value ? typed : undefined);
-  const [busy, setBusy] = useState(false);
-  const copy = useCopyText();
-  // The gloss just deleted: its line shows "Deleted · Undo" in place, for UNDO_MS (D-174).
-  const [removed, setRemoved] = useState<string | null>(null);
-  const undoButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (removed === null) return;
-    undoButton.current?.focus();
-    const timer = window.setTimeout(() => setRemoved(null), UNDO_MS);
-    return () => window.clearTimeout(timer);
-  }, [removed]);
-  const id = useId();
-  const area = useRef<HTMLTextAreaElement>(null);
-  const remove = async (old: string) => {
-    setBusy(true);
-    const ok = await onSave(null);
-    setBusy(false);
-    if (ok) setRemoved(old);
-  };
-  const undo = async () => {
-    if (removed === null) return;
-    setBusy(true);
-    const ok = await onSave(removed);
-    setBusy(false);
-    if (ok) setRemoved(null);
-  };
-  // Opening the editor puts the cursor in it (a deliberate press of ✎, not on page load).
-  useEffect(() => {
-    if (editing) area.current?.focus();
-  }, [editing]);
-  if (!editing && removed !== null) {
-    return (
-      <div
-        data-testid="gloss-removed"
-        className="flex min-h-10 items-center gap-2 rounded-[10px] border border-dashed border-border px-3 text-sm text-muted"
-      >
-        <span role="status" className="min-w-0 flex-1 truncate">
-          {s.editor.glossDeleted(languageName)}
-        </span>
-        <button
-          ref={undoButton}
-          type="button"
-          disabled={busy}
-          onClick={() => void undo()}
-          className="min-h-10 shrink-0 rounded-[8px] px-3 font-semibold text-accent hover:bg-surface hover:text-text"
-        >
-          {s.list.undo}
-        </button>
-      </div>
-    );
-  }
-  if (!editing) {
-    return (
-      <div className="flex min-h-10 items-start gap-2">
-        <p lang={lang} dir={dir} className={`min-w-0 flex-1 py-2 ${value ? '' : 'text-muted'}`}>
-          {value ?? '—'}
-        </p>
-        <button
-          type="button"
-          className={ghostButton}
-          aria-label={value ? s.editor.editGloss(languageName) : s.editor.addGloss(languageName)}
-          title={value ? s.editor.editGloss(languageName) : s.editor.addGloss(languageName)}
-          onClick={() => {
-            setDraft(value ?? '');
-            setEditing(true);
-          }}
-        >
-          <span aria-hidden="true">{value ? '✎' : '+'}</span>
-        </button>
-        {value && (
-          <button
-            type="button"
-            className={ghostButton}
-            aria-label={s.editor.copyGloss(languageName)}
-            title={s.editor.copyGloss(languageName)}
-            onClick={() => copy(value)}
-          >
-            <span aria-hidden="true">⧉</span>
-          </button>
-        )}
-        {value && (
-          <button
-            type="button"
-            className={`${ghostButton} hover:text-dontknow`}
-            disabled={busy}
-            aria-label={s.editor.deleteGloss(languageName)}
-            title={s.editor.deleteGloss(languageName)}
-            onClick={() => void remove(value)}
-          >
-            <span aria-hidden="true">✕</span>
-          </button>
-        )}
-      </div>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="sr-only">
-        {s.editor.editGloss(languageName)}
-      </label>
-      <textarea
-        id={id}
-        lang={lang}
-        dir={dir}
-        ref={area}
-        rows={2}
-        value={draft}
-        maxLength={TERM_LIMITS.glossMax}
-        placeholder={s.editor.glossPlaceholder}
-        onChange={(e) => setDraft(e.target.value)}
-        className={`${inputClass} py-2`}
-      />
-      <div className="flex gap-2">
-        <button
-          type="button"
-          className={ghostButton}
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            void onSave(draft.trim() ? draft.trim() : null).then((ok) => {
-              setBusy(false);
-              if (ok) setEditing(false);
-            });
-          }}
-        >
-          {busy ? s.common.saving : s.common.save}
-        </button>
-        <button type="button" className={ghostButton} onClick={() => setEditing(false)}>
-          {s.common.cancel}
-        </button>
-      </div>
     </div>
   );
 }

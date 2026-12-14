@@ -539,21 +539,18 @@ describe('the term editor (D-242)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('leaving with unsaved changes asks; the old editor is one click away and leads back', async () => {
+  it('leaving with unsaved changes asks: Stay keeps them, Leave goes', async () => {
     const { router } = open();
     type(await loaded(), 'typed');
-    fireEvent.click(screen.getByRole('link', { name: 'Old editor' }));
+    fireEvent.click(screen.getByRole('link', { name: '← All terms' }));
     let dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Leave without saving?')).toBeVisible();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Stay' }));
     expect(await loaded()).toHaveValue('typed');
-    fireEvent.click(screen.getByRole('link', { name: 'Old editor' }));
+    fireEvent.click(screen.getByRole('link', { name: '← All terms' }));
     dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Leave' }));
-    expect(await screen.findByRole('button', { name: 'Expand all' })).toBeVisible();
-    expect(router.state.location.pathname).toBe(`/admin/terms/${TERM_ID}/old`);
-    fireEvent.click(screen.getByRole('link', { name: 'New editor' }));
-    expect(await loaded()).toHaveValue('sample-term');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/terms'));
   });
 
   it('⋯ has the version, who saved it, the ids and Move to Trash; Escape closes it', async () => {

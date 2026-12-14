@@ -13,7 +13,7 @@ import { PHONE_CARD_HEIGHT, PHONE_CARD_WIDTH, PhoneFrame } from './PhoneFrame';
 import { useCatalog } from './term-parts';
 import { ErrorState, Loading } from './ui';
 
-/** What the term editor and the old one (D-242) share. */
+/** Parts of the term editor (D-242) kept apart from its page. */
 
 /** Refused because the term or a meaning was changed elsewhere meanwhile. */
 export const isStale = (e: unknown) =>
@@ -56,11 +56,8 @@ export function TermPage({
 /** Kept with the history entry when one term's editor opens another: the "← Back to …" link. */
 type FromTerm = { termId: string; text: string; lang: string };
 
-const termPath = (termId: string, old: boolean) => `/admin/terms/${termId}${old ? '/old' : ''}`;
-
-/** A link to another term's editor (the same one) that remembers the term it was opened from. */
+/** A link to another term's editor that remembers the term it was opened from. */
 export function TermLink({
-  old = false,
   from,
   termId,
   className,
@@ -68,7 +65,6 @@ export function TermLink({
   title,
   children,
 }: {
-  old?: boolean;
   from: { termId: string; text: string; lang: string };
   termId: string;
   className?: string;
@@ -81,7 +77,7 @@ export function TermLink({
   };
   return (
     <Link
-      to={termPath(termId, old)}
+      to={`/admin/terms/${termId}`}
       state={state}
       aria-label={label}
       title={title}
@@ -92,11 +88,8 @@ export function TermLink({
   );
 }
 
-/**
- * The links above a term: back to where it was opened from, and to the same term in the other
- * editor (D-242). That one takes this page's place in the history, so "← Back" still leads back.
- */
-export function EditorLinks({ term, old = false }: { term: AdminTerm; old?: boolean }) {
+/** The links above a term: back to where it was opened from. */
+export function EditorLinks() {
   const navigate = useNavigate();
   const state = useLocation().state as { from?: FromTerm } | null;
   // Opened from another term's editor: a way straight back to it (the browser's Back does the same).
@@ -125,14 +118,6 @@ export function EditorLinks({ term, old = false }: { term: AdminTerm; old?: bool
           {s.editor.backToEnd}
         </button>
       )}
-      <Link
-        to={termPath(term.termId, !old)}
-        state={state}
-        replace
-        className="text-muted underline underline-offset-3 hover:text-accent"
-      >
-        {old ? s.editor.newEditor : s.editor.oldEditor}
-      </Link>
     </>
   );
 }

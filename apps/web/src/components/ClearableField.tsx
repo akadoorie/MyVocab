@@ -53,7 +53,7 @@ export function Clearable({
   top?: boolean;
   /** Just after the field instead of inside it: for a field as wide as its text. */
   beside?: boolean;
-  /** Without the ✕ (the old term editor keeps its fields as they were). */
+  /** Without the ✕ (a list's existing lines, D-268). */
   off?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);

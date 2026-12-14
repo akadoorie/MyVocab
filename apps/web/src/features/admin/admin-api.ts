@@ -20,10 +20,8 @@ import {
   settingsSchema,
   termMeaningsBriefSchema,
   trashListResponseSchema,
-  uuidSchema,
   type AdminTermCreate,
   type AdminTermListQuery,
-  type AdminTermPatch,
   type AdminTermSave,
   type AdminLogsQuery,
   type AdminUsageDetailsQuery,
@@ -31,7 +29,6 @@ import {
   type AuditQuery,
   type DirectionSwitch,
   type LanguageCreate,
-  type NewMeaning,
   type SettingsUpdate,
 } from '@myvocab/contracts';
 import type { CardLabelKey } from '@myvocab/core';
@@ -105,8 +102,6 @@ export const adminApi = {
   term: (id: string) => adminRequest(`/terms/${id}`, adminTermSchema),
   createTerm: (body: AdminTermCreate) =>
     adminRequest('/terms', adminTermSchema, json('POST', body)),
-  patchTerm: (id: string, body: AdminTermPatch) =>
-    adminRequest(`/terms/${id}`, adminTermSchema, json('PATCH', body)),
   /** The term editor's one Save: the term and its meanings together (D-242). */
   saveTerm: (id: string, body: AdminTermSave) =>
     adminRequest(`/terms/${id}`, adminTermSchema, json('PUT', body)),
@@ -122,46 +117,13 @@ export const adminApi = {
   bulkTopics: (body: { termIds: string[]; add?: number; remove?: number }) =>
     adminRequest('/terms/topics', bulkTopicsResponseSchema, json('POST', body)),
 
-  // A term's meanings
+  /** Links an existing meaning to a term (the "Is it one of these?" guard). */
   addMeaning: (termId: string, meaningId?: string) =>
     adminRequest(
       `/terms/${termId}/meanings`,
       adminTermSchema,
       json('POST', meaningId ? { meaningId } : {}),
     ),
-  /** A new meaning with all its content, saved in one step (D-148). */
-  addNewMeaning: (termId: string, meaning: NewMeaning) =>
-    adminRequest(`/terms/${termId}/meanings`, adminTermSchema, json('POST', { meaning })),
-  orderMeanings: (termId: string, meaningIds: string[]) =>
-    adminRequest(`/terms/${termId}/meanings/order`, adminTermSchema, json('PUT', { meaningIds })),
-  patchTermMeaning: (
-    termId: string,
-    meaningId: string,
-    body: { version: number; hints?: string[]; otherSynonyms?: string[] },
-  ) => adminRequest(`/terms/${termId}/meanings/${meaningId}`, adminTermSchema, json('PATCH', body)),
-  removeMeaning: (termId: string, meaningId: string) =>
-    adminRequest(`/terms/${termId}/meanings/${meaningId}`, adminTermSchema, { method: 'DELETE' }),
-
-  // Meanings
-  patchMeaning: (
-    meaningId: string,
-    body: { version: number; glosses: Record<string, string | null> },
-  ) =>
-    adminRequest(
-      `/meanings/${meaningId}`,
-      z.object({ termIds: z.array(uuidSchema) }),
-      json('PATCH', body),
-    ),
-  addMeaningTerm: (meaningId: string, body: { lang: string; text: string }) =>
-    adminRequest(
-      `/meanings/${meaningId}/terms`,
-      z.object({ termId: uuidSchema, created: z.boolean() }),
-      json('POST', body),
-    ),
-  orderMeaningTerms: (meaningId: string, lang: string, termIds: string[]) =>
-    adminRequest(`/meanings/${meaningId}/terms/order`, ok, json('PUT', { lang, termIds })),
-  removeMeaningTerm: (meaningId: string, termId: string) =>
-    adminRequest(`/meanings/${meaningId}/terms/${termId}`, ok, { method: 'DELETE' }),
 
   trash: () => adminRequest('/trash', trashListResponseSchema),
   restore: (id: string) => adminRequest(`/trash/${id}/restore`, ok, json('POST', {})),
