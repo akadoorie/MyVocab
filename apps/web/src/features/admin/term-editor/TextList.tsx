@@ -60,7 +60,7 @@ export function TextList({
   };
 
   return (
-    <div ref={list}>
+    <div ref={list} className="flex flex-col gap-2">
       {entries.map((entry, i) => {
         const text = note?.(entry);
         return (
@@ -76,58 +76,60 @@ export function TextList({
             }}
             className={`group/entry rounded-md ${dragged === i ? 'opacity-50' : ''}`}
           >
-            <div dir={dir} className="flex items-start">
-              <TextField
-                label={s.editor.entry(label, i + 1)}
-                value={entry}
-                onChange={(next) => onChange(entries.map((e, at) => (at === i ? next : e)))}
-                onEnter={addField}
-                clearable={false}
-                lang={lang}
-                dir={dir}
-                maxLength={maxLength}
-              />
-              <LineTools>
-                {entries.length > 1 && (
-                  <button
-                    type="button"
-                    data-grip
-                    draggable
-                    onDragStart={() => setDragged(i)}
-                    onDragEnd={() => setDragged(null)}
-                    onKeyDown={(e) => {
-                      const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : null;
-                      if (to === null) return;
-                      e.preventDefault();
-                      if (to < 0 || to >= entries.length) return;
-                      focusNext.current = `[data-entry="${to}"] [data-grip]`;
-                      move(i, to);
+            <TextField
+              label={s.editor.entry(label, i + 1)}
+              value={entry}
+              onChange={(next) => onChange(entries.map((e, at) => (at === i ? next : e)))}
+              onEnter={addField}
+              clearable={false}
+              lang={lang}
+              dir={dir}
+              maxLength={maxLength}
+              toolCount={entries.length > 1 ? 3 : 2}
+              tools={
+                <LineTools>
+                  {entries.length > 1 && (
+                    <button
+                      type="button"
+                      data-grip
+                      draggable
+                      onDragStart={() => setDragged(i)}
+                      onDragEnd={() => setDragged(null)}
+                      onKeyDown={(e) => {
+                        const to =
+                          e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : null;
+                        if (to === null) return;
+                        e.preventDefault();
+                        if (to < 0 || to >= entries.length) return;
+                        focusNext.current = `[data-entry="${to}"] [data-grip]`;
+                        move(i, to);
+                      }}
+                      aria-label={s.editor.moveEntry(entry)}
+                      title={s.editor.moveEntry(entry)}
+                      className="inline-grid h-8 w-7 cursor-grab place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
+                    >
+                      <span aria-hidden="true">⠿</span>
+                    </button>
+                  )}
+                  <ToolButton label={s.list.copyEntry(entry)} onClick={() => copy(entry)}>
+                    <span aria-hidden="true">⧉</span>
+                  </ToolButton>
+                  <ToolButton
+                    danger
+                    label={s.editor.removeEntry(entry)}
+                    onClick={() => {
+                      focusNext.current =
+                        i < entries.length - 1
+                          ? `[data-entry="${i}"] textarea`
+                          : '[data-add] textarea';
+                      onChange(entries.filter((_, at) => at !== i));
                     }}
-                    aria-label={s.editor.moveEntry(entry)}
-                    title={s.editor.moveEntry(entry)}
-                    className="inline-grid h-8 w-7 cursor-grab place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
                   >
-                    <span aria-hidden="true">⠿</span>
-                  </button>
-                )}
-                <ToolButton label={s.list.copyEntry(entry)} onClick={() => copy(entry)}>
-                  <span aria-hidden="true">⧉</span>
-                </ToolButton>
-                <ToolButton
-                  danger
-                  label={s.editor.removeEntry(entry)}
-                  onClick={() => {
-                    focusNext.current =
-                      i < entries.length - 1
-                        ? `[data-entry="${i}"] textarea`
-                        : '[data-add] textarea';
-                    onChange(entries.filter((_, at) => at !== i));
-                  }}
-                >
-                  <span aria-hidden="true">×</span>
-                </ToolButton>
-              </LineTools>
-            </div>
+                    <span aria-hidden="true">×</span>
+                  </ToolButton>
+                </LineTools>
+              }
+            />
             {text && <p className="px-2.5 pb-1 text-xs text-muted">{text}</p>}
           </div>
         );

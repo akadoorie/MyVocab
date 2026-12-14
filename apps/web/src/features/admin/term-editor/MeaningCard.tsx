@@ -148,7 +148,7 @@ export function MeaningCard({
               {gloss || '–'}
             </p>
           ) : (
-            <div dir={target.dir} className="group/entry flex items-start">
+            <div className="group/entry">
               <TextField
                 id={glossId}
                 value={gloss}
@@ -159,14 +159,20 @@ export function MeaningCard({
                 dir={target.dir}
                 placeholder={s.editor.glossHint}
                 maxLength={TERM_LIMITS.glossMax}
+                toolCount={1}
+                tools={
+                  gloss && (
+                    <LineTools>
+                      <ToolButton
+                        label={s.editor.copyGloss(target.name)}
+                        onClick={() => copy(gloss)}
+                      >
+                        <span aria-hidden="true">⧉</span>
+                      </ToolButton>
+                    </LineTools>
+                  )
+                }
               />
-              {gloss && (
-                <LineTools>
-                  <ToolButton label={s.editor.copyGloss(target.name)} onClick={() => copy(gloss)}>
-                    <span aria-hidden="true">⧉</span>
-                  </ToolButton>
-                </LineTools>
-              )}
             </div>
           )}
         </Row>

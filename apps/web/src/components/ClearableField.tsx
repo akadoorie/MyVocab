@@ -1,4 +1,4 @@
-import { cloneElement, useRef, type ReactElement } from 'react';
+import { cloneElement, useRef, type ReactElement, type ReactNode } from 'react';
 import { strings } from '../strings';
 
 /** The props of a text field that the ✕ reads (and the room it adds for itself). */
@@ -29,11 +29,15 @@ export function clearField(field: HTMLInputElement | HTMLTextAreaElement) {
 const QUIET =
   'opacity-0 group-hover/clear:opacity-100 group-focus-within/clear:opacity-100 [@media(hover:none)]:opacity-100';
 
+/** Room at the field's end for its ✕ and tools, by how many 2rem buttons sit there. */
+const ROOM = ['', 'pe-9!', 'pe-[4.25rem]!', 'pe-[6.25rem]!', 'pe-[8.25rem]!'];
+
 /**
  * A text field with a ✕ at its end (on the left in Hebrew) while it has text (D-268). One click
  * empties it and leaves the cursor in it. The ✕ isn't a Tab stop: the keyboard has Backspace.
  * `className` places the field (the box takes the field's place in the layout); `quiet` shows the
- * ✕ only on pointing or focus, for fields that read as plain text until then.
+ * ✕ only on pointing or focus, for fields that read as plain text until then. `tools` (copy, move,
+ * remove) sit inside the field's end too, just before the ✕, so the field keeps its full width.
  */
 export function Clearable({
   children,
@@ -43,6 +47,8 @@ export function Clearable({
   top = false,
   beside = false,
   off = false,
+  tools,
+  toolCount = 0,
 }: {
   children: ReactElement<FieldProps>;
   className?: string;
@@ -55,11 +61,15 @@ export function Clearable({
   beside?: boolean;
   /** Without the ✕ (a list's existing lines, D-268). */
   off?: boolean;
+  /** Buttons inside the field's end, before the ✕; `toolCount` says how many, for their room. */
+  tools?: ReactNode;
+  toolCount?: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  if (off) return children;
+  if (off && !tools) return children;
   const field = children.props;
-  const filled = String(field.value ?? '') !== '' && !field.disabled && !field.readOnly;
+  const filled = !off && String(field.value ?? '') !== '' && !field.disabled && !field.readOnly;
+  const room = beside ? 0 : (tools ? toolCount : 0) + (filled ? 1 : 0);
   const name = label ?? field['aria-label'];
   const text = name ? strings.field.clearNamed(name) : strings.field.clear;
   return (
@@ -70,9 +80,16 @@ export function Clearable({
       className={`group/clear ${beside ? 'inline-flex items-center' : 'relative'} ${className}`}
     >
       {/* Room for the ✕ only while it shows, so an empty field's placeholder keeps its width. */}
-      {beside || !filled
+      {room === 0
         ? children
-        : cloneElement(children, { className: `${field.className ?? ''} pe-9!` })}
+        : cloneElement(children, { className: `${field.className ?? ''} ${ROOM[room]}` })}
+      {tools && !beside && (
+        <span
+          className={`absolute flex ${filled ? 'end-9' : 'end-1'} ${top ? 'top-0.5' : 'top-1/2 -translate-y-1/2'}`}
+        >
+          {tools}
+        </span>
+      )}
       {filled && (
         <button
           type="button"

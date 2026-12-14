@@ -57,11 +57,11 @@ export function ToolIcon({ d }: { d: string }) {
 }
 
 /**
- * The tools at the end of a line (move, copy, remove): the line has the text's direction, so its
- * start lines up with the fields around it and the tools are on the other side.
+ * The tools of a line (move, copy, remove), for a TextField's `tools`: inside the field's end, so
+ * every field keeps its full width; shown when pointing at the line or in it.
  */
 export function LineTools({ children }: { children: ReactNode }) {
-  return <span className={`flex shrink-0 pt-0.5 transition-opacity ${QUIET}`}>{children}</span>;
+  return <span className={`flex shrink-0 transition-opacity ${QUIET}`}>{children}</span>;
 }
 
 /**
@@ -123,6 +123,8 @@ export function TextField({
   placeholder,
   maxLength,
   clearable = true,
+  tools,
+  toolCount = 0,
 }: {
   id?: string;
   /** Its name, when no visible label points at it. */
@@ -137,6 +139,9 @@ export function TextField({
   maxLength: number;
   /** With the ✕ that empties it (D-268); not where the line has its own × that removes it. */
   clearable?: boolean;
+  /** LineTools inside the field's end; `toolCount` says how many buttons, for their room. */
+  tools?: ReactNode;
+  toolCount?: number;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
   // Browsers without `field-sizing` (Firefox): the height follows the text.
@@ -147,7 +152,14 @@ export function TextField({
     el.style.height = `${el.scrollHeight + 2}px`;
   }, [value]);
   return (
-    <Clearable quiet top off={!clearable} className="w-full min-w-0">
+    <Clearable
+      quiet
+      top
+      off={!clearable}
+      tools={tools}
+      toolCount={toolCount}
+      className="w-full min-w-0"
+    >
       <textarea
         ref={area}
         id={id}

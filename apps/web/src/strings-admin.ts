@@ -736,7 +736,7 @@ export const adminStrings = {
     otherSynonymPlaceholder: 'Add a close word (text only)',
     glossLabel: 'Gloss',
     glossHint: 'A definition or explanation, if it helps',
-    hintPlaceholder: 'Add a hint…',
+    hintPlaceholder: 'Add a hint (text only)',
     literalPlaceholder: 'Add a word-for-word translation…',
     entry: (label: string, n: number) => `${label} ${n}`,
     addTo: (label: string) => `Add: ${label}`,
