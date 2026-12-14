@@ -25,12 +25,13 @@ function kindStatus(v: BackupKindView, overdue: Status): Status {
   return v.stale || v.last?.status === 'failed' ? overdue : 'ok';
 }
 
-function runLinks(run: BackupRunView) {
+/** Links to the run (and the commit, unless `runOnly`: the narrow history lists). */
+function runLinks(run: BackupRunView, runOnly = false) {
   if (!run.repo) return null;
   const base = `https://github.com/${run.repo}`;
   return (
-    <span className="flex gap-2">
-      {run.commit && (
+    <span className={`flex gap-2 ${runOnly ? 'justify-end' : ''}`}>
+      {run.commit && !runOnly && (
         <a
           href={`${base}/commit/${run.commit}`}
           target="_blank"
@@ -162,7 +163,7 @@ function History({
                 >
                   {r.status === 'failed' ? b.failed : detail(r)}
                 </td>
-                <td className="py-2 ps-2 pe-3 whitespace-nowrap">{runLinks(r)}</td>
+                <td className="py-2 ps-2 pe-3 whitespace-nowrap">{runLinks(r, true)}</td>
               </tr>
             ))}
           </tbody>
@@ -267,16 +268,19 @@ export function BackupsPage() {
           </p>
         </Card>
       </div>
-      <History
-        title={b.history(b.content, BACKUP_KEPT_DAYS.content)}
-        runs={d.content.history}
-        detail={(r) => changesText(r) ?? ''}
-      />
-      <History
-        title={b.history(b.full, BACKUP_KEPT_DAYS.full)}
-        runs={d.full.history}
-        detail={(r) => (r.sizeBytes !== undefined ? formatBytes(r.sizeBytes) : '')}
-      />
+      {/* Side by side on desktop, like the cards; each column keeps its own height. */}
+      <div className="grid items-start gap-3 lg:grid-cols-2">
+        <History
+          title={b.history(b.content, BACKUP_KEPT_DAYS.content)}
+          runs={d.content.history}
+          detail={(r) => changesText(r) ?? ''}
+        />
+        <History
+          title={b.history(b.full, BACKUP_KEPT_DAYS.full)}
+          runs={d.full.history}
+          detail={(r) => (r.sizeBytes !== undefined ? formatBytes(r.sizeBytes) : '')}
+        />
+      </div>
     </div>
   );
 }
