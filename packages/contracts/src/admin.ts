@@ -688,12 +688,18 @@ export type AdminLearners = z.infer<typeof adminLearnersSchema>;
 // Backups (PRD §7.12): the backup workflow reports each run (counts only); the page shows them.
 
 /**
- * `content`: the daily snapshot of the content, no personal data (kept in git). `full`: the daily
- * encrypted backup of everything, learner data included (kept 30 days). `restoreTest`: the monthly
- * load of the latest content snapshot into an empty database.
+ * `content`: the daily snapshot of the content, no personal data. `full`: the daily encrypted
+ * backup of everything, learner data included. `restoreTest`: the monthly load of the latest
+ * content snapshot into an empty database. How long each is kept: BACKUP_KEPT_DAYS.
  */
 export const BACKUP_KINDS = ['content', 'full', 'restoreTest'] as const;
 export type BackupKind = (typeof BACKUP_KINDS)[number];
+
+/**
+ * How long the workflow keeps each backup (its artifacts' `retention-days`, BACKUP-POLICY.md,
+ * D-271). The Backups page lists the runs of that window: the copies that still exist.
+ */
+export const BACKUP_KEPT_DAYS = { content: 90, full: 30 } as const;
 
 const count = z.number().int().min(0).max(1_000_000_000);
 
@@ -723,7 +729,7 @@ export const backupReportSchema = z
       .string()
       .regex(/^\d{1,20}$/)
       .optional(),
-    /** The commit holding the snapshot (content: only when something changed). */
+    /** The commit holding the snapshot (older content runs, from before D-271). */
     commit: z
       .string()
       .regex(/^[0-9a-f]{7,40}$/)
@@ -759,10 +765,13 @@ export const adminBackupsSchema = z.object({
   configured: z.boolean(),
   status: meterStatusSchema,
   content: backupKindViewSchema.extend({
-    /** The last 30 days of content runs, newest first. */
+    /** The content runs of the last BACKUP_KEPT_DAYS.content days, newest first. */
     history: z.array(backupRunSchema),
   }),
-  full: backupKindViewSchema,
+  full: backupKindViewSchema.extend({
+    /** The full runs of the last BACKUP_KEPT_DAYS.full days, newest first. */
+    history: z.array(backupRunSchema),
+  }),
   restoreTest: backupKindViewSchema,
   /** Cloudflare's own restore points (D1 Time Travel). */
   timeTravel: z.object({

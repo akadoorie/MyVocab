@@ -260,11 +260,14 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-  D[("D1")] -->|"pnpm db:export (owner's computer)"| F["Full export<br/>personal data included<br/>latest copy only"]
-  D -->|"monthly workflow, read-only token"| N["Export without personal data"]
-  N --> R["Private content repo<br/>snapshots/"]
+  D[("D1")] -->|"pnpm db:export (owner's computer)"| F["Full export<br/>personal data included"]
+  D -->|"daily workflow, read-only token"| N["Export without personal data"]
+  N --> R["Workflow artifact<br/>private content repo"]
+  D -->|"daily workflow, export token"| E["Full export, encrypted<br/>workflow artifact"]
   D -.->|"point-in-time history"| TT["D1 Time Travel"]
 ```
+
+How often each backup is made, what it holds and how long it is kept: [`BACKUP-POLICY.md`](./BACKUP-POLICY.md).
 
 Each export holds JSON per table (loads into any database), SQL, a ready **SQLite file**, the vocabulary CSV
 (re-importable) and a README with loading steps, including PostgreSQL. (PRD §8.6.)

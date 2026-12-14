@@ -1,5 +1,5 @@
 import type { AdminBackups } from '@myvocab/contracts';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockFetch, renderRoutes, TEST_USER } from '../../test/render';
 import { AdminApp } from './AdminApp';
@@ -22,7 +22,12 @@ function backups(extra: Partial<AdminBackups> = {}): AdminBackups {
     configured: true,
     status: 'ok',
     content: { ...fresh, history: [run] },
-    full: { lastSuccess: NOW, last: { status: 'ok', at: NOW, sizeBytes: 1_800_000 }, stale: false },
+    full: {
+      lastSuccess: NOW,
+      last: { status: 'ok', at: NOW, sizeBytes: 1_800_000 },
+      stale: false,
+      history: [{ status: 'ok', at: NOW, sizeBytes: 1_800_000, runId: '43' }],
+    },
     restoreTest: { lastSuccess: NOW, last: { status: 'ok', at: NOW }, stale: false },
     timeTravel: { retentionDays: 7, oldest: NOW - 7 * 86_400_000, status: 'ok' },
     live: { terms: 1244, meanings: 1610, topics: 18, languages: 3 },
@@ -76,15 +81,43 @@ describe('Backups page (PRD §7.12)', () => {
       'href',
       'https://github.com/someone/content-repo/commit/abc1234def',
     );
-    expect(screen.getByText(/1\.8 MB/)).toBeVisible();
+    expect(screen.getAllByText(/1\.8 MB/)[0]).toBeVisible();
+    // Each card says how long its copies are kept.
+    expect(screen.getByText(/glosses, hints, synonyms.* · kept 90 days/)).toBeVisible();
+    expect(screen.getByText('everything, encrypted · kept 30 days')).toBeVisible();
     expect(screen.getByText(/any minute in the last 7 days/)).toBeVisible();
+  });
+
+  it('lists each backup while it is kept: the newest 10, then all on request', async () => {
+    const DAY = 86_400_000;
+    const runs = Array.from({ length: 14 }, (_, i) => ({
+      status: i === 2 ? ('failed' as const) : ('ok' as const),
+      at: NOW - i * DAY,
+      repo: 'someone/content-repo',
+      runId: String(100 + i),
+      changes: { added: 0, edited: 0, deleted: 0 },
+    }));
+    const base = backups();
+    render(backups({ content: { ...base.content, history: runs } }));
+    const content = await screen.findByRole('table', { name: 'Content · last 90 days' });
+    expect(within(content).getAllByRole('row')).toHaveLength(10);
+    expect(within(content).getByText('failed')).toBeVisible();
+    const learner = screen.getByRole('table', { name: 'Learner data · last 30 days' });
+    expect(within(learner).getByText('1.8 MB')).toBeVisible();
+    const more = screen.getByRole('button', { name: 'Show all 14' });
+    fireEvent.click(more);
+    expect(await within(content).findAllByRole('row')).toHaveLength(14);
+    expect(screen.getByRole('button', { name: 'Show fewer' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
   });
 
   it('a backup never made or overdue is red, and the page says so', async () => {
     render(
       backups({
         status: 'danger',
-        full: { lastSuccess: null, last: null, stale: true },
+        full: { lastSuccess: null, last: null, stale: true, history: [] },
       }),
     );
     const card = (await screen.findByRole('heading', { name: 'Learner data' })).closest('section')!;

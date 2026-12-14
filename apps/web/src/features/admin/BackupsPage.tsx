@@ -1,6 +1,11 @@
-import type { AdminBackups, BackupKindView, BackupRunView } from '@myvocab/contracts';
+import {
+  BACKUP_KEPT_DAYS,
+  type AdminBackups,
+  type BackupKindView,
+  type BackupRunView,
+} from '@myvocab/contracts';
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { BackLink, useBackFrom } from '../../components/BackLink';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
@@ -118,6 +123,65 @@ function changesText(run: BackupRunView): string | null {
     : b.changes(c.added, c.edited, c.deleted);
 }
 
+/** The newest runs a history list shows before "Show all". */
+const HISTORY_SHOWN = 10;
+
+/**
+ * One backup's runs while its copies are kept (BACKUP_KEPT_DAYS): each successful row is a copy
+ * that can still be restored; a failed one shows the gap.
+ */
+function History({
+  title,
+  runs,
+  detail,
+}: {
+  title: string;
+  runs: readonly BackupRunView[];
+  /** What the row says about a successful run (content: what changed; learner data: size). */
+  detail: (run: BackupRunView) => string;
+}) {
+  const [all, setAll] = useState(false);
+  if (runs.length === 0) return null;
+  const shown = all ? runs : runs.slice(0, HISTORY_SHOWN);
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="font-semibold">{title}</h2>
+      <div className="overflow-auto rounded-[14px] border border-border bg-surface">
+        <table className="w-full text-left text-sm" aria-label={title}>
+          <tbody>
+            {shown.map((r) => (
+              <tr
+                key={`${r.at}-${r.runId ?? ''}`}
+                className="border-t border-border first:border-t-0"
+              >
+                <td className="py-2 ps-3 pe-2 whitespace-nowrap text-muted tabular-nums">
+                  {when(r.at)}
+                </td>
+                <td
+                  className={`px-2 py-2 whitespace-nowrap ${r.status === 'failed' ? 'text-dontknow' : ''}`}
+                >
+                  {r.status === 'failed' ? b.failed : detail(r)}
+                </td>
+                <td className="py-2 ps-2 pe-3 whitespace-nowrap">{runLinks(r)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {runs.length > HISTORY_SHOWN && (
+        <button
+          type="button"
+          className="self-start text-sm text-accent hover:underline"
+          onClick={() => setAll((v) => !v)}
+          aria-expanded={all}
+        >
+          {all ? b.showFewer : b.showAll(runs.length)}
+        </button>
+      )}
+    </section>
+  );
+}
+
 /** `/admin/backups` (PRD §7.12): what is backed up, when, how big, and whether anything is overdue. */
 export function BackupsPage() {
   const back = useBackFrom();
@@ -139,8 +203,8 @@ export function BackupsPage() {
       <div className="grid gap-3 lg:grid-cols-2">
         <Card
           title={b.content}
-          info={b.info.content}
-          scope={b.contentScope}
+          info={b.info.content(BACKUP_KEPT_DAYS.content)}
+          scope={b.contentScope(BACKUP_KEPT_DAYS.content)}
           status={kindStatus(d.content, 'danger')}
         >
           <LastLine
@@ -167,8 +231,8 @@ export function BackupsPage() {
         </Card>
         <Card
           title={b.full}
-          info={b.info.full}
-          scope={b.fullScope}
+          info={b.info.full(BACKUP_KEPT_DAYS.full)}
+          scope={b.fullScope(BACKUP_KEPT_DAYS.full)}
           status={kindStatus(d.full, 'danger')}
         >
           <LastLine
@@ -203,33 +267,16 @@ export function BackupsPage() {
           </p>
         </Card>
       </div>
-      {d.content.history.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="font-semibold">{b.history}</h2>
-          <div className="overflow-auto rounded-[14px] border border-border bg-surface">
-            <table className="w-full text-left text-sm" aria-label={b.history}>
-              <tbody>
-                {d.content.history.map((r) => (
-                  <tr
-                    key={`${r.at}-${r.runId ?? ''}`}
-                    className="border-t border-border first:border-t-0"
-                  >
-                    <td className="py-2 ps-3 pe-2 whitespace-nowrap text-muted tabular-nums">
-                      {when(r.at)}
-                    </td>
-                    <td
-                      className={`px-2 py-2 whitespace-nowrap ${r.status === 'failed' ? 'text-dontknow' : ''}`}
-                    >
-                      {r.status === 'failed' ? b.failed : (changesText(r) ?? '')}
-                    </td>
-                    <td className="py-2 ps-2 pe-3 whitespace-nowrap">{runLinks(r)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+      <History
+        title={b.history(b.content, BACKUP_KEPT_DAYS.content)}
+        runs={d.content.history}
+        detail={(r) => changesText(r) ?? ''}
+      />
+      <History
+        title={b.history(b.full, BACKUP_KEPT_DAYS.full)}
+        runs={d.full.history}
+        detail={(r) => (r.sizeBytes !== undefined ? formatBytes(r.sizeBytes) : '')}
+      />
     </div>
   );
 }

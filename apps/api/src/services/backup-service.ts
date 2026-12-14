@@ -1,4 +1,5 @@
 import {
+  BACKUP_KEPT_DAYS,
   BACKUP_KINDS,
   type AdminBackups,
   type BackupKind,
@@ -24,8 +25,8 @@ export const BACKUP_STALE_MS: Record<BackupKind, number> = {
 /** How far back Cloudflare keeps restore points (D1 Time Travel), per plan. */
 export const TIME_TRAVEL_DAYS = { free: 7, paid: 30 } as const;
 
-/** Runs are kept this long (the page shows 30 days). */
-export const BACKUP_RUN_RETENTION_MS = 90 * DAY;
+/** Runs are kept this long: the longest backup's window (the page lists each backup's own). */
+export const BACKUP_RUN_RETENTION_MS = Math.max(...Object.values(BACKUP_KEPT_DAYS)) * DAY;
 
 type Run = BackupRunView & { kind: BackupKind };
 
@@ -46,6 +47,12 @@ export function kindView(
 
 function withoutKind({ kind: _kind, ...run }: Run): BackupRunView {
   return run;
+}
+
+/** A backup's runs while its copies are still kept (BACKUP_KEPT_DAYS), newest first. */
+function history(runs: readonly Run[], kind: 'content' | 'full', now: number): BackupRunView[] {
+  const since = now - BACKUP_KEPT_DAYS[kind] * DAY;
+  return runs.filter((r) => r.kind === kind && r.at >= since).map(withoutKind);
 }
 
 /** Red when the content or full backup is stale or failed last; yellow for the restore test. */
@@ -93,7 +100,7 @@ export class BackupService {
     const now = this.now();
     const [settings, runs, lastSuccess, live] = await Promise.all([
       this.deps.settings.get(),
-      this.deps.runs.since(now - 30 * DAY),
+      this.deps.runs.since(now - BACKUP_RUN_RETENTION_MS),
       this.deps.runs.lastSuccess(),
       this.deps.runs.contentCounts(),
     ]);
@@ -128,11 +135,8 @@ export class BackupService {
     return {
       configured: this.deps.configured,
       status: backupStatus(views, status),
-      content: {
-        ...views.content,
-        history: runs.filter((r) => r.kind === 'content').map(withoutKind),
-      },
-      full: views.full,
+      content: { ...views.content, history: history(runs, 'content', now) },
+      full: { ...views.full, history: history(runs, 'full', now) },
       restoreTest: views.restoreTest,
       timeTravel: timeTravelView,
       live,

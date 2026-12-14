@@ -7,7 +7,8 @@ Each round shows only the cards you still don't know, until nothing is left. The
 specification (the PRD, cited in the code as "PRD §…") and the implementation decisions (the "D-0xx"
 references) are kept in the private content repository. The design concepts are in
 [`ARCHITECTURE.md`](./ARCHITECTURE.md); every database table, its relationships and example
-queries are in [`DATABASE.md`](./DATABASE.md).
+queries are in [`DATABASE.md`](./DATABASE.md); what is backed up, how often and for how long is in
+[`BACKUP-POLICY.md`](./BACKUP-POLICY.md).
 
 > **Vocabulary privacy:** this repository is public and contains **no real vocabulary**.
 > Content lives only in the private `MyVocab-Content` repository and in the app's database.
@@ -139,17 +140,16 @@ MyVocab-Content (private repo)          MyVocab (this repo)               D1 (li
 
 - D1 is the live copy. Admin edits happen there; imports only **add** (they never delete or
   overwrite), so re-importing an edited CSV doesn't change existing entries.
-- Keep the content repository **private**. Commit snapshots there regularly (below). The app never
-  reads from GitHub.
+- Keep the content repository **private**. The app never reads from GitHub.
 - CSV format: one row per term in a meaning (the `meaning` cell ties a meaning's rows together),
   `|` between list entries; download the template in Admin → Import. In Excel, save as **CSV UTF-8
   (Comma delimited)**.
-- An automatic monthly export without personal data runs in the private content repository.
+- Backups run daily from the private content repository: see the [backup policy](./BACKUP-POLICY.md).
 
 ## Export & migrate your data
 
-Your data is never locked in. `pnpm db:export` runs **on your own computer** (never in GitHub
-Actions, never through a public service) and writes plain files you can open, keep, or load into
+Your data is never locked in. `pnpm db:export` runs **on your own computer** (never in this
+repository's GitHub Actions, never through a public service) and writes plain files you can open, keep, or load into
 another database.
 
 ### Before you start
@@ -223,6 +223,9 @@ DATABASE_URL=postgres://user:password@localhost:5432/myvocab node load.mjs
 ```
 
 ### Take a vocabulary snapshot into the private content repository
+
+The daily backups ([backup policy](./BACKUP-POLICY.md)) don't need this. It is for a CSV you want to
+keep or re-import by hand; a committed CSV stays in the repository's history until you remove it.
 
 ```sh
 pnpm db:export -- --content-only
@@ -346,9 +349,9 @@ plans (Workers Free, D1, Turnstile, Zero Trust ≤ 50 users, GitHub Free).
     Access asks for a one-time code first; a non-admin email is refused; a signed-in non-admin calling
     `/api/admin/stats` gets 403. In the D1 dashboard, rows read/written stay far below the free
     limits.
-14. **From time to time**: `pnpm db:export -- --content-only` and commit the snapshot to the private
-    repository (see [Export & migrate](#export--migrate-your-data)). Once step 16 is done, the private
-    repository's backup workflow does this daily.
+14. **Until step 16 is done**: from time to time, `pnpm db:export -- --content-only` and commit the
+    snapshot to the private repository (see [Export & migrate](#export--migrate-your-data)). After
+    that, the daily backups cover it.
 15. **Usage meters** (optional; the admin Usage page): profile icon → My Profile → API credentials →
     API tokens → Create token → **Start from scratch** → **Start with an Account policy**. Permission:
     **Account Analytics → Read**, nothing else; resource: your account; no IP filter. Then:
@@ -362,7 +365,8 @@ plans (Workers Free, D1, Turnstile, Zero Trust ≤ 50 users, GitHub Free).
     database size only. For the admin **Logs** page, add **Account → Workers Observability → Read**
     to the same token (edit the token → **+ Add more**; its value stays the same).
 16. **Backups** (optional; the admin Backups page): the private content repository's `Backups` workflow
-    makes the daily backups and reports each run to the app. Its header lists the secrets it needs.
+    makes the daily backups ([what and how long](./BACKUP-POLICY.md)) and reports each run to the app.
+    Its header lists the secrets it needs.
     The app needs one of them as well, plus **Account → D1 → Read** added to the step 15 token (for the
     Time Travel check):
     ```sh
@@ -379,8 +383,8 @@ plans (Workers Free, D1, Turnstile, Zero Trust ≤ 50 users, GitHub Free).
 
 ## Restore with D1 Time Travel
 
-D1 keeps a point-in-time history of the production database: always on, free, 7 days on the
-free plan (30 on Workers Paid). `wrangler d1 info myvocab-prod` should show `version: production`
+D1 keeps a point-in-time history of the production database: always on and free; its window is in
+the [backup policy](./BACKUP-POLICY.md). `wrangler d1 info myvocab-prod` should show `version: production`
 (older `alpha` databases only have snapshot backups). Restoring
 replaces the whole database with its state at that moment, so take a full export first if you are
 unsure.

@@ -234,18 +234,20 @@ export const adminStrings = {
     notConfigured:
       'Not set up: BACKUP_REPORT_SECRET isn’t set, so the backup workflow can’t report (README).',
     content: 'Content',
-    contentScope: 'terms, meanings, topics, languages, settings · kept forever',
+    contentScope: (days: number) =>
+      `terms, meanings, glosses, hints, synonyms, topics, languages, settings · kept ${days} days`,
     full: 'Learner data',
-    fullScope: 'everything, encrypted · kept 30 days',
+    fullScope: (days: number) => `everything, encrypted · kept ${days} days`,
     restoreTest: 'Restore test',
     restoreTestScope: 'latest content loaded into an empty database · monthly',
     timeTravel: 'Cloudflare restore points',
     timeTravelScope: (days: number) => `any minute in the last ${days} days`,
     /** Each card's tip (D-195). */
     info: {
-      content:
-        'Your terms, meanings, topics, languages and settings (no personal data), saved daily to the private content repository. Every version is kept, so even one deleted term can be found again.',
-      full: 'Everything, learner accounts and known words included, encrypted with your key and kept 30 days. Only your key can open it.',
+      content: (days: number) =>
+        `Your terms, meanings, glosses, hints, synonyms, topics, languages and settings (no personal data), saved daily with the private content repository’s backup runs. Each copy is kept ${days} days, so a term deleted by mistake can be found again within that time.`,
+      full: (days: number) =>
+        `Everything, learner accounts and known words included, encrypted with your key and kept ${days} days. Only your key can open it.`,
       restoreTest:
         'Once a month the latest content backup is loaded into an empty database and checked table by table, to prove it can really be restored.',
       timeTravel:
@@ -271,7 +273,10 @@ export const adminStrings = {
     liveNow: (n: string) => `now ${n}`,
     commit: 'commit',
     run: 'run',
-    history: 'Last 30 days',
+    /** A backup's runs while its copies are kept: "Content · last 90 days". */
+    history: (backup: string, days: number) => `${backup} · last ${days} days`,
+    showAll: (n: number) => `Show all ${n}`,
+    showFewer: 'Show fewer',
     /** The Dashboard row: "Backups: OK · content 07/12/2026 03:17". */
     rowContent: (when: string) => `content ${when}`,
     rowNever: 'content never backed up',

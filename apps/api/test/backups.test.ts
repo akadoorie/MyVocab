@@ -115,6 +115,23 @@ describe('GET /api/admin/backups', () => {
     expect(Object.keys(view.live)).toContain('meaning_glosses');
   });
 
+  it('lists each backup while its copies are kept: content 90 days, learner data 30', async () => {
+    const now = Date.now();
+    const runs = new D1BackupRunRepository(createDb(env.DB), env.DB);
+    const DAY = 24 * HOUR;
+    for (const [kind, days, runId] of [
+      ['content', 60, '1'],
+      ['content', 91, '2'],
+      ['full', 20, '3'],
+      ['full', 60, '4'],
+    ] as const) {
+      await runs.add({ kind, status: 'ok', runId }, now - days * DAY);
+    }
+    const view = await service(null, now).report();
+    expect(view.content.history.map((r) => r.runId)).toEqual(['1']);
+    expect(view.full.history.map((r) => r.runId)).toEqual(['3']);
+  });
+
   it('the restore point check failing turns it yellow, not red', async () => {
     const view = await service({
       hasRestorePoint: async () => {
