@@ -35,6 +35,18 @@ html {
   overflow-x: clip;
 }
 
+/* Hint text in an empty field: dimmer than any real text, so it never reads as content. */
+::placeholder {
+  color: var(--text-placeholder);
+  opacity: 1;
+}
+
+/* A right-to-left field on a left-to-right page (Hebrew or Arabic content in the English admin): its
+   hint is in the page's language, so it starts at the left. Typed text still starts at the right. */
+html[dir='ltr'] :is(input, textarea):dir(rtl):placeholder-shown {
+  text-align: left;
+}
+
 /* Pages with the top bar keep the scrollbar's room even when they are short, so on computers the bar
    doesn't shift between a long page and a short one (D-236). */
 html:has(.site-page) {

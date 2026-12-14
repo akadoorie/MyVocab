@@ -111,7 +111,7 @@ export function Row({
 const growsByItself = () =>
   typeof CSS !== 'undefined' && (CSS.supports?.('field-sizing', 'content') ?? false);
 
-/** Text edited in place: it reads as plain text until pointed at or focused, and grows with it. */
+/** Text edited in place: a light frame shows where it is, pointing at it fills it; grows with the text. */
 export function TextField({
   id,
   label,
@@ -165,7 +165,7 @@ export function TextField({
           if (onEnter) onEnter();
           else e.currentTarget.blur();
         }}
-        className="block field-sizing-content min-h-9 w-full resize-none rounded-md border border-transparent bg-transparent px-2.5 py-1.5 leading-snug outline-none! group-hover/row:bg-surface-2 placeholder:text-muted focus:border-accent focus:bg-surface-2"
+        className="block field-sizing-content min-h-9 w-full resize-none rounded-md border border-border/75 bg-surface-2/35 px-2.5 py-1.5 leading-snug outline-none! group-hover/row:bg-surface-2 focus:border-accent focus:bg-surface-2"
       />
     </Clearable>
   );
@@ -176,15 +176,14 @@ export function ChipBox({ dir, children }: { dir: 'ltr' | 'rtl'; children: React
   return (
     <div
       dir={dir}
-      className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-transparent px-1 py-0.5 group-hover/row:bg-surface-2 focus-within:border-accent focus-within:bg-surface-2"
+      className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-border/75 bg-surface-2/35 px-1 py-0.5 group-hover/row:bg-surface-2 focus-within:border-accent focus-within:bg-surface-2"
     >
       {children}
     </div>
   );
 }
 
-export const bareInput =
-  'min-h-8 w-full bg-transparent px-1.5 outline-none! placeholder:text-muted disabled:opacity-60';
+export const bareInput = 'min-h-8 w-full bg-transparent px-1.5 outline-none! disabled:opacity-60';
 
 /**
  * A button that opens a small panel under it. It closes with Escape (back to the button), a click

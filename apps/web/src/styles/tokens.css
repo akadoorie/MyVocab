@@ -7,6 +7,7 @@
   --border: #3a2f63;
   --text: #f1eefb;
   --text-muted: #a79fc6;
+  --text-placeholder: #686183; /* hint text in an empty field: dimmer than any real text */
   --on-color: #ffffff; /* text on colored buttons */
 
   --accent: #9b82ff; /* text/links/focus; buttons use the gradient below */
