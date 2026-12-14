@@ -310,6 +310,33 @@ export const termTopics = sqliteTable(
 );
 
 /**
+ * Quick terms (D-274): a term the admin typed in a hurry, maybe misspelled, to define later. Not a
+ * term: no meanings, no practice, no derived data, not in the exports. "Make a term" creates the
+ * real term and deletes the entry in the same batch.
+ */
+export const quickTerms = sqliteTable(
+  'quick_terms',
+  {
+    id: text('id').primaryKey(), // UUID
+    lang: text('lang')
+      .notNull()
+      .references(() => languages.code),
+    text: text('text').notNull(),
+    // Where it was heard, a rough meaning…; null when none.
+    note: text('note'),
+    // The text without vowel marks (as `terms.letters_text`): the same entry can't be added twice,
+    // and the list shows when a term with these letters exists.
+    lettersText: text('letters_text').notNull(),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('ux_quick_terms_letters').on(t.lang, t.lettersText),
+    index('ix_quick_terms_created').on(t.createdAt),
+  ],
+);
+
+/**
  * Known memory: one row per user + term + target language. It hides the term only in the
  * direction it was marked in (FR-L54, D-028). WITHOUT ROWID.
  */

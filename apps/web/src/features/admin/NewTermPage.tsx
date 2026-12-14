@@ -1,8 +1,8 @@
 import type { AdminTermCreate } from '@myvocab/contracts';
 import { TERM_LIMITS } from '@myvocab/core';
-import { useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Button3D } from '../../components/Button3D';
 import { useToast } from '../../components/Toast';
 import { ApiError } from '../../lib/api';
@@ -19,6 +19,7 @@ import {
   type GuardMeaning,
   type TermFieldsValue,
 } from './term-parts';
+import { QUICK_TERMS_QUERY } from './QuickTermForm';
 import { ghostButton, inputClass, Loading, PageTitle } from './ui';
 import { Clearable } from '../../components/ClearableField';
 
@@ -35,9 +36,11 @@ const withText = (list: readonly string[] = [], text: string) =>
   list.some((t) => t.toLowerCase() === text.toLowerCase()) ? [...list] : [...list, text];
 
 /**
- * `/admin/terms/new`: the one-screen quick add (PRD §7). Language, text, topics and Card, then the
+ * `/admin/terms/new`: New term on one screen (PRD §7). Language, text, topics and Card, then the
  * first meaning: glosses and translations per language (translations that don't exist yet are
  * created with Card: No). "Create and add another" keeps the language, topics and Card.
+ * Opened from a quick term (`?quick=<id>`, D-274): its language and text are filled in, its note is
+ * shown above, and creating the term removes it.
  */
 export function NewTermPage() {
   const navigate = useNavigate();
@@ -63,6 +66,22 @@ export function NewTermPage() {
   } | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const quickId = params.get('quick');
+  const quickTerms = useQuery({
+    queryKey: QUICK_TERMS_QUERY,
+    queryFn: adminApi.quickTerms,
+    enabled: quickId !== null,
+  });
+  // Gone (made or removed in another tab): a plain New term page.
+  const quick = quickTerms.data?.quickTerms.find((q) => q.id === quickId) ?? null;
+  const filledFrom = useRef<string | null>(null);
+  useEffect(() => {
+    if (!quick || filledFrom.current === quick.id) return;
+    filledFrom.current = quick.id;
+    setLang(quick.lang);
+    setFields((f) => ({ ...f, text: quick.text }));
+  }, [quick]);
   const active = languages.filter((l) => l.isActive);
   const chosenLang = lang || active[0]?.code || languages[0]?.code || '';
   const own = languages.find((l) => l.code === chosenLang);
@@ -117,17 +136,25 @@ export function NewTermPage() {
       lang: chosenLang,
       ...fields,
       ...(!join && hasFirst ? { firstMeaning: { glosses, translations } } : {}),
+      ...(quick ? { quickTermId: quick.id } : {}),
     };
     try {
       let term = await adminApi.createTerm(body);
       if (join) term = await adminApi.addMeaning(term.termId, join.meaningId);
       queryClient.setQueryData(['admin', 'term', term.termId], term);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'terms'] });
+      if (quick) void queryClient.invalidateQueries({ queryKey: QUICK_TERMS_QUERY });
       toast.show({ message: s.editor.created(term.text) });
       if (next === 'another') {
         setFields((f) => ({ ...f, text: '' }));
         setMeaning(emptyMeaning());
         setJoin(null);
+        // The next one is a new term of its own.
+        if (quickId) setParams({}, { replace: true });
+      } else if (next === 'list' && quick) {
+        // Back to the quick terms, for the next one (as Back would, when it came from there).
+        if (back?.path === '/admin/quick-terms') void navigate(-1);
+        else navigate('/admin/quick-terms', { replace: true });
       } else {
         navigate(next === 'open' ? `/admin/terms/${term.termId}` : '/admin/terms', {
           replace: next === 'open',
@@ -140,7 +167,7 @@ export function NewTermPage() {
     }
   }
 
-  if (!ready) return <Loading />;
+  if (!ready || (quickId !== null && quickTerms.isPending)) return <Loading />;
   const duplicateId =
     error instanceof ApiError
       ? (error.details as { termId?: string } | undefined)?.termId
@@ -150,7 +177,7 @@ export function NewTermPage() {
   return (
     <div className="flex flex-col gap-4">
       {/* From the Terms list: back to it as it was left; otherwise "All terms" (D-157). */}
-      {back?.path === '/admin/terms' ? (
+      {back?.path === '/admin/terms' || back?.path === '/admin/quick-terms' ? (
         <BackLink text={s.nav.backTo(back.label)} className="text-sm" />
       ) : (
         <Link to="/admin/terms" className="text-sm text-accent">
@@ -158,6 +185,24 @@ export function NewTermPage() {
         </Link>
       )}
       <PageTitle>{s.editor.newTitle}</PageTitle>
+      {quick && (
+        <div className="rounded-[14px] border border-border bg-surface-2 px-4 py-3 text-sm">
+          <p className="text-muted">{s.quickTerms.fromQuick}</p>
+          <p className="mt-1">
+            <bdi lang={quick.lang} dir={quick.dir} className="font-semibold">
+              {quick.text}
+            </bdi>
+            {quick.note && (
+              <>
+                {' · '}
+                <bdi dir="auto" className="text-muted">
+                  {quick.note}
+                </bdi>
+              </>
+            )}
+          </p>
+        </div>
+      )}
       <div className="grid gap-4 rounded-[14px] border border-border bg-surface p-5 md:grid-cols-2">
         <div className="flex flex-col gap-1.5 md:col-span-2">
           <label htmlFor={langId} className="text-sm text-muted">

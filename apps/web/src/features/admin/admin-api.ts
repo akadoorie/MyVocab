@@ -17,6 +17,8 @@ import {
   bulkTopicsResponseSchema,
   errorResponseSchema,
   importReportSchema,
+  quickTermListSchema,
+  quickTermSchema,
   settingsSchema,
   termMeaningsBriefSchema,
   trashListResponseSchema,
@@ -29,6 +31,7 @@ import {
   type AuditQuery,
   type DirectionSwitch,
   type LanguageCreate,
+  type QuickTermCreate,
   type SettingsUpdate,
 } from '@myvocab/contracts';
 import type { CardLabelKey } from '@myvocab/core';
@@ -124,6 +127,12 @@ export const adminApi = {
       adminTermSchema,
       json('POST', meaningId ? { meaningId } : {}),
     ),
+
+  /** Quick terms (D-274): typed in a hurry, made into terms later. */
+  quickTerms: () => adminRequest('/quick-terms', quickTermListSchema),
+  addQuickTerm: (body: QuickTermCreate) =>
+    adminRequest('/quick-terms', quickTermSchema, json('POST', body)),
+  deleteQuickTerm: (id: string) => adminRequest(`/quick-terms/${id}`, ok, { method: 'DELETE' }),
 
   trash: () => adminRequest('/trash', trashListResponseSchema),
   restore: (id: string) => adminRequest(`/trash/${id}/restore`, ok, json('POST', {})),

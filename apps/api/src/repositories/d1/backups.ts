@@ -13,6 +13,8 @@ export const CONTENT_TABLES = [
   'meaning_glosses',
   'term_meanings',
   'term_topics',
+  // Typed by hand too, waiting to become terms (D-274).
+  'quick_terms',
   'app_settings',
 ] as const;
 

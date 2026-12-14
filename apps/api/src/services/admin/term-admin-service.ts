@@ -32,6 +32,7 @@ import {
 import { sql, type SQL } from 'drizzle-orm';
 import { AFTER_ONE_CHANGE, auditInsert } from '../../db/batch';
 import { ConflictError, NotFoundError, ValidationError } from '../../middleware/errors';
+import { deleteQuickTerm } from '../../repositories/d1/quick-terms';
 import type { D1TermGraph } from '../../repositories/d1/term-graph';
 import {
   bumpMeaning,
@@ -402,7 +403,7 @@ export class TermAdminService {
   }
 
   /**
-   * A new meaning on the term with its content (quick add's first meaning, or one added in the
+   * A new meaning on the term with its content (New term's first meaning, or one added in the
    * editor, D-148): the meaning, its glosses, the term's link with its lists, and its terms (found
    * or created, Card: No; the same text twice is linked once). Pushes the statements; validates
    * first, so nothing is pushed when something is wrong. Returns the other terms on it.
@@ -458,7 +459,7 @@ export class TermAdminService {
     return terms;
   }
 
-  /** Quick add (FR-A11): the term, its topics and optionally its first meaning. */
+  /** New term (FR-A11): the term, its topics and optionally its first meaning. */
   async create(input: AdminTermCreate, actor: Actor): Promise<AdminTerm> {
     const ctx = await this.ctx();
     const now = this.now();
@@ -494,6 +495,8 @@ export class TermAdminService {
         affected,
       });
     }
+    // Made from a quick term (D-274): it goes in the same batch, so a failed create keeps it.
+    if (input.quickTermId) statements.push(deleteQuickTerm(input.quickTermId));
     statements.push(
       auditInsert(
         {
@@ -510,6 +513,7 @@ export class TermAdminService {
             },
             ...(meaningId ? { firstMeaning: { meaningId, ...first } } : {}),
             ...(created.length > 0 ? { createdTranslations: created } : {}),
+            ...(input.quickTermId ? { fromQuickTerm: input.quickTermId } : {}),
           },
         },
         now,

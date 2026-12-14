@@ -326,7 +326,7 @@ describe('AdminApp', () => {
     expect(await screen.findByText('1 changed, 0 already so')).toBeVisible();
   });
 
-  it('quick add: creates the term with its first meaning', async () => {
+  it('New term: creates the term with its first meaning', async () => {
     const posts: unknown[] = [];
     render('/admin/terms/new', {
       'POST /api/admin/terms': (init) => {
@@ -358,7 +358,7 @@ describe('AdminApp', () => {
     expect(await screen.findByLabelText('Text (front of the card)')).toHaveValue('');
   });
 
-  it('quick add: the same letters as a term without vowels says to add vowels there first, with a link (D-269)', async () => {
+  it('New term: the same letters as a term without vowels says to add vowels there first, with a link (D-269)', async () => {
     const message = '“קלמ” has the same letters without vowels: add vowels to it first';
     render('/admin/terms/new', {
       'POST /api/admin/terms': () =>
@@ -389,7 +389,7 @@ describe('AdminApp', () => {
     );
   });
 
-  it('quick add: Create takes a translation still in its box, even while Enter is looking it up', async () => {
+  it('New term: Create takes a translation still in its box, even while Enter is looking it up', async () => {
     const posts: { firstMeaning?: unknown }[] = [];
     const lookups: (() => void)[] = [];
     render('/admin/terms/new', {
@@ -425,7 +425,7 @@ describe('AdminApp', () => {
     expect(screen.queryByText('מילה-לדוגמה')).toBeNull();
   });
 
-  it('quick add: Create asks "Is it one of these?" for a typed translation that has meanings', async () => {
+  it('New term: Create asks "Is it one of these?" for a typed translation that has meanings', async () => {
     const posts: { firstMeaning?: unknown }[] = [];
     render('/admin/terms/new', {
       'GET /api/admin/terms/lookup': () =>

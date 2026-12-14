@@ -9,7 +9,7 @@ import { bareInput, ltrText } from './term-editor/fields';
 import { ghostButton, inputClass } from './ui';
 import { Clearable } from '../../components/ClearableField';
 
-/** Shared pieces of the term editor and the quick-add page (PRD §7, FR-A11). */
+/** Shared pieces of the term editor and the New term page (PRD §7, FR-A11). */
 
 export function useCatalog() {
   const languages = useQuery({ queryKey: ['admin', 'languages'], queryFn: adminApi.languages });

@@ -59,6 +59,8 @@ export const en = {
     step2: 'Choose “Add to Home Screen”',
   },
   landing: {
+    /** The admins' "+" key on the Home page (D-274): opens the quick-term panel. */
+    quickTerm: 'Add a quick term',
     heroTitle: 'Learn words and expressions effectively',
     /** A line under the title, a little smaller; none in English (D-170). */
     heroSubtitle: '',

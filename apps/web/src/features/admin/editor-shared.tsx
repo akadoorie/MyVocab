@@ -98,7 +98,7 @@ export function EditorLinks() {
   return (
     <>
       {/* Opened from the Terms list: back to it as it was left (its filters, its page),
-          instead of "All terms"; from another page (Quick add): both (D-157). */}
+          instead of "All terms"; from another page (New term): both (D-157). */}
       {back?.path === '/admin/terms' ? (
         <BackLink text={s.nav.backTo(back.label)} />
       ) : (

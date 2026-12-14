@@ -49,7 +49,7 @@ const practiceCount = async (langSource: string, langTarget: string) =>
     }>()
   ).all;
 
-describe('POST /api/admin/terms (quick add)', () => {
+describe('POST /api/admin/terms (New term)', () => {
   it('creates a term with its first meaning; new translations are terms with Card: No', async () => {
     const res = await create({
       lang: 'en',

@@ -10,6 +10,7 @@ export const adminStrings = {
     dashboard: 'Dashboard',
     terms: 'Terms',
     trash: 'Trash',
+    quickTerms: 'Quick terms',
     topics: 'Topics',
     languages: 'Languages',
     users: 'Users',
@@ -766,6 +767,35 @@ export const adminStrings = {
     copied: 'Copied',
     termNotFound: 'Term not found: wrap words in ** to bold them.',
     full: (max: number) => `At most ${max} entries`,
+  },
+  /** Quick terms (D-274): typed in a hurry on the Home page or here, made into terms later. */
+  quickTerms: {
+    title: 'Quick terms',
+    language: 'Language',
+    text: 'Term',
+    /** No "…": in a right-to-left field it would show at the start. */
+    textPlaceholder: 'Type a term',
+    note: 'Note (optional)',
+    add: 'Add',
+    adding: 'Adding…',
+    /** In the Home page's panel, after an add. */
+    saved: (n: number) => `Saved · ${n} waiting`,
+    seeAll: 'See all',
+    close: 'Close',
+    waiting: (n: number) => `Waiting · ${n}`,
+    empty: 'Nothing waiting. Terms you add here wait for you to make them into terms.',
+    makeTerm: 'Make a term',
+    /** A term with the same letters exists already (vowel marks aside). */
+    alreadyTerm: 'Already a term:',
+    remove: (text: string) => `Remove “${text}”`,
+    removed: (text: string) => `“${text}” removed`,
+    age: {
+      minutes: (n: number) => (n < 1 ? 'just now' : `${n} min`),
+      hours: (n: number) => `${n} h`,
+      days: (n: number) => `${n} d`,
+    },
+    /** Above the New term form, when it was opened from a quick term. */
+    fromQuick: 'From a quick term',
   },
   trash: {
     title: 'Trash',

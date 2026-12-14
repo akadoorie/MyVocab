@@ -29,7 +29,7 @@ const rawLangList = z.array(langCodeSchema).max(50);
 // ---------------------------------------------------------------------------------------------
 
 /**
- * A new meaning with its content, saved in one step: quick add's first meaning, and a meaning added
+ * A new meaning with its content, saved in one step: New term's first meaning, and a meaning added
  * in the editor (D-148).
  */
 export const newMeaningSchema = z
@@ -47,7 +47,7 @@ export const newMeaningSchema = z
   .strict();
 export type NewMeaning = z.infer<typeof newMeaningSchema>;
 
-/** POST /api/admin/terms: quick add, with an optional first meaning (FR-A11). */
+/** POST /api/admin/terms: New term, with an optional first meaning (FR-A11). */
 export const adminTermCreateSchema = z
   .object({
     lang: langCodeSchema,
@@ -59,6 +59,8 @@ export const adminTermCreateSchema = z
     literal: rawLiteral.optional(),
     literalSameAsTranslation: rawLangList.optional(),
     firstMeaning: newMeaningSchema.optional(),
+    /** Made from this quick term (D-274): it is deleted in the same batch as the new term. */
+    quickTermId: uuidSchema.optional(),
   })
   .strict();
 export type AdminTermCreate = z.infer<typeof adminTermCreateSchema>;
@@ -323,6 +325,39 @@ export const trashListResponseSchema = z.object({
   retentionHours: z.number().int(),
 });
 export const purgeRequestSchema = z.object({ confirm: z.literal('PURGE') }).strict();
+
+// ---------------------------------------------------------------------------------------------
+// Quick terms (D-274)
+// ---------------------------------------------------------------------------------------------
+
+/** Quick terms waiting at most (an add beyond it is refused). */
+export const QUICK_TERMS_MAX = 500;
+/** The longest note on a quick term. */
+export const QUICK_TERM_NOTE_MAX = 300;
+
+/** POST /api/admin/quick-terms. The text is checked like a term's text (core validation). */
+export const quickTermCreateSchema = z
+  .object({
+    lang: langCodeSchema,
+    text: rawText,
+    note: z.string().max(2000).optional(),
+  })
+  .strict();
+export type QuickTermCreate = z.infer<typeof quickTermCreateSchema>;
+
+export const quickTermSchema = z.object({
+  id: uuidSchema,
+  lang: langCodeSchema,
+  dir: dirSchema,
+  text: z.string(),
+  note: z.string().nullable(),
+  createdAt: z.number().int(),
+  /** A term with the same letters in that language already exists. */
+  existingTerm: z.object({ termId: uuidSchema, text: z.string() }).nullable(),
+});
+export type QuickTerm = z.infer<typeof quickTermSchema>;
+export const quickTermListSchema = z.object({ quickTerms: z.array(quickTermSchema) });
+export type QuickTermList = z.infer<typeof quickTermListSchema>;
 
 // ---------------------------------------------------------------------------------------------
 // Topics (FR-A30), languages (FR-A35)

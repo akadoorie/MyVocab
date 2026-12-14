@@ -59,6 +59,11 @@ export const NAV_ICONS = {
       <path d="M4 15.5v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
     </Icon>
   ),
+  quickTerms: (
+    <Icon>
+      <path d="M13 3.5 5.5 13.5H12l-1 7 7.5-10H12z" />
+    </Icon>
+  ),
   trash: (
     <Icon>
       <path d="M4 6.5h16M9.5 6.5V4.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2" />

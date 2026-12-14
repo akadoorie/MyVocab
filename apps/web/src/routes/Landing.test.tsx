@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SessionUser } from '@myvocab/contracts';
+import { EMPTY_CARD_LABELS } from '@myvocab/core';
 import { homeFor } from '../test/fixtures';
 import { mockFetch, renderRoutes, TEST_USER } from '../test/render';
 import { Landing } from './Landing';
@@ -224,5 +225,79 @@ describe('the sound switch on Home', () => {
     fireEvent.click(sound);
     expect(sound).toHaveAttribute('aria-pressed', 'false');
     expect(window.localStorage.getItem('myvocab.sound.v1')).toBe('false');
+  });
+});
+
+describe('the admins’ quick-term key on Home (D-274)', () => {
+  const LANGUAGES = {
+    languages: [
+      {
+        code: 'en',
+        name: 'English',
+        nativeName: 'English',
+        dir: 'ltr',
+        script: 'Latn',
+        isActive: true,
+        labels: EMPTY_CARD_LABELS,
+        sortOrder: 0,
+      },
+    ],
+    directions: [],
+  };
+  const ADDED = {
+    id: '55555555-5555-4555-8555-555555555555',
+    lang: 'en',
+    dir: 'ltr',
+    text: 'fx-new',
+    note: null,
+    createdAt: 1,
+    existingTerm: null,
+  };
+
+  it('is not there for guests and learners', async () => {
+    mockFetch({}, null);
+    renderRoutes(routes, ['/']);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('button', { name: 'Add a quick term' })).toBeNull();
+    cleanup();
+    vi.restoreAllMocks();
+
+    mockFetch({}, { ...TEST_USER });
+    renderRoutes(routes, ['/']);
+    await screen.findByRole('link', { name: 'My saved cards' });
+    expect(screen.queryByRole('button', { name: 'Add a quick term' })).toBeNull();
+  });
+
+  it('opens the panel on Home; it stays open after an add and says how many wait', async () => {
+    const admin = { ...TEST_USER, role: 'admin' as const };
+    const posts: unknown[] = [];
+    mockFetch(
+      {
+        'GET /api/admin/languages': () => Response.json(LANGUAGES),
+        'GET /api/admin/quick-terms': () => Response.json({ quickTerms: posts.map(() => ADDED) }),
+        'POST /api/admin/quick-terms': (init) => {
+          posts.push(JSON.parse(String(init?.body)));
+          return Response.json(ADDED, { status: 201 });
+        },
+      },
+      admin,
+    );
+    renderRoutes(routes, ['/']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a quick term' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Quick terms' });
+    const text = await within(dialog).findByLabelText('Term');
+    await waitFor(() => expect(text).toHaveFocus());
+    fireEvent.change(text, { target: { value: 'fx-new' } });
+    fireEvent.submit(text.closest('form')!);
+    await waitFor(() => expect(posts).toEqual([{ lang: 'en', text: 'fx-new' }]));
+    expect(await within(dialog).findByText('Saved · 1 waiting')).toBeVisible();
+    expect(text).toHaveValue('');
+    expect(within(dialog).getByRole('link', { name: 'See all →' })).toHaveAttribute(
+      'href',
+      '/admin/quick-terms',
+    );
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

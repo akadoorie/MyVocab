@@ -232,7 +232,7 @@ sequenceDiagram
 - **Shared meanings say so** ("Also used by: …"): editing a meaning's gloss changes every card that shows it.
 - **The duplicate guard**: adding a term that already has meanings asks "Is it one of these?", so a second "fruit"
   isn't created by mistake.
-- **Quick add** (the New term page) holds the first meaning, so a typical word is one screen. **Bulk topics** work on a
+- **New term** holds the first meaning, so a typical word is one screen. **Bulk topics** work on a
   filtered selection. **Approval** covers agent-made terms and the translations created with them.
 - **Ids everywhere**: every term and meaning id is shown small and grey with a copy button.
 - **Usage meters**: the Usage page puts each possible bottleneck (requests, database rows, database size, CPU,

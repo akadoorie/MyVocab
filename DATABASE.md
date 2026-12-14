@@ -28,7 +28,7 @@ repository contains no real vocabulary.
 | Group                     | Tables                                                                                                                         | Who writes them                                     |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
 | **Sign-in** (Better Auth) | `user`, `session`, `account`, `verification`                                                                                   | The sign-in library                                 |
-| **Vocabulary**            | `languages`, `topics`, `terms`, `meanings`, `meaning_glosses`, `term_meanings`, `term_topics`                                  | Admins (editor, import)                             |
+| **Vocabulary**            | `languages`, `topics`, `terms`, `meanings`, `meaning_glosses`, `term_meanings`, `term_topics`, `quick_terms`                   | Admins (editor, import)                             |
 | **Learners**              | `user_known_terms`, `user_saved_cards`                                                                                         | Learners, through their practices                   |
 | **Derived**               | `term_cards`, `practice_pool`, `practice_counts`, `term_gaps`, `term_search_words`, `term_derived_pending`                     | The app, rebuilt from the vocabulary; never by hand |
 | **Operations**            | `app_settings`, `usage_counters`, `usage_daily`, `learner_daily`, `known_term_ranks`, `audit_log`, `backup_runs`, `job_status` | Admins (settings) and the app                       |
@@ -78,11 +78,13 @@ erDiagram
   user ||--o{ account : "is linked to"
   user |o--o{ terms : "created_by / deleted_by"
   user |o--o{ app_settings : "updated_by"
+  user |o--o{ quick_terms : "created_by"
   user ||--o{ user_known_terms : "marked"
   user ||--o{ user_saved_cards : "saved"
 
   languages ||--o{ terms : "lang"
   languages ||--o{ meaning_glosses : "lang"
+  languages ||--o{ quick_terms : "lang"
 
   terms ||--o{ term_meanings : "term_id"
   meanings ||--|{ term_meanings : "meaning_id"
@@ -150,6 +152,12 @@ erDiagram
   term_topics {
     text term_id PK, FK
     integer topic_id PK, FK
+  }
+  quick_terms {
+    text id PK "UUID"
+    text lang FK
+    text letters_text "unique per lang"
+    text created_by FK
   }
   user_known_terms {
     text user_id PK, FK
@@ -243,8 +251,10 @@ table allows more.
 | `user`            | `account`           | `account.user_id`                                                       | Deleted with it                            |
 | `user`            | `terms` (two links) | `terms.created_by`, `terms.deleted_by`                                  | The field is emptied; the term stays       |
 | `user`            | `app_settings`      | `app_settings.updated_by`                                               | The field is emptied                       |
+| `user`            | `quick_terms`       | `quick_terms.created_by`                                                | The field is emptied                       |
 | `languages`       | `terms`             | `terms.lang`                                                            | Blocked while terms use it                 |
 | `languages`       | `meaning_glosses`   | `meaning_glosses.lang`                                                  | Blocked while glosses use it               |
+| `languages`       | `quick_terms`       | `quick_terms.lang`                                                      | Blocked while quick terms use it           |
 | `meanings`        | `meaning_glosses`   | `meaning_glosses.meaning_id`                                            | Deleted with it (at most one per language) |
 | `terms`           | `term_cards`        | `term_cards.term_id`                                                    | Deleted with it (one per direction)        |
 | `terms`           | `practice_pool`     | `practice_pool.term_id`                                                 | Deleted with it                            |
@@ -510,6 +520,25 @@ The link between terms and topics. `WITHOUT ROWID`.
 | `topic_id` | integer PK, FK | → `topics.id`. A topic can't be deleted while terms use it |
 
 Index `ix_term_topics_topic` (`topic_id`, `term_id`) finds the terms of a topic.
+
+### `quick_terms`
+
+Terms an admin typed in a hurry (on the Home page's "+" key or the admin Quick terms page), maybe misspelled, to
+define later (D-274). They are not terms: no meanings, no cards, no derived rows. "Make a term" creates the real term
+and deletes the quick term in the same batch. At most 500 wait at a time.
+
+| Column         | Type    | Notes                                                                                      |
+| -------------- | ------- | ------------------------------------------------------------------------------------------ |
+| `id`           | text PK | UUID                                                                                       |
+| `lang`         | text FK | → `languages.code`                                                                         |
+| `text`         | text    | As typed (trimmed), at most 200 characters                                                 |
+| `note`         | text    | Optional (where it was heard, a rough meaning), at most 300 characters                     |
+| `letters_text` | text    | The text without vowel marks, as `terms.letters_text`: shows when that term exists already |
+| `created_by`   | text FK | → `user.id`; emptied if that account is deleted                                            |
+| `created_at`   | integer | When it was added                                                                          |
+
+Unique index `ux_quick_terms_letters` (`lang`, `letters_text`): the same entry can't wait twice. Index
+`ix_quick_terms_created` (`created_at`) gives the newest first.
 
 ## 7. Learner tables
 

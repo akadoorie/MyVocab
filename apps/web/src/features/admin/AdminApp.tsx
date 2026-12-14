@@ -12,6 +12,8 @@ import { BackupsPage } from './BackupsPage';
 import { LearnersPage } from './LearnersPage';
 import { LogsPage } from './LogsPage';
 import { PerformancePage } from './PerformancePage';
+import { QuickTermsPage } from './QuickTermsPage';
+import { QUICK_TERMS_QUERY } from './QuickTermForm';
 import { SecretsPage } from './SecretsPage';
 import { NAV_ICONS, type NavIcon } from './NavIcons';
 import { SettingsPage } from './SettingsPage';
@@ -29,6 +31,8 @@ type NavItem = {
   icon: NavIcon;
   end?: boolean;
   status?: 'usage' | 'backups' | 'secrets';
+  /** How many are waiting, after the name (quick terms, D-274). */
+  count?: 'quickTerms';
 };
 
 /**
@@ -40,6 +44,12 @@ const NAV: { label: string | null; items: NavItem[] }[] = [
   {
     label: s.nav.groups.content,
     items: [
+      {
+        to: '/admin/quick-terms',
+        label: s.nav.quickTerms,
+        icon: 'quickTerms',
+        count: 'quickTerms',
+      },
       { to: '/admin/terms', label: s.nav.terms, icon: 'terms' },
       { to: '/admin/topics', label: s.nav.topics, icon: 'topics' },
       { to: '/admin/languages', label: s.nav.languages, icon: 'languages' },
@@ -122,6 +132,12 @@ export function AdminApp() {
     queryFn: adminApi.secrets,
     enabled: isAdmin,
   });
+  const quickTerms = useQuery({
+    queryKey: QUICK_TERMS_QUERY,
+    queryFn: adminApi.quickTerms,
+    enabled: isAdmin,
+  });
+  const counts = { quickTerms: quickTerms.data?.quickTerms.length };
   const statuses = {
     usage: usage.data?.status,
     backups: backups.data?.status,
@@ -161,6 +177,9 @@ export function AdminApp() {
       >
         {NAV_ICONS[item.icon]}
         <span>{item.label}</span>
+        {item.count && counts[item.count] ? (
+          <span className="ms-auto text-xs text-muted tabular-nums">{counts[item.count]}</span>
+        ) : null}
         <StatusDot status={status} />
       </NavLink>
     );
@@ -266,6 +285,7 @@ export function AdminApp() {
             <Route path="terms" element={<TermsPage />} />
             <Route path="terms/new" element={<NewTermPage />} />
             <Route path="terms/:id" element={<TermEditorPage />} />
+            <Route path="quick-terms" element={<QuickTermsPage />} />
             <Route path="trash" element={<TrashPage />} />
             <Route path="topics" element={<TopicsPage />} />
             <Route path="languages" element={<LanguagesPage />} />

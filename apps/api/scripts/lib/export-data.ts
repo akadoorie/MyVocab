@@ -86,6 +86,7 @@ export async function readRawTable(
  */
 const ACCOUNT_COLUMNS: Record<string, readonly string[]> = {
   terms: ['created_by', 'deleted_by'],
+  quick_terms: ['created_by'],
   app_settings: ['updated_by'],
 };
 

@@ -52,6 +52,7 @@ export const he: Strings = {
     step2: 'בחרו "הוספה למסך הבית"',
   },
   landing: {
+    quickTerm: 'הוספת מונח מהירה',
     heroTitle: 'ללמוד מילים וביטויים ביעילות',
     heroSubtitle: 'מתאים לפסיכומטרי',
     demoFront: 'בצד הזה מופיע המונח הנלמד',

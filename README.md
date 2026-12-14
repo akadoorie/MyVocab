@@ -27,7 +27,7 @@ queries are in [`DATABASE.md`](./DATABASE.md); what is backed up, how often and 
     admin settings); what was marked is kept.
 - **Admins:**
   - **Content:** terms and their meanings (each term attaches to shared meanings, so one entry serves
-    every direction: translations, glosses, synonyms, hints), with a quick-add page and bulk
+    every direction: translations, glosses, synonyms, hints), with a New term page and bulk
     topics.
   - **Everything else:** topics, languages, users and settings; CSV imports, Trash and the audit
     log; the API docs (Swagger).
@@ -123,7 +123,7 @@ rate limits, the hourly cron and the non-secret settings. Commands that touch pr
 - `pnpm e2e` builds the SPA, seeds a separate local database with `seed/sample.csv` only, starts
   `wrangler dev` in test mode and runs the Playwright suite on a 1280×800 and a 390×844 viewport:
   guest practice, known terms and saved cards (one progress request per practice), the idle flow,
-  the admin term editor, quick add, bulk topics and Trash, CSV import, an axe accessibility scan
+  the admin term editor, New term, bulk topics and Trash, CSV import, an axe accessibility scan
   of every page, keyboard-only use and the security headers. The first run needs
   `pnpm exec playwright install chromium`.
 - CI (`.github/workflows/ci.yml`) runs all of it except `pnpm e2e` on every pull request and push;

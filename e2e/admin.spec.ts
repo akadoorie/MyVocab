@@ -20,7 +20,7 @@ async function count(page: Page, langSource: string, langTarget: string, topic?:
   return topic === undefined ? body.all : (body.topics[String(topic)] ?? 0);
 }
 
-test('admin quick-adds a term with a translation, edits it, previews it, bulk-topics it, trashes and restores it', async ({
+test('admin creates a term with a translation, edits it, previews it, bulk-topics it, trashes and restores it', async ({
   page,
   baseURL,
 }, testInfo) => {
@@ -41,7 +41,7 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
   await openNav(page, 'Terms');
   await page.getByRole('link', { name: '+ New term' }).click();
 
-  // Quick add (PRD §7): the term and its first meaning on one screen.
+  // New term (PRD §7): the term and its first meaning on one screen.
   await expect(page.getByLabel('Language')).toHaveValue('en');
   await page.getByLabel('Text (front of the card)', { exact: true }).fill(text);
   const box = page.getByRole('combobox', { name: 'Add to Hebrew translations' });
@@ -130,6 +130,71 @@ test('admin quick-adds a term with a translation, edits it, previews it, bulk-to
   const trashed = page.getByRole('listitem').filter({ hasText: text });
   await trashed.getByRole('button', { name: 'Restore' }).click();
   await expect(page.getByText('Term restored')).toBeVisible();
+});
+
+test('quick terms: "+" on Home adds them in a row; one is made into a term with its spelling fixed (D-274)', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const res = await page.request.post('/api/test/session', {
+    data: { role: 'admin', email: `e2e-admin-${testInfo.project.name}@example.test` },
+    headers: { Origin: baseURL! },
+  });
+  expect(res.status()).toBe(200);
+  const stamp = `${testInfo.project.name}-${Date.now()}`;
+  const typo = `e2e-quikc-${stamp}`;
+  const fixed = `e2e-quick-${stamp}`;
+  const other = `e2e-other-${stamp}`;
+
+  // Home: the admins' "+" key opens the panel, the term field ready.
+  await page.goto('/');
+  // On screen as Home opens, without scrolling; it floats, so it stays there as the page scrolls.
+  const key = page.getByRole('button', { name: 'Add a quick term' });
+  await expect(key).toBeInViewport();
+  await key.click();
+  const panel = page.getByRole('dialog', { name: 'Quick terms' });
+  const term = panel.getByLabel('Term', { exact: true });
+  await expect(term).toBeFocused();
+  await panel.getByRole('radio', { name: 'English' }).click();
+  await term.fill(typo);
+  await panel.getByLabel('Note (optional)').fill('heard it today');
+  await term.press('Enter');
+  // The panel stays open and empty for the next one.
+  await expect(panel.getByText(/^Saved · \d+ waiting$/)).toBeVisible();
+  await expect(term).toHaveValue('');
+  await expect(term).toBeFocused();
+  await term.fill(other);
+  await term.press('Enter');
+  await expect(term).toHaveValue('');
+  await panel.getByRole('link', { name: 'See all →' }).click();
+
+  // The admin page: both waiting; "Make a term" opens New term filled in.
+  await expect(page).toHaveURL(/\/admin\/quick-terms$/);
+  const entry = page.getByRole('listitem').filter({ hasText: typo });
+  await expect(entry.getByText('heard it today')).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: other })).toBeVisible();
+  await entry.getByRole('link', { name: 'Make a term' }).click();
+  await expect(page.getByText('From a quick term')).toBeVisible();
+  const text = page.getByLabel('Text (front of the card)', { exact: true });
+  await expect(text).toHaveValue(typo);
+  await expect(page.getByLabel('Language')).toHaveValue('en');
+  await text.fill(fixed);
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+
+  // Back on Quick terms: the entry is gone, the other still waits, and the term exists.
+  await expect(page).toHaveURL(/\/admin\/quick-terms$/);
+  await expect(page.getByRole('listitem').filter({ hasText: other })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: typo })).toHaveCount(0);
+  const lookup = await page.request.get(`/api/admin/terms/lookup?lang=en&text=${fixed}`);
+  expect(((await lookup.json()) as { term: unknown }).term).not.toBeNull();
+
+  // Tidy: the other one is removed.
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: other })
+    .getByRole('button', { name: `Remove “${other}”` })
+    .click();
+  await expect(page.getByRole('listitem').filter({ hasText: other })).toHaveCount(0);
 });
 
 test('the term editor says when a term was changed in another tab, and keeps what was typed (D-242)', async ({

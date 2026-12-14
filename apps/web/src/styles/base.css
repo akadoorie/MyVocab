@@ -41,9 +41,10 @@ html {
   opacity: 1;
 }
 
-/* A right-to-left field on a left-to-right page (Hebrew or Arabic content in the English admin): its
-   hint is in the page's language, so it starts at the left. Typed text still starts at the right. */
-html[dir='ltr'] :is(input, textarea):dir(rtl):placeholder-shown {
+/* A right-to-left field on a left-to-right page (Hebrew or Arabic content in the English admin), or in
+   an English part of a page (the quick-term panel on the Hebrew Home page, D-274): its hint is in
+   English, so it starts at the left. Typed text still starts at the right. */
+:is(html[dir='ltr'], [lang='en'][dir='ltr']) :is(input, textarea):dir(rtl):placeholder-shown {
   text-align: left;
 }
 

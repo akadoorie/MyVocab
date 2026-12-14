@@ -22,6 +22,7 @@ import { D1ImportWriter } from './repositories/d1/import-writer';
 import { D1LanguageRepository } from './repositories/d1/languages';
 import { D1LearnerTerms } from './repositories/d1/learner-terms';
 import { D1PracticePool } from './repositories/d1/practice-pool';
+import { D1QuickTermRepository } from './repositories/d1/quick-terms';
 import { D1SettingsRepository } from './repositories/d1/settings';
 import { D1TermGraph } from './repositories/d1/term-graph';
 import { D1TermRepository } from './repositories/d1/terms';
@@ -33,6 +34,7 @@ import { AccountService } from './services/account-service';
 import { BackupService } from './services/backup-service';
 import { CatalogAdminService } from './services/admin/catalog-admin-service';
 import { OpsAdminService } from './services/admin/ops-admin-service';
+import { QuickTermService } from './services/admin/quick-term-service';
 import { TermAdminService } from './services/admin/term-admin-service';
 import { UserAdminService } from './services/admin/user-admin-service';
 import { CsvImportService } from './services/csv-import-service';
@@ -167,6 +169,10 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
         adminLanguages: new D1AdminLanguageRepository(db, d1),
         settings,
         settingsWriter,
+      }),
+      quickTerms: new QuickTermService({
+        quickTerms: new D1QuickTermRepository(db, d1),
+        languages,
       }),
       users: new UserAdminService({
         users: new D1AdminUserRepository(db, d1),

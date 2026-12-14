@@ -12,6 +12,7 @@ import { useHome, useSession } from '../lib/session';
 import { strings } from '../strings';
 import { DemoCard } from './DemoCard';
 import { HERO_TITLE_CLASS, HeroTitle } from './HeroTitle';
+import { QuickTermKey } from './QuickTermKey';
 import { AfterEachCard, AfterEachRound, HowItWorks, SignInPanel } from './HowItWorks';
 import { SameHeight } from '../components/SameHeight';
 import { LANGUAGES } from '../components/SameText';
@@ -177,6 +178,8 @@ export function Landing() {
           <HowItWorks />
         </div>
       )}
+      {/* Admins only: a quick term in a few taps (D-274). */}
+      {ready && session.user?.role === 'admin' && <QuickTermKey />}
     </main>
   );
 }
