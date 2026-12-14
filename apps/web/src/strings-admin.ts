@@ -778,8 +778,9 @@ export const adminStrings = {
     note: 'Note (optional)',
     add: 'Add',
     adding: 'Adding…',
-    /** In the Home page's panel, after an add. */
-    saved: (n: number) => `Saved · ${n} waiting`,
+    /** On the Home page, as the panel closes after an add. */
+    saved: (text: string, waiting: number | undefined) =>
+      `“${text}” saved${waiting === undefined ? '' : ` · ${waiting} waiting`}`,
     seeAll: 'See all',
     close: 'Close',
     waiting: (n: number) => `Waiting · ${n}`,

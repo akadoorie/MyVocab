@@ -162,7 +162,8 @@ export function QuickTermForm({
             placeholder={s.quickTerms.note}
             autoComplete="off"
             enterKeyHint="send"
-            className={`${inputClass} text-sm`}
+            // Full size (16px): an iPhone zooms the page in on a smaller field.
+            className={inputClass}
           />
         </Clearable>
         <button

@@ -1,21 +1,23 @@
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useId, useState } from 'react';
+import type { QuickTermList } from '@myvocab/contracts';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useId } from 'react';
 import { Link } from 'react-router';
+import { useToast } from '../../components/Toast';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
 import { QUICK_TERMS_QUERY, QuickTermForm } from './QuickTermForm';
 
 /**
  * The quick-term panel on the Home page (D-274), opened by the admins' "+" key. Its own lazy chunk:
- * learners never download it. It stays open after an add, for the next one. ✕, Escape or a tap
- * outside closes it. English and left to right, as the rest of the admin area.
+ * learners never download it. ➤ (or Enter) adds the term and closes it, and a message on Home says
+ * it was saved. ✕, Escape or a tap outside closes it without adding. English and left to right, as the rest of the admin area.
  */
 export function QuickTermSheet({ onClose }: { onClose: () => void }) {
   const titleId = useId();
-  const [saved, setSaved] = useState(false);
-  // Read again after each add (the form refreshes it), for "Saved · N waiting".
-  const list = useQuery({ queryKey: QUICK_TERMS_QUERY, queryFn: adminApi.quickTerms });
-  const waiting = list.data?.quickTerms.length;
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  // Loaded as the panel opens, so the message after an add can say how many wait.
+  useQuery({ queryKey: QUICK_TERMS_QUERY, queryFn: adminApi.quickTerms });
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -56,11 +58,17 @@ export function QuickTermSheet({ onClose }: { onClose: () => void }) {
             ✕
           </button>
         </div>
-        <QuickTermForm focusFirst onAdded={() => setSaved(true)} />
-        <p className="flex items-center justify-between gap-3 text-sm" aria-live="polite">
-          <span className="text-muted">
-            {saved && waiting !== undefined && s.quickTerms.saved(waiting)}
-          </span>
+        <QuickTermForm
+          focusFirst
+          onAdded={(added) => {
+            // The form has put it in the list already, when the list was loaded.
+            const waiting =
+              queryClient.getQueryData<QuickTermList>(QUICK_TERMS_QUERY)?.quickTerms.length;
+            toast.show({ message: s.quickTerms.saved(added.text, waiting) });
+            onClose();
+          }}
+        />
+        <p className="flex justify-end text-sm">
           <Link to="/admin/quick-terms" className="text-accent">
             {s.quickTerms.seeAll} →
           </Link>

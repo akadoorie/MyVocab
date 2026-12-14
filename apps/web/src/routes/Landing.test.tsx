@@ -268,7 +268,7 @@ describe('the admins’ quick-term key on Home (D-274)', () => {
     expect(screen.queryByRole('button', { name: 'Add a quick term' })).toBeNull();
   });
 
-  it('opens the panel on Home; it stays open after an add and says how many wait', async () => {
+  it('opens the panel on Home; an add closes it and says how many wait', async () => {
     const admin = { ...TEST_USER, role: 'admin' as const };
     const posts: unknown[] = [];
     mockFetch(
@@ -290,13 +290,26 @@ describe('the admins’ quick-term key on Home (D-274)', () => {
     fireEvent.change(text, { target: { value: 'fx-new' } });
     fireEvent.submit(text.closest('form')!);
     await waitFor(() => expect(posts).toEqual([{ lang: 'en', text: 'fx-new' }]));
-    expect(await within(dialog).findByText('Saved · 1 waiting')).toBeVisible();
-    expect(text).toHaveValue('');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByText('“fx-new” saved · 1 waiting')).toBeVisible();
+  });
+
+  it('the panel links to the list, and Escape closes it without adding', async () => {
+    const admin = { ...TEST_USER, role: 'admin' as const };
+    mockFetch(
+      {
+        'GET /api/admin/languages': () => Response.json(LANGUAGES),
+        'GET /api/admin/quick-terms': () => Response.json({ quickTerms: [] }),
+      },
+      admin,
+    );
+    renderRoutes(routes, ['/']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a quick term' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Quick terms' });
     expect(within(dialog).getByRole('link', { name: 'See all →' })).toHaveAttribute(
       'href',
       '/admin/quick-terms',
     );
-
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });

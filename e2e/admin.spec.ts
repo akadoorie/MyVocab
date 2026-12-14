@@ -132,7 +132,7 @@ test('admin creates a term with a translation, edits it, previews it, bulk-topic
   await expect(page.getByText('Term restored')).toBeVisible();
 });
 
-test('quick terms: "+" on Home adds them in a row; one is made into a term with its spelling fixed (D-274)', async ({
+test('quick terms: "+" on Home adds one and closes, twice; one is made into a term with its spelling fixed (D-274)', async ({
   page,
   baseURL,
 }, testInfo) => {
@@ -155,17 +155,25 @@ test('quick terms: "+" on Home adds them in a row; one is made into a term with 
   const panel = page.getByRole('dialog', { name: 'Quick terms' });
   const term = panel.getByLabel('Term', { exact: true });
   await expect(term).toBeFocused();
+  // Every field's text is at least 16px: an iPhone zooms the page in on a smaller one.
+  for (const field of await panel.locator('input:not([aria-hidden])').all()) {
+    expect(
+      await field.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+    ).toBeGreaterThanOrEqual(16);
+  }
   await panel.getByRole('radio', { name: 'English' }).click();
   await term.fill(typo);
   await panel.getByLabel('Note (optional)').fill('heard it today');
-  await term.press('Enter');
-  // The panel stays open and empty for the next one.
-  await expect(panel.getByText(/^Saved · \d+ waiting$/)).toBeVisible();
-  await expect(term).toHaveValue('');
-  await expect(term).toBeFocused();
-  await term.fill(other);
-  await term.press('Enter');
-  await expect(term).toHaveValue('');
+  // ➤ adds it and closes the panel; Home says it was saved.
+  await panel.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByText(new RegExp(`^“${typo}” saved · \\d+ waiting$`))).toBeVisible();
+  // Again for a second one, with Enter.
+  await key.click();
+  await panel.getByLabel('Term', { exact: true }).fill(other);
+  await panel.getByLabel('Term', { exact: true }).press('Enter');
+  await expect(panel).toHaveCount(0);
+  await key.click();
   await panel.getByRole('link', { name: 'See all →' }).click();
 
   // The admin page: both waiting; "Make a term" opens New term filled in.
