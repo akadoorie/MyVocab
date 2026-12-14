@@ -790,7 +790,10 @@ export const adminStrings = {
     translationsTip: (lang: string) =>
       `Same meaning, in ${lang}. Each is a real term with its own page.`,
     synonymsTip: 'Same meaning: real terms that share its translations and glosses.',
-    otherSynonymsTip: 'Close in meaning: plain text, shown only on this card.',
+    otherSynonymsTip: "Close in meaning: plain text, shown only on this term's cards.",
+    /** The two parts of a meaning: what only the chosen card shows, and what every card shows. */
+    partThisCard: (lang: string) => `${lang} · this card`,
+    partEveryCard: (lang: string) => `${lang} · every card`,
     otherSynonymPlaceholder: 'Add a close word (text only)',
     glossLabel: 'Gloss',
     glossHint: 'A definition or explanation, if it helps',

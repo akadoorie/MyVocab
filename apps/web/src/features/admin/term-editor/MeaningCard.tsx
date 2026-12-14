@@ -12,7 +12,8 @@ import type { DraftMeaning } from './term-draft';
 /**
  * One meaning, always open (D-242). It shows the fields of the card in the chosen tab, and, until
  * the meaning is on that card, only those that can put it there (D-153, D-154); what the others
- * hold is kept.
+ * hold is kept. They come in two labelled parts: the chosen card's own (translations and gloss in
+ * its language), and the term's own language, shown on every card (synonyms, hints).
  */
 export function MeaningCard({
   from,
@@ -71,6 +72,8 @@ export function MeaningCard({
     </Row>
   );
   const gloss = meaning.glosses[target.code] ?? '';
+  const thisCard = target.code !== own.code || glossShown(target.code, view);
+  const everyCard = listsShown(onCard);
   const termMissing = (hint: string) =>
     hint.trim() && !hasBoldMarks(hint) && !emphasizeHint(hint, termText).some((part) => part.bold)
       ? s.list.termNotFound
@@ -120,6 +123,7 @@ export function MeaningCard({
       </div>
 
       {joined && <p className="mb-1 text-sm text-hint">{s.editor.joinsOnSave}</p>}
+      {thisCard && <PartLabel>{s.editor.partThisCard(target.name)}</PartLabel>}
       {target.code !== own.code &&
         chips(target, 'terms', s.editor.translations, s.editor.translationsTip(target.name))}
       {glossShown(target.code, view) && (
@@ -152,8 +156,9 @@ export function MeaningCard({
           )}
         </Row>
       )}
-      {listsShown(onCard) && (
+      {everyCard && (
         <>
+          <PartLabel divided={thisCard}>{s.editor.partEveryCard(own.name)}</PartLabel>
           {chips(own, 'synonyms', s.editor.synonyms, s.editor.synonymsTip)}
           <Row
             field={`${key}:other`}
@@ -191,5 +196,16 @@ export function MeaningCard({
         </>
       )}
     </section>
+  );
+}
+
+/** The heading of one part of a meaning; `divided` puts a line above it, after the other part. */
+function PartLabel({ divided = false, children }: { divided?: boolean; children: string }) {
+  return (
+    <h3
+      className={`pb-0.5 text-[0.8125rem] font-semibold text-accent ${divided ? 'mt-2 border-t border-border pt-2.5' : 'pt-0.5'}`}
+    >
+      {children}
+    </h3>
   );
 }

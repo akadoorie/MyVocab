@@ -157,6 +157,20 @@ describe('the term editor (D-242)', () => {
     expect(unsaved()).toBe('');
   });
 
+  it("each meaning has two labelled parts: the chosen card's own, and the term's language on every card", async () => {
+    open();
+    await loaded();
+    const parts = () =>
+      meaning(1)
+        .getAllByRole('heading', { level: 3 })
+        .map((h) => h.textContent);
+    expect(parts()).toEqual(['Hebrew · this card', 'English · every card']);
+    // The hints are under the term's language, the same field in every tab.
+    fireEvent.click(screen.getByRole('button', { name: 'English card, ready' }));
+    expect(parts()).toEqual(['English · this card', 'English · every card']);
+    expect(meaning(1).getByRole('textbox', { name: 'Hints 1' })).toHaveValue('First hint.');
+  });
+
   it('one Save sends every change together, with text typed but not added; then nothing is unsaved', async () => {
     const saved: AdminTerm = {
       ...TERM,
