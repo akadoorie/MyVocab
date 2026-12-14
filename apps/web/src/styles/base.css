@@ -2433,6 +2433,13 @@ body {
 [data-card-part][data-lit] {
   outline-color: var(--color-accent);
 }
+/* The back is bright purple (D-252), where a purple outline hardly shows: white there. */
+.flip-card__back [data-card-part]:hover {
+  outline-color: rgb(255 255 255 / 55%);
+}
+.flip-card__back [data-card-part][data-lit] {
+  outline-color: #fff;
+}
 @media (prefers-reduced-motion: reduce) {
   [data-card-part] {
     transition: none;
