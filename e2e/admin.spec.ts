@@ -368,3 +368,27 @@ test('terms with the same letters and other vowels are separate; without vowels 
   await expect(page).toHaveURL(/\/admin\/terms\/[0-9a-f-]{36}$/);
   await expect(page.getByLabel('Text (front of the card)', { exact: true })).toHaveValue(second);
 });
+
+test('a page left open across a deploy still draws the card previews styled', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  await page.request.post('/api/test/session', {
+    data: { role: 'admin', email: `e2e-stale-${testInfo.project.name}@example.test` },
+    headers: { Origin: baseURL! },
+  });
+  await page.goto('/admin/terms');
+  await page.getByLabel('Search', { exact: true }).fill('sample-word-2');
+  const link = page.getByRole('link', { name: 'sample-word-2', exact: true });
+  await expect(link).toBeVisible();
+  // A deploy removes the old stylesheet; the site then answers its address with the app's page.
+  await page.route(/\.css(\?|$)/, (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><p>app</p>' }),
+  );
+  await link.click();
+  await expect(page).toHaveURL(/\/admin\/terms\/[0-9a-f-]{36}$/);
+  for (const side of ['Front', 'Back']) {
+    const face = page.frameLocator(`iframe[title="${side}"]`).locator('.flip-card__face').first();
+    await expect(face).toHaveCSS('backface-visibility', 'hidden');
+  }
+});

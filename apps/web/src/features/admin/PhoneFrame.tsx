@@ -39,6 +39,49 @@ const loaded = (link: Element) =>
     window.setTimeout(resolve, STYLES_TIMEOUT_MS);
   });
 
+/**
+ * The rules of a `<style>` or `<link rel=stylesheet>` of this page as text, or null when they can't
+ * be read (not loaded yet, or from another site). A `media` attribute is kept as an `@media` block.
+ */
+export function sheetText(node: Element): string | null {
+  const owner = node as HTMLLinkElement | HTMLStyleElement;
+  try {
+    const rules = owner.sheet?.cssRules;
+    if (!rules) return null;
+    const text = Array.from(rules, (rule) => rule.cssText).join('\n');
+    return owner.media && owner.media !== 'all' ? `@media ${owner.media} {\n${text}\n}` : text;
+  } catch {
+    return null; // another site's rules can't be read
+  }
+}
+
+/**
+ * Copies this page's stylesheets into the frame's document. The ones already loaded here go in as
+ * one stylesheet built from their text (allowed by the page's CSP, which refuses a `<style>`), so
+ * the frame fetches nothing: a page left open across a deploy would ask for a file the deploy
+ * removed, and get the app's page instead of the styles. The rest are fetched as before; returns
+ * a promise for each, which settles when it has loaded (or failed, or taken too long).
+ */
+function copyStyles(doc: Document): Promise<void>[] {
+  const nodes = Array.from(document.head.querySelectorAll('style, link[rel="stylesheet"]'));
+  const texts = nodes.map(sheetText);
+  const Sheet = doc.defaultView?.CSSStyleSheet;
+  const built = Sheet && texts.every((text) => text !== null);
+  if (built) {
+    const sheet = new Sheet();
+    sheet.replaceSync(texts.join('\n'));
+    doc.adoptedStyleSheets = [sheet];
+    return [];
+  }
+  // Some can't be read (or the browser can't build a stylesheet): fetch them all, in their order.
+  const links: Promise<void>[] = [];
+  for (const node of nodes) {
+    const copy = doc.head.appendChild(node.cloneNode(true)) as Element;
+    if (copy.tagName === 'LINK') links.push(loaded(copy));
+  }
+  return links;
+}
+
 /** The nearest scrolling container around the frame, or the page. */
 function scrollerOf(frame: HTMLElement): Element {
   for (let el = frame.parentElement; el; el = el.parentElement) if (scrolls(el)) return el;
@@ -49,8 +92,8 @@ function scrollerOf(frame: HTMLElement): Element {
  * Draws its children as they look on a phone (D-141): inside an iframe as wide as the phone, so the
  * styles that depend on the window's width (font sizes in vw, the md: breakpoint) see a phone. The
  * children stay in this React tree (a portal), so their state and events work as usual; the page's
- * stylesheets and `<html>` attributes are copied into the frame. The children are drawn once the
- * stylesheets have loaded, so they start styled and their animations can play.
+ * stylesheets (see `copyStyles`) and `<html>` attributes are copied into the frame. The children are drawn once any fetched stylesheet has loaded, so they start
+ * styled and their animations can play.
  */
 export function PhoneFrame({
   title,
@@ -80,13 +123,7 @@ export function PhoneFrame({
     for (const attr of Array.from(document.documentElement.attributes)) {
       if (attr.name !== 'class') doc.documentElement.setAttribute(attr.name, attr.value);
     }
-    const links: Promise<void>[] = [];
-    for (const node of Array.from(
-      document.head.querySelectorAll('style, link[rel="stylesheet"]'),
-    )) {
-      const copy = doc.head.appendChild(node.cloneNode(true)) as Element;
-      if (copy.tagName === 'LINK') links.push(loaded(copy));
-    }
+    const links = copyStyles(doc);
     doc.body.dataset['phoneFrame'] = 'true';
     Object.assign(doc.body.style, {
       margin: '0',
