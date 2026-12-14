@@ -2,24 +2,22 @@ import type { AdminLanguage } from '@myvocab/contracts';
 import { emphasizeHint, hasBoldMarks, TERM_LIMITS } from '@myvocab/core';
 import { useId } from 'react';
 import { adminStrings as s } from '../../../strings-admin';
-import { glossShown, listsShown, type EditorView } from '../editor-view';
+import { glossShown, type EditorView } from '../editor-view';
 import { IdBadge, useCopyText } from '../ui';
 import { LineTools, Row, TextField, ToolButton, ToolIcon } from './fields';
 import { TermChips, WordList } from './TermChips';
 import { TextList } from './TextList';
 import type { DraftMeaning } from './term-draft';
 
-/** What a meaning not yet on the chosen card is: another card's words and gloss, and its first hint. */
+/** What a meaning not yet on the chosen card is: another card's words and gloss. */
 export type MeaningAbout = {
-  card: { lang: AdminLanguage; words: string[]; gloss: string } | null;
-  hint: string;
+  card: { lang: AdminLanguage; words: string[]; gloss: string };
 };
 
 /**
- * One meaning, always open (D-242). It shows the fields of the card in the chosen tab, and, until
- * the meaning is on that card, only those that can put it there (D-153, D-154); what the others
- * hold is kept. They come in two labelled parts: the chosen card's own (translations and gloss in
- * its language), and the term's own language, shown on every card (synonyms, hints).
+ * One meaning, always open (D-242). It shows the fields of the card in the chosen tab (D-153,
+ * D-154), in two labelled parts: the chosen card's own (translations and gloss in its language),
+ * and the term's own language, shown on every card (synonyms, hints), in every tab.
  */
 export function MeaningCard({
   from,
@@ -29,7 +27,6 @@ export function MeaningCard({
   count,
   own,
   target,
-  onCard,
   about,
   onEdit,
   onAddTerm,
@@ -44,7 +41,6 @@ export function MeaningCard({
   count: number;
   own: AdminLanguage;
   target: AdminLanguage;
-  onCard: boolean;
   about: MeaningAbout | null;
   onEdit: (change: (m: DraftMeaning) => DraftMeaning) => void;
   /** Enter in a "Find a term" field; false keeps the text there. */
@@ -81,7 +77,6 @@ export function MeaningCard({
   );
   const gloss = meaning.glosses[target.code] ?? '';
   const thisCard = target.code !== own.code || glossShown(target.code, view);
-  const everyCard = listsShown(onCard);
   const termMissing = (hint: string) =>
     hint.trim() && !hasBoldMarks(hint) && !emphasizeHint(hint, termText).some((part) => part.bold)
       ? s.list.termNotFound
@@ -136,7 +131,7 @@ export function MeaningCard({
         </div>
       )}
 
-      {about && <About about={about} own={own} />}
+      {about && <About about={about} />}
       {joined && <p className="mb-1 text-sm text-hint">{s.editor.joinsOnSave}</p>}
       {thisCard && <PartLabel>{s.editor.partThisCard(target.name)}</PartLabel>}
       {target.code !== own.code &&
@@ -177,45 +172,37 @@ export function MeaningCard({
           )}
         </Row>
       )}
-      {everyCard && (
-        <>
-          <PartLabel divided={thisCard}>{s.editor.partEveryCard(own.name)}</PartLabel>
-          {chips(own, 'synonyms', s.editor.synonyms, s.editor.synonymsTip)}
-          <Row
-            field={`${key}:other`}
-            label={s.editor.otherSynonyms}
-            tip={s.editor.otherSynonymsTip}
-          >
-            <WordList
-              words={meaning.otherSynonyms}
-              onChange={(otherSynonyms) => set({ otherSynonyms })}
-              lang={own.code}
-              dir={own.dir}
-              label={s.editor.otherSynonyms}
-              placeholder={s.editor.otherSynonymPlaceholder}
-              max={TERM_LIMITS.otherSynonyms.maxEntries}
-              maxLength={TERM_LIMITS.otherSynonyms.entryMax}
-              typed={meaning.typedOtherSynonym}
-              onTyped={(typedOtherSynonym) => set({ typedOtherSynonym })}
-            />
-          </Row>
-          <Row field={`${key}:hints`} label={s.editor.hints} tip={s.editor.hintsHelp}>
-            <TextList
-              label={s.editor.hints}
-              entries={meaning.hints}
-              onChange={(hints) => set({ hints })}
-              lang={own.code}
-              dir={own.dir}
-              placeholder={s.editor.hintPlaceholder}
-              max={TERM_LIMITS.hints.maxEntries}
-              maxLength={TERM_LIMITS.hints.entryMax}
-              typed={meaning.typedHint}
-              onTyped={(typedHint) => set({ typedHint })}
-              note={termMissing}
-            />
-          </Row>
-        </>
-      )}
+      <PartLabel divided={thisCard}>{s.editor.partEveryCard(own.name)}</PartLabel>
+      {chips(own, 'synonyms', s.editor.synonyms, s.editor.synonymsTip)}
+      <Row field={`${key}:other`} label={s.editor.otherSynonyms} tip={s.editor.otherSynonymsTip}>
+        <WordList
+          words={meaning.otherSynonyms}
+          onChange={(otherSynonyms) => set({ otherSynonyms })}
+          lang={own.code}
+          dir={own.dir}
+          label={s.editor.otherSynonyms}
+          placeholder={s.editor.otherSynonymPlaceholder}
+          max={TERM_LIMITS.otherSynonyms.maxEntries}
+          maxLength={TERM_LIMITS.otherSynonyms.entryMax}
+          typed={meaning.typedOtherSynonym}
+          onTyped={(typedOtherSynonym) => set({ typedOtherSynonym })}
+        />
+      </Row>
+      <Row field={`${key}:hints`} label={s.editor.hints} tip={s.editor.hintsHelp}>
+        <TextList
+          label={s.editor.hints}
+          entries={meaning.hints}
+          onChange={(hints) => set({ hints })}
+          lang={own.code}
+          dir={own.dir}
+          placeholder={s.editor.hintPlaceholder}
+          max={TERM_LIMITS.hints.maxEntries}
+          maxLength={TERM_LIMITS.hints.entryMax}
+          typed={meaning.typedHint}
+          onTyped={(typedHint) => set({ typedHint })}
+          note={termMissing}
+        />
+      </Row>
     </section>
   );
 }
@@ -232,26 +219,18 @@ function PartLabel({ divided = false, children }: { divided?: boolean; children:
 }
 
 /** Read only, under the meaning's title: what the meaning is, so the empty fields can be filled. */
-function About({ about: { card, hint }, own }: { about: MeaningAbout; own: AdminLanguage }) {
-  const words = card ? [card.words.join(', '), card.gloss].filter(Boolean).join(' – ') : '';
+function About({ about: { card } }: { about: MeaningAbout }) {
+  const words = [card.words.join(', '), card.gloss].filter(Boolean).join(' – ');
   return (
     <div
       data-testid="meaning-about"
       className="mb-1 ms-[2.125rem] text-[0.8125rem] leading-snug text-muted"
     >
-      {card && words && (
+      {words && (
         <p>
           <span className="opacity-70">{s.editor.aboutCard(card.lang.name)}</span>{' '}
           <bdi lang={card.lang.code} dir={card.lang.dir}>
             {words}
-          </bdi>
-        </p>
-      )}
-      {hint && (
-        <p>
-          <span className="opacity-70">{s.editor.aboutHint}</span>{' '}
-          <bdi lang={own.code} dir={own.dir}>
-            {hint}
           </bdi>
         </p>
       )}

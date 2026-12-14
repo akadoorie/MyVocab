@@ -184,7 +184,7 @@ describe('the term editor (D-242)', () => {
     expect(meaning(2).queryByTestId('meaning-about')).toBeNull();
   });
 
-  it('the line has the first hint, without its bold marks', async () => {
+  it('a meaning not on the chosen card still shows its every-card part, and the line has no hint', async () => {
     open({
       term: {
         ...TERM,
@@ -193,9 +193,13 @@ describe('the term editor (D-242)', () => {
     });
     await loaded();
     fireEvent.click(screen.getByRole('button', { name: 'English card, ready' }));
-    expect(meaning(2).getByTestId('meaning-about')).toHaveTextContent(
-      'Hebrew card: פירושHint: A bold hint.',
-    );
+    expect(
+      meaning(2)
+        .getAllByRole('heading', { level: 3 })
+        .map((h) => h.textContent),
+    ).toEqual(['English · this card', 'English · every card']);
+    expect(meaning(2).getByRole('textbox', { name: 'Hints 1' })).toHaveValue('A **bold** hint.');
+    expect(meaning(2).getByTestId('meaning-about')).toHaveTextContent(/^Hebrew card: פירוש$/);
   });
 
   it('one Save sends every change together, with text typed but not added; then nothing is unsaved', async () => {
@@ -334,12 +338,12 @@ describe('the term editor (D-242)', () => {
     });
   });
 
-  it('a new meaning shows its hints once it is on the card; the card follows every key', async () => {
+  it('a new meaning shows its hints at once; the card follows every key', async () => {
     const { saves } = open();
     await loaded();
     const back = await side('back');
     fireEvent.click(screen.getByRole('button', { name: '+ Add a meaning' }));
-    expect(meaning(3).queryByRole('textbox', { name: 'Add: Hints' })).toBeNull();
+    expect(meaning(3).getByRole('textbox', { name: 'Add: Hints' })).toBeVisible();
     expect(
       screen.getByText('Meaning 3 isn’t on this card yet: add a translation or gloss in Hebrew.'),
     ).toBeVisible();

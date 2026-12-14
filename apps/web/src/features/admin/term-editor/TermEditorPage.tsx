@@ -139,22 +139,18 @@ function Editor({
   const ready = (code: string) => isPlayable(data, code);
   const onCard = keysOnCard(data, target.code);
   // A meaning not on the chosen card says what it is: from the first other card it is on, in tab
-  // order, and its first hint.
+  // order.
   const aboutOf = (key: string): MeaningAbout | null => {
     const m = data.meanings.find((x) => x.meaningId === key);
     if (!m || onCard.includes(key)) return null;
     const card = options.find((l) => l !== target && keysOnCard(data, l.code).includes(key));
-    const hint = m.hints[0]?.replaceAll('**', '');
-    if (!card && !hint) return null;
+    if (!card) return null;
     return {
-      card: card
-        ? {
-            lang: card,
-            words: m.terms.filter((t) => t.lang === card.code).map((t) => t.text),
-            gloss: m.glosses[card.code] ?? '',
-          }
-        : null,
-      hint: hint ?? '',
+      card: {
+        lang: card,
+        words: m.terms.filter((t) => t.lang === card.code).map((t) => t.text),
+        gloss: m.glosses[card.code] ?? '',
+      },
     };
   };
 
@@ -469,7 +465,6 @@ function Editor({
               count={draft.meanings.length}
               own={own}
               target={target}
-              onCard={onCard.includes(m.key)}
               about={aboutOf(m.key)}
               onEdit={(change) => editMeaning(m.key, change)}
               onAddTerm={(lang, text) => addTerm(m.key, lang, text)}
