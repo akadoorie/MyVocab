@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { BackLink, useBackFrom } from '../../components/BackLink';
 import { ButtonText } from '../../components/ButtonText';
-import { BookmarkIcon } from '../../components/Icons';
+import { TrashIcon } from '../../components/Icons';
 import { SignInPrompt } from '../../components/SignInPrompt';
 import { api } from '../../lib/api';
 import { playCue } from '../../lib/cues';
@@ -364,14 +364,15 @@ function SavedRow({ card, removed, onRemove }: { card: SavedCard } & CardActions
         data-sound="none"
         aria-label={strings.saved.removeLabel(card.text)}
         title={strings.card.unsaveCard}
+        data-removes=""
         onClick={() => onRemove()}
-        className="bookmark -mt-1.5 flex h-11 w-11 items-center justify-center rounded-full text-hint hover:bg-surface-2"
+        className="-mt-1.5 flex h-11 w-11 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-dontknow"
       >
         <span className="h-[22px] w-[22px]">
-          <BookmarkIcon filled />
+          <TrashIcon />
         </span>
       </button>
-      <SwipeAway icon={<BookmarkIcon />} text={strings.saved.remove} />
+      <SwipeAway icon={<TrashIcon />} text={strings.saved.remove} />
     </li>
   );
 }

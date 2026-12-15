@@ -148,6 +148,14 @@ export const LockIcon = () => (
   </Svg>
 );
 
+/** Removes a row from a list (saved cards, quick terms): the Trash's own can, as in the admin menu. */
+export const TrashIcon = () => (
+  <Svg strokeWidth={2}>
+    <path d="M4 6.5h16M9.5 6.5V4.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2" />
+    <path d="M6 6.5l1 13a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5l1-13M10 10.5v6M14 10.5v6" />
+  </Svg>
+);
+
 /** The bookmark on a card (saved cards, FR-L80): an outline, filled when the card is saved. */
 export const BookmarkIcon = ({ filled = false }: { filled?: boolean }) => (
   <Svg strokeWidth={2.2} fill={filled ? 'currentColor' : 'none'}>

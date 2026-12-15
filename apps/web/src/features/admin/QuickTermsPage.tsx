@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { backState } from '../../components/BackLink';
-import { CrossIcon } from '../../components/Icons';
+import { TrashIcon } from '../../components/Icons';
 import { useToast } from '../../components/Toast';
 import { ApiError } from '../../lib/api';
 import { adminStrings as s } from '../../strings-admin';
@@ -195,12 +195,14 @@ function QuickTermRow({
           type="button"
           aria-label={t.remove(q.text)}
           onClick={() => onRemove()}
-          className={`${ghostButton} min-w-11 text-muted hover:text-dontknow`}
+          className={`${ghostButton} grid min-w-11 place-items-center text-muted hover:text-dontknow`}
         >
-          ✕
+          <span aria-hidden="true" className="h-5 w-5">
+            <TrashIcon />
+          </span>
         </button>
       </div>
-      <SwipeAway icon={<CrossIcon />} text={t.swipeRemove} />
+      <SwipeAway icon={<TrashIcon />} text={t.swipeRemove} />
     </li>
   );
 }
