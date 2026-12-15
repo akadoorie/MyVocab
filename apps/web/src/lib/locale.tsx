@@ -6,6 +6,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -104,7 +105,18 @@ export function LocaleProvider({ router, children }: { router: PathSource; child
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
+  // The page is rebuilt in the new language, and the router's scroll restorer, rebuilt with it,
+  // would scroll it to the top: it stays where it was instead (after the restorer's own effect,
+  // since a parent's layout effect runs after its children's, and before the screen is drawn).
+  const keptScroll = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (keptScroll.current === null) return;
+    window.scrollTo(0, keptScroll.current);
+    keptScroll.current = null;
+  }, [effective]);
+
   const setLocale = useCallback((locale: Locale) => {
+    keptScroll.current = window.scrollY;
     saveLocale(locale);
     setChoice(locale);
   }, []);

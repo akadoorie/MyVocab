@@ -221,3 +221,21 @@ test("the card's labels follow its languages, not the app's: English hints, Hebr
   await expect(page.getByTestId('flip-card')).toHaveAttribute('data-side', 'back');
   await expect(page.getByTestId('back-meaning-1')).toContainText('תרגום');
 });
+
+test('switching the language keeps the page where it was scrolled to', async ({
+  page,
+}, testInfo) => {
+  // On a phone (desktop's Home is too short to scroll).
+  test.skip(testInfo.project.name !== 'mobile');
+  await page.goto('/');
+  const sw = page.getByTestId('language-switch').first();
+  await expect(sw).toBeVisible();
+  for (const lang of ['en', 'he']) {
+    await page.evaluate(() => window.scrollTo(0, 20));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(20);
+    // Clicked where it is, without scrolling it into view first.
+    await sw.dispatchEvent('click');
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    expect(await page.evaluate(() => window.scrollY), lang).toBe(20);
+  }
+});
