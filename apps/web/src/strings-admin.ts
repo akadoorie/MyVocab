@@ -30,11 +30,10 @@ export const adminStrings = {
     /** Swagger, opened in a new tab (PRD §12.4). */
     docs: 'API docs',
     backToApp: 'Back to FlipGloss',
-    /** The Dashboard's way back to the app, top right as in a practice (D-077); the other pages show "← Dashboard". */
+    /** The top bar's house, back to the app, on every page (D-276); its name and tooltip. */
     home: 'Home',
+    /** The phone menu button's name; the button shows three lines (D-276). */
     menu: 'Admin menu',
-    /** The phone menu button's visible text; its name stays "Admin menu" (D-077). */
-    menuShort: 'Menu',
   },
   common: {
     save: 'Save',

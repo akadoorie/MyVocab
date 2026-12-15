@@ -1,6 +1,7 @@
 import { useCallback, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Route, Routes, ScrollRestoration, useMatch } from 'react-router';
+import { HomeIcon } from '../../components/Icons';
 import { useSession } from '../../lib/session';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
@@ -15,7 +16,7 @@ import { PerformancePage } from './PerformancePage';
 import { QuickTermsPage } from './QuickTermsPage';
 import { QUICK_TERMS_QUERY } from './QuickTermForm';
 import { SecretsPage } from './SecretsPage';
-import { NAV_ICONS, type NavIcon } from './NavIcons';
+import { NAV_ICONS, TOP_BAR_ICONS, type NavIcon } from './NavIcons';
 import { SettingsPage } from './SettingsPage';
 import { TrashPage } from './TrashPage';
 import { NewTermPage } from './NewTermPage';
@@ -24,6 +25,10 @@ import { TermsPage } from './TermsPage';
 import { Loading } from './ui';
 import { UsagePage } from './UsagePage';
 import { UsersPage } from './UsersPage';
+
+/** The top bar's square icon buttons (D-276), the size and frame of the app's house (D-086). */
+const iconButton =
+  'flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[10px] border border-border text-text transition-colors';
 
 type NavItem = {
   to: string;
@@ -233,8 +238,9 @@ export function AdminApp() {
       >
         Skip to content
       </a>
-      {/* One top bar on every screen (D-077): the title, and top right "← Home"
-          (to the app) on the Dashboard, "← Dashboard" on every other page. */}
+      {/* One top bar on every screen (D-077): the title, and top right icons (D-276): the Dashboard,
+          the house (to the app) and, on phones, the menu. On the Dashboard its own icon keeps its
+          place, off, as the house does on the app's Home (D-086). */}
       <header
         ref={topBar}
         className="page-bg flex items-center justify-between gap-3 border-b border-border px-4 py-3 md:sticky md:top-0 md:z-30 md:border-b-0 md:pt-6 md:pr-0 md:pb-2 md:pl-3"
@@ -247,12 +253,34 @@ export function AdminApp() {
           <LiveVersion />
         </div>
         <div className="flex items-center gap-2">
+          {dashboardMatch ? (
+            <button
+              type="button"
+              disabled
+              aria-label={s.nav.dashboard}
+              className={`${iconButton} cursor-default opacity-40`}
+            >
+              {TOP_BAR_ICONS.dashboard}
+            </button>
+          ) : (
+            <Link
+              to="/admin"
+              aria-label={s.nav.dashboard}
+              title={s.nav.dashboard}
+              className={`${iconButton} hover:border-accent hover:text-accent`}
+            >
+              {TOP_BAR_ICONS.dashboard}
+            </Link>
+          )}
+          {/* A full page load, so the app starts afresh outside the admin bundle. */}
           <Link
-            to={dashboardMatch ? '/' : '/admin'}
-            reloadDocument={!!dashboardMatch}
-            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-[10px] border border-border px-3 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent md:text-base"
+            to="/"
+            reloadDocument
+            aria-label={s.nav.home}
+            title={s.nav.home}
+            className={`${iconButton} hover:border-accent hover:text-accent`}
           >
-            <span aria-hidden="true">←</span> {dashboardMatch ? s.nav.home : s.nav.dashboard}
+            <HomeIcon />
           </Link>
           <button
             type="button"
@@ -260,9 +288,9 @@ export function AdminApp() {
             aria-controls="admin-menu"
             onClick={() => setMenuOpen((v) => !v)}
             aria-label={s.nav.menu}
-            className="min-h-11 rounded-[10px] border border-border px-3 whitespace-nowrap md:hidden"
+            className={`${iconButton} md:hidden ${menuOpen ? 'border-accent text-accent' : ''}`}
           >
-            {s.nav.menuShort}
+            {TOP_BAR_ICONS.menu}
           </button>
         </div>
       </header>

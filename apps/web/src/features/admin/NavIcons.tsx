@@ -135,3 +135,20 @@ export const NAV_ICONS = {
 } as const;
 
 export type NavIcon = keyof typeof NAV_ICONS;
+
+/** The top bar's Dashboard and Menu buttons (D-276): icons in place of the words, at the house's size. */
+export const TOP_BAR_ICONS = {
+  dashboard: (
+    <Icon width="22" height="22">
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+    </Icon>
+  ),
+  menu: (
+    <Icon width="22" height="22" strokeWidth={2}>
+      <path d="M4 6.5h16M4 12h16M4 17.5h16" />
+    </Icon>
+  ),
+} as const;

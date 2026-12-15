@@ -228,7 +228,7 @@ function About({ about: { card } }: { about: MeaningAbout }) {
     >
       {words && (
         <p>
-          <span className="opacity-70">{s.editor.aboutCard(card.lang.name)}</span>{' '}
+          <span>{s.editor.aboutCard(card.lang.name)}</span>{' '}
           <bdi lang={card.lang.code} dir={card.lang.dir}>
             {words}
           </bdi>

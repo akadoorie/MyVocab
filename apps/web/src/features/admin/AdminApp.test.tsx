@@ -124,19 +124,26 @@ describe('AdminApp', () => {
     expect(screen.queryByText(/deployed:/)).toBeNull();
   });
 
-  it('top right: "← Home" (the app) on the Dashboard, "← Dashboard" on every other page', async () => {
+  it("top right: the Dashboard and the house on every page, icons only; the Dashboard's own is off on it (D-276)", async () => {
     const topBar = () => within(document.querySelector('header')!);
     render('/admin', { 'GET /api/admin/stats': () => new Response(null, { status: 500 }) });
     await waitFor(() =>
       expect(topBar().getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/'),
     );
+    expect(topBar().getByRole('button', { name: 'Dashboard' })).toBeDisabled();
+    // Icons, not words: the names are for screen readers (and the tooltip).
+    expect(document.querySelector('header')!.textContent).not.toMatch(/Home|Dashboard|Menu/);
+    expect(
+      topBar().getByRole('button', { name: 'Admin menu' }).querySelector('svg'),
+    ).not.toBeNull();
     cleanup();
     render('/admin/terms', {});
     await screen.findByRole('heading', { name: 'Terms', level: 1 });
-    expect(topBar().queryByRole('link', { name: 'Home' })).toBeNull();
+    expect(topBar().getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+    expect(topBar().getByRole('link', { name: 'Home' })).toHaveAttribute('title', 'Home');
     fireEvent.click(topBar().getByRole('link', { name: 'Dashboard' }));
-    // On the Dashboard now: the button leads to the app again.
-    expect(await topBar().findByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+    expect(await topBar().findByRole('button', { name: 'Dashboard' })).toBeDisabled();
+    expect(topBar().getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
   });
 
   it('a page opened by a link offers "← Back to" the page it came from; Back returns there (D-157)', async () => {
