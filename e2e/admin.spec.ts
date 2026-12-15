@@ -223,6 +223,37 @@ test('quick terms: "+" on Home adds one and closes, twice; one is made into a te
   expect(left.quickTerms.map((q) => q.text)).not.toContain(other);
 });
 
+test('the Home page\'s "+" key is at the bottom right in English and in Hebrew, clear of the footer\'s links (D-274)', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  await page.request.post('/api/test/session', {
+    data: { role: 'admin', email: `e2e-admin-${testInfo.project.name}@example.test` },
+    headers: { Origin: baseURL! },
+  });
+  for (const [locale, name] of [
+    ['en', 'Add a quick term'],
+    ['he', 'הוספת מונח מהירה'],
+  ] as const) {
+    await page.goto('/');
+    await page.evaluate((l) => localStorage.setItem('myvocab.locale', l), locale);
+    await page.reload();
+    const key = (await page.getByRole('button', { name }).boundingBox())!;
+    // The page's own width: without a scrollbar.
+    const width = await page.evaluate(() => document.documentElement.clientWidth);
+    expect(width - (key.x + key.width), locale).toBeLessThan(48);
+    // At the end of the page, the footer's links are above the key.
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const shown = (await page.getByRole('button', { name }).boundingBox())!;
+    for (const link of await page.locator('footer a').all()) {
+      const box = (await link.boundingBox())!;
+      expect(box.y + box.height, `${locale}: ${await link.textContent()}`).toBeLessThanOrEqual(
+        shown.y,
+      );
+    }
+  }
+});
+
 test('the term editor says when a term was changed in another tab, and keeps what was typed (D-242)', async ({
   page,
   baseURL,

@@ -6,8 +6,8 @@ const QuickTermSheet = lazy(async () => ({ default: (await loadSheet()).QuickTer
 
 /**
  * The admins' "+" key on the Home page (D-274): a quick term in a few taps. Fixed at the bottom
- * corner (the end side, so on the left in Hebrew), so nothing on the page moves. The panel is its
- * own chunk; it is fetched as soon as the key shows, so a tap opens it at once.
+ * right corner, in Hebrew too, so nothing on the page moves. The panel is its own chunk; it is
+ * fetched as soon as the key shows, so a tap opens it at once.
  */
 export function QuickTermKey() {
   const [open, setOpen] = useState(false);
@@ -28,7 +28,8 @@ export function QuickTermKey() {
           keyboard.current?.focus();
           setOpen(true);
         }}
-        className="fixed end-5 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 grid h-14 w-14 place-items-center rounded-full bg-accent text-3xl leading-none text-white shadow-[var(--card-shadow)] transition-transform active:scale-95"
+        data-quick-term-key=""
+        className="fixed right-5 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 grid h-14 w-14 place-items-center rounded-full bg-accent text-3xl leading-none text-white shadow-[var(--card-shadow)] transition-transform active:scale-95"
       >
         <span aria-hidden="true">+</span>
       </button>
