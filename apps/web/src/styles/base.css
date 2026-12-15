@@ -89,6 +89,12 @@ html.no-overscroll body {
   background-attachment: fixed;
   border-bottom: 1px solid var(--border);
 }
+/* Admin's Quick terms (D-275): on wide screens the admin's top bar stays put, so the row sticks under it. */
+@media (min-width: 48rem) {
+  .sticky-row--admin {
+    top: var(--admin-top, 0px);
+  }
+}
 /* iPhones have no fixed backgrounds: the whole glow would be squeezed into the row. */
 @supports (-webkit-touch-callout: none) {
   .sticky-row.is-stuck::before {

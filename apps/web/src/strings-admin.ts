@@ -789,7 +789,13 @@ export const adminStrings = {
     /** A term with the same letters exists already (vowel marks aside). */
     alreadyTerm: 'Already a term:',
     remove: (text: string) => `Remove “${text}”`,
-    removed: (text: string) => `“${text}” removed`,
+    /** Uncovered as a row is swiped left. */
+    swipeRemove: 'Remove',
+    /** In the Undo bar, under the term. */
+    removed: 'Removed',
+    undo: 'Undo',
+    undoLabel: (text: string) => `Undo: keep “${text}”`,
+    removeFailed: 'Couldn’t remove it. Please try again.',
     age: {
       minutes: (n: number) => (n < 1 ? 'just now' : `${n} min`),
       hours: (n: number) => `${n} h`,

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from './fixtures';
+import { swipe } from './touch';
 
 // Admin journey (PRD §17 E2E) with the test-only session (the Access check is skipped in test).
 // Synthetic content only.
@@ -196,13 +197,30 @@ test('quick terms: "+" on Home adds one and closes, twice; one is made into a te
   const lookup = await page.request.get(`/api/admin/terms/lookup?lang=en&text=${fixed}`);
   expect(((await lookup.json()) as { term: unknown }).term).not.toBeNull();
 
-  // Tidy: the other one is removed.
-  await page
-    .getByRole('listitem')
-    .filter({ hasText: other })
-    .getByRole('button', { name: `Remove “${other}”` })
-    .click();
-  await expect(page.getByRole('listitem').filter({ hasText: other })).toHaveCount(0);
+  // The other is removed: a swipe left on a phone, ✕ on a computer. It goes at once, with Undo
+  // beside the count, which brings it back; the server is told only when Undo is over.
+  const otherRow = page.getByRole('listitem').filter({ hasText: other });
+  const removeOther = async () => {
+    if (testInfo.project.name === 'mobile') await swipe(page, -250, otherRow);
+    else await otherRow.getByRole('button', { name: `Remove “${other}”` }).click();
+    await expect(otherRow).toHaveCount(0);
+  };
+  const deletes: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'DELETE' && r.url().includes('/api/admin/quick-terms/'))
+      deletes.push(r.url());
+  });
+  await removeOther();
+  const sticky = page.getByTestId('sticky-row');
+  await sticky.getByRole('button', { name: `Undo: keep “${other}”` }).click();
+  await expect(otherRow).toBeVisible();
+  await removeOther();
+  await expect(sticky.getByRole('button', { name: /^Undo/ })).toHaveCount(0, { timeout: 10_000 });
+  await expect.poll(() => deletes.length).toBe(1);
+  const left = (await (await page.request.get('/api/admin/quick-terms')).json()) as {
+    quickTerms: { text: string }[];
+  };
+  expect(left.quickTerms.map((q) => q.text)).not.toContain(other);
 });
 
 test('the term editor says when a term was changed in another tab, and keeps what was typed (D-242)', async ({

@@ -1,35 +1,40 @@
-import type { TermDirection } from '@myvocab/contracts';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useToast } from '../../components/Toast';
 import { HOME_QUERY_KEY } from '../../lib/session';
 import { UNDO_MS } from '../../lib/undo';
 
-type Row = TermDirection & { text: string };
+type Row = { text: string };
 /** Rows removed together, with one Undo. `until`: when Undo stops being possible. */
-export type Removal = { id: number; state: 'removed' | 'sent'; rows: Row[]; until: number };
-const keyOf = (r: TermDirection) => `${r.termId}:${r.langTarget}`;
+export type Removal<R extends Row> = {
+  id: number;
+  state: 'removed' | 'sent';
+  rows: R[];
+  until: number;
+};
 
-type Options = {
+type Options<R extends Row> = {
+  /** A row's own key. */
+  keyOf: (row: R) => string;
   /** Tells the server; `keepalive` when the page hides. */
-  send: (marks: TermDirection[], keepalive: boolean) => Promise<unknown>;
+  send: (rows: R[], keepalive: boolean) => Promise<unknown>;
   /** The list's query. */
-  queryKey: string;
+  queryKey: QueryKey;
   /** Shown when the server couldn't be told; the rows come back. */
   failed: string;
 };
 
 /**
  * Removing rows of a list with Undo: saved cards (D-233, D-234) and known terms returned to practice
- * (D-241). A removed row goes from the list at once, but waits `UNDO_MS` before the server is told:
+ * (D-241), quick terms (D-275). A removed row goes from the list at once, but waits `UNDO_MS` before the server is told:
  * nothing is lost until then. Leaving the page, hiding the tab or closing it sends what is waiting.
  * `removed`: can come back; `sent`: can't.
  */
-export function useRemovals({ send: tell, queryKey, failed }: Options) {
+export function useRemovals<R extends Row>({ keyOf, send: tell, queryKey, failed }: Options<R>) {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [removals, setRemovals] = useState<readonly Removal[]>([]);
-  const waiting = useRef(new Map<number, { rows: Row[]; timer: number }>());
+  const [removals, setRemovals] = useState<readonly Removal<R>[]>([]);
+  const waiting = useRef(new Map<number, { rows: R[]; timer: number }>());
   const lastId = useRef(0);
 
   const drop = (id: number) => setRemovals((prev) => prev.filter((r) => r.id !== id));
@@ -44,10 +49,9 @@ export function useRemovals({ send: tell, queryKey, failed }: Options) {
     const entry = take(id);
     if (!entry) return;
     setRemovals((prev) => prev.map((r) => (r.id === id ? { ...r, state: 'sent' } : r)));
-    const marks = entry.rows.map(({ termId, langTarget }) => ({ termId, langTarget }));
-    tell(marks, keepalive).then(
+    tell(entry.rows, keepalive).then(
       () => {
-        void queryClient.invalidateQueries({ queryKey: [queryKey] });
+        void queryClient.invalidateQueries({ queryKey });
         void queryClient.invalidateQueries({ queryKey: ['counts'] });
         void queryClient.invalidateQueries({ queryKey: HOME_QUERY_KEY });
       },
@@ -83,14 +87,14 @@ export function useRemovals({ send: tell, queryKey, failed }: Options) {
 
   const states = new Map(removals.flatMap((r) => r.rows.map((row) => [keyOf(row), r.state])));
   return {
-    stateOf: (row: TermDirection) => states.get(keyOf(row)),
+    stateOf: (row: R) => states.get(keyOf(row)),
     /** What Undo brings back: the last removal that still can. */
     latest: removals.filter((r) => r.state === 'removed').at(-1),
     /** How many rows were removed since the page opened, those that can come back too. */
     count: states.size,
     /** Something was removed since the page opened. */
     any: removals.length > 0,
-    remove: (rows: Row[]) => {
+    remove: (rows: R[]) => {
       const now = rows.filter((row) => !states.has(keyOf(row)));
       if (now.length === 0) return;
       const id = ++lastId.current;
@@ -101,7 +105,7 @@ export function useRemovals({ send: tell, queryKey, failed }: Options) {
         { id, state: 'removed', rows: now, until: Date.now() + UNDO_MS },
       ]);
     },
-    undo: (removal: Removal) => {
+    undo: (removal: Removal<R>) => {
       if (take(removal.id)) drop(removal.id);
     },
     /** Sends what is waiting now. */

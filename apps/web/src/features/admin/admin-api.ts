@@ -132,7 +132,9 @@ export const adminApi = {
   quickTerms: () => adminRequest('/quick-terms', quickTermListSchema),
   addQuickTerm: (body: QuickTermCreate) =>
     adminRequest('/quick-terms', quickTermSchema, json('POST', body)),
-  deleteQuickTerm: (id: string) => adminRequest(`/quick-terms/${id}`, ok, { method: 'DELETE' }),
+  /** `keepalive` when the page hides (its Undo is over then). */
+  deleteQuickTerm: (id: string, keepalive = false) =>
+    adminRequest(`/quick-terms/${id}`, ok, { method: 'DELETE', keepalive }),
 
   trash: () => adminRequest('/trash', trashListResponseSchema),
   restore: (id: string) => adminRequest(`/trash/${id}/restore`, ok, json('POST', {})),

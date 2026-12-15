@@ -17,6 +17,8 @@ export function UndoBar({
   until,
   from,
   takeFocus,
+  still = false,
+  undoText = strings.undo,
   onUndo,
 }: {
   /** What was removed, and under it what happened to it. */
@@ -29,6 +31,10 @@ export function UndoBar({
   from: string | undefined;
   /** Not after a swipe (D-240): nothing had the focus, and a frame would show. */
   takeFocus: boolean;
+  /** Doesn't come from the row or pump (quick terms, D-275); the ring still runs. */
+  still?: boolean;
+  /** The button's text, for a page that isn't in the learner's language (admin). */
+  undoText?: string;
   onUndo: () => void;
 }) {
   const bar = useRef<HTMLDivElement>(null);
@@ -39,10 +45,10 @@ export function UndoBar({
     if (takeFocus) button.current?.focus({ preventScroll: true });
   }, [takeFocus]);
   useLayoutEffect(() => {
-    if (!bar.current || !button.current) return;
+    if (still || !bar.current || !button.current) return;
     const row = from ? document.querySelector<HTMLElement>(`[data-row="${from}"]`) : null;
     return moveUndo(bar.current, button.current, row, until);
-  }, [from, until]);
+  }, [from, until, still]);
   useEffect(() => {
     const left = Math.max(0, until - Date.now());
     const gone = AROUND * (1 - left / UNDO_MS);
@@ -80,7 +86,7 @@ export function UndoBar({
         onClick={onUndo}
         className="relative min-h-10 shrink-0 rounded-[10px] bg-accent-strong px-3 font-bold text-[var(--on-color)] after:absolute after:-inset-1 hover:brightness-110"
       >
-        {strings.undo}
+        {undoText}
       </button>
     </div>
   );

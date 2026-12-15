@@ -56,9 +56,14 @@ function KnownList() {
   const toast = useToast();
   const meta = useHome();
   // A returned term stays known until Undo is over (D-241), so Undo loses nothing.
-  const removals = useRemovals({
-    send: (marks, keepalive) => api.restoreKnown({ marks }, keepalive),
-    queryKey: 'known',
+  const removals = useRemovals<KnownTerm>({
+    keyOf: rowKey,
+    send: (rows, keepalive) =>
+      api.restoreKnown(
+        { marks: rows.map(({ termId, langTarget }) => ({ termId, langTarget })) },
+        keepalive,
+      ),
+    queryKey: ['known'],
     failed: strings.known.returnFailed,
   });
   const [swiped, setSwiped] = useState(false); // how the last one was returned

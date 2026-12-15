@@ -54,10 +54,11 @@ const selectClass =
 
 function SavedList() {
   const progress = useProgress();
-  const removals = useRemovals({
-    send: (marks, keepalive) =>
-      Promise.all(marks.map((m) => api.removeSaved(m.termId, m.langTarget, keepalive))),
-    queryKey: 'saved',
+  const removals = useRemovals<SavedCard>({
+    keyOf: rowKey,
+    send: (rows, keepalive) =>
+      Promise.all(rows.map((m) => api.removeSaved(m.termId, m.langTarget, keepalive))),
+    queryKey: ['saved'],
     failed: strings.saved.removeFailed,
   });
   const home = useHome();

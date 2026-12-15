@@ -1,6 +1,6 @@
 import type { QuickTerm, SessionUser } from '@myvocab/contracts';
 import { EMPTY_CARD_LABELS } from '@myvocab/core';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { directionsOf } from '../../test/fixtures';
 import { mockFetch, renderRoutes, TEST_USER } from '../../test/render';
@@ -138,9 +138,41 @@ describe('Quick terms page', () => {
       'href',
       `/admin/terms/${termId}`,
     );
+    expect(deletes).toEqual([]);
+  });
 
-    fireEvent.click(within(items[0]!).getByRole('button', { name: 'Remove “fx-quikc”' }));
-    await waitFor(() => expect(deletes).toHaveLength(1));
+  it('✕ removes one at once, with Undo beside the count; the server is told when Undo is over', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { deletes } = setup('/admin/quick-terms', [
+      quick({}),
+      quick({ id: '77777777-7777-4777-8777-777777777777', text: 'fx-other' }),
+    ]);
+    const row = within(await screen.findByTestId('sticky-row'));
+    expect(row.getByText('Waiting · 2')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove “fx-quikc”' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(row.getByText('Waiting · 1')).toBeVisible();
+    expect(row.getByRole('status')).toHaveTextContent('fx-quikc Removed');
+    const undo = row.getByRole('button', { name: 'Undo: keep “fx-quikc”' });
+    expect(undo).toHaveTextContent('Undo');
+    expect(undo).toHaveFocus();
+
+    // Undo brings it back to its place, and nothing was sent.
+    fireEvent.click(undo);
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('fx-quikc');
+    expect(row.getByText('Waiting · 2')).toBeVisible();
+    expect(row.queryByRole('button', { name: /Undo/ })).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(8000));
+    expect(deletes).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove “fx-quikc”' }));
+    await act(() => vi.advanceTimersByTimeAsync(6500));
+    expect(deletes).toEqual([]);
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect(deletes).toEqual(['44444444-4444-4444-8444-444444444444']);
+    expect(row.queryByRole('button', { name: /Undo/ })).toBeNull();
+    vi.useRealTimers();
   });
 
   it('shows the waiting count in the menu', async () => {
