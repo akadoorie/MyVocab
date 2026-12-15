@@ -13,6 +13,10 @@ async function openNav(page: Page, name: string) {
   await nav(page, name).click();
 }
 
+// These run in the projects desktop-admin and mobile-admin (playwright.config.ts), alone.
+const isMobile = (testInfo: { project: { use: { isMobile?: boolean } } }) =>
+  !!testInfo.project.use.isMobile;
+
 async function count(page: Page, langSource: string, langTarget: string, topic?: number) {
   const res = await page.request.get(
     `/api/practices/counts?langSource=${langSource}&langTarget=${langTarget}`,
@@ -222,7 +226,7 @@ test('quick terms: "+" on Home adds one and closes, twice; one is made into a te
   // beside the count, which brings it back; the server is told only when Undo is over.
   const otherRow = rowOf(other);
   const removeOther = async () => {
-    if (testInfo.project.name === 'mobile') await swipe(page, -250, otherRow);
+    if (isMobile(testInfo)) await swipe(page, -250, otherRow);
     else await otherRow.getByRole('button', { name: `Remove “${other}”` }).click();
     await expect(otherRow).toHaveCount(0);
   };
@@ -295,7 +299,7 @@ test('Audit log: From and To are as wide as Action and Entity type, inside the s
   const width = await page.evaluate(() => document.documentElement.clientWidth);
   expect(to.x + to.width).toBeLessThanOrEqual(width);
   expect(from.x + from.width).toBeLessThanOrEqual(to.x);
-  if (testInfo.project.name === 'mobile') {
+  if (isMobile(testInfo)) {
     // Each date field fills the same column as the field above it (the ✕ sits inside that one).
     expect(Math.abs(from.x - action.x)).toBeLessThan(2);
     expect(Math.abs(to.x - type.x)).toBeLessThan(2);
@@ -304,7 +308,7 @@ test('Audit log: From and To are as wide as Action and Entity type, inside the s
   // Refresh: a round ↻ on phones, the word on wider screens.
   const refresh = page.getByRole('button', { name: 'Refresh' });
   await expect(refresh).toBeVisible();
-  if (testInfo.project.name === 'mobile') {
+  if (isMobile(testInfo)) {
     await expect(refresh.locator('svg')).toBeVisible();
     await expect(refresh.getByText('Refresh')).toBeHidden();
   } else await expect(refresh).toHaveText('Refresh');
@@ -429,7 +433,7 @@ test('charts side by side share their zero line, whatever is above or below them
   page,
   baseURL,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'one column on phones');
+  test.skip(isMobile(testInfo), 'one column on phones');
   await page.request.post('/api/test/session', {
     data: { role: 'admin', email: `e2e-charts-${testInfo.project.name}@example.test` },
     headers: { Origin: baseURL! },
@@ -513,7 +517,7 @@ test('terms with the same letters and other vowels are separate; without vowels 
     headers: { Origin: baseURL! },
   });
   // Made-up letters, made unique per run with letters for the digits of the time.
-  const tag = `${testInfo.project.name === 'mobile' ? 'נ' : 'ד'}${[...String(Date.now()).slice(-7)]
+  const tag = `${isMobile(testInfo) ? 'נ' : 'ד'}${[...String(Date.now()).slice(-7)]
     .map((d) => 'אבגדהוזחטי'[Number(d)])
     .join('')}`;
   const [first, second, bare] = [`קֶלֶמ-${tag}`, `קַלָּמ-${tag}`, `קלמ-${tag}`];

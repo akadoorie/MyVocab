@@ -124,7 +124,10 @@ rate limits, the hourly cron and the non-secret settings. Commands that touch pr
   `wrangler dev` in test mode and runs the Playwright suite on a 1280×800 and a 390×844 viewport:
   guest practice, known terms and saved cards (one progress request per practice), the idle flow,
   the admin term editor, New term, bulk topics and Trash, CSV import, an axe accessibility scan
-  of every page, keyboard-only use and the security headers. The first run needs
+  of every page, keyboard-only use and the security headers. Two spec files run at a time
+  (`E2E_WORKERS` changes it); the admin specs run alone at the end, since they change what every
+  page shows. The seeded database is kept in `apps/api/.wrangler/e2e-seeded` and made again only
+  when the migrations, the seed data or the API code change. The first run needs
   `pnpm exec playwright install chromium`.
 - CI (`.github/workflows/ci.yml`) runs all of it except `pnpm e2e` on every pull request and push;
   the end-to-end tests run locally before every push. It never sees real vocabulary or secrets.

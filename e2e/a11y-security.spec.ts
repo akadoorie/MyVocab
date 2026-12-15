@@ -68,6 +68,7 @@ test('signed-in and admin pages: no accessibility violations', async ({
   page,
   baseURL,
 }, testInfo) => {
+  test.setTimeout(90_000); // 15 pages, each checked with axe: about 25 s on a quiet machine
   await session(page, baseURL!, 'admin', `a11y-${testInfo.project.name}`);
   const terms = (await (await page.request.get('/api/admin/terms')).json()) as {
     terms: { termId: string }[];
