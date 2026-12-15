@@ -179,5 +179,22 @@ describe('Hebrew strings', () => {
     expect(topicName({ name: 'Food', nameHe: null })).toBe('Food');
     expect(languageName({ code: 'he', name: 'Hebrew' })).toBe('עברית');
     expect(languageName({ code: 'fr', name: 'French' })).toBe('French');
+    // One the UI has no word for: its own name in the Hebrew UI, the English one in English (D-279).
+    expect(languageName({ code: 'ar', name: 'Arabic', nativeName: 'العربية' })).toBe('العربية');
+    activateLocale('en');
+    expect(languageName({ code: 'ar', name: 'Arabic', nativeName: 'العربية' })).toBe('Arabic');
+  });
+
+  it('a Hebrew direction label starts right-to-left and isolates each name, also a Latin one (D-279)', () => {
+    const label = he.setup.directionTranslation('Español', 'עברית');
+    expect(label).toBe('\u200F\u2068Español\u2069 ← \u2068עברית\u2069 (תרגום)');
+    expect(he.known.directionOption('Español', 'עברית')).toBe(
+      '\u200F\u2068Español\u2069 ← \u2068עברית\u2069',
+    );
+    expect(he.known.directionGloss('Español')).toBe(
+      '\u200F\u2068Español\u2069 ← \u2068Español\u2069 (פירוש)',
+    );
+    // Read without the marks, the words are unchanged.
+    expect(label.replace(/[\u200F\u2068\u2069]/g, '')).toBe('Español ← עברית (תרגום)');
   });
 });
