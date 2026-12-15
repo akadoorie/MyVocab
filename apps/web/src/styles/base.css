@@ -3372,3 +3372,14 @@ input[type='search']::-webkit-search-cancel-button {
   appearance: none;
   display: none;
 }
+
+/* A date field fits its column: a browser's date field has its own minimum width, and iPhone
+   Safari also ignores the width unless its own look is off (then the date is put back at the start). */
+.date-fit {
+  min-width: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.date-fit::-webkit-date-and-time-value {
+  text-align: start;
+}

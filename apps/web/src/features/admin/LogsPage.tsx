@@ -189,7 +189,7 @@ export function LogsPage() {
 }
 
 /** "17:35:02": when the list was read. */
-function timeText(ms: number): string {
+export function timeText(ms: number): string {
   return new Date(ms).toLocaleTimeString('en-GB', { hour12: false });
 }
 

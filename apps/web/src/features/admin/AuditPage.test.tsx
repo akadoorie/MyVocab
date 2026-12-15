@@ -8,7 +8,7 @@ const ADMIN = { ...TEST_USER, role: 'admin' as const };
 const TERM_ID = '0b9d5c2e-4a1f-4c3b-9e7d-2f6a8b1c3d4e';
 
 function render() {
-  mockFetch(
+  const fetch = mockFetch(
     {
       'GET /api/admin/audit': () =>
         Response.json({
@@ -40,12 +40,24 @@ function render() {
     },
     ADMIN,
   );
-  return renderRoutes([{ path: '/admin/*', element: <AdminApp /> }], ['/admin/audit']);
+  renderRoutes([{ path: '/admin/*', element: <AdminApp /> }], ['/admin/audit']);
+  return fetch;
 }
 
 afterEach(() => vi.restoreAllMocks());
 
 describe('Audit log (FR-A70)', () => {
+  it('Refresh reads the list again and shows when it was read', async () => {
+    const fetch = render();
+    await screen.findByRole('table', { name: 'Audit log' });
+    expect(screen.getByTestId('audit-updated')).toHaveTextContent(/^updated \d\d:\d\d:\d\d$/);
+    const reads = () =>
+      fetch.mock.calls.filter(([u]) => String(u).includes('/api/admin/audit')).length;
+    const before = reads();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await vi.waitFor(() => expect(reads()).toBe(before + 1));
+  });
+
   it('a table with a header row; one entry per row, each item in its own column', async () => {
     render();
     const table = await screen.findByRole('table', { name: 'Audit log' });

@@ -275,6 +275,35 @@ test('the Home page\'s "+" key is at the bottom right in English and in Hebrew, 
   }
 });
 
+test('Audit log: From and To are as wide as Action and Entity type, inside the screen', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  await page.request.post('/api/test/session', {
+    data: { role: 'admin', email: `e2e-admin-${testInfo.project.name}@example.test` },
+    headers: { Origin: baseURL! },
+  });
+  await page.goto('/admin/audit');
+  const box = async (label: string) =>
+    (await page.getByLabel(label, { exact: true }).boundingBox())!;
+  const [action, type, from, to] = await Promise.all([
+    box('Action (prefix)'),
+    box('Entity type'),
+    box('From'),
+    box('To'),
+  ]);
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  expect(to.x + to.width).toBeLessThanOrEqual(width);
+  expect(from.x + from.width).toBeLessThanOrEqual(to.x);
+  if (testInfo.project.name === 'mobile') {
+    // Each date field fills the same column as the field above it (the ✕ sits inside that one).
+    expect(Math.abs(from.x - action.x)).toBeLessThan(2);
+    expect(Math.abs(to.x - type.x)).toBeLessThan(2);
+    expect(Math.abs(to.x + to.width - (type.x + type.width))).toBeLessThan(2);
+  }
+  await expect(page.getByRole('button', { name: 'Refresh' })).toBeVisible();
+});
+
 test('the term editor says when a term was changed in another tab, and keeps what was typed (D-242)', async ({
   page,
   baseURL,

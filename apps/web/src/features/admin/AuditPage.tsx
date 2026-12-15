@@ -5,6 +5,7 @@ import { adminStrings as s } from '../../strings-admin';
 import { useDebounced } from '../setup/useDebounced';
 import { deployedText } from './Dashboard';
 import { adminApi } from './admin-api';
+import { timeText } from './LogsPage';
 import { ErrorState, Field, ghostButton, inputClass, Loading, PageTitle, IdBadge } from './ui';
 import { Clearable } from '../../components/ClearableField';
 
@@ -38,7 +39,25 @@ export function AuditPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageTitle>{s.audit.title}</PageTitle>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageTitle>{s.audit.title}</PageTitle>
+        {/* As on Logs: read again on demand, with the filters as they are. */}
+        <div className="flex items-center gap-3">
+          {list.dataUpdatedAt > 0 && (
+            <span className="text-sm text-muted tabular-nums" data-testid="audit-updated">
+              {s.audit.updated(timeText(list.dataUpdatedAt))}
+            </span>
+          )}
+          <button
+            type="button"
+            className={ghostButton}
+            disabled={list.isFetching}
+            onClick={() => void list.refetch()}
+          >
+            {list.isFetching && !list.isPending ? s.common.loading : s.audit.refresh}
+          </button>
+        </div>
+      </div>
       <div className="grid grid-cols-2 gap-3 rounded-[14px] border border-border bg-surface p-4 lg:grid-cols-5">
         <Field id={ids.actor} label={s.audit.actor} className="col-span-2 lg:col-span-1">
           <Clearable label={s.audit.actor}>
@@ -78,22 +97,22 @@ export function AuditPage() {
             />
           </Clearable>
         </Field>
-        <Field id={ids.from} label={s.audit.from}>
+        <Field id={ids.from} label={s.audit.from} className="min-w-0">
           <input
             id={ids.from}
             type="date"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
-            className={inputClass}
+            className={`${inputClass} date-fit`}
           />
         </Field>
-        <Field id={ids.to} label={s.audit.to}>
+        <Field id={ids.to} label={s.audit.to} className="min-w-0">
           <input
             id={ids.to}
             type="date"
             value={to}
             onChange={(e) => setTo(e.target.value)}
-            className={inputClass}
+            className={`${inputClass} date-fit`}
           />
         </Field>
       </div>

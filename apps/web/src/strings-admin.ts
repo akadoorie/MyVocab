@@ -1032,6 +1032,8 @@ export const adminStrings = {
   },
   audit: {
     title: 'Audit log',
+    refresh: 'Refresh',
+    updated: (time: string) => `updated ${time}`,
     actor: 'Actor (id or email)',
     action: 'Action (prefix)',
     entityType: 'Entity type',
