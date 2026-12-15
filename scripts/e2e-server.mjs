@@ -80,12 +80,13 @@ const vars = {
   CF_ANALYTICS_TOKEN: '',
 };
 // All specs also share one address for the burst limits on new practices (10 a minute) and on the
-// home data and counts (60 a minute; refused, a page looks signed out), which the whole run goes
+// home data and counts (60 a minute; refused, a page looks signed out), and on admin calls (120 a
+// minute; every admin page also loads the quick-terms count, D-274), which the whole run goes
 // over on a fast machine (CI). Only this server gets higher ones, in a copy of the Worker's
 // configuration (git-ignored); the limits themselves are covered by API tests.
 const E2E_CONFIG = 'wrangler.e2e.jsonc';
 let config = readFileSync(path.join(apiDir, 'wrangler.jsonc'), 'utf8');
-for (const name of ['RL_PRACTICES', 'RL_COUNTS']) {
+for (const name of ['RL_PRACTICES', 'RL_COUNTS', 'RL_ADMIN']) {
   const limit = new RegExp(`("name": "${name}".*?"limit": )\\d+`);
   if (!limit.test(config)) throw new Error(`${name} not found in wrangler.jsonc`);
   config = config.replace(limit, (_, before) => `${before}1000`);
