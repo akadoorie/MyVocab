@@ -770,6 +770,11 @@ export const adminStrings = {
   /** Quick terms (D-274): typed in a hurry on the Home page or here, made into terms later. */
   quickTerms: {
     title: 'Quick terms',
+    accessExpired: 'Admin sign-in expired.',
+    signingIn: 'Opening the Cloudflare sign-in…',
+    signInHint: 'Cloudflare asks for a new code about once a day.',
+    signInAgain: 'Sign in again',
+    unreachable: 'Couldn’t reach FlipGloss. Check your connection and try again.',
     language: 'Language',
     text: 'Term',
     /** No "…": in a right-to-left field it would show at the start. */

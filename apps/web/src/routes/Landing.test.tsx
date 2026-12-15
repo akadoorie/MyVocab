@@ -6,6 +6,7 @@ import { homeFor } from '../test/fixtures';
 import { mockFetch, renderRoutes, TEST_USER } from '../test/render';
 import { Landing } from './Landing';
 import { Layout } from './Layout';
+import { page } from '../features/admin/admin-api';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -313,5 +314,82 @@ describe('the admins’ quick-term key on Home (D-274)', () => {
     );
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+  it('an expired admin sign-in (Cloudflare Access) goes to it, to come back with the panel open', async () => {
+    const admin = { ...TEST_USER, role: 'admin' as const };
+    window.sessionStorage.clear();
+    const assign = vi.spyOn(page, 'assign').mockImplementation(() => {});
+    // Access answers with its own page, not the admin API's JSON.
+    const accessPage = () =>
+      new Response('<html>sign in</html>', {
+        status: 403,
+        headers: { 'Content-Type': 'text/html' },
+      });
+    mockFetch(
+      { 'GET /api/admin/languages': accessPage, 'GET /api/admin/quick-terms': accessPage },
+      admin,
+    );
+    renderRoutes(routes, ['/']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a quick term' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Quick terms' });
+    expect(await within(dialog).findByText('Admin sign-in expired.')).toBeVisible();
+    expect(within(dialog).getByText('Opening the Cloudflare sign-in…')).toBeVisible();
+    expect(assign).toHaveBeenCalledWith('/admin/back-to-quick-term');
+    expect(within(dialog).queryByLabelText('Term')).toBeNull();
+    cleanup();
+
+    // Within a minute it doesn't go again by itself (no loop): it offers the sign-in instead.
+    assign.mockClear();
+    renderRoutes(routes, ['/']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a quick term' }));
+    const again = await screen.findByRole('dialog', { name: 'Quick terms' });
+    expect(await within(again).findByRole('link', { name: 'Sign in again' })).toHaveAttribute(
+      'href',
+      '/admin/back-to-quick-term',
+    );
+    expect(assign).not.toHaveBeenCalledWith('/admin/back-to-quick-term');
+  });
+
+  it('back from the sign-in, Home opens with the panel open and the address cleaned', async () => {
+    const admin = { ...TEST_USER, role: 'admin' as const };
+    mockFetch(
+      {
+        'GET /api/admin/languages': () => Response.json(LANGUAGES),
+        'GET /api/admin/quick-terms': () => Response.json({ quickTerms: [] }),
+      },
+      admin,
+    );
+    const { router } = renderRoutes(routes, ['/?quickTerm=open']);
+    const dialog = await screen.findByRole('dialog', { name: 'Quick terms' });
+    expect(await within(dialog).findByLabelText('Term')).toBeVisible();
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+  });
+
+  it('FlipGloss out of reach: says so, and Try again loads the form', async () => {
+    const admin = { ...TEST_USER, role: 'admin' as const };
+    let online = false;
+    mockFetch(
+      {
+        'GET /api/admin/languages': () => {
+          if (!online) throw new TypeError('Load failed');
+          return Response.json(LANGUAGES);
+        },
+        'GET /api/admin/quick-terms': () => Response.json({ quickTerms: [] }),
+      },
+      admin,
+    );
+    renderRoutes(routes, ['/']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a quick term' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Quick terms' });
+    expect(
+      await within(dialog).findByText(
+        'Couldn’t reach FlipGloss. Check your connection and try again.',
+        {},
+        { timeout: 3000 },
+      ),
+    ).toBeVisible();
+    online = true;
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    expect(await within(dialog).findByLabelText('Term')).toBeVisible();
   });
 });

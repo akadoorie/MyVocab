@@ -248,6 +248,21 @@ test('quick terms: "+" on Home adds one and closes, twice; one is made into a te
   expect(left.quickTerms.map((q) => q.text)).not.toContain(other);
 });
 
+test('back from the admin sign-in (Cloudflare Access), Home opens with the quick-term panel open', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  await page.request.post('/api/test/session', {
+    data: { role: 'admin', email: `e2e-admin-${testInfo.project.name}@example.test` },
+    headers: { Origin: baseURL! },
+  });
+  // Where the panel sends an expired sign-in, so Access asks for its code and returns here.
+  await page.goto('/admin/back-to-quick-term');
+  await expect(page).toHaveURL(/\/$/);
+  const dialog = page.getByRole('dialog', { name: 'Quick terms' });
+  await expect(dialog.getByLabel('Term')).toBeVisible();
+});
+
 test('the Home page\'s "+" key is at the bottom right in English and in Hebrew, clear of the footer\'s links (D-274)', async ({
   page,
   baseURL,

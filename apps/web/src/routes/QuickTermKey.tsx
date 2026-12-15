@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { strings } from '../strings';
 
 const loadSheet = () => import('../features/admin/QuickTermSheet');
@@ -10,11 +11,25 @@ const QuickTermSheet = lazy(async () => ({ default: (await loadSheet()).QuickTer
  * fetched as soon as the key shows, so a tap opens it at once.
  */
 export function QuickTermKey() {
-  const [open, setOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+  // Back from Cloudflare's admin sign-in, which the panel sent the page to (admin-api.ts): open.
+  const [open, setOpen] = useState(() => params.get('quickTerm') === 'open');
   const keyboard = useRef<HTMLInputElement>(null);
   useEffect(() => {
     void loadSheet();
   }, []);
+  useEffect(() => {
+    if (params.has('quickTerm')) {
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('quickTerm');
+          return next;
+        },
+        { replace: true },
+      );
+    }
+  }, [params, setParams]);
 
   return (
     <>

@@ -4,8 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Clearable } from '../../components/ClearableField';
 import { adminStrings as s } from '../../strings-admin';
-import { adminApi, errorMessage } from './admin-api';
-import { inputClass } from './ui';
+import { AccessExpiredError, adminApi, errorMessage, QUICK_TERM_SIGN_IN } from './admin-api';
+import { ghostButton, inputClass } from './ui';
 
 /** The language last chosen for a quick term, kept on this device. */
 export const QUICK_TERM_LANG_KEY = 'myvocab.quickTermLang';
@@ -34,7 +34,12 @@ export function QuickTermForm({
   onAdded?: (added: QuickTerm) => void;
 }) {
   const queryClient = useQueryClient();
-  const languages = useQuery({ queryKey: ['admin', 'languages'], queryFn: adminApi.languages });
+  const languages = useQuery({
+    queryKey: ['admin', 'languages'],
+    queryFn: adminApi.languages,
+    // An expired admin sign-in shows at once (asking again would get the same answer).
+    retry: (count, e) => !(e instanceof AccessExpiredError) && count < 1,
+  });
   const ordered = [...(languages.data?.languages ?? [])].sort(
     (a, b) => Number(b.isActive) - Number(a.isActive) || a.sortOrder - b.sortOrder,
   );
@@ -93,9 +98,7 @@ export function QuickTermForm({
 
   if (!lang) {
     return languages.isError ? (
-      <p role="alert" className="text-sm text-dontknow">
-        {s.common.loadFailed}
-      </p>
+      <LoadError error={languages.error} onRetry={() => void languages.refetch()} />
     ) : null;
   }
   return (
@@ -184,5 +187,45 @@ export function QuickTermForm({
         </p>
       )}
     </form>
+  );
+}
+
+/**
+ * The form can't show: the admin sign-in (Cloudflare Access) expired, so the page is on its way to
+ * it (or, tried a minute ago, offers it again), or FlipGloss couldn't be reached. The keyboard,
+ * raised by the "+" tap, goes down, so the message isn't hidden under it.
+ */
+function LoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  useEffect(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }, []);
+  if (error instanceof AccessExpiredError) {
+    return (
+      <div role="alert" className="flex flex-col gap-2 text-sm">
+        <p className="font-semibold">{s.quickTerms.accessExpired}</p>
+        {error.signingIn ? (
+          <p className="text-muted">{s.quickTerms.signingIn}</p>
+        ) : (
+          <>
+            <p className="text-muted">{s.quickTerms.signInHint}</p>
+            {/* A full page load, so Cloudflare can ask for the code. */}
+            <a
+              href={QUICK_TERM_SIGN_IN}
+              className={`${ghostButton} grid self-start place-items-center`}
+            >
+              {s.quickTerms.signInAgain}
+            </a>
+          </>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div role="alert" className="flex flex-col gap-2 text-sm">
+      <p className="text-dontknow">{s.quickTerms.unreachable}</p>
+      <button type="button" className={`${ghostButton} self-start`} onClick={onRetry}>
+        {s.common.retry}
+      </button>
+    </div>
   );
 }

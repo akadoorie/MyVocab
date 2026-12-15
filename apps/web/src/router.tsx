@@ -1,4 +1,4 @@
-import { createBrowserRouter, Link } from 'react-router';
+import { createBrowserRouter, Link, Navigate } from 'react-router';
 import { AccountPage } from './features/account/AccountPage';
 import { KnownPage } from './features/known/KnownPage';
 import { PracticePage } from './features/practice/PracticePage';
@@ -38,6 +38,9 @@ export const routes = [
     ],
   },
   { path: '/practice', Component: PracticePage },
+  // Cloudflare Access returns here after its code when Home's quick-term panel found its session
+  // expired (admin-api.ts): back to Home with the panel open.
+  { path: '/admin/back-to-quick-term', element: <Navigate to="/?quickTerm=open" replace /> },
   {
     // The admin bundle is lazy-loaded: learners never download it (PRD §7).
     path: '/admin/*',

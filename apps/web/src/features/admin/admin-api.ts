@@ -38,14 +38,49 @@ import {
 import type { CardLabelKey } from '@myvocab/core';
 import { z } from 'zod';
 import { ApiError } from '../../lib/api';
+import { isAdminPath } from '../../lib/locale';
+
+/**
+ * Where Cloudflare Access returns to after its code when the quick-term panel on Home found it
+ * expired: a page that opens Home with the panel open (router.tsx). Under /admin, so Access asks.
+ */
+export const QUICK_TERM_SIGN_IN = '/admin/back-to-quick-term';
+const SIGN_IN_TRIED_KEY = 'myvocab.accessSignInTried';
+/** A full page load (a seam for the tests, which can't follow one). */
+export const page = { assign: (url: string) => window.location.assign(url) };
+
+/** Cloudflare Access's session ran out: the admin API answered with its sign-in, not with data. */
+export class AccessExpiredError extends ApiError {
+  constructor(
+    status: number,
+    /** The page is on its way to Cloudflare's sign-in. */
+    readonly signingIn: boolean,
+  ) {
+    super(status, 'UNAUTHORIZED', 'Admin access expired');
+  }
+}
 
 /**
  * The admin API client (PRD §13.4). Cloudflare Access sits in front of /api/admin in production:
- * when its session expires, requests come back as a redirect or a non-JSON 401/403. The client then
- * reloads /admin with a full navigation so Access can ask for the one-time code again.
+ * when its session expires, requests come back as a redirect or a non-JSON 401/403. The page then
+ * goes to Access with a full navigation, so it can ask for the one-time code again: an admin page
+ * to /admin, Home's quick-term panel to QUICK_TERM_SIGN_IN, which brings it back with the panel open.
+ * From Home at most once a minute, so a sign-in that doesn't take never loops.
  */
-export function onAccessExpired(): void {
-  window.location.assign('/admin');
+export function onAccessExpired(): boolean {
+  if (isAdminPath(window.location.pathname)) {
+    page.assign('/admin');
+    return true;
+  }
+  try {
+    const tried = Number(window.sessionStorage.getItem(SIGN_IN_TRIED_KEY) ?? 0);
+    if (Date.now() - tried < 60_000) return false;
+    window.sessionStorage.setItem(SIGN_IN_TRIED_KEY, String(Date.now()));
+  } catch {
+    // no storage: go anyway
+  }
+  page.assign(QUICK_TERM_SIGN_IN);
+  return true;
 }
 
 async function adminRequest<S extends z.ZodType>(
@@ -55,13 +90,18 @@ async function adminRequest<S extends z.ZodType>(
 ): Promise<z.infer<S>> {
   const res = await fetch(`/api/admin${path}`, {
     credentials: 'same-origin',
+    // Access's redirect to its sign-in (another site) comes back as such, not as a failed request.
+    redirect: 'manual',
     ...init,
     headers: { Accept: 'application/json', ...init.headers },
   });
   const isJson = (res.headers.get('Content-Type') ?? '').includes('application/json');
-  if (res.redirected || (!isJson && (res.status === 401 || res.status === 403))) {
-    onAccessExpired();
-    throw new ApiError(res.status, 'UNAUTHORIZED', 'Admin access expired');
+  if (
+    res.type === 'opaqueredirect' ||
+    res.redirected ||
+    (!isJson && (res.status === 401 || res.status === 403))
+  ) {
+    throw new AccessExpiredError(res.status, onAccessExpired());
   }
   const body: unknown = isJson ? await res.json().catch(() => null) : null;
   if (!res.ok) {
