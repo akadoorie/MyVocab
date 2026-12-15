@@ -417,6 +417,7 @@ Short-lived values Better Auth uses during a sign-in. No links.
 | `code`        | text PK | `en`, `he`, …                                         |
 | `name`        | text    | The English name                                      |
 | `native_name` | text    | The name in the language itself                       |
+| `name_he`     | text    | Its name in the Hebrew UI (D-280); needed to turn on  |
 | `dir`         | text    | `ltr` or `rtl` (checked)                              |
 | `script`      | text    | The writing system, for example `Latn`, `Hebr`        |
 | `is_active`   | 0/1     | Inactive languages can be prepared but aren't offered |

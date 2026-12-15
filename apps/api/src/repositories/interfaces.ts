@@ -11,6 +11,8 @@ export type Actor = { userId: string; email: string } | null;
 export type LanguageRow = LanguageInfo & {
   name: string;
   nativeName: string;
+  /** Its name in the Hebrew UI (D-280). */
+  nameHe: string;
   isActive: boolean;
   sortOrder: number;
   /** Its own card labels (D-229); null = not written. */
@@ -148,6 +150,7 @@ export interface AdminTopicRepository {
 export type LanguageChanges = Partial<{
   name: string;
   nativeName: string;
+  nameHe: string;
   isActive: boolean;
   labels: Partial<CardLabelsDraft>;
 }>;
@@ -159,6 +162,7 @@ export interface AdminLanguageRepository {
       code: string;
       name: string;
       nativeName: string;
+      nameHe: string;
       dir: TextDir;
       script: string;
       labels: CardLabelsDraft;

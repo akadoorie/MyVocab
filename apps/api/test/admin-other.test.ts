@@ -184,7 +184,14 @@ describe('languages (FR-A35)', () => {
   });
 
   type Lang = { code: string; name: string; nativeName: string; isActive: boolean };
-  const ARABIC = { code: 'ar', name: 'Arabic', nativeName: 'العربية', dir: 'rtl', script: 'Arab' };
+  const ARABIC = {
+    code: 'ar',
+    name: 'Arabic',
+    nativeName: 'العربية',
+    nameHe: 'ערבית',
+    dir: 'rtl',
+    script: 'Arab',
+  };
   const addArabic = () => req('/admin/languages', { method: 'POST', json: ARABIC });
   const metaCodes = async () =>
     (await (await api('/home')).json<{ languages: { code: string }[] }>()).languages.map(
@@ -203,6 +210,45 @@ describe('languages (FR-A35)', () => {
     expect(on.status).toBe(200);
     expect(await metaCodes()).toEqual(['en', 'he', 'ar']);
     expect(await actions()).toEqual(['language.create', 'language.update']);
+  });
+
+  it('every language has a Hebrew name; learners get it; none is turned on without it (D-280)', async () => {
+    const list = async () =>
+      (
+        await (
+          await req('/admin/languages')
+        ).json<{ languages: { code: string; nameHe: string }[] }>()
+      ).languages;
+    // The migration named the languages there were.
+    expect(Object.fromEntries((await list()).map((l) => [l.code, l.nameHe]))).toMatchObject({
+      en: 'אנגלית',
+      he: 'עברית',
+    });
+    const home = await (
+      await api('/home')
+    ).json<{ languages: { code: string; nameHe: string }[] }>();
+    expect(home.languages.find((l) => l.code === 'en')?.nameHe).toBe('אנגלית');
+    // "Add a language" needs it.
+    const { nameHe: _, ...noHebrew } = ARABIC;
+    expect((await req('/admin/languages', { method: 'POST', json: noHebrew })).status).toBe(400);
+    // One added before it has none: it can't be turned on until it gets one.
+    await env.DB.prepare(
+      "INSERT INTO languages (code, name, native_name, dir, script, is_active, sort_order) VALUES ('ar', 'Arabic', 'العربية', 'rtl', 'Arab', 0, 3)",
+    ).run();
+    const refused = await req('/admin/languages/ar', { method: 'PATCH', json: { isActive: true } });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({
+      error: { details: { reason: 'name_he_missing' } },
+    });
+    const named = await req('/admin/languages/ar', {
+      method: 'PATCH',
+      json: { nameHe: 'ערבית', isActive: true },
+    });
+    expect(named.status).toBe(200);
+    expect((await list()).find((l) => l.code === 'ar')?.nameHe).toBe('ערבית');
+    expect(
+      (await req('/admin/languages/ar', { method: 'PATCH', json: { nameHe: ' ' } })).status,
+    ).toBe(400);
   });
 
   it('refuses a duplicate code, an unknown script and badly formed fields', async () => {

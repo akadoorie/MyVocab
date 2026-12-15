@@ -38,8 +38,22 @@ export const HE_CARD_LABELS: CardLabels = {
 
 export const META: HomeResponse = {
   languages: [
-    { code: 'en', name: 'English', nativeName: 'English', dir: 'ltr', labels: DEFAULT_CARD_LABELS },
-    { code: 'he', name: 'Hebrew', nativeName: 'עברית', dir: 'rtl', labels: HE_CARD_LABELS },
+    {
+      code: 'en',
+      name: 'English',
+      nativeName: 'English',
+      nameHe: 'אנגלית',
+      dir: 'ltr',
+      labels: DEFAULT_CARD_LABELS,
+    },
+    {
+      code: 'he',
+      name: 'Hebrew',
+      nativeName: 'עברית',
+      nameHe: 'עברית',
+      dir: 'rtl',
+      labels: HE_CARD_LABELS,
+    },
   ],
   directions: [
     { langSource: 'en', langTarget: 'he' },

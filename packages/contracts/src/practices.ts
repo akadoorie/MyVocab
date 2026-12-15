@@ -35,6 +35,8 @@ export const homeResponseSchema = z.object({
       code: langCode,
       name: z.string(),
       nativeName: z.string(),
+      /** Its name in the Hebrew UI (D-280). */
+      nameHe: z.string(),
       dir,
       /** The card's labels in this language, English where it has none (D-229). */
       labels: cardLabelsSchema,

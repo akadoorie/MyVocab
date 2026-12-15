@@ -170,7 +170,12 @@ export const adminApi = {
   /** Rename, or change its card labels (D-229). */
   updateLanguage: (
     code: string,
-    body: { name: string; nativeName: string; labels: Record<CardLabelKey, string> },
+    body: {
+      name: string;
+      nativeName: string;
+      nameHe: string;
+      labels: Record<CardLabelKey, string>;
+    },
   ) => adminRequest(`/languages/${code}`, adminLanguageListSchema, json('PATCH', body)),
 
   users: (q: { q?: string; cursor?: string }) =>

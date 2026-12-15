@@ -41,6 +41,7 @@ export class D1LanguageRepository implements LanguageRepository {
       code: r.code,
       name: r.name,
       nativeName: r.nativeName,
+      nameHe: r.nameHe,
       dir: r.dir,
       script: r.script,
       isActive: r.isActive,

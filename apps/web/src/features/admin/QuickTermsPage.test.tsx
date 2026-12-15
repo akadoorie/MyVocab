@@ -14,6 +14,7 @@ const language = (code: string, name: string, dir: 'ltr' | 'rtl', sortOrder: num
   code,
   name,
   nativeName: name,
+  nameHe: name,
   dir,
   script: dir === 'rtl' ? 'Hebr' : 'Latn',
   isActive: true,

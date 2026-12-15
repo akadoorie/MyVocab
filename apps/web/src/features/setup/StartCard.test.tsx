@@ -200,8 +200,8 @@ describe('StartCard', () => {
     const select = direction();
     expect(select).toHaveValue('en:he');
     expect([...select.options].map((o) => o.text)).toEqual([
-      'English → Hebrew (translation)',
-      'Hebrew → English (translation)',
+      'English → Hebrew (trans.)',
+      'Hebrew → English (trans.)',
       'English → English (gloss)',
       'Hebrew → Hebrew (gloss)',
     ]);

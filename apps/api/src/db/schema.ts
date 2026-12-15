@@ -115,6 +115,8 @@ export const languages = sqliteTable(
     code: text('code').primaryKey(),
     name: text('name').notNull(),
     nativeName: text('native_name').notNull(),
+    /** Its name in the Hebrew UI (D-280); '' only on a language added before it, never active. */
+    nameHe: text('name_he').notNull().default(''),
     dir: text('dir').$type<TextDir>().notNull(),
     script: text('script').notNull(),
     isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),

@@ -105,6 +105,7 @@ describe('LanguagesPage (FR-A35, D-027)', () => {
       code: 'en',
       name: 'English',
       nativeName: 'English',
+      nameHe: 'אנגלית',
       dir: 'ltr',
       script: 'Latn',
       isActive: true,
@@ -115,6 +116,7 @@ describe('LanguagesPage (FR-A35, D-027)', () => {
       code: 'he',
       name: 'Hebrew',
       nativeName: 'עברית',
+      nameHe: 'עברית',
       dir: 'rtl',
       script: 'Hebr',
       isActive: true,
@@ -198,6 +200,8 @@ describe('LanguagesPage (FR-A35, D-027)', () => {
     expect(screen.getByLabelText('Code')).toHaveValue('ar');
     expect(screen.getByLabelText('Name (in English)')).toHaveValue('Arabic');
     expect(screen.getByLabelText('Native name')).toHaveValue('العربية');
+    // Its name in the Hebrew UI comes with it (D-280).
+    expect(screen.getByLabelText('Hebrew name')).toHaveValue('ערבית');
     expect(screen.getByLabelText('Script')).toHaveValue('Arab');
     expect(screen.getByRole('radio', { name: 'Right to left' })).toBeChecked();
 
@@ -208,6 +212,7 @@ describe('LanguagesPage (FR-A35, D-027)', () => {
           code: 'ar',
           name: 'Arabic',
           nativeName: 'العربية',
+          nameHe: 'ערבית',
           dir: 'rtl',
           script: 'Arab',
           // Its card labels come with the preset (D-229).
@@ -240,6 +245,9 @@ describe('LanguagesPage (FR-A35, D-027)', () => {
     expect(screen.getByText(/Unknown script code/)).toBeVisible();
     expect(add).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Script'), { target: { value: 'Latn' } });
+    // Not without its Hebrew name (D-280).
+    expect(add).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Hebrew name'), { target: { value: 'סווהילית' } });
     expect(add).toBeEnabled();
   });
 
@@ -260,6 +268,7 @@ describe('LanguagesPage (FR-A35, D-027)', () => {
         {
           name: 'Modern Hebrew',
           nativeName: 'עברית',
+          nameHe: 'עברית',
           labels: { ...EMPTY_LABEL_TEXTS, synonyms: 'מילים נרדפות' },
         },
       ]),

@@ -5,14 +5,6 @@ import type { Strings } from './strings.en';
  * typecheck. The user is addressed in the plural ("בחרו", "לחצו"); first-person labels use the
  * past tense ("ידעתי"), which is the same for everyone.
  */
-/**
- * A direction label (D-279): starts with a right-to-left mark, each language name isolated, so a
- * name in Latin letters ("Español") can't turn the line left-to-right. A phone's own list (an
- * iPhone's) takes the line's direction from its first letter, not from the page.
- */
-const RLM = '\u200F';
-const iso = (name: string) => `\u2068${name}\u2069`;
-
 export const he: Strings = {
   locale: {
     lang: 'he',
@@ -22,7 +14,6 @@ export const he: Strings = {
     switchLang: 'en',
     metaDescription: 'ללמוד מילים וביטויים בתרגולים קצרים, שמתקצרים ככל שלומדים.',
   },
-  languageNames: { en: 'אנגלית', he: 'עברית' },
   app: {
     name: 'FlipGloss',
     tagline: 'ללמוד מילים וביטויים ביעילות',
@@ -80,7 +71,7 @@ export const he: Strings = {
   setup: {
     title: 'התרגול שלכם',
     direction: 'כיוון',
-    directionTranslation: (from: string, to: string) => `${RLM}${iso(from)} ← ${iso(to)} (תרגום)`,
+    directionTranslation: (from: string, to: string) => `${from} ← ${to} (תרגום)`,
     topic: 'נושא',
     general: 'כל הנושאים',
     sampleSet: 'סט לדוגמה',
@@ -136,8 +127,8 @@ export const he: Strings = {
     searchPlaceholder: 'מונח או תרגום',
     direction: 'כיוון',
     // In a right-to-left line the arrow points left, toward the language being learned.
-    directionOption: (from: string, to: string) => `${RLM}${iso(from)} ← ${iso(to)}`,
-    directionGloss: (name: string) => `${RLM}${iso(name)} ← ${iso(name)} (פירוש)`,
+    directionOption: (from: string, to: string) => `${from} ← ${to}`,
+    directionGloss: (name: string) => `${name} ← ${name} (פירוש)`,
     topic: 'נושא',
     sort: 'מיון',
     all: 'הכול',

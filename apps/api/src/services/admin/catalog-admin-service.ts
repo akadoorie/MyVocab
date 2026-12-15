@@ -203,6 +203,7 @@ export class CatalogAdminService {
         code: l.code,
         name: l.name,
         nativeName: l.nativeName,
+        nameHe: l.nameHe,
         dir: l.dir,
         script: l.script,
         isActive: l.isActive,
@@ -307,7 +308,7 @@ export class CatalogAdminService {
     const language = all.find((l) => l.code === code);
     if (!language) throw new NotFoundError('Language not found');
     const changes: LanguageChanges = {};
-    for (const key of ['name', 'nativeName', 'isActive'] as const) {
+    for (const key of ['name', 'nativeName', 'nameHe', 'isActive'] as const) {
       const value = patch[key];
       if (value !== undefined && value !== language[key]) Object.assign(changes, { [key]: value });
     }
@@ -318,6 +319,12 @@ export class CatalogAdminService {
     );
     if (Object.keys(labels).length > 0) changes.labels = labels;
     if (Object.keys(changes).length === 0) return this.listLanguages();
+    // The Hebrew UI names every language in Hebrew (D-280): none is turned on without that name.
+    if (changes.isActive === true && !(changes.nameHe ?? language.nameHe)) {
+      throw new ConflictError('Add its Hebrew name first (Edit), then turn it on.', {
+        reason: 'name_he_missing',
+      });
+    }
     if (changes.isActive === false) {
       const left = all.filter((l) => l.isActive && l.code !== code).map((l) => l.code);
       if (left.length === 0) throw new ConflictError('At least one language must stay active');

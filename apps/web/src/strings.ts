@@ -25,15 +25,9 @@ export function activateLocale(locale: Locale): void {
 
 export const isLocale = (v: unknown): v is Locale => v === 'he' || v === 'en';
 
-/**
- * A language's name in the UI language. One the UI has no word for keeps the server's name: in the
- * Hebrew UI its own (native) name, "العربية", in the English UI its English one (D-279).
- */
-export function languageName(lang: { code: string; name: string; nativeName?: string }): string {
-  return (
-    strings.languageNames[lang.code] ??
-    (activeLocale === 'he' && lang.nativeName ? lang.nativeName : lang.name)
-  );
+/** A language's name in the UI language (D-280): every one in Hebrew in the Hebrew UI, else in English. */
+export function languageName(lang: { name: string; nameHe: string }): string {
+  return activeLocale === 'he' && lang.nameHe ? lang.nameHe : lang.name;
 }
 
 /** A topic's name in the UI language: the Hebrew UI uses `nameHe` when the admin set one. */

@@ -420,6 +420,8 @@ export const adminLanguageSchema = z.object({
   code: langCodeSchema,
   name: z.string(),
   nativeName: z.string(),
+  /** Its name in the Hebrew UI (D-280); '' on one added before it (it can't be turned on so). */
+  nameHe: z.string(),
   dir: dirSchema,
   script: z.string(),
   isActive: z.boolean(),
@@ -458,6 +460,7 @@ export const languageCreateSchema = z
     code: langCodeSchema,
     name: languageName,
     nativeName: languageName,
+    nameHe: languageName,
     dir: dirSchema,
     script: scriptCodeSchema,
     labels: cardLabelsInputSchema.optional(),
@@ -474,6 +477,7 @@ export const languagePatchSchema = z
     isActive: z.boolean().optional(),
     name: languageName.optional(),
     nativeName: languageName.optional(),
+    nameHe: languageName.optional(),
     labels: cardLabelsInputSchema.optional(),
   })
   .strict()

@@ -885,6 +885,9 @@ export const adminStrings = {
     codeTaken: (name: string) => `Already used by ${name}.`,
     name: 'Name (in English)',
     nativeName: 'Native name',
+    /** Its name in the Hebrew UI (D-280); needed before it can be turned on. */
+    nameHe: 'Hebrew name',
+    nameHeMissing: 'no Hebrew name yet',
     dirLtr: 'Left to right',
     dirRtl: 'Right to left',
     scriptHelp: '4-letter ISO 15924 code, e.g. Latn, Hebr, Arab, Cyrl. It can’t be changed later.',

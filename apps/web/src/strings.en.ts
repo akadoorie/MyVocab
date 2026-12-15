@@ -14,7 +14,6 @@ export const en = {
     metaDescription: 'Learn words and expressions in short practices that shrink as you learn.',
   },
   /** Language names by code, in this UI language; other codes use the name from the server. */
-  languageNames: { en: 'English', he: 'Hebrew' } as Record<string, string>,
   app: {
     name: 'FlipGloss',
     tagline: 'Learn words and expressions effectively',
@@ -90,7 +89,7 @@ export const en = {
     /** The start card's name, for screen readers. */
     title: 'Your practice',
     direction: 'Direction',
-    directionTranslation: (from: string, to: string) => `${from} → ${to} (translation)`,
+    directionTranslation: (from: string, to: string) => `${from} → ${to} (trans.)`,
     topic: 'Topic',
     /** No topic filter: every term (D-039; was "General"). */
     general: 'All topics',

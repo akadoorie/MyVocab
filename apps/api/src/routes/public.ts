@@ -49,10 +49,11 @@ export const publicRoutes = new Hono<AppEnv>()
         isGuest: false,
       });
       return {
-        languages: activeLangs.map(({ code, name, nativeName, dir, labels }) => ({
+        languages: activeLangs.map(({ code, name, nativeName, nameHe, dir, labels }) => ({
           code,
           name,
           nativeName,
+          nameHe,
           dir,
           // English where the language has none, from the English row's own (D-229).
           labels: resolveCardLabels(labels, english?.labels),

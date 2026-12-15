@@ -446,6 +446,7 @@ export function LanguagesPage() {
     code: string;
     name: string;
     nativeName: string;
+    nameHe: string;
     labels: Record<CardLabelKey, string>;
   } | null>(null);
   const applied = (data: AdminLanguageList) => {
@@ -463,7 +464,12 @@ export function LanguagesPage() {
   });
   const save = useMutation({
     mutationFn: (v: NonNullable<typeof editing>) =>
-      adminApi.updateLanguage(v.code, { name: v.name, nativeName: v.nativeName, labels: v.labels }),
+      adminApi.updateLanguage(v.code, {
+        name: v.name,
+        nativeName: v.nativeName,
+        nameHe: v.nameHe,
+        labels: v.labels,
+      }),
     onSuccess: (data) => {
       applied(data);
       setEditing(null);
@@ -498,6 +504,7 @@ export function LanguagesPage() {
                         ...editing,
                         name: editing.name.trim(),
                         nativeName: editing.nativeName.trim(),
+                        nameHe: editing.nameHe.trim(),
                       });
                     }}
                   >
@@ -523,6 +530,19 @@ export function LanguagesPage() {
                         className={inputClass}
                       />
                     </Clearable>
+                    <Clearable className="md:w-56">
+                      <input
+                        autoComplete="off"
+                        aria-label={s.languages.nameHe}
+                        placeholder={s.languages.nameHe}
+                        lang="he"
+                        dir="rtl"
+                        value={editing.nameHe}
+                        maxLength={40}
+                        onChange={(e) => setEditing({ ...editing, nameHe: e.target.value })}
+                        className={inputClass}
+                      />
+                    </Clearable>
                     <CardLabelFields
                       lang={l.code}
                       dir={l.dir}
@@ -533,7 +553,10 @@ export function LanguagesPage() {
                       type="submit"
                       className={ghostButton}
                       disabled={
-                        !editing.name.trim() || !editing.nativeName.trim() || save.isPending
+                        !editing.name.trim() ||
+                        !editing.nativeName.trim() ||
+                        !editing.nameHe.trim() ||
+                        save.isPending
                       }
                     >
                       {s.common.save}
@@ -548,6 +571,10 @@ export function LanguagesPage() {
                       {l.name}{' '}
                       <span lang={l.code} dir={l.dir} className="text-muted">
                         ({l.nativeName})
+                      </span>{' '}
+                      {/* Its name in the Hebrew UI (D-280). */}
+                      <span lang="he" dir="rtl" className="text-muted">
+                        {l.nameHe || s.languages.nameHeMissing}
                       </span>
                     </p>
                     <p className="text-xs text-muted">
@@ -577,6 +604,7 @@ export function LanguagesPage() {
                         code: l.code,
                         name: l.name,
                         nativeName: l.nativeName,
+                        nameHe: l.nameHe,
                         labels: Object.fromEntries(
                           CARD_LABEL_KEYS.map((k) => [k, l.labels[k] ?? '']),
                         ) as Record<CardLabelKey, string>,
@@ -665,6 +693,7 @@ const EMPTY_LANGUAGE: LanguageCreate = {
   code: '',
   name: '',
   nativeName: '',
+  nameHe: '',
   dir: 'ltr',
   script: '',
 };
@@ -689,6 +718,7 @@ function AddLanguageForm({
     codeNote: useId(),
     name: useId(),
     nativeName: useId(),
+    nameHe: useId(),
     script: useId(),
     scriptNote: useId(),
   };
@@ -727,12 +757,14 @@ function AddLanguageForm({
     script,
     name: form.name.trim(),
     nativeName: form.nativeName.trim(),
+    nameHe: form.nameHe.trim(),
   };
   const canAdd =
     !!code &&
     !!script &&
     !!body.name &&
     !!body.nativeName &&
+    !!body.nameHe &&
     !codeError &&
     !scriptError &&
     !create.isPending;
@@ -844,6 +876,20 @@ function AddLanguageForm({
                   lang={code || undefined}
                   dir={form.dir}
                   onChange={(e) => set('nativeName', e.target.value)}
+                  className={inputClass}
+                />
+              </Clearable>
+            </Field>
+            <Field id={ids.nameHe} label={s.languages.nameHe}>
+              <Clearable label={s.languages.nameHe}>
+                <input
+                  autoComplete="off"
+                  id={ids.nameHe}
+                  value={form.nameHe}
+                  maxLength={40}
+                  lang="he"
+                  dir="rtl"
+                  onChange={(e) => set('nameHe', e.target.value)}
                   className={inputClass}
                 />
               </Clearable>

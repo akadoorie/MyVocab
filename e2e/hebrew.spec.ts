@@ -15,8 +15,7 @@ test('a first visit is in Hebrew, right-to-left, and switches to English', async
   const startCard = page.getByRole('region', { name: 'התרגול שלכם' });
   await expect(startCard.getByText('5 כרטיסיות לדוגמה עכשיו', { exact: false })).toBeVisible();
   await expect(startCard.getByLabel('כיוון', { exact: true }).locator('option:checked')).toHaveText(
-    // With the right-to-left mark and isolated names (D-279).
-    '\u200F\u2068אנגלית\u2069 ← \u2068עברית\u2069 (תרגום)',
+    'אנגלית ← עברית (תרגום)',
   );
 
   const results = await new AxeBuilder({ page })

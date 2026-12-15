@@ -235,6 +235,7 @@ describe('the admins’ quick-term key on Home (D-274)', () => {
         code: 'en',
         name: 'English',
         nativeName: 'English',
+        nameHe: 'אנגלית',
         dir: 'ltr',
         script: 'Latn',
         isActive: true,

@@ -55,6 +55,7 @@ const language = (code: string, name: string, dir: string, script: string, sortO
   code,
   name,
   nativeName: name,
+  nameHe: name,
   dir,
   script,
   isActive: true,

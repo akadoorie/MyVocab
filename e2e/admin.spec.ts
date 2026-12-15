@@ -479,7 +479,7 @@ test('a direction the admin turns off leaves Home at once, and comes back (D-259
     return select.locator('option').allTextContents();
   };
   const all = await offered();
-  const option = 'Hebrew → English (translation)';
+  const option = 'Hebrew → English (trans.)';
   expect(all).toContain(option);
 
   await page.goto('/admin/languages');

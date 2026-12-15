@@ -246,6 +246,7 @@ export class D1AdminLanguageRepository implements AdminLanguageRepository {
       code: string;
       name: string;
       nativeName: string;
+      nameHe: string;
       dir: TextDir;
       script: string;
       labels: CardLabelsDraft;
@@ -255,10 +256,10 @@ export class D1AdminLanguageRepository implements AdminLanguageRepository {
   ): Promise<boolean> {
     const l = input.labels;
     const [result] = await runBatch(this.d1, [
-      sql`INSERT INTO languages (code, name, native_name, dir, script, is_active, sort_order,
+      sql`INSERT INTO languages (code, name, native_name, name_he, dir, script, is_active, sort_order,
                                  label_translation, label_translation_also_literal, label_gloss,
                                  label_literal, label_synonyms, label_no_synonyms, label_no_hints)
-          SELECT ${input.code}, ${input.name}, ${input.nativeName}, ${input.dir}, ${input.script}, 0,
+          SELECT ${input.code}, ${input.name}, ${input.nativeName}, ${input.nameHe}, ${input.dir}, ${input.script}, 0,
                  COALESCE((SELECT MAX(sort_order) FROM languages), 0) + 1,
                  ${l.translation}, ${l.translationAlsoLiteral}, ${l.gloss}, ${l.literal},
                  ${l.synonyms}, ${l.noSynonyms}, ${l.noHints}
