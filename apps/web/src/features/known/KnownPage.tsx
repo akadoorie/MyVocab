@@ -473,10 +473,14 @@ function KnownRow({
         aria-label={strings.known.returnOne}
         title={strings.known.returnOne}
         onClick={() => onReturn()}
-        className="-mt-2 flex h-11 w-11 items-center justify-center rounded-full text-accent hover:bg-surface-2 sm:mt-0 sm:w-auto sm:rounded-[10px] sm:border sm:border-border sm:px-3 sm:text-sm sm:text-text sm:hover:border-accent sm:hover:bg-transparent"
+        className="-mt-2 flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 text-accent hover:bg-surface-2 sm:mt-0 sm:flex-row sm:rounded-[10px] sm:border sm:border-border sm:px-3 sm:text-sm sm:text-text sm:hover:border-accent sm:hover:bg-transparent"
       >
-        <span className="h-[22px] w-[22px] sm:hidden">
+        {/* On phones the arrow, with a small "Return" under it, so it isn't read as Undo. */}
+        <span className="h-5 w-5 sm:hidden">
           <ReturnIcon />
+        </span>
+        <span aria-hidden="true" className="text-[11px] leading-none font-semibold sm:hidden">
+          {strings.known.returnSwipe}
         </span>
         <span className="hidden sm:inline">{strings.known.returnOne}</span>
       </button>
