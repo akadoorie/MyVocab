@@ -27,6 +27,7 @@ import {
   directionSwitchSchema,
   purgeRequestSchema,
   quickTermCreateSchema,
+  quickTermUpdateSchema,
   settingsUpdateSchema,
 } from '@myvocab/contracts';
 import { Hono } from 'hono';
@@ -223,6 +224,11 @@ export const adminRoutes = new Hono<AppEnv>()
   .post('/quick-terms', async (c) => {
     const body = parseOrThrow(quickTermCreateSchema, await readJson(c.req));
     return c.json(await c.get('container').admin.quickTerms.create(body, c.get('actor')), 201);
+  })
+  .patch('/quick-terms/:id', async (c) => {
+    const { id } = parseOrThrow(uuidParam, c.req.param());
+    const body = parseOrThrow(quickTermUpdateSchema, await readJson(c.req));
+    return c.json(await c.get('container').admin.quickTerms.update(id, body, c.get('actor')));
   })
   .delete('/quick-terms/:id', async (c) => {
     const { id } = parseOrThrow(uuidParam, c.req.param());

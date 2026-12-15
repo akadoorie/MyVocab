@@ -82,11 +82,49 @@ export class D1QuickTermRepository {
     return result?.meta.changes === 1;
   }
 
-  /** False when there was no such entry. */
-  async delete(id: string, actor: Actor, now: number): Promise<boolean> {
-    const before = await this.db.get<{ lang: string; text: string; note: string | null }>(
+  /** Its own fields; undefined when there is no such entry. */
+  get(id: string) {
+    return this.db.get<{ lang: string; text: string; note: string | null }>(
       sql`SELECT lang, text, note FROM quick_terms WHERE id = ${id}`,
     );
+  }
+
+  /**
+   * Its text (and letters key) and note; false when there was no such entry. Letters another entry
+   * of its language has break `ux_quick_terms_letters` (the caller turns that into a 409).
+   */
+  async update(
+    id: string,
+    row: { text: string; note: string | null; lettersText: string },
+    before: { lang: string; text: string; note: string | null },
+    actor: Actor,
+    now: number,
+  ): Promise<boolean> {
+    const [result] = await runBatch(this.d1, [
+      sql`UPDATE quick_terms SET text = ${row.text}, note = ${row.note},
+            letters_text = ${row.lettersText}
+          WHERE id = ${id}`,
+      auditInsert(
+        {
+          actor,
+          action: 'quickTerm.update',
+          entityType: 'quickTerm',
+          entityId: id,
+          details: {
+            before: { text: before.text, note: before.note },
+            after: { text: row.text, note: row.note },
+          },
+        },
+        now,
+        AFTER_ONE_CHANGE,
+      ),
+    ]);
+    return result?.meta.changes === 1;
+  }
+
+  /** False when there was no such entry. */
+  async delete(id: string, actor: Actor, now: number): Promise<boolean> {
+    const before = await this.get(id);
     if (!before) return false;
     const [result] = await runBatch(this.d1, [
       deleteQuickTerm(id),

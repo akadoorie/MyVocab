@@ -125,6 +125,9 @@ export function TextField({
   clearable = true,
   tools,
   toolCount = 0,
+  onBlur,
+  onEscape,
+  textClass = '',
 }: {
   id?: string;
   /** Its name, when no visible label points at it. */
@@ -142,6 +145,12 @@ export function TextField({
   /** LineTools inside the field's end; `toolCount` says how many buttons, for their room. */
   tools?: ReactNode;
   toolCount?: number;
+  /** On leaving the field (quick terms save there, D-277). */
+  onBlur?: () => void;
+  /** Esc: e.g. puts back the saved text. */
+  onEscape?: () => void;
+  /** More classes for the text, e.g. `font-semibold`. */
+  textClass?: string;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
   // Browsers without `field-sizing` (Firefox): the height follows the text.
@@ -171,13 +180,19 @@ export function TextField({
         maxLength={maxLength}
         placeholder={placeholder === undefined ? undefined : ltrText(placeholder)}
         onChange={(e) => onChange(e.target.value.replace(/\s*\n\s*/g, ' '))}
+        onBlur={onBlur}
         onKeyDown={(e) => {
+          if (e.key === 'Escape' && onEscape) {
+            e.preventDefault();
+            onEscape();
+            return;
+          }
           if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
           e.preventDefault();
           if (onEnter) onEnter();
           else e.currentTarget.blur();
         }}
-        className="block field-sizing-content min-h-9 w-full resize-none rounded-md border border-border/75 bg-surface-2/35 px-2.5 py-1.5 leading-snug outline-none! group-hover/row:bg-surface-2 focus:border-accent focus:bg-surface-2"
+        className={`block field-sizing-content min-h-9 w-full resize-none rounded-md border border-border/75 bg-surface-2/35 px-2.5 py-1.5 leading-snug outline-none! group-hover/row:bg-surface-2 focus:border-accent focus:bg-surface-2 ${textClass}`}
       />
     </Clearable>
   );

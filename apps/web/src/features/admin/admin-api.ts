@@ -32,6 +32,7 @@ import {
   type DirectionSwitch,
   type LanguageCreate,
   type QuickTermCreate,
+  type QuickTermUpdate,
   type SettingsUpdate,
 } from '@myvocab/contracts';
 import type { CardLabelKey } from '@myvocab/core';
@@ -132,6 +133,8 @@ export const adminApi = {
   quickTerms: () => adminRequest('/quick-terms', quickTermListSchema),
   addQuickTerm: (body: QuickTermCreate) =>
     adminRequest('/quick-terms', quickTermSchema, json('POST', body)),
+  updateQuickTerm: (id: string, body: QuickTermUpdate) =>
+    adminRequest(`/quick-terms/${id}`, quickTermSchema, json('PATCH', body)),
   /** `keepalive` when the page hides (its Undo is over then). */
   deleteQuickTerm: (id: string, keepalive = false) =>
     adminRequest(`/quick-terms/${id}`, ok, { method: 'DELETE', keepalive }),

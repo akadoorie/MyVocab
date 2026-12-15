@@ -788,6 +788,13 @@ export const adminStrings = {
     /** A term with the same letters exists already (vowel marks aside). */
     alreadyTerm: 'Already a term:',
     remove: (text: string) => `Remove “${text}”`,
+    /** A row's fields, edited in place (D-277). */
+    termField: (text: string) => `Term “${text}”`,
+    noteField: (text: string) => `Note on “${text}”`,
+    noteHint: 'Add a note',
+    copyTerm: (text: string) => `Copy “${text}”`,
+    copyNote: (text: string) => `Copy the note on “${text}”`,
+    edited: 'Saved',
     /** Uncovered as a row is swiped left. */
     swipeRemove: 'Remove',
     /** In the Undo bar, under the term. */

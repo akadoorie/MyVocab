@@ -128,6 +128,61 @@ describe('quick terms', () => {
     expect(JSON.parse(entry!.details)).toMatchObject({ fromQuickTerm: q.id });
   });
 
+  it('edits the text or the note (D-277), checked as when adding, with an audit entry', async () => {
+    const q = await (
+      await add({ lang: 'he', text: 'מילה-שגויה', note: 'old note' })
+    ).json<QuickTerm>();
+    await add({ lang: 'he', text: 'מילה-אחרת' });
+    const patch = (json: unknown, id = q.id) =>
+      req(`/admin/quick-terms/${id}`, { method: 'PATCH', json });
+
+    // The text: cleaned, and its letters follow it, so a term with them shows.
+    const fixed = await patch({ text: '  מִילָה-1 ' });
+    expect(fixed.status).toBe(200);
+    expect(await fixed.json<QuickTerm>()).toMatchObject({
+      id: q.id,
+      text: 'מִילָה-1',
+      note: 'old note',
+      existingTerm: { termId: await termId('מילה-1'), text: 'מילה-1' },
+    });
+    // The note alone; empty removes it.
+    expect(await (await patch({ note: ' new note ' })).json<QuickTerm>()).toMatchObject({
+      text: 'מִילָה-1',
+      note: 'new note',
+    });
+    expect((await (await patch({ note: '' })).json<QuickTerm>()).note).toBeNull();
+
+    // The letters of another entry, an empty text, a long note, nothing, or no such entry.
+    const taken = await patch({ text: 'מילה-אחרת' });
+    expect(taken.status).toBe(409);
+    expect((await taken.json<{ error: { details: unknown } }>()).error.details).toEqual({
+      reason: 'duplicate',
+    });
+    expect((await patch({ text: ' ' })).status).toBe(400);
+    expect((await patch({ note: 'n'.repeat(301) })).status).toBe(400);
+    expect((await patch({})).status).toBe(400);
+    expect((await patch({ text: 'x', lang: 'en' })).status).toBe(400);
+    expect((await patch({ text: 'x' }, '00000000-0000-4000-8000-000000000009')).status).toBe(404);
+    expect((await list()).find((x) => x.id === q.id)).toMatchObject({
+      text: 'מִילָה-1',
+      note: null,
+    });
+
+    const entries = await env.DB.prepare(
+      "SELECT details FROM audit_log WHERE action = 'quickTerm.update' AND entity_id = ? ORDER BY id",
+    )
+      .bind(q.id)
+      .all<{ details: string }>();
+    expect(entries.results.map((e) => JSON.parse(e.details))).toEqual([
+      {
+        before: { text: 'מילה-שגויה', note: 'old note' },
+        after: { text: 'מִילָה-1', note: 'old note' },
+      },
+      { before: { text: 'מִילָה-1', note: 'old note' }, after: { text: 'מִילָה-1', note: 'new note' } },
+      { before: { text: 'מִילָה-1', note: 'new note' }, after: { text: 'מִילָה-1', note: null } },
+    ]);
+  });
+
   it('a term made from a quick term that is already gone is still created', async () => {
     const made = await req('/admin/terms', {
       method: 'POST',

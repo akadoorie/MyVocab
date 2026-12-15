@@ -1,9 +1,12 @@
-import type { QuickTerm } from '@myvocab/contracts';
-import { useQuery } from '@tanstack/react-query';
+import type { QuickTerm, QuickTermList } from '@myvocab/contracts';
+import { QUICK_TERM_NOTE_MAX } from '@myvocab/contracts';
+import { TERM_LIMITS } from '@myvocab/core';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { backState } from '../../components/BackLink';
 import { CrossIcon } from '../../components/Icons';
+import { useToast } from '../../components/Toast';
 import { ApiError } from '../../lib/api';
 import { adminStrings as s } from '../../strings-admin';
 import { StickyRow } from '../removal/StickyRow';
@@ -11,9 +14,10 @@ import { SwipeAway } from '../removal/SwipeAway';
 import { UndoBar } from '../removal/UndoBar';
 import { useRemovals } from '../removal/use-removals';
 import { useSwipeAway } from '../removal/use-swipe-away';
-import { adminApi } from './admin-api';
+import { adminApi, errorMessage } from './admin-api';
+import { LineTools, TextField, ToolButton } from './term-editor/fields';
 import { QUICK_TERMS_QUERY, QuickTermForm } from './QuickTermForm';
-import { ErrorState, ghostButton, Loading, PageTitle } from './ui';
+import { ErrorState, ghostButton, Loading, PageTitle, useCopyText } from './ui';
 
 const t = s.quickTerms;
 
@@ -29,6 +33,8 @@ function age(createdAt: number, now: number): string {
  * opens New term with the language and text filled in (the spelling can be fixed there); creating
  * it removes the entry. One whose letters are a term already links to that term instead. ✕ or a
  * swipe left removes one, with Undo beside the count, as on Saved and Known (D-241), without the dust (D-275).
+ * The term and the note are edited in place, as in the term editor, each with ⧉ and ✕; a change is
+ * saved on leaving the field or on Enter, and Esc puts back the saved text (D-277).
  */
 export function QuickTermsPage() {
   const list = useQuery({ queryKey: QUICK_TERMS_QUERY, queryFn: adminApi.quickTerms });
@@ -132,20 +138,33 @@ function QuickTermRow({
       data-row={q.id}
       className="removable swipe-row flex flex-col gap-2 rounded-[14px] border border-border bg-surface p-4 md:flex-row md:items-center"
     >
-      <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-baseline gap-x-2">
-          <bdi lang={q.lang} dir={q.dir} className="font-semibold break-words">
-            {q.text}
-          </bdi>
-          <span className="text-xs text-muted">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex items-start gap-2">
+          <InPlace
+            q={q}
+            field="text"
+            label={t.termField(q.text)}
+            copyLabel={t.copyTerm(q.text)}
+            lang={q.lang}
+            dir={q.dir}
+            maxLength={TERM_LIMITS.textMax}
+            textClass="font-semibold"
+          />
+          <span className="shrink-0 pt-2 text-xs text-muted">
             {q.lang.toUpperCase()} · {age(q.createdAt, now)}
           </span>
-        </p>
-        {q.note && (
-          <p dir="auto" className="mt-1 text-sm break-words text-muted">
-            {q.note}
-          </p>
-        )}
+        </div>
+        <InPlace
+          q={q}
+          field="note"
+          label={t.noteField(q.text)}
+          copyLabel={t.copyNote(q.text)}
+          lang="en"
+          dir={q.dir}
+          auto
+          placeholder={t.noteHint}
+          maxLength={QUICK_TERM_NOTE_MAX}
+        />
         {q.existingTerm && (
           <p className="mt-1 text-sm">
             {t.alreadyTerm}{' '}
@@ -184,4 +203,120 @@ function QuickTermRow({
       <SwipeAway icon={<CrossIcon />} text={t.swipeRemove} />
     </li>
   );
+}
+
+/**
+ * The term or the note of a quick term, edited in place (D-277): ⧉ copies it, ✕ empties it; leaving
+ * the field or Enter saves a change, Esc puts back the saved text. A refused change stays in the
+ * field, with the reason under it.
+ */
+function InPlace({
+  q,
+  field,
+  label,
+  copyLabel,
+  lang,
+  dir,
+  auto = false,
+  placeholder,
+  maxLength,
+  textClass,
+}: {
+  q: QuickTerm;
+  field: 'text' | 'note';
+  label: string;
+  copyLabel: string;
+  lang: string;
+  dir: 'ltr' | 'rtl';
+  /** Its direction from its own text (a note may be in either language). */
+  auto?: boolean;
+  placeholder?: string;
+  maxLength: number;
+  textClass?: string;
+}) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const copy = useCopyText();
+  const saved = q[field] ?? '';
+  const [draft, setDraft] = useState(saved);
+  const [error, setError] = useState<string | null>(null);
+  // Saved elsewhere (another tab, the list reloaded): shown, unless there is an unsaved change.
+  const [shown, setShown] = useState(saved);
+  if (saved !== shown) {
+    setShown(saved);
+    if (draft === shown) setDraft(saved);
+  }
+  /** Esc was pressed: the blur that follows saves nothing. */
+  const reverting = useRef(false);
+
+  const save = () => {
+    if (reverting.current) {
+      reverting.current = false;
+      return;
+    }
+    if (draft.trim() === saved) {
+      if (draft !== saved) setDraft(saved);
+      setError(null);
+      return;
+    }
+    adminApi.updateQuickTerm(q.id, { [field]: draft }).then(
+      (updated) => {
+        setError(null);
+        setShown(updated[field] ?? '');
+        setDraft(updated[field] ?? '');
+        queryClient.setQueryData<QuickTermList>(
+          QUICK_TERMS_QUERY,
+          (old) => old && { quickTerms: old.quickTerms.map((x) => (x.id === q.id ? updated : x)) },
+        );
+        toast.show({ message: t.edited });
+      },
+      (e: unknown) => setError(errorMessage(e, s.common.genericError)),
+    );
+  };
+
+  const text = draft.trim();
+  const shownDir = auto ? (directionOf(text) ?? dir) : dir;
+  return (
+    <div className="group/entry min-w-0 flex-1">
+      <TextField
+        label={label}
+        value={draft}
+        onChange={setDraft}
+        onBlur={save}
+        onEscape={() => {
+          reverting.current = true;
+          setDraft(saved);
+          setError(null);
+          (document.activeElement as HTMLElement | null)?.blur();
+        }}
+        lang={auto ? '' : lang}
+        dir={shownDir}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        textClass={textClass}
+        toolCount={text ? 1 : 0}
+        tools={
+          text && (
+            <LineTools>
+              <ToolButton label={copyLabel} onClick={() => copy(draft)}>
+                <span aria-hidden="true">⧉</span>
+              </ToolButton>
+            </LineTools>
+          )
+        }
+      />
+      {error && (
+        <p role="alert" className="mt-1 text-sm text-dontknow">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** As `dir="auto"`: by the first letter; none without letters. */
+function directionOf(text: string): 'ltr' | 'rtl' | undefined {
+  const letter = /\p{L}/u.exec(text)?.[0];
+  if (!letter) return undefined;
+  return /[\p{Script=Hebrew}\p{Script=Arabic}]/u.test(letter) ? 'rtl' : 'ltr';
 }

@@ -64,6 +64,7 @@ describe('admin RBAC in development/test (lock 1)', () => {
       ['DELETE', '/admin/trash/00000000-0000-4000-8000-000000000001'],
       ['GET', '/admin/quick-terms'],
       ['POST', '/admin/quick-terms'],
+      ['PATCH', '/admin/quick-terms/00000000-0000-4000-8000-000000000001'],
       ['DELETE', '/admin/quick-terms/00000000-0000-4000-8000-000000000001'],
       ['GET', '/admin/topics'],
       ['POST', '/admin/topics'],

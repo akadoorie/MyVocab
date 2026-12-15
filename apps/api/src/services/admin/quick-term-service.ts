@@ -3,6 +3,7 @@ import {
   QUICK_TERMS_MAX,
   type QuickTerm,
   type QuickTermCreate,
+  type QuickTermUpdate,
 } from '@myvocab/contracts';
 import { cleanText, lettersKey, TERM_LIMITS } from '@myvocab/core';
 import { ConflictError, NotFoundError, ValidationError } from '../../middleware/errors';
@@ -14,6 +15,23 @@ const isUniqueViolation = (e: unknown) =>
 
 const fieldError = (path: string, message: string) =>
   new ValidationError(message, [{ path, message }]);
+
+const duplicate = () => new ConflictError('Already in the list', { reason: 'duplicate' });
+
+/** The text and note as kept: cleaned and checked, the same when adding and when editing. */
+function checked(rawText: string, rawNote: string) {
+  const text = cleanText(rawText);
+  const letters = lettersKey(text);
+  if (letters.length === 0) throw fieldError('text', 'Text is required');
+  if (text.length > TERM_LIMITS.textMax) {
+    throw fieldError('text', `Must be at most ${TERM_LIMITS.textMax} characters`);
+  }
+  const note = cleanText(rawNote);
+  if (note.length > QUICK_TERM_NOTE_MAX) {
+    throw fieldError('note', `Must be at most ${QUICK_TERM_NOTE_MAX} characters`);
+  }
+  return { text, letters, note };
+}
 
 /**
  * Quick terms (D-274): a term typed in a hurry, maybe misspelled, kept until the admin makes a
@@ -39,16 +57,7 @@ export class QuickTermService {
     if (!languages.some((l) => l.code === lang)) {
       throw fieldError('lang', `Unknown language "${lang}"`);
     }
-    const text = cleanText(input.text);
-    const letters = lettersKey(text);
-    if (letters.length === 0) throw fieldError('text', 'Text is required');
-    if (text.length > TERM_LIMITS.textMax) {
-      throw fieldError('text', `Must be at most ${TERM_LIMITS.textMax} characters`);
-    }
-    const note = cleanText(input.note ?? '');
-    if (note.length > QUICK_TERM_NOTE_MAX) {
-      throw fieldError('note', `Must be at most ${QUICK_TERM_NOTE_MAX} characters`);
-    }
+    const { text, letters, note } = checked(input.text, input.note ?? '');
 
     const id = (this.deps.newId ?? (() => crypto.randomUUID()))();
     let added: boolean;
@@ -60,9 +69,7 @@ export class QuickTermService {
         (this.deps.now ?? Date.now)(),
       );
     } catch (e) {
-      if (isUniqueViolation(e)) {
-        throw new ConflictError('Already in the list', { reason: 'duplicate' });
-      }
+      if (isUniqueViolation(e)) throw duplicate();
       throw e;
     }
     if (!added) {
@@ -73,6 +80,32 @@ export class QuickTermService {
     const created = (await this.list()).find((q) => q.id === id);
     if (!created) throw new NotFoundError('Quick term not found');
     return created;
+  }
+
+  /** Its text, its note or both, checked as when adding (D-277). */
+  async update(id: string, input: QuickTermUpdate, actor: Actor): Promise<QuickTerm> {
+    const before = await this.deps.quickTerms.get(id);
+    if (!before) throw new NotFoundError('Quick term not found');
+    const { text, letters, note } = checked(
+      input.text ?? before.text,
+      input.note ?? before.note ?? '',
+    );
+    let updated: boolean;
+    try {
+      updated = await this.deps.quickTerms.update(
+        id,
+        { text, note: note || null, lettersText: letters },
+        before,
+        actor,
+        (this.deps.now ?? Date.now)(),
+      );
+    } catch (e) {
+      if (isUniqueViolation(e)) throw duplicate();
+      throw e;
+    }
+    const after = updated && (await this.list()).find((q) => q.id === id);
+    if (!after) throw new NotFoundError('Quick term not found');
+    return after;
   }
 
   async delete(id: string, actor: Actor): Promise<void> {

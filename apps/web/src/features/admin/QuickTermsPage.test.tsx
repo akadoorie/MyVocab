@@ -175,6 +175,69 @@ describe('Quick terms page', () => {
     vi.useRealTimers();
   });
 
+  it('edits the term and the note in place: saved on leaving or Enter, Esc puts it back (D-277)', async () => {
+    const patches: unknown[] = [];
+    setup('/admin/quick-terms', [quick({ note: 'old note' })], {
+      'PATCH /api/admin/quick-terms/44444444-4444-4444-8444-444444444444': (init) => {
+        const body = JSON.parse(String(init?.body)) as { text?: string; note?: string };
+        patches.push(body);
+        if (body.text === 'fx-taken') {
+          return Response.json(
+            { error: { code: 'CONFLICT', message: 'Already in the list' } },
+            { status: 409 },
+          );
+        }
+        return Response.json(
+          quick({ text: body.text ?? 'fx-quikc', note: body.note === '' ? null : 'old note' }),
+        );
+      },
+    });
+    const term = await screen.findByRole('textbox', { name: 'Term “fx-quikc”' });
+    expect(term).toHaveValue('fx-quikc');
+    const note = screen.getByRole('textbox', { name: 'Note on “fx-quikc”' });
+    expect(note).toHaveValue('old note');
+
+    // Leaving it unchanged sends nothing; Esc puts back the saved text.
+    fireEvent.blur(term);
+    fireEvent.change(term, { target: { value: 'fx-wrong' } });
+    fireEvent.keyDown(term, { key: 'Escape' });
+    fireEvent.blur(term);
+    expect(term).toHaveValue('fx-quikc');
+    expect(patches).toEqual([]);
+
+    // Enter saves; the row's names follow the new text.
+    term.focus();
+    fireEvent.change(term, { target: { value: 'fx-quick' } });
+    fireEvent.keyDown(term, { key: 'Enter' });
+    await waitFor(() => expect(patches).toEqual([{ text: 'fx-quick' }]));
+    expect(await screen.findByText('Saved')).toBeVisible();
+    expect(await screen.findByRole('textbox', { name: 'Term “fx-quick”' })).toHaveValue('fx-quick');
+
+    // A refused change stays in the field, with the reason.
+    const renamed = screen.getByRole('textbox', { name: 'Term “fx-quick”' });
+    fireEvent.change(renamed, { target: { value: 'fx-taken' } });
+    fireEvent.blur(renamed);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Already in the list');
+    expect(renamed).toHaveValue('fx-taken');
+
+    // ✕ empties the note; leaving it removes the note.
+    const noteField = screen.getByRole('textbox', { name: 'Note on “fx-quick”' });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Note on “fx-quick”' }));
+    expect(noteField).toHaveValue('');
+    fireEvent.blur(noteField);
+    await waitFor(() => expect(patches).toContainEqual({ note: '' }));
+  });
+
+  it('⧉ copies the term and the note', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { clipboard: { writeText } });
+    setup('/admin/quick-terms', [quick({ note: 'a rough meaning' })]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy “fx-quikc”' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy the note on “fx-quikc”' }));
+    expect(writeText.mock.calls).toEqual([['fx-quikc'], ['a rough meaning']]);
+    expect(await screen.findByText('Copied')).toBeVisible();
+  });
+
   it('shows the waiting count in the menu', async () => {
     setup('/admin/quick-terms', [quick({})]);
     const nav = await screen.findAllByRole('link', { name: /Quick terms/ });

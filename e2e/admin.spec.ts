@@ -179,9 +179,30 @@ test('quick terms: "+" on Home adds one and closes, twice; one is made into a te
 
   // The admin page: both waiting; "Make a term" opens New term filled in.
   await expect(page).toHaveURL(/\/admin\/quick-terms$/);
-  const entry = page.getByRole('listitem').filter({ hasText: typo });
-  await expect(entry.getByText('heard it today')).toBeVisible();
-  await expect(page.getByRole('listitem').filter({ hasText: other })).toBeVisible();
+  // A row by its term, which is a field (D-277): its text isn't the row's text.
+  const rowOf = (text: string) =>
+    page
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('textbox', { name: `Term “${text}”`, exact: true }) });
+  const entry = rowOf(typo);
+  await expect(entry.getByRole('textbox', { name: `Note on “${typo}”` })).toHaveValue(
+    'heard it today',
+  );
+  await expect(rowOf(other)).toBeVisible();
+  // The other's note is added in place (D-277): Enter saves it. Its fields are 16px too.
+  const otherNote = page.getByRole('textbox', { name: `Note on “${other}”` });
+  for (const field of [otherNote, page.getByRole('textbox', { name: `Term “${other}”` })]) {
+    expect(
+      await field.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+    ).toBeGreaterThanOrEqual(16);
+  }
+  await otherNote.fill('added later');
+  await otherNote.press('Enter');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  const saved = (await (await page.request.get('/api/admin/quick-terms')).json()) as {
+    quickTerms: { text: string; note: string | null }[];
+  };
+  expect(saved.quickTerms.find((q) => q.text === other)?.note).toBe('added later');
   await entry.getByRole('link', { name: 'Make a term' }).click();
   await expect(page.getByText('From a quick term')).toBeVisible();
   const text = page.getByLabel('Text (front of the card)', { exact: true });
@@ -192,14 +213,14 @@ test('quick terms: "+" on Home adds one and closes, twice; one is made into a te
 
   // Back on Quick terms: the entry is gone, the other still waits, and the term exists.
   await expect(page).toHaveURL(/\/admin\/quick-terms$/);
-  await expect(page.getByRole('listitem').filter({ hasText: other })).toBeVisible();
-  await expect(page.getByRole('listitem').filter({ hasText: typo })).toHaveCount(0);
+  await expect(rowOf(other)).toBeVisible();
+  await expect(rowOf(typo)).toHaveCount(0);
   const lookup = await page.request.get(`/api/admin/terms/lookup?lang=en&text=${fixed}`);
   expect(((await lookup.json()) as { term: unknown }).term).not.toBeNull();
 
   // The other is removed: a swipe left on a phone, ✕ on a computer. It goes at once, with Undo
   // beside the count, which brings it back; the server is told only when Undo is over.
-  const otherRow = page.getByRole('listitem').filter({ hasText: other });
+  const otherRow = rowOf(other);
   const removeOther = async () => {
     if (testInfo.project.name === 'mobile') await swipe(page, -250, otherRow);
     else await otherRow.getByRole('button', { name: `Remove “${other}”` }).click();

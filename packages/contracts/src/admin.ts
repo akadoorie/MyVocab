@@ -345,6 +345,18 @@ export const quickTermCreateSchema = z
   .strict();
 export type QuickTermCreate = z.infer<typeof quickTermCreateSchema>;
 
+/** PATCH /api/admin/quick-terms/:id: its text, its note, or both (an empty note removes it). */
+export const quickTermUpdateSchema = z
+  .object({
+    text: rawText.optional(),
+    note: z.string().max(2000).optional(),
+  })
+  .strict()
+  .refine((v) => v.text !== undefined || v.note !== undefined, {
+    message: 'Nothing to change',
+  });
+export type QuickTermUpdate = z.infer<typeof quickTermUpdateSchema>;
+
 export const quickTermSchema = z.object({
   id: uuidSchema,
   lang: langCodeSchema,

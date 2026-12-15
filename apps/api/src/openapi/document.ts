@@ -57,6 +57,7 @@ import {
   quickTermCreateSchema,
   quickTermListSchema,
   quickTermSchema,
+  quickTermUpdateSchema,
   restoreKnownRequestSchema,
   restoreKnownResponseSchema,
   savedListResponseSchema,
@@ -459,6 +460,15 @@ export const ENDPOINTS: readonly Endpoint[] = [
     body: quickTermCreateSchema,
     response: quickTermSchema,
     status: 201,
+  },
+  {
+    method: 'patch',
+    path: '/api/admin/quick-terms/{id}',
+    tag: 'Admin: quick terms',
+    summary: 'Edit the text or the note of a quick term (D-277; 409: already in the list)',
+    params: uuidParam,
+    body: quickTermUpdateSchema,
+    response: quickTermSchema,
   },
   {
     method: 'delete',
