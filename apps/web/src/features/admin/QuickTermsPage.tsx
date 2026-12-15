@@ -136,24 +136,19 @@ function QuickTermRow({
       ref={ref}
       data-testid="swipe-row"
       data-row={q.id}
-      className="removable swipe-row flex flex-col gap-2 rounded-[14px] border border-border bg-surface p-4 md:flex-row md:items-center"
+      className="removable swipe-row flex flex-col gap-2 rounded-[14px] border border-border bg-surface p-4"
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <div className="flex items-start gap-2">
-          <InPlace
-            q={q}
-            field="text"
-            label={t.termField(q.text)}
-            copyLabel={t.copyTerm(q.text)}
-            lang={q.lang}
-            dir={q.dir}
-            maxLength={TERM_LIMITS.textMax}
-            textClass="font-semibold"
-          />
-          <span className="shrink-0 pt-2 text-xs text-muted">
-            {q.lang.toUpperCase()} · {age(q.createdAt, now)}
-          </span>
-        </div>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <InPlace
+          q={q}
+          field="text"
+          label={t.termField(q.text)}
+          copyLabel={t.copyTerm(q.text)}
+          lang={q.lang}
+          dir={q.dir}
+          maxLength={TERM_LIMITS.textMax}
+          textClass="font-semibold"
+        />
         <InPlace
           q={q}
           field="note"
@@ -164,9 +159,10 @@ function QuickTermRow({
           auto
           placeholder={t.noteHint}
           maxLength={QUICK_TERM_NOTE_MAX}
+          textClass="text-muted"
         />
         {q.existingTerm && (
-          <p className="mt-1 text-sm">
+          <p className="text-sm">
             {t.alreadyTerm}{' '}
             <Link
               to={`/admin/terms/${q.existingTerm.termId}`}
@@ -181,7 +177,11 @@ function QuickTermRow({
           </p>
         )}
       </div>
-      <div className="flex gap-2 self-end md:self-auto">
+      {/* Its language and age on the line of its buttons, so both fields have the full width. */}
+      <div className="flex items-center gap-2">
+        <span className="me-auto text-xs text-muted">
+          {q.lang.toUpperCase()} · {age(q.createdAt, now)}
+        </span>
         {!q.existingTerm && (
           <Link
             to={`/admin/terms/new?quick=${q.id}`}
