@@ -210,7 +210,10 @@ describe('Quick terms page', () => {
     fireEvent.change(term, { target: { value: 'fx-quick' } });
     fireEvent.keyDown(term, { key: 'Enter' });
     await waitFor(() => expect(patches).toEqual([{ text: 'fx-quick' }]));
-    expect(await screen.findByText('Saved')).toBeVisible();
+    // Said beside the count, where Undo shows, not in a toast.
+    expect(await within(screen.getByTestId('sticky-row')).findByRole('status')).toHaveTextContent(
+      '✓Saved',
+    );
     expect(await screen.findByRole('textbox', { name: 'Term “fx-quick”' })).toHaveValue('fx-quick');
 
     // A refused change stays in the field, with the reason.

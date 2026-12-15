@@ -2,11 +2,10 @@ import type { QuickTerm, QuickTermList } from '@myvocab/contracts';
 import { QUICK_TERM_NOTE_MAX } from '@myvocab/contracts';
 import { TERM_LIMITS } from '@myvocab/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { backState } from '../../components/BackLink';
 import { TrashIcon } from '../../components/Icons';
-import { useToast } from '../../components/Toast';
 import { ApiError } from '../../lib/api';
 import { adminStrings as s } from '../../strings-admin';
 import { StickyRow } from '../removal/StickyRow';
@@ -20,6 +19,8 @@ import { QUICK_TERMS_QUERY, QuickTermForm } from './QuickTermForm';
 import { ErrorState, ghostButton, Loading, PageTitle, useCopyText } from './ui';
 
 const t = s.quickTerms;
+/** How long "✓ Saved" stays beside the count. */
+const SAVED_MS = 2500;
 
 function age(createdAt: number, now: number): string {
   const minutes = Math.floor((now - createdAt) / 60_000);
@@ -59,6 +60,14 @@ export function QuickTermsPage() {
   const undoable = removals.latest;
   const removed = undoable?.rows[0];
 
+  // "✓ Saved" beside the count, where Undo shows, for a moment after an edit (D-277).
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (savedAt === null) return;
+    const timer = window.setTimeout(() => setSavedAt(null), SAVED_MS);
+    return () => window.clearTimeout(timer);
+  }, [savedAt]);
+
   const remove = (q: QuickTerm, bySwipe = false) => {
     setSwiped(bySwipe);
     removals.remove([q]);
@@ -82,20 +91,34 @@ export function QuickTermsPage() {
             <h2 className="shrink-0 text-sm font-semibold text-muted" aria-live="polite">
               {t.waiting(items.length)}
             </h2>
-            {undoable && removed && (
-              <UndoBar
-                key={undoable.id}
-                text={removed.text}
-                status={t.removed}
-                label={t.undoLabel(removed.text)}
-                undoText={t.undo}
-                until={undoable.until}
-                from={undefined}
-                still
-                takeFocus={!swiped}
-                onUndo={() => removals.undo(undoable)}
-              />
-            )}
+            <div className="ms-auto flex min-w-0 items-center gap-2">
+              {savedAt !== null && (
+                <span
+                  key={savedAt}
+                  role="status"
+                  className="flex h-10 shrink-0 items-center gap-1.5 rounded-[12px] border border-[rgba(139,108,255,0.35)] bg-surface-2 px-3 text-sm font-medium"
+                >
+                  <span aria-hidden="true" className="text-know">
+                    ✓
+                  </span>
+                  {t.edited}
+                </span>
+              )}
+              {undoable && removed && (
+                <UndoBar
+                  key={undoable.id}
+                  text={removed.text}
+                  status={t.removed}
+                  label={t.undoLabel(removed.text)}
+                  undoText={t.undo}
+                  until={undoable.until}
+                  from={undefined}
+                  still
+                  takeFocus={!swiped}
+                  onUndo={() => removals.undo(undoable)}
+                />
+              )}
+            </div>
           </StickyRow>
           {items.length === 0 ? (
             <p className="py-6 text-center text-muted">{t.empty}</p>
@@ -108,6 +131,7 @@ export function QuickTermsPage() {
                   now={now}
                   here={here}
                   onRemove={(bySwipe) => remove(q, bySwipe)}
+                  onSaved={() => setSavedAt(Date.now())}
                 />
               ))}
             </ul>
@@ -123,11 +147,13 @@ function QuickTermRow({
   now,
   here,
   onRemove,
+  onSaved,
 }: {
   q: QuickTerm;
   now: number;
   here: ReturnType<typeof backState>;
   onRemove: (bySwipe?: boolean) => void;
+  onSaved: () => void;
 }) {
   const ref = useRef<HTMLLIElement>(null);
   useSwipeAway(ref, () => onRemove(true));
@@ -141,6 +167,7 @@ function QuickTermRow({
       <div className="flex min-w-0 flex-col gap-1.5">
         <InPlace
           q={q}
+          onSaved={onSaved}
           field="text"
           label={t.termField(q.text)}
           copyLabel={t.copyTerm(q.text)}
@@ -151,6 +178,7 @@ function QuickTermRow({
         />
         <InPlace
           q={q}
+          onSaved={onSaved}
           field="note"
           label={t.noteField(q.text)}
           copyLabel={t.copyNote(q.text)}
@@ -223,8 +251,11 @@ function InPlace({
   placeholder,
   maxLength,
   textClass,
+  onSaved,
 }: {
   q: QuickTerm;
+  /** Says it was saved, beside the count. */
+  onSaved: () => void;
   field: 'text' | 'note';
   label: string;
   copyLabel: string;
@@ -237,7 +268,6 @@ function InPlace({
   textClass?: string;
 }) {
   const queryClient = useQueryClient();
-  const toast = useToast();
   const copy = useCopyText();
   const saved = q[field] ?? '';
   const [draft, setDraft] = useState(saved);
@@ -270,7 +300,7 @@ function InPlace({
           QUICK_TERMS_QUERY,
           (old) => old && { quickTerms: old.quickTerms.map((x) => (x.id === q.id ? updated : x)) },
         );
-        toast.show({ message: t.edited });
+        onSaved();
       },
       (e: unknown) => setError(errorMessage(e, s.common.genericError)),
     );

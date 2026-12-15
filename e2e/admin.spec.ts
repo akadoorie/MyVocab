@@ -198,7 +198,7 @@ test('quick terms: "+" on Home adds one and closes, twice; one is made into a te
   }
   await otherNote.fill('added later');
   await otherNote.press('Enter');
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('sticky-row').getByRole('status')).toHaveText('✓Saved');
   const saved = (await (await page.request.get('/api/admin/quick-terms')).json()) as {
     quickTerms: { text: string; note: string | null }[];
   };
