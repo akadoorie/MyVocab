@@ -170,6 +170,14 @@ export const BookmarkIcon = ({ filled = false }: { filled?: boolean }) => (
   </Svg>
 );
 
+/** Fix this card (admins, in a practice, D-281): a pencil. */
+export const PencilIcon = () => (
+  <Svg strokeWidth={2}>
+    <path d="M15.5 4.5l4 4L8.5 19.5H4.5v-4z" />
+    <path d="M13 7l4 4" />
+  </Svg>
+);
+
 /** The FlipGloss mark: two stacked cards. */
 export function LogoMark({ className }: { className?: string }) {
   return (

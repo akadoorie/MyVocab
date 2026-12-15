@@ -1,7 +1,7 @@
 import { emphasizeHint, type CardAnswer, type CardLabels, type CardSide } from '@myvocab/core';
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { CardShape, DirectionLabel } from '../../components/CardShape';
-import { BookmarkIcon, FlipIcon, LockIcon } from '../../components/Icons';
+import { BookmarkIcon, FlipIcon, LockIcon, PencilIcon } from '../../components/Icons';
 import { PracticeButton } from './ButtonBar';
 import { strings } from '../../strings';
 import { useCardLabels } from './card-labels';
@@ -681,6 +681,29 @@ function Bookmark({ state, onPress, message, testId }: BookmarkProps & { testId?
   );
 }
 
+/** Admins only (D-281): ✎ opens "Fix this card" over the practice. */
+function FixKey({ onPress, testId }: { onPress: () => void; testId?: string }) {
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      data-fix-card
+      aria-label={strings.card.fixCard}
+      aria-haspopup="dialog"
+      title={strings.card.fixCard}
+      onClick={(e) => {
+        e.stopPropagation();
+        onPress();
+      }}
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:text-text"
+    >
+      <span className="h-[22px] w-[22px]">
+        <PencilIcon />
+      </span>
+    </button>
+  );
+}
+
 /**
  * The flip card (PRD FR-L22, §9.3–9.4). Front: the item, the multiple-meanings badge, and the
  * hints and synonyms under a live cover that a tap reveals (D-047). Back: its text lines and,
@@ -703,6 +726,7 @@ export function FlipCard({
   coverLearned = false,
   onCoverLearned = () => undefined,
   bookmark = null,
+  onFix = null,
 }: {
   card: CardView;
   side: CardSide;
@@ -729,6 +753,8 @@ export function FlipCard({
   onCoverLearned?: () => void;
   /** Saved cards (FR-L80): absent in previews and the decorative copies. */
   bookmark?: BookmarkProps | null;
+  /** Admins in a practice (D-281): ✎ before the bookmark, on both faces. */
+  onFix?: (() => void) | null;
 }) {
   const tid = (id: string) => (decorative ? undefined : id);
   const partProps = useCardPart();
@@ -781,6 +807,10 @@ export function FlipCard({
         {answerChip(face)}
         {/* Listen (D-184): English only, just before the bookmark; not on the decorative copies. */}
         {!decorative && listenText(card, face) && <ListenButton text={listenText(card, face)!} />}
+        {/* After Listen, which is on English faces only, so ✎ stays put as the card turns. */}
+        {onFix && !decorative && (
+          <FixKey onPress={onFix} {...(face === 'front' ? { testId: 'fix-card' } : {})} />
+        )}
         {bookmark && !decorative && (
           <Bookmark
             {...bookmark}

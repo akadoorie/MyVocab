@@ -248,6 +248,102 @@ test('quick terms: "+" on Home adds one and closes, twice; one is made into a te
   expect(left.quickTerms.map((q) => q.text)).not.toContain(other);
 });
 
+test('✎ on a card in a practice: a fix shows at once in the same round; a card flagged for later waits under "To fix" (D-281)', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const origin = { Origin: baseURL! };
+  await page.request.post('/api/test/session', {
+    data: { role: 'admin', email: `e2e-fix-${testInfo.project.name}@example.test` },
+    headers: origin,
+  });
+  // A topic of its own with two cards, so the practice deals exactly these.
+  const stamp = `${isMobile(testInfo) ? 'm' : 'd'}${Date.now()}`;
+  const topicRes = await page.request.post('/api/admin/topics', {
+    data: { slug: `e2e-fix-${stamp}`, name: `E2E fix ${stamp}` },
+    headers: origin,
+  });
+  expect(topicRes.status(), await topicRes.text()).toBe(201);
+  const topic = (await topicRes.json()) as { id: number };
+  const texts = [`e2e-fix-a-${stamp}`, `e2e-fix-b-${stamp}`];
+  for (const [i, text] of texts.entries()) {
+    const res = await page.request.post('/api/admin/terms', {
+      data: {
+        lang: 'en',
+        text,
+        topicIds: [topic.id],
+        firstMeaning: { translations: { he: [`תיקון-${i}-${stamp}`] }, hints: ['A hint.'] },
+      },
+      headers: origin,
+    });
+    expect(res.status(), await res.text()).toBe(201);
+  }
+
+  await page.goto('/');
+  const startCard = page.getByRole('region', { name: 'Your practice' });
+  await startCard.getByLabel('Topic', { exact: true }).selectOption(String(topic.id));
+  await expect(startCard.getByText('2 available')).toBeVisible();
+  await startCard.getByRole('button', { name: 'Start' }).click();
+  await expect(page).toHaveURL(/\/practice$/);
+
+  // ✎ opens "Fix this card": the term's text, fixed and saved, is on the card at once.
+  const front = page.getByTestId('front-text');
+  const first = (await front.textContent())!;
+  const progress = await page.getByTestId('progress').textContent();
+  await page.getByTestId('fix-card').click();
+  const sheet = page.getByRole('dialog', { name: /Fix this card/ });
+  const text = sheet.getByLabel('Text (front of the card)', { exact: true });
+  await expect(text).toHaveValue(first);
+  await text.fill(`${first}-fixed`);
+  await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(front).toHaveText(`${first}-fixed`);
+  await expect(page.getByTestId('progress')).toHaveText(progress!);
+  const lookup = await page.request.get(`/api/admin/terms/lookup?lang=en&text=${first}-fixed`);
+  expect(((await lookup.json()) as { term: unknown }).term).not.toBeNull();
+
+  // The next card is flagged for later, with a note.
+  await page.keyboard.press('d');
+  await page.keyboard.press('Enter');
+  const second = texts.find((t) => t !== first)!;
+  await expect(front).toHaveText(second);
+  await page.getByTestId('fix-card').click();
+  await sheet.getByRole('button', { name: 'Flag for later' }).click();
+  await sheet.getByLabel('What to fix (optional)').fill('the hint says too little');
+  await sheet.getByRole('button', { name: 'Flag', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByText(/^Flagged · \d+ to fix$/)).toBeVisible();
+
+  // It waits under "To fix" on Quick terms, and ✓ marks it fixed.
+  await page.goto('/admin/quick-terms');
+  const flagged = page.getByTestId('card-flag').filter({ hasText: second });
+  await expect(flagged).toContainText('the hint says too little');
+  await expect(flagged).toContainText('EN → HE');
+  await expect(flagged.getByRole('link', { name: `Fix “${second}”` })).toHaveAttribute(
+    'href',
+    /\?view=he$/,
+  );
+  await flagged.getByRole('button', { name: `Mark “${second}” fixed` }).click();
+  await expect(flagged).toHaveCount(0);
+  await expect
+    .poll(
+      async () =>
+        (
+          (await (await page.request.get('/api/admin/card-flags')).json()) as {
+            cardFlags: { text: string }[];
+          }
+        ).cardFlags.map((f) => f.text),
+      { timeout: 12_000 },
+    )
+    .not.toContain(second);
+
+  // Its topic leaves Home again.
+  await page.request.patch(`/api/admin/topics/${topic.id}`, {
+    data: { isActive: false },
+    headers: origin,
+  });
+});
+
 test('back from the admin sign-in (Cloudflare Access), Home opens with the quick-term panel open', async ({
   page,
   baseURL,

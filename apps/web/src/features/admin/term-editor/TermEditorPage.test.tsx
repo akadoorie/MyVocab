@@ -81,6 +81,8 @@ function open(
     /** Directions turned off in Languages (D-259). */
     off?: string[];
     routes?: Parameters<typeof mockFetch>[0];
+    /** The address opened (the term's editor by default). */
+    path?: string;
   } = {},
 ) {
   const term = options.term ?? TERM;
@@ -112,7 +114,7 @@ function open(
   );
   const { router } = renderRoutes(
     [{ path: '/admin/*', element: <AdminApp /> }],
-    [`/admin/terms/${TERM_ID}`],
+    [options.path ?? `/admin/terms/${TERM_ID}`],
   );
   return { saves, router };
 }
@@ -599,5 +601,52 @@ describe('the term editor (D-242)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull());
     expect(approved).toHaveBeenCalledOnce();
+  });
+});
+
+describe('cards to fix in the editor (D-281)', () => {
+  it('?view= opens that card, and a flagged card shows its note with Fixed', async () => {
+    const deletes: string[] = [];
+    open({
+      path: `/admin/terms/${TERM_ID}?view=ar`,
+      routes: {
+        'GET /api/admin/languages': () =>
+          Response.json({
+            languages: [
+              language('en', 'English', 'ltr', 'Latn', 0),
+              language('he', 'Hebrew', 'rtl', 'Hebr', 1),
+              language('ar', 'Arabic', 'rtl', 'Arab', 2),
+            ],
+            directions: directionsOf(['en', 'he', 'ar']),
+          }),
+        'GET /api/admin/card-flags': () =>
+          Response.json({
+            cardFlags: deletes.length
+              ? []
+              : [
+                  {
+                    termId: TERM_ID,
+                    lang: 'en',
+                    dir: 'ltr',
+                    text: 'sample-term',
+                    langTarget: 'he',
+                    note: 'the second hint is unclear',
+                    createdAt: 1,
+                  },
+                ],
+          }),
+        [`DELETE /api/admin/card-flags/${TERM_ID}/he`]: () => {
+          deletes.push('he');
+          return Response.json({ ok: true });
+        },
+      },
+    });
+    await loaded();
+    expect(screen.getByRole('button', { name: /^Arabic/ })).toHaveAttribute('aria-pressed', 'true');
+    const note = await screen.findByTestId('flag-note');
+    expect(note).toHaveTextContent('Flagged to fix: EN → HE · the second hint is unclear');
+    fireEvent.click(within(note).getByRole('button', { name: 'Fixed' }));
+    await waitFor(() => expect(screen.queryByTestId('flag-note')).toBeNull());
+    expect(deletes).toEqual(['he']);
   });
 });

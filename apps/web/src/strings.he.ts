@@ -293,6 +293,7 @@ export const he: Strings = {
     listen: 'השמעה',
     bookmark: 'הסימנייה',
     saveCard: 'שמירת הכרטיסיה',
+    fixCard: 'תיקון הכרטיסיה',
     unsaveCard: 'הסרה מהכרטיסיות השמורות',
     saveSignIn: 'נדרשת התחברות',
     savePaused: 'שמירת כרטיסיות מושהית כרגע',

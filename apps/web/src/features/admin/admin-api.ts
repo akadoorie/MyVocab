@@ -1,4 +1,5 @@
 import {
+  adminCardResponseSchema,
   adminLanguageListSchema,
   adminStatsSchema,
   adminUsageSchema,
@@ -15,6 +16,8 @@ import {
   adminLogsSchema,
   adminUsageDetailsSchema,
   bulkTopicsResponseSchema,
+  cardFlagListSchema,
+  cardFlagSchema,
   errorResponseSchema,
   importReportSchema,
   quickTermListSchema,
@@ -29,6 +32,7 @@ import {
   type AdminUsageDetailsQuery,
   type AdminUserPatch,
   type AuditQuery,
+  type CardFlagSave,
   type DirectionSwitch,
   type LanguageCreate,
   type QuickTermCreate,
@@ -45,6 +49,11 @@ import { isAdminPath } from '../../lib/locale';
  * expired: a page that opens Home with the panel open (router.tsx). Under /admin, so Access asks.
  */
 export const QUICK_TERM_SIGN_IN = '/admin/back-to-quick-term';
+/** The same from a practice, where an admin fixes a card (D-281): back to the practice. */
+export const PRACTICE_SIGN_IN = '/admin/back-to-practice';
+
+/** The cards flagged to fix (D-281): on Quick terms, in the editor, and in a practice's ✎. */
+export const CARD_FLAGS_QUERY = ['admin', 'cardFlags'] as const;
 const SIGN_IN_TRIED_KEY = 'myvocab.accessSignInTried';
 /** A full page load (a seam for the tests, which can't follow one). */
 export const page = { assign: (url: string) => window.location.assign(url) };
@@ -64,8 +73,9 @@ export class AccessExpiredError extends ApiError {
  * The admin API client (PRD §13.4). Cloudflare Access sits in front of /api/admin in production:
  * when its session expires, requests come back as a redirect or a non-JSON 401/403. The page then
  * goes to Access with a full navigation, so it can ask for the one-time code again: an admin page
- * to /admin, Home's quick-term panel to QUICK_TERM_SIGN_IN, which brings it back with the panel open.
- * From Home at most once a minute, so a sign-in that doesn't take never loops.
+ * to /admin, Home's quick-term panel to QUICK_TERM_SIGN_IN, which brings it back with the panel open,
+ * and a practice's "Fix this card" to PRACTICE_SIGN_IN, back to the practice. Outside the admin area
+ * at most once a minute, so a sign-in that doesn't take never loops.
  */
 export function onAccessExpired(): boolean {
   if (isAdminPath(window.location.pathname)) {
@@ -79,7 +89,9 @@ export function onAccessExpired(): boolean {
   } catch {
     // no storage: go anyway
   }
-  page.assign(QUICK_TERM_SIGN_IN);
+  page.assign(
+    window.location.pathname.startsWith('/practice') ? PRACTICE_SIGN_IN : QUICK_TERM_SIGN_IN,
+  );
   return true;
 }
 
@@ -178,6 +190,20 @@ export const adminApi = {
   /** `keepalive` when the page hides (its Undo is over then). */
   deleteQuickTerm: (id: string, keepalive = false) =>
     adminRequest(`/quick-terms/${id}`, ok, { method: 'DELETE', keepalive }),
+
+  /** The term's ready card as it is now (D-281): a practice shows a card fixed from it. */
+  termCard: (termId: string, langTarget: string) =>
+    adminRequest(
+      `/terms/${termId}/card?${new URLSearchParams({ langTarget })}`,
+      adminCardResponseSchema,
+    ),
+  /** Cards to fix (D-281): flagged in a practice, fixed later in the editor. */
+  cardFlags: () => adminRequest('/card-flags', cardFlagListSchema),
+  saveCardFlag: (termId: string, langTarget: string, body: CardFlagSave) =>
+    adminRequest(`/card-flags/${termId}/${langTarget}`, cardFlagSchema, json('PUT', body)),
+  /** `keepalive` when the page hides (its Undo is over then). */
+  deleteCardFlag: (termId: string, langTarget: string, keepalive = false) =>
+    adminRequest(`/card-flags/${termId}/${langTarget}`, ok, { method: 'DELETE', keepalive }),
 
   trash: () => adminRequest('/trash', trashListResponseSchema),
   restore: (id: string) => adminRequest(`/trash/${id}/restore`, ok, json('POST', {})),

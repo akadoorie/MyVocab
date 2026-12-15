@@ -815,6 +815,46 @@ export const adminStrings = {
     /** Above the New term form, when it was opened from a quick term. */
     fromQuick: 'From a quick term',
   },
+  /**
+   * Fixing a card from a practice (D-281): ✎ on the card opens "Fix this card"; "Flag for later"
+   * keeps it, with a note, in the "To fix" list on Quick terms.
+   */
+  cardFix: {
+    title: 'Fix this card',
+    /** "EN → HE": the card's direction. */
+    direction: (from: string, to: string) => `${from.toUpperCase()} → ${to.toUpperCase()}`,
+    fullEditor: 'Full editor',
+    close: 'Close',
+    /** After Save: the practice shows the card as fixed. */
+    saved: 'Card saved',
+    notPlayable: 'Saved. This card is no longer playable, so it leaves the next practices.',
+    closeTitle: 'Close without saving?',
+    closeBody: 'Your changes to this card will be lost.',
+    closeAnyway: 'Close',
+    keepEditing: 'Keep editing',
+    flagLater: 'Flag for later',
+    fixNow: 'Fix it now',
+    note: 'What to fix (optional)',
+    notePlaceholder: 'A typo in the second hint',
+    flag: 'Flag',
+    flagging: 'Flagging…',
+    /** As the sheet closes after a flag. */
+    flagged: (toFix: number | undefined) =>
+      `Flagged${toFix === undefined ? '' : ` · ${toFix} to fix`}`,
+    /** A flagged card, opened again: its note. */
+    flaggedNote: 'Flagged to fix:',
+    noNote: 'no note',
+    markFixed: 'Fixed',
+    markFixedLabel: (text: string) => `Mark “${text}” fixed`,
+    /** The list on Quick terms. */
+    toFix: (n: number) => `To fix · ${n}`,
+    fix: 'Fix',
+    fixLabel: (text: string) => `Fix “${text}”`,
+    /** In the Undo bar, under the term. */
+    fixed: 'Fixed',
+    undoLabel: (text: string) => `Undo: keep “${text}” to fix`,
+    removeFailed: 'Couldn’t mark it fixed. Please try again.',
+  },
   trash: {
     title: 'Trash',
     empty: 'Trash is empty.',

@@ -339,6 +339,31 @@ export const quickTerms = sqliteTable(
 );
 
 /**
+ * Cards to fix (D-281): a card the admin flagged in a practice (✎ → Flag for later), with a note, to
+ * fix later in the term editor. One row per card: the term and the direction's target language.
+ * Not derived data: typed by hand, in the content backups, not in the exports.
+ */
+export const cardFlags = sqliteTable(
+  'card_flags',
+  {
+    termId: text('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+    langTarget: text('lang_target')
+      .notNull()
+      .references(() => languages.code),
+    // What is wrong or could be better; null when none.
+    note: text('note'),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.termId, t.langTarget] }),
+    index('ix_card_flags_created').on(t.createdAt),
+  ],
+);
+
+/**
  * Known memory: one row per user + term + target language. It hides the term only in the
  * direction it was marked in (FR-L54, D-028). WITHOUT ROWID.
  */

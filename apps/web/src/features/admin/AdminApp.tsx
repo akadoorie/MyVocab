@@ -4,7 +4,7 @@ import { Link, NavLink, Route, Routes, ScrollRestoration, useMatch } from 'react
 import { HomeIcon } from '../../components/Icons';
 import { useSession } from '../../lib/session';
 import { adminStrings as s } from '../../strings-admin';
-import { adminApi } from './admin-api';
+import { adminApi, CARD_FLAGS_QUERY } from './admin-api';
 import { AuditPage } from './AuditPage';
 import { TopicsPage, LanguagesPage } from './CatalogPages';
 import { Dashboard, LiveVersion } from './Dashboard';
@@ -36,7 +36,7 @@ type NavItem = {
   icon: NavIcon;
   end?: boolean;
   status?: 'usage' | 'backups' | 'secrets';
-  /** How many are waiting, after the name (quick terms, D-274). */
+  /** How many are waiting, after the name (quick terms and cards to fix, D-274, D-281). */
   count?: 'quickTerms';
 };
 
@@ -142,7 +142,14 @@ export function AdminApp() {
     queryFn: adminApi.quickTerms,
     enabled: isAdmin,
   });
-  const counts = { quickTerms: quickTerms.data?.quickTerms.length };
+  const cardFlags = useQuery({
+    queryKey: CARD_FLAGS_QUERY,
+    queryFn: adminApi.cardFlags,
+    enabled: isAdmin,
+  });
+  const waiting =
+    (quickTerms.data?.quickTerms.length ?? 0) + (cardFlags.data?.cardFlags.length ?? 0);
+  const counts = { quickTerms: quickTerms.data || cardFlags.data ? waiting : undefined };
   const statuses = {
     usage: usage.data?.status,
     backups: backups.data?.status,

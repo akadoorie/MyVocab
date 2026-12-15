@@ -41,6 +41,9 @@ export const routes = [
   // Cloudflare Access returns here after its code when Home's quick-term panel found its session
   // expired (admin-api.ts): back to Home with the panel open.
   { path: '/admin/back-to-quick-term', element: <Navigate to="/?quickTerm=open" replace /> },
+  // The same from a practice, where an admin fixes a card (D-281): back to the practice, which
+  // carries on from where it was.
+  { path: '/admin/back-to-practice', element: <Navigate to="/practice" replace /> },
   {
     // The admin bundle is lazy-loaded: learners never download it (PRD §7).
     path: '/admin/*',

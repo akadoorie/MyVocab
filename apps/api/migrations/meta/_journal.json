@@ -148,6 +148,13 @@
       "when": 1797328536143,
       "tag": "0020_language_name_he",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797362586873,
+      "tag": "0021_card_flags",
+      "breakpoints": true
     }
   ]
 }

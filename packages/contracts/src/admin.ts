@@ -8,6 +8,7 @@ import {
   topicRefSchema,
   uuidSchema,
 } from './common';
+import { readyCardSchema } from './practices';
 
 /**
  * Admin API contracts (PRD §12.4). Content limits (lengths, list sizes, duplicates, own language)
@@ -370,6 +371,40 @@ export const quickTermSchema = z.object({
 export type QuickTerm = z.infer<typeof quickTermSchema>;
 export const quickTermListSchema = z.object({ quickTerms: z.array(quickTermSchema) });
 export type QuickTermList = z.infer<typeof quickTermListSchema>;
+
+// ---------------------------------------------------------------------------------------------
+// Cards to fix (D-281): flagged from a practice (✎ → Flag for later), fixed later in the editor
+// ---------------------------------------------------------------------------------------------
+
+/** Cards flagged at most (a new flag beyond it is refused). */
+export const CARD_FLAGS_MAX = 500;
+/** The longest note on a flagged card. */
+export const CARD_FLAG_NOTE_MAX = 300;
+
+/** PUT /api/admin/card-flags/:termId/:langTarget: flags the card, or changes its note. */
+export const cardFlagSaveSchema = z.object({ note: z.string().max(2000).optional() }).strict();
+export type CardFlagSave = z.infer<typeof cardFlagSaveSchema>;
+
+export const cardFlagParamsSchema = z.object({ termId: uuidSchema, langTarget: langCodeSchema });
+
+/** A flagged card: the term (its text, language and direction), the card's target and the note. */
+export const cardFlagSchema = z.object({
+  termId: uuidSchema,
+  lang: langCodeSchema,
+  dir: dirSchema,
+  text: z.string(),
+  langTarget: langCodeSchema,
+  note: z.string().nullable(),
+  createdAt: z.number().int(),
+});
+export type CardFlag = z.infer<typeof cardFlagSchema>;
+export const cardFlagListSchema = z.object({ cardFlags: z.array(cardFlagSchema) });
+export type CardFlagList = z.infer<typeof cardFlagListSchema>;
+
+/** GET /api/admin/terms/:id/card?langTarget=: the term's ready card now; null when not playable. */
+export const adminCardQuerySchema = z.object({ langTarget: langCodeSchema }).strict();
+export const adminCardResponseSchema = z.object({ card: readyCardSchema.nullable() });
+export type AdminCardResponse = z.infer<typeof adminCardResponseSchema>;
 
 // ---------------------------------------------------------------------------------------------
 // Topics (FR-A30), languages (FR-A35)

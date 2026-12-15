@@ -1,7 +1,7 @@
 import type { AdminLanguage, AdminTerm, AdminTopic } from '@myvocab/contracts';
 import type { CardSide } from '@myvocab/core';
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router';
 import { BackLink, useBackFrom } from '../../components/BackLink';
 import { ApiError } from '../../lib/api';
@@ -23,11 +23,15 @@ export const isStale = (e: unknown) =>
 
 /** The term in the address, with the languages and topics, once they are loaded. */
 export function TermPage({
+  id: givenId,
   children,
 }: {
+  /** The term to load; the page's `:id` when not given. */
+  id?: string;
   children: (term: AdminTerm, languages: AdminLanguage[], topics: AdminTopic[]) => ReactNode;
 }) {
-  const id = useParams().id ?? '';
+  const routeId = useParams().id;
+  const id = givenId ?? routeId ?? '';
   const termQuery = useQuery({
     queryKey: ['admin', 'term', id],
     queryFn: () => adminApi.term(id),
@@ -41,9 +45,11 @@ export function TermPage({
     return notFound ? (
       <div className="flex flex-col gap-3">
         <p>{s.editor.notFound}</p>
-        <Link to="/admin/terms" className="text-accent">
-          ← {s.editor.back}
-        </Link>
+        {!givenId && (
+          <Link to="/admin/terms" className="text-accent">
+            ← {s.editor.back}
+          </Link>
+        )}
       </div>
     ) : (
       <ErrorState onRetry={() => void termQuery.refetch()} />
@@ -52,6 +58,12 @@ export function TermPage({
   if (!termQuery.data || !catalog.ready) return <Loading />;
   return children(termQuery.data, catalog.languages, catalog.topics);
 }
+
+/**
+ * True inside "Fix this card" over a practice (D-281): a link to another term opens a tab of its
+ * own, so the practice and what is being fixed stay as they are.
+ */
+export const LinksInNewTab = createContext(false);
 
 /** Kept with the history entry when one term's editor opens another: the "← Back to …" link. */
 type FromTerm = { termId: string; text: string; lang: string };
@@ -75,6 +87,20 @@ export function TermLink({
   const state: { from: FromTerm } = {
     from: { termId: from.termId, text: from.text, lang: from.lang },
   };
+  if (useContext(LinksInNewTab)) {
+    return (
+      <a
+        href={`/admin/terms/${termId}`}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={label}
+        title={title}
+        className={className}
+      >
+        {children}
+      </a>
+    );
+  }
   return (
     <Link
       to={`/admin/terms/${termId}`}
@@ -124,23 +150,26 @@ export function EditorLinks() {
 
 /**
  * With unsaved changes, a move to another page in the app asks first (our dialog, from the
- * returned blocker); closing the tab or reloading gets the browser's own question (D-147).
+ * returned blocker, D-147). With `useUnloadGuard`, closing the tab or reloading asks too.
  */
 export function useLeaveGuard(active: boolean, skip: { current: boolean }) {
-  const blocker = useBlocker(
+  return useBlocker(
     ({ currentLocation, nextLocation }) =>
       active &&
       !skip.current &&
       (currentLocation.pathname !== nextLocation.pathname ||
         currentLocation.search !== nextLocation.search),
   );
+}
+
+/** Closing or reloading the tab with unsaved changes: the browser's own question. */
+export function useUnloadGuard(active: boolean) {
   useEffect(() => {
     if (!active) return;
     const ask = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', ask);
     return () => window.removeEventListener('beforeunload', ask);
   }, [active]);
-  return blocker;
 }
 
 /** Side by side when both sides fit at least at this scale; otherwise one above the other. */

@@ -15,6 +15,8 @@ export const CONTENT_TABLES = [
   'term_topics',
   // Typed by hand too, waiting to become terms (D-274).
   'quick_terms',
+  // Cards flagged to fix, with the admin's notes (D-281).
+  'card_flags',
   'app_settings',
 ] as const;
 

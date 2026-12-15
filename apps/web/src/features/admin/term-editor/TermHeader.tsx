@@ -10,6 +10,7 @@ import { Clearable } from '../../../components/ClearableField';
 /** The links, what is unsaved, the page's one Save, and the ⋯ menu (D-242). */
 export function SaveBar({
   term,
+  compact = false,
   unsaved,
   saving,
   justSaved,
@@ -18,6 +19,8 @@ export function SaveBar({
   onTrash,
 }: {
   term: AdminTerm;
+  /** "Fix this card" in a practice (D-281): no links and no ⋯ menu. */
+  compact?: boolean;
   unsaved: number;
   saving: boolean;
   justSaved: boolean;
@@ -29,7 +32,7 @@ export function SaveBar({
   const idle = unsaved === 0 || saving;
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-1">
-      <EditorLinks />
+      {!compact && <EditorLinks />}
       <span className="ms-auto flex flex-wrap items-center gap-2.5">
         <span role="status" className="text-sm">
           <span className="text-hint" data-testid="unsaved-count">
@@ -55,32 +58,34 @@ export function SaveBar({
         >
           {saving ? s.common.saving : s.common.save}
         </button>
-        <PopPanel label={s.editor.more} trigger={<span aria-hidden="true">⋯</span>} align="end">
-          {(close) => (
-            <>
-              <p className="px-2.5 py-1.5 text-muted">
-                {s.editor.version(term.version)}
-                {term.savedCount > 0 && (
-                  <>
-                    <br />
-                    {s.editor.savedBy(term.savedCount)}
-                  </>
-                )}
-              </p>
-              <hr className="my-1.5 border-border" />
-              <button
-                type="button"
-                className={`${item} text-dontknow`}
-                onClick={() => {
-                  close();
-                  onTrash();
-                }}
-              >
-                {s.editor.deleteTerm}
-              </button>
-            </>
-          )}
-        </PopPanel>
+        {!compact && (
+          <PopPanel label={s.editor.more} trigger={<span aria-hidden="true">⋯</span>} align="end">
+            {(close) => (
+              <>
+                <p className="px-2.5 py-1.5 text-muted">
+                  {s.editor.version(term.version)}
+                  {term.savedCount > 0 && (
+                    <>
+                      <br />
+                      {s.editor.savedBy(term.savedCount)}
+                    </>
+                  )}
+                </p>
+                <hr className="my-1.5 border-border" />
+                <button
+                  type="button"
+                  className={`${item} text-dontknow`}
+                  onClick={() => {
+                    close();
+                    onTrash();
+                  }}
+                >
+                  {s.editor.deleteTerm}
+                </button>
+              </>
+            )}
+          </PopPanel>
+        )}
       </span>
     </div>
   );
@@ -117,18 +122,23 @@ function Switch({
   );
 }
 
-/** The term itself: its text, language, Card, Sample set and topics, in one row. */
+/**
+ * The term itself: its text, language, Card, Sample set and topics, in one row. `textOnly`: its
+ * text and language alone ("Fix this card", D-281).
+ */
 export function TermHeader({
   termId,
   draft,
   own,
   topics,
+  textOnly = false,
   onEdit,
 }: {
   termId: string;
   draft: TermDraft;
   own: AdminLanguage;
   topics: AdminTopic[];
+  textOnly?: boolean;
   onEdit: (change: Partial<TermDraft>) => void;
 }) {
   const chosen = topics.filter((t) => draft.topicIds.includes(t.id));
@@ -159,67 +169,71 @@ export function TermHeader({
           {own.name}
         </span>
       </span>
-      <Switch
-        label={s.editor.card}
-        tip={s.editor.cardTip}
-        checked={draft.isCard}
-        onChange={(isCard) => onEdit({ isCard })}
-      />
-      <Switch
-        label={s.editor.sampleSet}
-        tip={s.editor.sampleSetTip}
-        checked={draft.inSampleSet}
-        onChange={(inSampleSet) => onEdit({ inSampleSet })}
-        dim={!draft.isCard}
-      />
-      <span
-        role="group"
-        aria-label={s.editor.topics}
-        className="flex flex-wrap items-center gap-1.5"
-      >
-        <span className="text-muted" aria-hidden="true">
-          {s.editor.topics}
-        </span>
-        {chosen.map((t) => (
+      {!textOnly && (
+        <>
+          <Switch
+            label={s.editor.card}
+            tip={s.editor.cardTip}
+            checked={draft.isCard}
+            onChange={(isCard) => onEdit({ isCard })}
+          />
+          <Switch
+            label={s.editor.sampleSet}
+            tip={s.editor.sampleSetTip}
+            checked={draft.inSampleSet}
+            onChange={(inSampleSet) => onEdit({ inSampleSet })}
+            dim={!draft.isCard}
+          />
           <span
-            key={t.id}
-            className="inline-flex items-center gap-1 rounded-[5px] border border-border bg-surface-2 px-2 py-0.5"
+            role="group"
+            aria-label={s.editor.topics}
+            className="flex flex-wrap items-center gap-1.5"
           >
-            {t.name}
-            <button
-              type="button"
-              aria-label={s.editor.removeTopic(t.name)}
-              title={s.editor.removeTopic(t.name)}
-              onClick={() => setTopic(t.id, false)}
-              className="rounded px-1 text-muted hover:text-dontknow"
-            >
-              ×
-            </button>
-          </span>
-        ))}
-        <PopPanel label={s.editor.addTopic} trigger={<span aria-hidden="true">+</span>}>
-          {() =>
-            topics.map((t) => (
-              <label
+            <span className="text-muted" aria-hidden="true">
+              {s.editor.topics}
+            </span>
+            {chosen.map((t) => (
+              <span
                 key={t.id}
-                className={`flex cursor-pointer items-center gap-2.5 rounded-[5px] px-2.5 py-2 hover:bg-surface ${t.isActive ? '' : 'text-muted'}`}
+                className="inline-flex items-center gap-1 rounded-[5px] border border-border bg-surface-2 px-2 py-0.5"
               >
-                <input
-                  type="checkbox"
-                  checked={draft.topicIds.includes(t.id)}
-                  onChange={(e) => setTopic(t.id, e.target.checked)}
-                  className="h-4 w-4 accent-[var(--accent)]"
-                />
                 {t.name}
-              </label>
-            ))
-          }
-        </PopPanel>
-      </span>
-      {/* The term's id on a line of its own under the title; wide screens only. */}
-      <span className="hidden basis-full md:flex">
-        <IdBadge id={termId} nowrap />
-      </span>
+                <button
+                  type="button"
+                  aria-label={s.editor.removeTopic(t.name)}
+                  title={s.editor.removeTopic(t.name)}
+                  onClick={() => setTopic(t.id, false)}
+                  className="rounded px-1 text-muted hover:text-dontknow"
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+            <PopPanel label={s.editor.addTopic} trigger={<span aria-hidden="true">+</span>}>
+              {() =>
+                topics.map((t) => (
+                  <label
+                    key={t.id}
+                    className={`flex cursor-pointer items-center gap-2.5 rounded-[5px] px-2.5 py-2 hover:bg-surface ${t.isActive ? '' : 'text-muted'}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={draft.topicIds.includes(t.id)}
+                      onChange={(e) => setTopic(t.id, e.target.checked)}
+                      className="h-4 w-4 accent-[var(--accent)]"
+                    />
+                    {t.name}
+                  </label>
+                ))
+              }
+            </PopPanel>
+          </span>
+          {/* The term's id on a line of its own under the title; wide screens only. */}
+          <span className="hidden basis-full md:flex">
+            <IdBadge id={termId} nowrap />
+          </span>
+        </>
+      )}
     </div>
   );
 }

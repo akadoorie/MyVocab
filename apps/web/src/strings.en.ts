@@ -342,6 +342,8 @@ export const en = {
     /** Its name inside a text that shows its icon (ButtonText, D-245). */
     bookmark: 'the bookmark',
     saveCard: 'Save this card',
+    /** Admins only (D-281): ✎ on the card. */
+    fixCard: 'Fix this card',
     unsaveCard: 'Remove from saved cards',
     saveSignIn: 'Sign-in required',
     savePaused: 'Saving cards is paused for now',

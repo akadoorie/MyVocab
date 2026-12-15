@@ -1,11 +1,14 @@
 import {
   addMeaningSchema,
   addMeaningTermSchema,
+  adminCardQuerySchema,
   adminTermCreateSchema,
   adminTermListQuerySchema,
   adminTermPatchSchema,
   adminTermSaveSchema,
   bulkTopicsSchema,
+  cardFlagParamsSchema,
+  cardFlagSaveSchema,
   meaningOrderSchema,
   meaningPatchSchema,
   meaningTermsOrderSchema,
@@ -122,6 +125,14 @@ export const adminRoutes = new Hono<AppEnv>()
     const { id } = parseOrThrow(uuidParam, c.req.param());
     return c.json(await c.get('container').admin.terms.get(id));
   })
+  /** The term's ready card now (D-281): a practice shows a card fixed from it at once. */
+  .get('/terms/:id/card', async (c) => {
+    const { id } = parseOrThrow(uuidParam, c.req.param());
+    const { langTarget } = parseOrThrow(adminCardQuerySchema, c.req.query());
+    return c.json({
+      card: await c.get('container').admin.cardFlags.card({ termId: id, langTarget }),
+    });
+  })
   .patch('/terms/:id', async (c) => {
     const { id } = parseOrThrow(uuidParam, c.req.param());
     const body = parseOrThrow(adminTermPatchSchema, await readJson(c.req));
@@ -233,6 +244,21 @@ export const adminRoutes = new Hono<AppEnv>()
   .delete('/quick-terms/:id', async (c) => {
     const { id } = parseOrThrow(uuidParam, c.req.param());
     await c.get('container').admin.quickTerms.delete(id, c.get('actor'));
+    return c.json({ ok: true as const });
+  })
+
+  // Cards to fix (D-281): flagged from a practice, fixed later in the term editor.
+  .get('/card-flags', async (c) =>
+    c.json({ cardFlags: await c.get('container').admin.cardFlags.list() }),
+  )
+  .put('/card-flags/:termId/:langTarget', async (c) => {
+    const key = parseOrThrow(cardFlagParamsSchema, c.req.param());
+    const body = parseOrThrow(cardFlagSaveSchema, await readJson(c.req));
+    return c.json(await c.get('container').admin.cardFlags.save(key, body, c.get('actor')));
+  })
+  .delete('/card-flags/:termId/:langTarget', async (c) => {
+    const key = parseOrThrow(cardFlagParamsSchema, c.req.param());
+    await c.get('container').admin.cardFlags.delete(key, c.get('actor'));
     return c.json({ ok: true as const });
   })
 

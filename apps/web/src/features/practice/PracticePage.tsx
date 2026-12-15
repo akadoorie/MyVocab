@@ -10,7 +10,16 @@ import {
   type PracticeActionType,
 } from '@myvocab/core';
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import { Navigate, useBlocker, useLocation, useNavigate } from 'react-router';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
@@ -20,7 +29,7 @@ import { useStartPractice, type PracticeStartNotice } from '../setup/useStartPra
 import { AppVersion } from '../../components/AppVersion';
 import { HomeIcon, LogoMark } from '../../components/Icons';
 import { ButtonBar } from './ButtonBar';
-import type { BookmarkState } from './card-view';
+import type { BookmarkState, CardView } from './card-view';
 import { FlipCard } from './FlipCard';
 import { GlassKnock } from './GlassKnock';
 import { useUnlockSound } from '../../lib/audio';
@@ -57,6 +66,10 @@ import {
   isFlipLearned,
   markFlipLearned,
 } from './flip-hint';
+
+// "Fix this card" (D-281): admins only, its own chunk, so learners never download it.
+const loadFixSheet = () => import('../admin/CardFixSheet');
+const CardFixSheet = lazy(async () => ({ default: (await loadFixSheet()).CardFixSheet }));
 
 /** The swipe hint waits this long after a change, so the card has finished arriving (D-135). */
 const SWIPE_HINT_SETTLE_MS = 900;
@@ -167,7 +180,15 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   const toast = useToast();
   const store = useProgress();
   const [state, dispatch] = useReducer(practiceReducer<string>, stored.state);
-  const cards = useMemo(() => new Map(stored.cards.map((c) => [c.termId, c])), [stored.cards]);
+  // The cards as they came, but a card an admin fixed here shows as fixed (D-281).
+  const [cardList, setCardList] = useState(stored.cards);
+  const cards = useMemo(() => new Map(cardList.map((c) => [c.termId, c])), [cardList]);
+  // Admins: ✎ on the card opens "Fix this card" over the practice, which waits meanwhile (D-281).
+  const isAdmin = useSession().user?.role === 'admin';
+  const [fixing, setFixing] = useState<CardView | null>(null);
+  useEffect(() => {
+    if (isAdmin) void loadFixSheet();
+  }, [isAdmin]);
   // Bookmarks changed in this practice (a card's `saved` is how it came, FR-L80).
   const [saves, setSaves] = useState<Record<string, boolean>>(stored.saves);
   const nextRef = useRef<HTMLButtonElement>(null);
@@ -181,7 +202,11 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
     ({ historyAction }) =>
       historyAction === 'POP' && state.phase !== 'finished' && state.phase !== 'stopped',
   );
-  const confirmLeave = askedHome || backBlocker.state === 'blocked';
+  // While "Fix this card" is open, a Back closes it instead (it asks first if something isn't saved).
+  const backWhileFixing = fixing !== null && backBlocker.state === 'blocked';
+  const confirmLeave = askedHome || (backBlocker.state === 'blocked' && fixing === null);
+  // A question or "Fix this card" is open: no keys, swipes, countdown, knock or nudges.
+  const paused = confirmLeave || fixing !== null;
   const cardRef = useRef<HTMLDivElement>(null);
   const knockBox = useRef<HTMLDivElement>(null);
   const counterRef = useRef<HTMLSpanElement>(null);
@@ -237,6 +262,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
     else
       savePractice({
         ...stored,
+        cards: cardList,
         state,
         celebrated,
         roundShown,
@@ -245,7 +271,17 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
         lastActivity: idle.lastActivity,
       });
     if (state.phase === 'stopped') navigate('/', { replace: true });
-  }, [state, stored, navigate, celebrated, roundShown, flipped, saves, idle.lastActivity]);
+  }, [
+    state,
+    stored,
+    cardList,
+    navigate,
+    celebrated,
+    roundShown,
+    flipped,
+    saves,
+    idle.lastActivity,
+  ]);
 
   // The store keeps a copy of this practice's Know marks and saves (D-137): nothing is sent during
   // the practice; the copy survives a closed tab and goes with the next request.
@@ -481,7 +517,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
 
   const onShortcut = useCallback(
     (action: PracticeActionType | 'ENTER' | 'SAVE' | 'LISTEN') => {
-      if (confirmLeave) return; // a question is open
+      if (paused) return; // a question or "Fix this card" is open
       if (action === 'SAVE') return toggleSave();
       // L: the speaker on the face shown, when it has one (D-184).
       if (action === 'LISTEN')
@@ -499,7 +535,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
         setConfirmLeave(true); // Esc: the same question as Home
       else act(action);
     },
-    [act, state, confirmLeave, stored.isGuest, showLocked, toggleSave, nudgeOthers],
+    [act, state, paused, stored.isGuest, showLocked, toggleSave, nudgeOthers],
   );
   usePracticeShortcuts(onShortcut);
 
@@ -513,7 +549,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
     idle.stage === 'knock' &&
     knockedFor !== knockKey &&
     (state.phase === 'deciding' || state.phase === 'revealed' || state.phase === 'roundBreak') &&
-    !confirmLeave &&
+    !paused &&
     document.visibilityState === 'visible'
       ? knockKey
       : null;
@@ -523,7 +559,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
     `${state.round}-${state.index}-${state.phase}-${state.side}-${state.hintsShown}`,
     state.index < NUDGE_CARDS,
     // Waits while the Flip hint or the knock plays, so they don't move at once (D-136, D-137).
-    !confirmLeave && motionAllowed() && flipHint === null && knock === null,
+    !paused && motionAllowed() && flipHint === null && knock === null,
   );
 
   // After "I don't know", Next counts down and moves on by itself; any tap, key or scroll stops
@@ -531,7 +567,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   const nextSeconds = stored.nextSeconds ?? DEFAULT_NEXT_SECONDS;
   const next = useCountdown(nextSeconds, () => act('NEXT'), {
     enabled: state.phase === 'revealed',
-    paused: confirmLeave,
+    paused,
     resetKey: `${state.round}-${state.index}-${state.phase}`,
   });
 
@@ -560,7 +596,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
       markSwipeLearned('right');
       act(swipeRight, true);
     },
-    enabled: !confirmLeave,
+    enabled: !paused,
     animate: motionAllowed(),
     // The way that isn't possible: the buttons that are on nudge, like a press on one that's off.
     onBlocked: nudgeOthers,
@@ -581,7 +617,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   const onCardNow = state.phase === 'deciding' || state.phase === 'revealed';
   const cardKey = `${state.round}-${state.index}`;
   const busy =
-    confirmLeave ||
+    paused ||
     knock !== null ||
     roll !== null ||
     slide !== null ||
@@ -846,6 +882,7 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
                   : null
               }
               bookmark={{ state: bookmarkState, onPress: toggleSave, message: bookmarkTip }}
+              onFix={isAdmin ? () => setFixing(card) : null}
             />
           </div>
           {knock !== null && (
@@ -897,6 +934,39 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
       </div>
       {ghost}
       {slideGhost}
+      {fixing && (
+        <Suspense fallback={null}>
+          <CardFixSheet
+            card={{
+              termId: fixing.termId,
+              text: fixing.front.text,
+              langSource: fixing.direction.langSource,
+              langTarget: fixing.direction.langTarget,
+              sourceDir: fixing.direction.sourceDir,
+            }}
+            backPressed={backWhileFixing}
+            onBackSeen={() => backBlocker.reset?.()}
+            onFixed={(fresh) => {
+              // Fixed: the card shows as it is now. No longer playable: it stays as it was here.
+              if (!fresh) return;
+              setCardList((list) =>
+                list.map((c) => (c.termId === fresh.termId ? { ...c, ...fresh } : c)),
+              );
+            }}
+            onClose={() => {
+              setFixing(null);
+              // Back to the ✎ on the face shown, for the keyboard.
+              window.requestAnimationFrame(() =>
+                cardRef.current
+                  ?.querySelector<HTMLButtonElement>(
+                    '.flip-card__face:not([inert]) [data-fix-card]',
+                  )
+                  ?.focus({ preventScroll: true }),
+              );
+            }}
+          />
+        </Suspense>
+      )}
     </main>
   );
 }

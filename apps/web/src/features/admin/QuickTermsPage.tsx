@@ -1,11 +1,11 @@
-import type { QuickTerm, QuickTermList } from '@myvocab/contracts';
+import type { CardFlag, QuickTerm, QuickTermList } from '@myvocab/contracts';
 import { QUICK_TERM_NOTE_MAX } from '@myvocab/contracts';
 import { TERM_LIMITS } from '@myvocab/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { backState } from '../../components/BackLink';
-import { TrashIcon } from '../../components/Icons';
+import { CheckIcon, TrashIcon } from '../../components/Icons';
 import { ApiError } from '../../lib/api';
 import { adminStrings as s } from '../../strings-admin';
 import { StickyRow } from '../removal/StickyRow';
@@ -13,7 +13,7 @@ import { SwipeAway } from '../removal/SwipeAway';
 import { UndoBar } from '../removal/UndoBar';
 import { useRemovals } from '../removal/use-removals';
 import { useSwipeAway } from '../removal/use-swipe-away';
-import { adminApi, errorMessage } from './admin-api';
+import { adminApi, CARD_FLAGS_QUERY, errorMessage } from './admin-api';
 import { LineTools, TextField, ToolButton } from './term-editor/fields';
 import { QUICK_TERMS_QUERY, QuickTermForm } from './QuickTermForm';
 import { ErrorState, ghostButton, Loading, PageTitle, useCopyText } from './ui';
@@ -138,7 +138,106 @@ export function QuickTermsPage() {
           )}
         </section>
       )}
+      <ToFix now={now} here={here} />
     </div>
+  );
+}
+
+/**
+ * Cards to fix (D-281): flagged from a practice (✎ → Flag for later), newest first, each with its
+ * direction and note. Fix opens the term editor on that card; ✓ marks it fixed, with Undo beside
+ * the count, as for quick terms. Not shown while none is flagged.
+ */
+function ToFix({ now, here }: { now: number; here: ReturnType<typeof backState> }) {
+  const f = s.cardFix;
+  const flags = useQuery({ queryKey: CARD_FLAGS_QUERY, queryFn: adminApi.cardFlags });
+  const removals = useRemovals<CardFlag>({
+    keyOf: (c) => `${c.termId}:${c.langTarget}`,
+    send: (rows, keepalive) =>
+      Promise.all(
+        rows.map((c) =>
+          adminApi.deleteCardFlag(c.termId, c.langTarget, keepalive).catch((e: unknown) => {
+            if (!(e instanceof ApiError && e.status === 404)) throw e; // gone already
+          }),
+        ),
+      ),
+    queryKey: CARD_FLAGS_QUERY,
+    failed: f.removeFailed,
+  });
+  const items = flags.data?.cardFlags.filter((c) => !removals.stateOf(c)) ?? [];
+  const undoable = removals.latest;
+  const removed = undoable?.rows[0];
+  if (items.length === 0 && !removals.any) return null;
+  return (
+    <section aria-label={f.toFix(items.length)} className="flex flex-col">
+      <StickyRow className="sticky-row--admin">
+        <h2 className="shrink-0 text-sm font-semibold text-muted" aria-live="polite">
+          {f.toFix(items.length)}
+        </h2>
+        <div className="ms-auto flex min-w-0 items-center gap-2">
+          {undoable && removed && (
+            <UndoBar
+              key={undoable.id}
+              text={removed.text}
+              status={f.fixed}
+              label={f.undoLabel(removed.text)}
+              undoText={t.undo}
+              until={undoable.until}
+              from={undefined}
+              still
+              takeFocus
+              onUndo={() => removals.undo(undoable)}
+            />
+          )}
+        </div>
+      </StickyRow>
+      <ul className="flex flex-col gap-2">
+        {items.map((c) => (
+          <li
+            key={`${c.termId}:${c.langTarget}`}
+            data-testid="card-flag"
+            className="flex flex-col gap-2 rounded-[14px] border border-border bg-surface p-4"
+          >
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <p className="font-semibold break-words">
+                <bdi lang={c.lang} dir={c.dir}>
+                  {c.text}
+                </bdi>
+              </p>
+              {c.note && (
+                <p dir="auto" className="text-muted break-words">
+                  {c.note}
+                </p>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="me-auto text-xs text-muted">
+                {f.direction(c.lang, c.langTarget)} · {age(c.createdAt, now)}
+              </span>
+              <Link
+                to={`/admin/terms/${c.termId}?view=${c.langTarget}`}
+                state={here}
+                aria-label={f.fixLabel(c.text)}
+                className={`${ghostButton} flex items-center`}
+              >
+                {f.fix}
+              </Link>
+              <button
+                type="button"
+                aria-label={f.markFixedLabel(c.text)}
+                title={f.markFixed}
+                onClick={() => removals.remove([c])}
+                className={`${ghostButton} grid min-w-11 place-items-center text-muted hover:text-know`}
+              >
+                <span aria-hidden="true" className="h-5 w-5">
+                  <CheckIcon />
+                </span>
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

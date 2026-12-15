@@ -285,3 +285,65 @@ describe('New term from a quick term', () => {
     );
   });
 });
+
+describe('Cards to fix on Quick terms (D-281)', () => {
+  const TERM = '66666666-6666-4666-8666-666666666666';
+  const flag = {
+    termId: TERM,
+    lang: 'en',
+    dir: 'ltr',
+    text: 'fx-flagged',
+    langTarget: 'he',
+    note: 'gloss reads oddly',
+    createdAt: Date.now() - 3 * 60_000,
+  };
+
+  it('lists each with its direction, age and note, Fix and ✓; ✓ marks it fixed with Undo', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const deletes: string[] = [];
+    setup('/admin/quick-terms', [quick({})], {
+      'GET /api/admin/card-flags': () => Response.json({ cardFlags: deletes.length ? [] : [flag] }),
+      [`DELETE /api/admin/card-flags/${TERM}/he`]: () => {
+        deletes.push(TERM);
+        return Response.json({ ok: true });
+      },
+    });
+    const item = await screen.findByTestId('card-flag');
+    expect(item).toHaveTextContent('fx-flagged');
+    expect(item).toHaveTextContent('gloss reads oddly');
+    expect(item).toHaveTextContent('EN → HE · 3 min');
+    expect(within(item).getByRole('link', { name: 'Fix “fx-flagged”' })).toHaveAttribute(
+      'href',
+      `/admin/terms/${TERM}?view=he`,
+    );
+    expect(screen.getByText('To fix · 1')).toBeInTheDocument();
+
+    fireEvent.click(within(item).getByRole('button', { name: 'Mark “fx-flagged” fixed' }));
+    expect(screen.queryByTestId('card-flag')).toBeNull();
+    expect(screen.getByText('To fix · 0')).toBeInTheDocument();
+    const undo = screen.getByRole('button', { name: 'Undo: keep “fx-flagged” to fix' });
+    fireEvent.click(undo);
+    expect(await screen.findByTestId('card-flag')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark “fx-flagged” fixed' }));
+    await act(() => vi.advanceTimersByTimeAsync(7200));
+    expect(deletes).toEqual([TERM]);
+    vi.useRealTimers();
+  });
+
+  it('the menu counts quick terms and cards to fix together', async () => {
+    setup('/admin/quick-terms', [quick({})], {
+      'GET /api/admin/card-flags': () => Response.json({ cardFlags: [flag] }),
+    });
+    const nav = await screen.findAllByRole('link', { name: /Quick terms/ });
+    await waitFor(() => expect(nav[0]).toHaveTextContent('Quick terms2'));
+  });
+
+  it('shows no "To fix" list while none is flagged', async () => {
+    setup('/admin/quick-terms', [quick({})], {
+      'GET /api/admin/card-flags': () => Response.json({ cardFlags: [] }),
+    });
+    await screen.findByText('Waiting · 1');
+    expect(screen.queryByText(/To fix/)).toBeNull();
+  });
+});

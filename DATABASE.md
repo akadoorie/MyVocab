@@ -28,7 +28,7 @@ repository contains no real vocabulary.
 | Group                     | Tables                                                                                                                         | Who writes them                                     |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
 | **Sign-in** (Better Auth) | `user`, `session`, `account`, `verification`                                                                                   | The sign-in library                                 |
-| **Vocabulary**            | `languages`, `topics`, `terms`, `meanings`, `meaning_glosses`, `term_meanings`, `term_topics`, `quick_terms`                   | Admins (editor, import)                             |
+| **Vocabulary**            | `languages`, `topics`, `terms`, `meanings`, `meaning_glosses`, `term_meanings`, `term_topics`, `quick_terms`, `card_flags`     | Admins (editor, import, practice)                   |
 | **Learners**              | `user_known_terms`, `user_saved_cards`                                                                                         | Learners, through their practices                   |
 | **Derived**               | `term_cards`, `practice_pool`, `practice_counts`, `term_gaps`, `term_search_words`, `term_derived_pending`                     | The app, rebuilt from the vocabulary; never by hand |
 | **Operations**            | `app_settings`, `usage_counters`, `usage_daily`, `learner_daily`, `known_term_ranks`, `audit_log`, `backup_runs`, `job_status` | Admins (settings) and the app                       |
@@ -79,12 +79,14 @@ erDiagram
   user |o--o{ terms : "created_by / deleted_by"
   user |o--o{ app_settings : "updated_by"
   user |o--o{ quick_terms : "created_by"
+  user |o--o{ card_flags : "created_by"
   user ||--o{ user_known_terms : "marked"
   user ||--o{ user_saved_cards : "saved"
 
   languages ||--o{ terms : "lang"
   languages ||--o{ meaning_glosses : "lang"
   languages ||--o{ quick_terms : "lang"
+  languages ||--o{ card_flags : "lang_target"
 
   terms ||--o{ term_meanings : "term_id"
   meanings ||--|{ term_meanings : "meaning_id"
@@ -95,6 +97,7 @@ erDiagram
 
   terms ||--o{ user_known_terms : "term_id"
   terms ||--o{ user_saved_cards : "term_id"
+  terms ||--o{ card_flags : "term_id"
 
   terms ||--o{ term_cards : "term_id"
   terms ||--o{ practice_pool : "term_id"
@@ -157,6 +160,11 @@ erDiagram
     text id PK "UUID"
     text lang FK
     text letters_text "unique per lang"
+    text created_by FK
+  }
+  card_flags {
+    text term_id PK, FK
+    text lang_target PK, FK
     text created_by FK
   }
   user_known_terms {
@@ -252,10 +260,13 @@ table allows more.
 | `user`            | `terms` (two links) | `terms.created_by`, `terms.deleted_by`                                  | The field is emptied; the term stays       |
 | `user`            | `app_settings`      | `app_settings.updated_by`                                               | The field is emptied                       |
 | `user`            | `quick_terms`       | `quick_terms.created_by`                                                | The field is emptied                       |
+| `user`            | `card_flags`        | `card_flags.created_by`                                                 | The field is emptied                       |
 | `languages`       | `terms`             | `terms.lang`                                                            | Blocked while terms use it                 |
 | `languages`       | `meaning_glosses`   | `meaning_glosses.lang`                                                  | Blocked while glosses use it               |
 | `languages`       | `quick_terms`       | `quick_terms.lang`                                                      | Blocked while quick terms use it           |
+| `languages`       | `card_flags`        | `card_flags.lang_target`                                                | Blocked while flagged cards use it         |
 | `meanings`        | `meaning_glosses`   | `meaning_glosses.meaning_id`                                            | Deleted with it (at most one per language) |
+| `terms`           | `card_flags`        | `card_flags.term_id`                                                    | Deleted with it (one per direction)        |
 | `terms`           | `term_cards`        | `term_cards.term_id`                                                    | Deleted with it (one per direction)        |
 | `terms`           | `practice_pool`     | `practice_pool.term_id`                                                 | Deleted with it                            |
 | `terms`           | `term_gaps`         | `term_gaps.term_id`                                                     | Deleted with it                            |
@@ -540,6 +551,23 @@ and deletes the quick term in the same batch. At most 500 wait at a time.
 
 Unique index `ux_quick_terms_letters` (`lang`, `letters_text`): the same entry can't wait twice. Index
 `ix_quick_terms_created` (`created_at`) gives the newest first.
+
+### `card_flags`
+
+Cards an admin flagged while practising (✎ on the card, then "Flag for later"), with a note on what to fix (D-281).
+One row per card: the term and the direction's target language. They wait in the "To fix" list on the admin Quick
+terms page until the admin marks them fixed. A term in the Trash keeps its flags, but they aren't listed until it is
+restored. At most 500 at a time.
+
+| Column        | Type        | Notes                                                                          |
+| ------------- | ----------- | ------------------------------------------------------------------------------ |
+| `term_id`     | text PK, FK | → `terms.id`, deleted with the term                                            |
+| `lang_target` | text PK, FK | → `languages.code`: the card's direction (its back's language)                 |
+| `note`        | text        | Optional (what is wrong or could be better), at most 300 characters            |
+| `created_by`  | text FK     | → `user.id`; emptied if that account is deleted                                |
+| `created_at`  | integer     | When it was flagged (a new note on a flagged card keeps its place in the list) |
+
+Index `ix_card_flags_created` (`created_at`) gives the newest first.
 
 ## 7. Learner tables
 
