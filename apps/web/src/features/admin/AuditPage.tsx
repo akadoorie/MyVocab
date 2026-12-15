@@ -6,7 +6,16 @@ import { useDebounced } from '../setup/useDebounced';
 import { deployedText } from './Dashboard';
 import { adminApi } from './admin-api';
 import { timeText } from './LogsPage';
-import { ErrorState, Field, ghostButton, inputClass, Loading, PageTitle, IdBadge } from './ui';
+import {
+  ErrorState,
+  Field,
+  RefreshButton,
+  ghostButton,
+  inputClass,
+  Loading,
+  PageTitle,
+  IdBadge,
+} from './ui';
 import { Clearable } from '../../components/ClearableField';
 
 /** `/admin/audit` (FR-A70): read-only, filters, detail JSON. */
@@ -48,14 +57,11 @@ export function AuditPage() {
               {s.audit.updated(timeText(list.dataUpdatedAt))}
             </span>
           )}
-          <button
-            type="button"
-            className={ghostButton}
-            disabled={list.isFetching}
+          <RefreshButton
+            label={s.audit.refresh}
+            busy={list.isFetching && !list.isPending}
             onClick={() => void list.refetch()}
-          >
-            {list.isFetching && !list.isPending ? s.common.loading : s.audit.refresh}
-          </button>
+          />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 rounded-[14px] border border-border bg-surface p-4 lg:grid-cols-5">

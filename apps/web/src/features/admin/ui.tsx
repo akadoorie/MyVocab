@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useToast } from '../../components/Toast';
 import { adminStrings as s } from '../../strings-admin';
+import { RefreshIcon } from '../../components/Icons';
 
 /** Small shared building blocks of the admin pages. */
 
@@ -9,6 +10,40 @@ export const inputClass =
 
 export const ghostButton =
   'min-h-11 rounded-[10px] border border-border px-3 text-sm hover:border-accent disabled:opacity-40';
+
+/**
+ * Read a list again on demand (Logs, Audit log). On phones a round ↻ that turns while it reads;
+ * from `sm` up the word, as before. The button's name is the word in both.
+ */
+export function RefreshButton({
+  label,
+  busy,
+  disabled = false,
+  onClick,
+}: {
+  label: string;
+  busy: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-busy={busy}
+      className={`${ghostButton} grid min-w-11 place-items-center max-sm:rounded-full max-sm:px-0`}
+      disabled={disabled || busy}
+      onClick={onClick}
+    >
+      <span className="sm:hidden">
+        <RefreshIcon className={`h-5 w-5 ${busy ? 'motion-safe:animate-spin' : ''}`} />
+      </span>
+      <span className="max-sm:hidden" aria-hidden="true">
+        {busy ? s.common.loading : label}
+      </span>
+    </button>
+  );
+}
 
 export function PageTitle({ children }: { children: ReactNode }) {
   return <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{children}</h1>;

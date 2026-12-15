@@ -301,7 +301,13 @@ test('Audit log: From and To are as wide as Action and Entity type, inside the s
     expect(Math.abs(to.x - type.x)).toBeLessThan(2);
     expect(Math.abs(to.x + to.width - (type.x + type.width))).toBeLessThan(2);
   }
-  await expect(page.getByRole('button', { name: 'Refresh' })).toBeVisible();
+  // Refresh: a round ↻ on phones, the word on wider screens.
+  const refresh = page.getByRole('button', { name: 'Refresh' });
+  await expect(refresh).toBeVisible();
+  if (testInfo.project.name === 'mobile') {
+    await expect(refresh.locator('svg')).toBeVisible();
+    await expect(refresh.getByText('Refresh')).toBeHidden();
+  } else await expect(refresh).toHaveText('Refresh');
 });
 
 test('the term editor says when a term was changed in another tab, and keeps what was typed (D-242)', async ({

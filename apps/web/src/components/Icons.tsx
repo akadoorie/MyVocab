@@ -19,6 +19,13 @@ function Svg({ children, ...rest }: SVGProps<SVGSVGElement>) {
   );
 }
 
+export const RefreshIcon = ({ className = 'h-5 w-5' }: { className?: string }) => (
+  <Svg strokeWidth={2.2} className={className}>
+    <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+    <path d="M20 4v4.5h-4.5" />
+  </Svg>
+);
+
 export const StopIcon = () => (
   <Svg>
     <rect x="6" y="6" width="12" height="12" rx="2.5" />

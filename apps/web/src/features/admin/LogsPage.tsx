@@ -6,7 +6,15 @@ import { BackLink, useBackFrom } from '../../components/BackLink';
 import { adminStrings as s } from '../../strings-admin';
 import { deployedText } from './Dashboard';
 import { adminApi } from './admin-api';
-import { ErrorState, Field, ghostButton, inputClass, Loading, PageTitle } from './ui';
+import {
+  ErrorState,
+  Field,
+  RefreshButton,
+  ghostButton,
+  inputClass,
+  Loading,
+  PageTitle,
+} from './ui';
 import { Clearable } from '../../components/ClearableField';
 
 const l = s.logs;
@@ -73,14 +81,12 @@ export function LogsPage() {
               {l.updated(timeText(logs.dataUpdatedAt))}
             </span>
           )}
-          <button
-            type="button"
-            className={ghostButton}
-            disabled={!rayValid || logs.isFetching}
+          <RefreshButton
+            label={l.refresh}
+            busy={logs.isFetching && !logs.isPending}
+            disabled={!rayValid}
             onClick={() => void logs.refetch()}
-          >
-            {logs.isFetching && !logs.isPending ? s.common.loading : l.refresh}
-          </button>
+          />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 rounded-[14px] border border-border bg-surface p-4 lg:grid-cols-[auto_auto_1fr]">
