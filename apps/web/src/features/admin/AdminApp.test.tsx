@@ -96,7 +96,7 @@ describe('AdminApp', () => {
     expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeVisible();
   });
 
-  it('every page: the live version and when it was deployed, under the name in the top bar (D-221)', async () => {
+  it('every page: the live version and when it was deployed, under the logo in the top bar (D-221, D-286)', async () => {
     let reads = 0;
     const version = (deployedAt: string | null) => () => {
       reads += 1;
@@ -105,15 +105,16 @@ describe('AdminApp', () => {
     const { router } = render('/admin/terms', {
       'GET /api/version': version('2026-12-02T08:52:30.000Z'),
     });
-    // Both from the server: "v1.250 (deployed: 02/12/2026 10:52)", in the admin's time zone.
+    // Both from the server: "v1.250 02/12/2026 10:52", in the admin's time zone; "deployed" is
+    // for screen readers only (D-286).
     const live = await screen.findByTestId('live-version');
     expect(live).toHaveTextContent('v1.250');
     expect(live.closest('header')).not.toBeNull();
     const time = document.querySelector('header time');
     expect(time).toHaveAttribute('datetime', '2026-12-02T08:52:30.000Z');
-    expect(time?.parentElement).toHaveTextContent(
-      `(deployed: ${deployedText('2026-12-02T08:52:30.000Z')})`,
-    );
+    expect(time).toHaveTextContent(deployedText('2026-12-02T08:52:30.000Z'));
+    expect(time?.previousElementSibling).toHaveClass('sr-only');
+    expect(time?.previousElementSibling).toHaveTextContent('deployed:');
     expect(deployedText('2026-12-02T08:52:30.000Z')).toMatch(/^02\/12\/2026 \d\d:\d\d$/);
     // Moving between pages keeps the same line: read once, never removed.
     await router.navigate('/admin/topics');
@@ -124,6 +125,25 @@ describe('AdminApp', () => {
     render('/admin/terms', { 'GET /api/version': version(null) });
     await waitFor(() => expect(reads).toBe(2));
     expect(screen.queryByText(/deployed:/)).toBeNull();
+  });
+
+  it("the app's logo, with Admin beside it: tapped, it plays and checks for a new version (D-286)", async () => {
+    let reads = 0;
+    render('/admin/terms', {
+      'GET /api/version': () => {
+        reads += 1;
+        return Response.json({ version: null, deployedAt: null });
+      },
+    });
+    const logo = await screen.findByRole('button', { name: 'FlipGloss Admin' });
+    const header = logo.closest('header')!;
+    expect(logo.closest('a')).toBeNull();
+    // The sparkles (decorative) sit between the name and Admin in the text.
+    expect(header).toHaveTextContent(/FlipGloss[^A-Za-z]*Admin/);
+    expect(header.querySelector('.logo-name')).not.toHaveClass('is-playing');
+    await waitFor(() => expect(reads).toBe(1));
+    fireEvent.click(logo);
+    expect(header.querySelector('.logo-name')).toHaveClass('is-playing');
   });
 
   it("top right: the Dashboard and the house on every page, icons only; the Dashboard's own is off on it (D-276)", async () => {

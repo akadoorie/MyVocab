@@ -1,7 +1,9 @@
 import { useCallback, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Route, Routes, ScrollRestoration, useMatch } from 'react-router';
+import { LOGO_BOX, LogoContent } from '../../components/Logo';
 import { HomeIcon } from '../../components/Icons';
+import { reloadIfNewVersion } from '../../lib/app-update';
 import { useSession } from '../../lib/session';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi, CARD_FLAGS_QUERY } from './admin-api';
@@ -104,6 +106,8 @@ function StatusDot({ status }: { status: Attention | undefined }) {
 export function AdminApp() {
   const session = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
+  // The logo tapped: its name plays again on each tap (D-238).
+  const [logoTaps, setLogoTaps] = useState(0);
   // The top bar stays at the top while the page scrolls (md and up); its height places what
   // stays below it (the menu, the term editor's header).
   const [topBarHeight, setTopBarHeight] = useState(0);
@@ -236,7 +240,7 @@ export function AdminApp() {
 
   return (
     <div
-      className={`mx-auto flex min-h-dvh w-full max-w-[1100px] flex-col md:px-4 ${wide ? 'xl:max-w-[1800px]' : ''}`}
+      className="admin-page flex min-h-dvh flex-col"
       style={{ '--admin-top': `${topBarHeight}px` } as CSSProperties}
     >
       <a
@@ -245,98 +249,122 @@ export function AdminApp() {
       >
         Skip to content
       </a>
-      {/* One top bar on every screen (D-077): the title, and top right icons (D-276): the Dashboard,
+      {/* One top bar on every screen (D-077): the logo, and top right icons (D-276): the Dashboard,
           the house (to the app) and, on phones, the menu. On the Dashboard its own icon keeps its
-          place, off, as the house does on the app's Home (D-086). */}
+          place, off, as the house does on the app's Home (D-086). The logo is the app's, in the
+          app's place, with the same width and padding as the app's top bar, so going from the app
+          to admin moves nothing (D-286). */}
       <header
         ref={topBar}
-        className="page-bg flex items-center justify-between gap-3 border-b border-border px-4 py-3 md:sticky md:top-0 md:z-30 md:border-b-0 md:pt-6 md:pr-0 md:pb-2 md:pl-3"
+        className="page-bg border-b border-border md:sticky md:top-0 md:z-30 md:border-b-0"
       >
-        <div className="flex flex-col gap-0.5">
-          <span className="font-semibold whitespace-nowrap md:text-lg">
-            Flip<span className="text-accent">Gloss</span> · {s.title}
-          </span>
-          {/* On every page, the live version and when it was deployed, under the name (D-221). */}
-          <LiveVersion />
-        </div>
-        <div className="flex items-center gap-2">
-          {dashboardMatch ? (
-            <button
-              type="button"
-              disabled
-              aria-label={s.nav.dashboard}
-              className={`${iconButton} cursor-default opacity-40`}
-            >
-              {TOP_BAR_ICONS.dashboard}
-            </button>
-          ) : (
+        <div className="mx-auto flex w-full max-w-6xl items-start justify-between gap-3 px-4 py-4">
+          <div className="flex min-w-0 flex-col items-start gap-0.5">
+            <div className="flex items-center gap-2">
+              {/* As in the app (D-163, D-238): tapped, the name plays, and when another version is
+                  live the page reloads to get it. Not a link: the Dashboard and the house are the
+                  ways around. */}
+              <button
+                type="button"
+                className={`${LOGO_BOX} cursor-pointer`}
+                aria-label={`FlipGloss ${s.title}`}
+                onClick={() => {
+                  setLogoTaps((n) => n + 1);
+                  void reloadIfNewVersion();
+                }}
+              >
+                <LogoContent play={logoTaps > 0} playKey={String(logoTaps)} />
+              </button>
+              <span aria-hidden="true" className="text-sm font-semibold text-muted md:text-base">
+                {s.title}
+              </span>
+            </div>
+            {/* On every page, the live version and when it was deployed, under the logo (D-221). */}
+            <LiveVersion />
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {dashboardMatch ? (
+              <button
+                type="button"
+                disabled
+                aria-label={s.nav.dashboard}
+                className={`${iconButton} cursor-default opacity-40`}
+              >
+                {TOP_BAR_ICONS.dashboard}
+              </button>
+            ) : (
+              <Link
+                to="/admin"
+                aria-label={s.nav.dashboard}
+                title={s.nav.dashboard}
+                className={`${iconButton} hover:border-accent hover:text-accent`}
+              >
+                {TOP_BAR_ICONS.dashboard}
+              </Link>
+            )}
+            {/* A full page load, so the app starts afresh outside the admin bundle. */}
             <Link
-              to="/admin"
-              aria-label={s.nav.dashboard}
-              title={s.nav.dashboard}
+              to="/"
+              reloadDocument
+              aria-label={s.nav.home}
+              title={s.nav.home}
               className={`${iconButton} hover:border-accent hover:text-accent`}
             >
-              {TOP_BAR_ICONS.dashboard}
+              <HomeIcon />
             </Link>
-          )}
-          {/* A full page load, so the app starts afresh outside the admin bundle. */}
-          <Link
-            to="/"
-            reloadDocument
-            aria-label={s.nav.home}
-            title={s.nav.home}
-            className={`${iconButton} hover:border-accent hover:text-accent`}
-          >
-            <HomeIcon />
-          </Link>
-          <button
-            type="button"
-            aria-expanded={menuOpen}
-            aria-controls="admin-menu"
-            onClick={() => setMenuOpen((v) => !v)}
-            aria-label={s.nav.menu}
-            className={`${iconButton} md:hidden ${menuOpen ? 'border-accent text-accent' : ''}`}
-          >
-            {TOP_BAR_ICONS.menu}
-          </button>
+            <button
+              type="button"
+              aria-expanded={menuOpen}
+              aria-controls="admin-menu"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-label={s.nav.menu}
+              className={`${iconButton} md:hidden ${menuOpen ? 'border-accent text-accent' : ''}`}
+            >
+              {TOP_BAR_ICONS.menu}
+            </button>
+          </div>
         </div>
       </header>
-      {menuOpen && (
-        <div id="admin-menu" className="border-b border-border px-4 py-3 md:hidden">
-          {nav}
-        </div>
-      )}
-      <div className="flex flex-1 flex-col md:flex-row md:gap-6">
-        {/* The menu stays in place while the page scrolls. */}
-        <aside className="hidden w-56 shrink-0 py-4 md:sticky md:top-[var(--admin-top)] md:block md:max-h-[calc(100dvh-var(--admin-top))] md:self-start md:overflow-y-auto">
-          {nav}
-        </aside>
-        <main id="main" className="min-w-0 flex-1 px-4 py-6 md:px-0">
-          {/* A new page opens at its top (where "← Back to …" is, D-157); Back returns to where
+      <div
+        className={`mx-auto flex w-full max-w-[1100px] flex-1 flex-col md:px-4 ${wide ? 'xl:max-w-[1800px]' : ''}`}
+      >
+        {menuOpen && (
+          <div id="admin-menu" className="border-b border-border px-4 py-3 md:hidden">
+            {nav}
+          </div>
+        )}
+        <div className="flex flex-1 flex-col md:flex-row md:gap-6">
+          {/* The menu stays in place while the page scrolls. */}
+          <aside className="hidden w-56 shrink-0 py-4 md:sticky md:top-[var(--admin-top)] md:block md:max-h-[calc(100dvh-var(--admin-top))] md:self-start md:overflow-y-auto">
+            {nav}
+          </aside>
+          <main id="main" className="min-w-0 flex-1 px-4 py-6 md:px-0">
+            {/* A new page opens at its top (where "← Back to …" is, D-157); Back returns to where
               the page was left. */}
-          <ScrollRestoration />
-          <Routes>
-            <Route index element={<Dashboard />} />
-            <Route path="terms" element={<TermsPage />} />
-            <Route path="terms/new" element={<NewTermPage />} />
-            <Route path="terms/:id" element={<TermEditorPage />} />
-            <Route path="quick-terms" element={<QuickTermsPage />} />
-            <Route path="trash" element={<TrashPage />} />
-            <Route path="topics" element={<TopicsPage />} />
-            <Route path="languages" element={<LanguagesPage />} />
-            <Route path="import" element={<ImportPage />} />
-            <Route path="users" element={<UsersPage />} />
-            <Route path="settings" element={<SettingsPage />} />
-            <Route path="usage" element={<UsagePage />} />
-            <Route path="performance" element={<PerformancePage />} />
-            <Route path="backups" element={<BackupsPage />} />
-            <Route path="learners" element={<LearnersPage />} />
-            <Route path="logs" element={<LogsPage />} />
-            <Route path="secrets" element={<SecretsPage />} />
-            <Route path="audit" element={<AuditPage />} />
-            <Route path="*" element={<Dashboard />} />
-          </Routes>
-        </main>
+            <ScrollRestoration />
+            <Routes>
+              <Route index element={<Dashboard />} />
+              <Route path="terms" element={<TermsPage />} />
+              <Route path="terms/new" element={<NewTermPage />} />
+              <Route path="terms/:id" element={<TermEditorPage />} />
+              <Route path="quick-terms" element={<QuickTermsPage />} />
+              <Route path="trash" element={<TrashPage />} />
+              <Route path="topics" element={<TopicsPage />} />
+              <Route path="languages" element={<LanguagesPage />} />
+              <Route path="import" element={<ImportPage />} />
+              <Route path="users" element={<UsersPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+              <Route path="usage" element={<UsagePage />} />
+              <Route path="performance" element={<PerformancePage />} />
+              <Route path="backups" element={<BackupsPage />} />
+              <Route path="learners" element={<LearnersPage />} />
+              <Route path="logs" element={<LogsPage />} />
+              <Route path="secrets" element={<SecretsPage />} />
+              <Route path="audit" element={<AuditPage />} />
+              <Route path="*" element={<Dashboard />} />
+            </Routes>
+          </main>
+        </div>
       </div>
     </div>
   );

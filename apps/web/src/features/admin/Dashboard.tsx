@@ -102,7 +102,7 @@ export const liveVersionQuery = { queryKey: ['version'], queryFn: api.version } 
 
 /**
  * What is live, both from the server: the deployed version and when it was deployed, under the
- * name in the top bar on every admin page: "v1.293 (deployed: 05/12/2026 17:01)". Without a server
+ * logo in the top bar on every admin page: "v1.293 05/12/2026 17:01" (D-286). Without a server
  * version (local), the page's own version, as on Home. Its line is kept while it loads, so the
  * top bar doesn't change height.
  */
@@ -121,9 +121,11 @@ export function LiveVersion() {
       ) : (
         <AppVersion />
       )}
+      {/* Just the time, right of the version (D-286): "deployed" is for screen readers. */}
       {deployed && (
         <span>
-          ({s.dashboard.deployed}: <time dateTime={deployed}>{deployedText(deployed)}</time>)
+          <span className="sr-only">{s.dashboard.deployed}: </span>
+          <time dateTime={deployed}>{deployedText(deployed)}</time>
         </span>
       )}
     </p>

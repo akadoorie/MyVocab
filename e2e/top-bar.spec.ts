@@ -74,3 +74,48 @@ for (const who of ['user', 'guest'] as const) {
     }
   });
 }
+
+test('going from the app to admin, the logo stays put, the version under it (D-286)', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const res = await page.request.post('/api/test/session', {
+    data: { role: 'admin', email: `e2e-bar-admin-${testInfo.project.name}@example.test` },
+    headers: { Origin: baseURL! },
+  });
+  expect(res.status()).toBe(200);
+  // Measured once the version is there and the fonts are loaded (the name is text).
+  const place = async (logo: string) => {
+    await expect(
+      page.getByRole('banner').locator('[data-testid=app-version], [data-testid=live-version]'),
+    ).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    return page.getByRole('banner').evaluate((h, sel) => {
+      const box = (e: Element) => {
+        const { left, right, top, bottom } = e.getBoundingClientRect();
+        return { left, right, top, bottom };
+      };
+      const version = box(
+        h.querySelector('[data-testid=app-version], [data-testid=live-version]')!,
+      );
+      return {
+        logo: box(h.querySelector(sel)!),
+        version: { left: version.left, top: version.top },
+      };
+    }, logo);
+  };
+  const widths =
+    testInfo.project.name === 'mobile' ? [320, 360, 375, 390, 412, 430, 640] : [768, 1280, 1600];
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    await expect(page.getByRole('banner').getByTestId('language-switch')).toBeVisible();
+    const app = await place('a');
+    await page.goto('/admin');
+    const logo = page.getByRole('banner').getByRole('button', { name: 'FlipGloss Admin' });
+    await expect(logo).toBeVisible();
+    await expect(page.locator('html')).toHaveCSS('scrollbar-gutter', 'stable');
+    expect(await place('button'), `at ${width}px`).toEqual(app);
+  }
+});

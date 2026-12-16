@@ -7,7 +7,8 @@ import { sitePageBackState, type SitePage } from '../components/BackLink';
 import { LanguageSwitch } from '../components/LanguageSwitch';
 import { SoundSwitch } from '../components/SoundSwitch';
 import { SameWidth } from '../components/SameWidth';
-import { HomeIcon, LogoMark } from '../components/Icons';
+import { HomeIcon } from '../components/Icons';
+import { LOGO_BOX, LogoContent } from '../components/Logo';
 import { reloadIfNewVersion } from '../lib/app-update';
 import { UserMenu } from '../components/UserMenu';
 import { startGoogleSignIn, useHome, useSession } from '../lib/session';
@@ -78,36 +79,14 @@ export function Layout() {
               setLogoTap(({ count }) => ({ page: location.key, count: count + 1 }));
               void reloadIfNewVersion();
             }}
-            // As tall as the buttons on the right (44 px, D-196); the mark and the gap follow the
-            // name's size, so the logo keeps its proportions. On phones, as large as fits beside
-            // a guest's four buttons, and the same for a learner, so signing in doesn't move it.
-            className="flex h-11 items-center gap-[0.5em] text-[20px] leading-none font-bold tracking-tight min-[360px]:text-[16px] min-[375px]:text-[18px] min-[390px]:text-[20px] min-[412px]:text-[22.5px] min-[430px]:text-[25px] sm:text-[27.5px] rtl:flex-row-reverse"
+            className={LOGO_BOX}
           >
-            <LogoMark className="h-[1.6em] w-[1.6em] shrink-0" />
-            {/* On Home, the name plays once per visit (D-146): "Flip" turns over like a card while
-                "Gloss" shines like lipgloss and sparkles. Keyed by the visit, so it plays again on
-                each return to Home; elsewhere on a tap (D-238). The sparkles are decorative. */}
-            <span
-              // Always "FlipGloss", left to right, also on Hebrew pages.
-              dir="ltr"
-              key={logoPlays ? `${location.key}-${logoTaps}` : 'logo'}
-              // The narrowest phones have room for the mark only.
-              className={`logo-name max-[359px]:hidden ${logoPlays ? 'is-playing' : ''}`}
-            >
-              <span className="logo-flip">Flip</span>
-              <span className="logo-gloss text-accent">
-                Gloss
-                <span className="logo-spark logo-spark--1" aria-hidden="true">
-                  ✦
-                </span>
-                <span className="logo-spark logo-spark--2" aria-hidden="true">
-                  ✦
-                </span>
-                <span className="logo-spark logo-spark--3" aria-hidden="true">
-                  ✦
-                </span>
-              </span>
-            </span>
+            {/* On Home, the name plays once per visit (D-146), keyed by the visit, so it plays
+                again on each return to Home; elsewhere on a tap (D-238). */}
+            <LogoContent
+              play={logoPlays}
+              playKey={logoPlays ? `${location.key}-${logoTaps}` : 'logo'}
+            />
           </Link>
           <AppVersion />
         </div>
