@@ -14,7 +14,15 @@ const ONE = '22222222-2222-4222-8222-222222222222';
 const TWO = '55555555-5555-4555-8555-555555555555';
 const HE_ID = '33333333-3333-4333-8333-333333333333';
 const OTHER = '44444444-4444-4444-8444-444444444444';
-const HE = { termId: HE_ID, lang: 'he', text: 'מילה', isCard: false, awaitingApproval: false };
+const HE = {
+  termId: HE_ID,
+  lang: 'he',
+  text: 'מילה',
+  isCard: false,
+  awaitingApproval: false,
+  hints: [] as string[],
+  otherSynonyms: [] as string[],
+};
 const TERM: AdminTerm = {
   termId: TERM_ID,
   text: 'sample-term',
@@ -313,6 +321,41 @@ describe('the term editor (D-242)', () => {
       addTerms: [{ lang: 'he', text: 'נוספת' }],
       removeTerms: [HE_ID],
     });
+  });
+
+  it('× on a term with hints in the meaning asks first and lists them; Keep keeps it (D-287)', async () => {
+    const withHints = { ...HE, hints: ['רמז לדוגמה.'], otherSynonyms: ['קרובה'] };
+    open({ term: { ...TERM, meanings: [{ ...TERM.meanings[0]!, terms: [withHints] }] } });
+    await loaded();
+    const off = () =>
+      fireEvent.click(meaning(1).getByRole('button', { name: 'Take “מילה” off this meaning' }));
+    off();
+    let dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Take “מילה” off this meaning?')).toBeVisible();
+    const loses = within(dialog).getByTestId('loses');
+    expect(within(loses).getByText('רמז לדוגמה.')).toBeVisible();
+    expect(within(loses).getByText('קרובה')).toBeVisible();
+    // In the removed term's language, not the term's own.
+    expect(within(loses).getByText('רמז לדוגמה.').closest('ul')).toHaveAttribute('dir', 'rtl');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep' }));
+    expect(meaning(1).getByRole('link', { name: 'Open “מילה”' })).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    off();
+    dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Take off' }));
+    expect(meaning(1).queryByRole('link', { name: 'Open “מילה”' })).toBeNull();
+    expect(unsaved()).toBe('1 unsaved change');
+  });
+
+  it("removing a meaning lists the term's own hints and other synonyms in it (D-287)", async () => {
+    open();
+    await loaded();
+    fireEvent.click(meaning(1).getByRole('button', { name: 'Remove meaning 1 from this term' }));
+    const loses = within(screen.getByRole('dialog')).getByTestId('loses');
+    expect(within(loses).getByText('Deleted with it:')).toBeVisible();
+    expect(within(loses).getByText('Second hint.')).toBeVisible();
+    expect(within(loses).getByText('loosely')).toBeVisible();
   });
 
   it('meanings move with ↑ ↓ (only with two or more), go after a question, and a blank one at once', async () => {

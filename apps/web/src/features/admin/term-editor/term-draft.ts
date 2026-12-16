@@ -18,7 +18,17 @@ export type DraftTerm = {
   text: string;
   isCard: boolean;
   awaitingApproval: boolean;
+  /**
+   * What the term has in this meaning, as saved (terms that were on it when the page loaded):
+   * taking it off the meaning deletes them, so the editor asks first (D-287).
+   */
+  hints?: readonly string[];
+  otherSynonyms?: readonly string[];
 };
+
+/** Something saved that a removal deletes with it (D-287). */
+export const losesLists = (x: { hints?: readonly string[]; otherSynonyms?: readonly string[] }) =>
+  (x.hints?.length ?? 0) + (x.otherSynonyms?.length ?? 0) > 0;
 
 export type DraftMeaning = {
   /** Stays the same while the page is open, also once a new meaning is saved and gets its id. */

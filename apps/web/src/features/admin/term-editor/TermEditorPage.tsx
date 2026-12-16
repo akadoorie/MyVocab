@@ -45,11 +45,13 @@ import {
   isBlank,
   joinedMeaning,
   keysOnCard,
+  losesLists,
   moved,
   newMeaning,
   sameText,
   termDataOf,
   type DraftMeaning,
+  type DraftTerm,
   type TermDraft,
 } from './term-draft';
 
@@ -142,7 +144,8 @@ export function Editor({
   const [confirmJoin, setConfirmJoin] = useState<(Guard & { meaningId: string }) | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [confirmTrash, setConfirmTrash] = useState(false);
-  const dialogOpen = guard || confirmJoin || confirmRemove || confirmTrash;
+  const [confirmUnlink, setConfirmUnlink] = useState<{ key: string; term: DraftTerm } | null>(null);
+  const dialogOpen = guard || confirmJoin || confirmRemove || confirmTrash || confirmUnlink;
   const trashed = useRef(false);
   useUnloadGuard(unsaved > 0);
   const onUnsaved = card?.onUnsaved;
@@ -157,6 +160,8 @@ export function Editor({
   };
   const editMeaning = (key: string, change: (m: DraftMeaning) => DraftMeaning) =>
     edit((d) => ({ ...d, meanings: d.meanings.map((m) => (m.key === key ? change(m) : m)) }));
+  const unlink = (key: string, t: DraftTerm) =>
+    editMeaning(key, (m) => ({ ...m, terms: m.terms.filter((x) => x !== t) }));
 
   // The cards, and the one in the chosen tab: it opens on the first ready translation.
   const own = languages.find((l) => l.code === term.lang)!;
@@ -555,6 +560,9 @@ export function Editor({
                 onAddTerm={(lang, text) => addTerm(m.key, lang, text)}
                 onMove={(delta) => move(m.key, delta)}
                 onRemove={() => (isBlank(m, term.lang) ? remove(m.key) : setConfirmRemove(m.key))}
+                onRemoveTerm={(t) =>
+                  losesLists(t) ? setConfirmUnlink({ key: m.key, term: t }) : unlink(m.key, t)
+                }
               />
             ))}
             <button
@@ -697,7 +705,35 @@ export function Editor({
               setConfirmRemove(null);
               remove(confirmRemove!);
             }}
-          />
+          >
+            {/* The term's own in it goes too (D-287). */}
+            {losesLists(draft.meanings[meaningToRemove]!) && (
+              <Loses
+                lead={s.editor.removeMeaningLoses}
+                lists={draft.meanings[meaningToRemove]!}
+                lang={own}
+              />
+            )}
+          </ConfirmDialog>
+        )}
+        {confirmUnlink && (
+          <ConfirmDialog
+            title={s.editor.unlinkTitle(confirmUnlink.term.text)}
+            body={s.editor.unlinkBody}
+            confirmLabel={s.editor.unlinkConfirm}
+            cancelLabel={s.editor.keep}
+            danger
+            onCancel={() => setConfirmUnlink(null)}
+            onConfirm={() => {
+              setConfirmUnlink(null);
+              unlink(confirmUnlink.key, confirmUnlink.term);
+            }}
+          >
+            <Loses
+              lists={confirmUnlink.term}
+              lang={languages.find((l) => l.code === confirmUnlink.term.lang) ?? own}
+            />
+          </ConfirmDialog>
         )}
         {confirmTrash && (
           <ConfirmDialog
@@ -792,4 +828,35 @@ function LeaveGuard({ active, skip }: { active: boolean; skip: { current: boolea
       onConfirm={() => blocker.proceed()}
     />
   ) : null;
+}
+
+/** The hints and other synonyms a removal deletes, in their language, under its question (D-287). */
+function Loses({
+  lead,
+  lists,
+  lang,
+}: {
+  lead?: string;
+  lists: { hints?: readonly string[]; otherSynonyms?: readonly string[] };
+  lang: AdminLanguage;
+}) {
+  const parts = [
+    { label: s.editor.hints, entries: lists.hints ?? [] },
+    { label: s.editor.otherSynonyms, entries: lists.otherSynonyms ?? [] },
+  ].filter((p) => p.entries.length > 0);
+  return (
+    <div data-testid="loses" className="mt-3 flex flex-col gap-2 text-sm">
+      {lead && <p className="text-muted">{lead}</p>}
+      {parts.map((p) => (
+        <div key={p.label}>
+          <p className="font-medium">{p.label}</p>
+          <ul lang={lang.code} dir={lang.dir} className="list-disc ps-5">
+            {p.entries.map((e, i) => (
+              <li key={i}>{e}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
 }

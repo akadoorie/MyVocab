@@ -35,7 +35,13 @@ export type MeaningMember = {
   text: string;
   isCard: boolean;
   awaitingApproval: boolean;
+  /** That term's own in this meaning: taking it off the meaning deletes them. */
+  hints: string[];
+  otherSynonyms: string[];
 };
+
+/** A term's own lists in one meaning. */
+export type LinkLists = { hints: string[]; otherSynonyms: string[] };
 
 export type TermMeaningRow = {
   meaningId: string;
@@ -276,8 +282,11 @@ export class D1TermRepository {
         text: string;
         is_card: number;
         awaiting_approval: number;
+        hints: string;
+        other_synonyms: string;
       }>(sql`
-        SELECT tm.meaning_id, t.id, t.lang, t.text, t.is_card, t.awaiting_approval
+        SELECT tm.meaning_id, t.id, t.lang, t.text, t.is_card, t.awaiting_approval, tm.hints,
+          tm.other_synonyms
         FROM json_each(${meaningIds}) AS j
         JOIN term_meanings AS tm ON tm.meaning_id = j.value AND tm.term_id <> ${termId}
         JOIN terms AS t ON t.id = tm.term_id AND t.deleted_at IS NULL
@@ -298,6 +307,8 @@ export class D1TermRepository {
           text: m.text,
           isCard: m.is_card === 1,
           awaitingApproval: m.awaiting_approval === 1,
+          hints: JSON.parse(m.hints) as string[],
+          otherSynonyms: JSON.parse(m.other_synonyms) as string[],
         })),
       hints: JSON.parse(l.hints) as string[],
       otherSynonyms: JSON.parse(l.other_synonyms) as string[],
@@ -332,6 +343,27 @@ export class D1TermRepository {
       out.set(r.meaning_id, list);
     }
     return out;
+  }
+
+  /** The term's own lists in the meaning, or null when it isn't on it. */
+  async linkLists(termId: string, meaningId: string): Promise<LinkLists | null> {
+    const row = await this.db.get<{ hints: string; other_synonyms: string }>(
+      sql`SELECT hints, other_synonyms FROM term_meanings WHERE term_id = ${termId} AND meaning_id = ${meaningId}`,
+    );
+    return row
+      ? {
+          hints: JSON.parse(row.hints) as string[],
+          otherSynonyms: JSON.parse(row.other_synonyms) as string[],
+        }
+      : null;
+  }
+
+  /** A meaning's glosses by language. */
+  async glossesOf(meaningId: string): Promise<Record<string, string>> {
+    const rows = await this.db.all<{ lang: string; text: string }>(
+      sql`SELECT lang, text FROM meaning_glosses WHERE meaning_id = ${meaningId}`,
+    );
+    return Object.fromEntries(rows.map((r) => [r.lang, r.text]));
   }
 
   async isLinked(termId: string, meaningId: string): Promise<boolean> {

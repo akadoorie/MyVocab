@@ -672,6 +672,13 @@ export const adminStrings = {
     addTermLabel: (kind: string, lang: string) => `Add to ${lang} ${kind.toLowerCase()}`,
     openTerm: (text: string) => `Open “${text}”`,
     unlinkTerm: (text: string) => `Take “${text}” off this meaning`,
+    /** × on a term with hints or other synonyms in the meaning (D-287). */
+    unlinkTitle: (text: string) => `Take “${text}” off this meaning?`,
+    unlinkBody: 'What it has in this meaning is deleted with it, once you save:',
+    unlinkConfirm: 'Take off',
+    keep: 'Keep',
+    /** Under "Remove meaning N from this term?" when the term has something in it (D-287). */
+    removeMeaningLoses: 'Deleted with it:',
     termCardNo: 'Card: No',
     suggestions: 'Suggestions',
     /** The duplicate guard (PRD §7). */

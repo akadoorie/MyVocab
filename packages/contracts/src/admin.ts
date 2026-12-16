@@ -204,13 +204,22 @@ const meaningTermSchema = z.object({
   awaitingApproval: z.boolean(),
 });
 
+/**
+ * Another term on a meaning, as the editor has it: with its own hints and other synonyms there, which
+ * go when it is taken off the meaning, so the editor asks first (D-287).
+ */
+const meaningMemberSchema = meaningTermSchema.extend({
+  hints: z.array(z.string()),
+  otherSynonyms: z.array(z.string()),
+});
+
 /** One of a term's meanings, as the editor shows it. */
 export const adminMeaningSchema = z.object({
   meaningId: uuidSchema,
   version: z.number().int(),
   glosses: z.record(z.string(), z.string()),
   /** The other terms on the meaning (translations and exact synonyms), in order per language. */
-  terms: z.array(meaningTermSchema),
+  terms: z.array(meaningMemberSchema),
   hints: z.array(z.string()),
   otherSynonyms: z.array(z.string()),
 });

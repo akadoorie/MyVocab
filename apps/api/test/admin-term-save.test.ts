@@ -502,3 +502,102 @@ describe('GET /api/admin/terms/lookup', () => {
     });
   });
 });
+
+/** What a removal deletes is in the audit, and so is a gloss's old text (D-287). */
+describe('the audit keeps what is deleted', () => {
+  const withHint = async (term: string, meaning: string) => {
+    const [t, m] = [await termId(term), await meaningOf(meaning)];
+    await env.DB.prepare(
+      `UPDATE term_meanings SET hints = '["רמז."]', other_synonyms = '["קרובה"]'
+       WHERE term_id = ? AND meaning_id = ?`,
+    )
+      .bind(t, m)
+      .run();
+    return t;
+  };
+
+  it('the editor gets the other terms’ own lists; Save keeps a removed one’s and old glosses', async () => {
+    const he = await withHint('מילה-1', 'fx-word-1');
+    const id = await termId('fx-word-1');
+    const term = await getTerm(id);
+    const m = term.meanings[0]!;
+    expect(m.terms).toEqual([
+      expect.objectContaining({ termId: he, hints: ['רמז.'], otherSynonyms: ['קרובה'] }),
+    ]);
+    const res = await save(id, {
+      ...unchanged(term),
+      meanings: [
+        {
+          meaningId: m.meaningId,
+          version: m.version,
+          glosses: { en: 'Gloss one, edited', he: 'פירוש' },
+          removeTerms: [he],
+        },
+      ],
+    });
+    expect(res.status, await res.clone().text()).toBe(200);
+    const [entry] = (await audits()).filter((a) => a.action === 'term.update');
+    expect(entry!.details.meanings[0].changes).toMatchObject({
+      glosses: {
+        en: { before: 'Gloss one', after: 'Gloss one, edited' },
+        he: { before: null, after: 'פירוש' },
+      },
+      removedTerms: [
+        { termId: he, lang: 'he', text: 'מילה-1', hints: ['רמז.'], otherSynonyms: ['קרובה'] },
+      ],
+    });
+  });
+
+  it("a meaning taken off the term keeps the term's own lists in the audit", async () => {
+    const id = await termId('fx-word-2');
+    const term = await getTerm(id);
+    const [a] = term.meanings;
+    const body = unchanged(term);
+    const res = await save(id, {
+      ...body,
+      meanings: body.meanings.slice(1),
+      removeMeanings: [a!.meaningId],
+    });
+    expect(res.status).toBe(200);
+    const [entry] = (await audits()).filter((x) => x.action === 'term.update');
+    expect(entry!.details.removedMeanings).toEqual([
+      { meaningId: a!.meaningId, hints: [], otherSynonyms: ['syn-a'] },
+    ]);
+  });
+
+  it('the single-change routes keep them too', async () => {
+    const he = await withHint('מילה-1', 'fx-word-1');
+    const meaningId = await meaningOf('fx-word-1');
+    const { version } = (await getTerm(await termId('fx-word-1'))).meanings[0]!;
+    expect(
+      (
+        await req(`/admin/meanings/${meaningId}`, {
+          method: 'PATCH',
+          json: { version, glosses: { en: null } },
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await req(`/admin/meanings/${meaningId}/terms/${he}`, { method: 'DELETE' })).status,
+    ).toBe(200);
+    const id = await termId('fx-word-2');
+    const m2a = (await getTerm(id)).meanings[0]!.meaningId;
+    expect((await req(`/admin/terms/${id}/meanings/${m2a}`, { method: 'DELETE' })).status).toBe(
+      200,
+    );
+    const log = await audits();
+    expect(log.find((a) => a.action === 'meaning.update')!.details).toEqual({
+      glosses: { en: { before: 'Gloss one', after: null } },
+    });
+    expect(log.find((a) => a.action === 'meaning.remove_term')!.details).toEqual({
+      termId: he,
+      hints: ['רמז.'],
+      otherSynonyms: ['קרובה'],
+    });
+    expect(log.find((a) => a.action === 'meaning.unlink')!.details).toEqual({
+      meaningId: m2a,
+      hints: [],
+      otherSynonyms: ['syn-a'],
+    });
+  });
+});

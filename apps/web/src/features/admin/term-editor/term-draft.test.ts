@@ -21,6 +21,8 @@ const term = (n: number, lang: string, text: string) => ({
   text,
   isCard: false,
   awaitingApproval: false,
+  hints: [] as string[],
+  otherSynonyms: [] as string[],
 });
 const TERM: AdminTerm = {
   termId: id(1),

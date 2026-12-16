@@ -29,7 +29,17 @@ const TERM: AdminTerm = {
       meaningId: MEANING_ID,
       version: 1,
       glosses: { en: 'A synthetic gloss' },
-      terms: [{ termId: HE_ID, lang: 'he', text: 'מילה', isCard: false, awaitingApproval: false }],
+      terms: [
+        {
+          termId: HE_ID,
+          lang: 'he',
+          text: 'מילה',
+          isCard: false,
+          awaitingApproval: false,
+          hints: [],
+          otherSynonyms: [],
+        },
+      ],
       hints: ['First hint.'],
       otherSynonyms: [],
     },

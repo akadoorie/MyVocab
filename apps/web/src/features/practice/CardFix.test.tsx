@@ -38,7 +38,15 @@ const TERM: AdminTerm = {
       version: 1,
       glosses: {},
       terms: [
-        { termId: HE_ID, lang: 'he', text: 'מילה-1', isCard: false, awaitingApproval: false },
+        {
+          termId: HE_ID,
+          lang: 'he',
+          text: 'מילה-1',
+          isCard: false,
+          awaitingApproval: false,
+          hints: [],
+          otherSynonyms: [],
+        },
       ],
       hints: ['Hint for sample 1.'],
       otherSynonyms: [],

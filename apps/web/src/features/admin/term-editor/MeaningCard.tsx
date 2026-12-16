@@ -7,7 +7,7 @@ import { IdBadge, useCopyText } from '../ui';
 import { LineTools, Row, TextField, ToolButton, ToolIcon } from './fields';
 import { TermChips, WordList } from './TermChips';
 import { TextList } from './TextList';
-import type { DraftMeaning } from './term-draft';
+import type { DraftMeaning, DraftTerm } from './term-draft';
 
 /** What a meaning not yet on the chosen card is: another card's words and gloss. */
 export type MeaningAbout = {
@@ -32,6 +32,7 @@ export function MeaningCard({
   onAddTerm,
   onMove,
   onRemove,
+  onRemoveTerm,
 }: {
   from: { termId: string; text: string; lang: string };
   /** The term as typed: hints bold it. */
@@ -47,6 +48,8 @@ export function MeaningCard({
   onAddTerm: (lang: string, text: string) => Promise<boolean>;
   onMove: (delta: -1 | 1) => void;
   onRemove: () => void;
+  /** × on a translation or synonym: the page asks first when the term loses something (D-287). */
+  onRemoveTerm: (term: DraftTerm) => void;
 }) {
   const copy = useCopyText();
   const glossId = useId();
@@ -70,7 +73,7 @@ export function MeaningCard({
           onEdit((m) => ({ ...m, typedTerms: { ...m.typedTerms, [l.code]: value } }))
         }
         onAdd={(text) => onAddTerm(l.code, text)}
-        onRemove={(t) => onEdit((m) => ({ ...m, terms: m.terms.filter((x) => x !== t) }))}
+        onRemove={onRemoveTerm}
         readOnly={joined}
       />
     </Row>

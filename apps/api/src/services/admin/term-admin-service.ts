@@ -45,6 +45,7 @@ import {
   linkTopics,
   setGlosses,
   type D1TermRepository,
+  type MeaningMember,
   type TermListCursor,
   type TermMeaningRow,
   type TermRecord,
@@ -135,6 +136,29 @@ const NEEDS_CONTENT = 'A new meaning needs a gloss, or a translation into anothe
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The full JSON snapshot kept in the audit log for trash / restore / purge (FR-A24). */
+/** Each changed gloss with its old text, so the audit can bring it back (D-287). */
+function glossChanges(
+  before: Record<string, string>,
+  set: Record<string, string>,
+  remove: readonly string[],
+): Record<string, { before: string | null; after: string | null }> {
+  return Object.fromEntries([
+    ...Object.entries(set).map(([code, text]) => [
+      code,
+      { before: before[code] ?? null, after: text },
+    ]),
+    ...remove.map((code) => [code, { before: before[code] ?? null, after: null }]),
+  ]);
+}
+
+/** A term taken off a meaning, with the hints and other synonyms it had there (D-287). */
+function removedTerm(members: readonly MeaningMember[], termId: string) {
+  const t = members.find((m) => m.termId === termId);
+  return t
+    ? { termId, lang: t.lang, text: t.text, hints: t.hints, otherSynonyms: t.otherSynonyms }
+    : { termId };
+}
+
 export function termSnapshot(rec: TermRecord, meanings: readonly TermMeaningRow[]) {
   return {
     termId: rec.id,
@@ -337,7 +361,13 @@ export class TermAdminService {
       meanings: meanings.map((m) => ({
         meaningId: m.meaningId,
         glosses: m.glosses,
-        terms: m.terms,
+        terms: m.terms.map(({ termId, lang, text, isCard, awaitingApproval }) => ({
+          termId,
+          lang,
+          text,
+          isCard,
+          awaitingApproval,
+        })),
       })),
     };
   }
@@ -814,9 +844,10 @@ export class TermAdminService {
         touch(m.meaningId);
         on.forEach((t) => affected.add(t));
         if (Object.keys(set).length + remove.length > 0) {
-          audit.glosses = { ...set, ...Object.fromEntries(remove.map((code) => [code, null])) };
+          audit.glosses = glossChanges(before.glosses, set, remove);
         }
-        if (off.size > 0) audit.removedTerms = [...off];
+        // What the removed terms had here goes with them: the audit keeps it (D-287).
+        if (off.size > 0) audit.removedTerms = [...off].map((t) => removedTerm(before.terms, t));
         if (on.size > 0) audit.addedTerms = [...on];
       }
 
@@ -925,7 +956,18 @@ export class TermAdminService {
         details: {
           changes,
           ...(meaningsAudit.length > 0 ? { meanings: meaningsAudit } : {}),
-          ...(input.removeMeanings.length > 0 ? { removedMeanings: input.removeMeanings } : {}),
+          ...(input.removeMeanings.length > 0
+            ? {
+                removedMeanings: input.removeMeanings.map((meaningId) => {
+                  const m = currentById.get(meaningId);
+                  return {
+                    meaningId,
+                    hints: m?.hints ?? [],
+                    otherSynonyms: m?.otherSynonyms ?? [],
+                  };
+                }),
+              }
+            : {}),
           ...(reordered ? { meaningOrder: final.map((m) => m.meaningId) } : {}),
           ...(created.length > 0 ? { createdTerms: created } : {}),
         },
@@ -1091,8 +1133,8 @@ export class TermAdminService {
   /** Takes a meaning off the term; the meaning is deleted when no term uses it any more. */
   async removeMeaning(termId: string, meaningId: string, actor: Actor): Promise<AdminTerm> {
     await this.live(termId);
-    if (!(await this.deps.terms.isLinked(termId, meaningId)))
-      throw new NotFoundError('Meaning not found');
+    const lists = await this.deps.terms.linkLists(termId, meaningId);
+    if (!lists) throw new NotFoundError('Meaning not found');
     const affected = await this.deps.graph.termsOfMeanings([meaningId]);
     const now = this.now();
     await this.commit(
@@ -1106,7 +1148,7 @@ export class TermAdminService {
             action: 'meaning.unlink',
             entityType: 'term',
             entityId: termId,
-            details: { meaningId },
+            details: { meaningId, ...lists },
           },
           now,
         ),
@@ -1206,6 +1248,7 @@ export class TermAdminService {
     const meaning = await this.deps.terms.meaning(meaningId);
     if (!meaning) throw new NotFoundError('Meaning not found');
     if (meaning.version !== input.version) throw staleMeaningError();
+    const before = await this.deps.terms.glossesOf(meaningId);
     const ctx = await this.ctx();
     const { set, remove, errors } = validateGlosses(input.glosses, {
       languages: ctx.map,
@@ -1224,7 +1267,7 @@ export class TermAdminService {
             action: 'meaning.update',
             entityType: 'meaning',
             entityId: meaningId,
-            details: { glosses: input.glosses },
+            details: { glosses: glossChanges(before, set, remove) },
           },
           now,
           AFTER_ONE_CHANGE,
@@ -1279,8 +1322,8 @@ export class TermAdminService {
 
   /** Takes a term off a meaning (the term stays). */
   async removeMeaningTerm(meaningId: string, termId: string, actor: Actor): Promise<void> {
-    if (!(await this.deps.terms.isLinked(termId, meaningId)))
-      throw new NotFoundError('Term not on this meaning');
+    const lists = await this.deps.terms.linkLists(termId, meaningId);
+    if (!lists) throw new NotFoundError('Term not on this meaning');
     const affected = await this.deps.graph.termsOfMeanings([meaningId]);
     const now = this.now();
     await this.commit(
@@ -1295,7 +1338,7 @@ export class TermAdminService {
             action: 'meaning.remove_term',
             entityType: 'meaning',
             entityId: meaningId,
-            details: { termId },
+            details: { termId, ...lists },
           },
           now,
         ),
