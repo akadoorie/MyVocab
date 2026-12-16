@@ -1220,9 +1220,13 @@ describe('PracticePage', () => {
       expect(router.state.location.pathname).toBe('/practice');
       expect(loadPractice()?.cards.map((c) => c.termId)).toEqual([termIdOf(7), termIdOf(8)]);
       expect(loadPractice()?.selection).toMatchObject({ sourceLang: 'en', targetLang: 'he' });
-      expect(
-        await screen.findByText('Only 2 new cards in All topics, starting with 2'),
-      ).toBeVisible();
+      // On the first card's top edge (not a toast), until the first answer.
+      const notice = await screen.findByTestId('start-notice');
+      expect(notice).toHaveTextContent('Only 2 new cards in All topics');
+      expect(notice).toHaveAttribute('role', 'status');
+      fireEvent.keyDown(window, { key: 'a' });
+      await waitFor(() => expect(progress()).toBe('Round 1 · Card 2/2 · 1 known'));
+      expect(screen.queryByTestId('start-notice')).toBeNull();
     });
 
     it('says so when no new cards are left, and Home still works', async () => {

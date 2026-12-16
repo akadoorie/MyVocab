@@ -25,7 +25,11 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
 import { homeQuery, startGoogleSignIn, useSession } from '../../lib/session';
 import { strings } from '../../strings';
-import { useStartPractice, type PracticeStartNotice } from '../setup/useStartPractice';
+import {
+  insufficientText,
+  useStartPractice,
+  type PracticeStartNotice,
+} from '../setup/useStartPractice';
 import { AppVersion } from '../../components/AppVersion';
 import { HomeIcon, LogoMark } from '../../components/Icons';
 import { ButtonBar } from './ButtonBar';
@@ -314,11 +318,11 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
     });
   }, [state.phase, store, toast]);
 
-  // "Only N new cards in Home…" once, when the practice starts (FR-L8).
+  // "Only N new cards in Home…" over the first card's top edge, until it is answered (FR-L8): a
+  // toast there sat in the narrow gap above the buttons and went by unseen.
   const notice = (location.state as PracticeStartNotice | null)?.insufficient;
-  useEffect(() => {
-    if (notice) toast.show({ message: notice });
-  }, [notice, toast]);
+  const [noticeOpen, setNoticeOpen] = useState(Boolean(notice));
+  if (noticeOpen && (state.round !== 1 || state.index !== 0)) setNoticeOpen(false);
 
   // After Don't know, Next receives focus (FR-L28).
   useEffect(() => {
@@ -905,6 +909,17 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
             animate={motionAllowed()}
             onDone={endFlipHint}
           />
+        )}
+        {noticeOpen && notice && (
+          // Centred on the card's top edge, clear of the keys in its corners; it leaves with the
+          // first card.
+          <p
+            role="status"
+            data-testid="start-notice"
+            className="pointer-events-none absolute top-0 left-1/2 z-20 w-max max-w-[calc(100%-7rem)] -translate-x-1/2 -translate-y-1/2 rounded-full border border-hint/60 bg-surface-2 px-3 py-1 text-center text-xs font-medium text-hint shadow-[0_4px_16px_rgba(0,0,0,0.4)] md:text-sm"
+          >
+            {insufficientText(notice)}
+          </p>
         )}
       </div>
 

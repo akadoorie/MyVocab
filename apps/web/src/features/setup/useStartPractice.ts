@@ -12,7 +12,23 @@ import { savePractice } from '../practice/practice-storage';
 import { useProgress } from '../practice/ProgressProvider';
 import { useTurnstile } from './useTurnstile';
 
-export type PracticeStartNotice = { insufficient?: string };
+/** Which set fewer cards came from: named when shown, so it follows a language switch. */
+export type NoticeTopic = 'sample' | 'saved' | 'all' | { name: string; nameHe: string | null };
+export type PracticeStartNotice = { insufficient?: { returned: number; topic: NoticeTopic } };
+
+/** "Only N new cards in <topic>", in the language now shown (FR-L8). */
+export function insufficientText(notice: { returned: number; topic: NoticeTopic }): string {
+  const { topic } = notice;
+  const label =
+    topic === 'sample'
+      ? strings.setup.sampleSet
+      : topic === 'saved'
+        ? strings.setup.savedCards
+        : topic === 'all'
+          ? strings.setup.general
+          : topicName(topic);
+  return strings.practice.insufficient(notice.returned, label);
+}
 
 /** `started`: on the way to the practice; `empty`: no new cards for these choices; `failed`: see `error`. */
 export type StartResult = 'started' | 'empty' | 'failed';
@@ -137,21 +153,19 @@ export function useStartPractice({
         selection: choices,
         isGuest,
       });
-      const topicLabel =
+      const topic: NoticeTopic =
         isGuest || choices.sample
-          ? strings.setup.sampleSet
+          ? 'sample'
           : choices.saved
-            ? strings.setup.savedCards
+            ? 'saved'
             : choices.topicId === null
-              ? strings.setup.general
+              ? 'all'
               : (() => {
-                  const topic = meta.topics.find((c) => c.id === choices.topicId);
-                  return topic ? topicName(topic) : strings.setup.general;
+                  const found = meta.topics.find((c) => c.id === choices.topicId);
+                  return found ? { name: found.name, nameHe: found.nameHe } : 'all';
                 })();
       const notice: PracticeStartNotice =
-        res.returned < res.requested
-          ? { insufficient: strings.practice.insufficient(res.returned, topicLabel) }
-          : {};
+        res.returned < res.requested ? { insufficient: { returned: res.returned, topic } } : {};
       setError(null);
       navigate('/practice', { state: notice, replace: options.replace ?? false });
       return 'started';

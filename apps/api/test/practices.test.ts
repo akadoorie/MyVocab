@@ -9,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { verifyPracticeToken } from '../src/auth/practice-token';
 import { loadConfig } from '../src/config';
 import { createContainer } from '../src/container';
+import { createDb } from '../src/db/client';
+import { D1PracticePool } from '../src/repositories/d1/practice-pool';
 import {
   api,
   authed,
@@ -303,6 +305,25 @@ describe('mutation guard (CSRF)', () => {
     expect(
       (await postJson('/practices', { source: 'en', target: 'he', topicId: null })).status,
     ).toBe(400);
+  });
+});
+
+describe('practice pool pick', () => {
+  it('reads every candidate when there are up to 4× the amount, so the draws never come back short', async () => {
+    // Draws that all land on the same key would find one term: with 7 candidates and 2 wanted
+    // (between 2× and 4×), the pick must read them all instead.
+    const pool = new D1PracticePool(createDb(env.DB), env.DB, () => 0.5);
+    const selection = {
+      langSource: 'en',
+      langTarget: 'he',
+      topicId: 0,
+      sample: 0 as const,
+      userId: null,
+    };
+    const available = await pool.available(selection);
+    expect(available).toBe(7);
+    const picked = await pool.pick(selection, 2, available);
+    expect(new Set(picked).size).toBe(2);
   });
 });
 

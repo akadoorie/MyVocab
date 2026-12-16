@@ -263,7 +263,7 @@ describe('StartCard', () => {
     });
     expect(loadPractice()?.cards).toHaveLength(2);
     expect(router.state.location.state).toEqual({
-      insufficient: 'Only 2 new cards in Sample set, starting with 2',
+      insufficient: { returned: 2, topic: 'sample' },
     });
   });
 

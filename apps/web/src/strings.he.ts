@@ -261,9 +261,7 @@ export const he: Strings = {
     continuingIn: (seconds: number) => `ממשיכים בעוד ${seconds} שניות`,
     nextIn: (seconds: number) => `הכרטיסיה הבאה בעוד ${seconds} שניות`,
     insufficient: (n: number, topic: string) =>
-      n === 1
-        ? `יש רק כרטיסיה חדשה אחת ב־${topic}, מתחילים איתה`
-        : `יש רק ${n} כרטיסיות חדשות ב־${topic}, מתחילים עם ${n}`,
+      n === 1 ? `יש רק כרטיסיה חדשה אחת ב־${topic}` : `יש רק ${n} כרטיסיות חדשות ב־${topic}`,
     savedLimit: (limit: number) => `חלק מהכרטיסיות לא נשמרו: אפשר לשמור עד ${limit} כרטיסיות.`,
     savedPaused: 'חלק מהכרטיסיות לא נשמרו: שמירת כרטיסיות מושהית כרגע.',
     savedDailyCap: 'חלק מהכרטיסיות לא נשמרו: הגעתם למגבלה היומית של שינויי שמירה.',

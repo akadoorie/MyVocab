@@ -23,6 +23,8 @@ export type PoolSelection = {
 export type PoolCounts = { all: number; sample: number; topics: Record<number, number> };
 
 const MAX_KEY = 0x7fffffff;
+/** Below this many candidates per card wanted, the pick reads them all instead of drawing. */
+const READ_ALL_FACTOR = 4;
 
 export class D1PracticePool {
   constructor(
@@ -54,8 +56,10 @@ export class D1PracticePool {
   async pick(s: PoolSelection, n: number, available: number): Promise<string[]> {
     const want = Math.min(n, available);
     if (want <= 0) return [];
-    // Few candidates: reading them all is cheaper than random lookups.
-    if (available <= want * 2) {
+    // Few candidates: read them all (at most 4× the amount, ids only). Up to there the random
+    // lookups often came back short: with 110 new cards, 36% of practices of 50 got 42–49 (they
+    // keep hitting the same terms), and the learner was told there were only that many.
+    if (available <= want * READ_ALL_FACTOR) {
       const rows = await this.db.all<{ term_id: string }>(sql`
         SELECT p.term_id FROM practice_pool AS p
         WHERE p.lang_source = ${s.langSource} AND p.lang_target = ${s.langTarget}

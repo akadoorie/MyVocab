@@ -304,8 +304,9 @@ export const en = {
     continuingIn: (seconds: number) => `Continuing in ${seconds} seconds`,
     /** Said once to screen readers when Next starts counting down (D-069). */
     nextIn: (seconds: number) => `Next card in ${seconds} seconds`,
+    /** On the first card, over its top edge, when fewer cards came than asked for (FR-L8). */
     insufficient: (n: number, topic: string) =>
-      `Only ${n} new ${n === 1 ? 'card' : 'cards'} in ${topic}, starting with ${n}`,
+      `Only ${n} new ${n === 1 ? 'card' : 'cards'} in ${topic}`,
     /** Sent at the end of a practice: saves that couldn't be kept (FR-L82–83). */
     savedLimit: (limit: number) => `Some cards weren’t saved: you can save up to ${limit} cards.`,
     savedPaused: 'Some cards weren’t saved: saving cards is paused for now.',
