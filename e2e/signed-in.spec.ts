@@ -64,7 +64,11 @@ test('Know and save → one request at Home → My known terms and My saved card
 
   // Amounts above the available count are greyed out (D-057); the default 10 always stays.
   const startCard = page.getByRole('region', { name: 'Your practice' });
-  await expect(startCard.getByText(`${enHe} available`)).toBeVisible();
+  // The large number is what Start will deal; beside it, how many there are (D-285).
+  await expect(startCard.getByTestId('count-line')).toHaveText(
+    enHe > 10 ? `of ${enHe.toLocaleString('en-US')} new` : 'all that’s left',
+  );
+  await expect(startCard.getByTestId('dealt')).toHaveText(`${Math.min(enHe, 10)}cards`);
   if (enHe < 20)
     await expect(startCard.getByRole('button', { name: 'More cards' })).toHaveAttribute(
       'aria-disabled',
@@ -119,7 +123,8 @@ test('Know and save → one request at Home → My known terms and My saved card
   // A "Saved cards" practice deals it, although it is known (FR-L85).
   await page.goto('/');
   await startCard.getByLabel('Topic', { exact: true }).selectOption('saved');
-  await expect(startCard.getByText('1 available')).toBeVisible();
+  await expect(startCard.getByTestId('dealt')).toHaveText('1card');
+  await expect(startCard.getByTestId('count-line')).toHaveText('all your saved cards');
   await startCard.getByRole('button', { name: 'Start' }).click();
   await expect(page).toHaveURL(/\/practice$/);
   await expect(page.getByTestId('front-text')).toHaveText(known);

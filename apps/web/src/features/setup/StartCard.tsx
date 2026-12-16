@@ -189,6 +189,9 @@ export function StartCard({
   }
 
   const nothingLeft = count === 0;
+  // The cards the practice will deal (D-285): the amount, or every card left when there are fewer.
+  // While a count loads, the amount.
+  const dealt = count === undefined ? effective.size : Math.min(effective.size, count);
   const blockedByMaintenance = meta.maintenance.enabled && session.user?.role !== 'admin';
   const guestsDisabled = isGuest && !meta.guest.enabled;
   // The directions that are on (D-259): translations, then the same-language ones, which show a
@@ -494,29 +497,47 @@ export function StartCard({
         {strings.setup.title}
       </h2>
       <Deck
-        edges={Math.min(meta.sizeOptions.indexOf(effective.size) + 2, MAX_EDGES)}
+        edges={Math.min(meta.sizeOptions.filter((n) => n <= dealt).length + 1, MAX_EDGES)}
         room={MAX_EDGES}
       >
         <div className="deck__face p-4 pb-5 lg:p-7">
           <div className="mb-3 flex min-h-11 items-end justify-between gap-3">
-            <p className="flex items-baseline gap-2 text-[1.0625rem] font-medium">
-              <span className="text-4xl leading-none font-bold tabular-nums">{effective.size}</span>
-              {strings.setup.cardsWord}
+            {/* What Start will deal, not the amount chosen below (D-285). */}
+            <p
+              className="flex items-baseline gap-2 text-[1.0625rem] font-medium"
+              data-testid="dealt"
+            >
+              {nothingLeft ? (
+                <span className="text-4xl leading-none font-bold">{strings.setup.noCards}</span>
+              ) : (
+                <>
+                  <span className="text-4xl leading-none font-bold tabular-nums">{dealt}</span>
+                  {strings.setup.cardsWord(dealt)}
+                </>
+              )}
             </p>
             {/* "Reset to defaults" above the count, so the count stays where it is. */}
             <div className="flex flex-col items-end">
               {reset}
               {/* The count stands out in yellow, like the version and the registered users (D-054). */}
-              <p className="text-sm text-muted" aria-live="polite">
+              <p className="text-sm text-muted" aria-live="polite" data-testid="count-line">
                 {checking ? (
                   strings.setup.checking
-                ) : count !== undefined ? (
+                ) : count === undefined || nothingLeft ? (
+                  ''
+                ) : count > dealt ? (
                   <>
+                    {strings.setup.ofPrefix}{' '}
                     <span className="font-semibold text-hint">{count.toLocaleString('en-US')}</span>{' '}
-                    {strings.setup.availableSuffix(count)}
+                    {choices.saved && !isGuest
+                      ? strings.setup.savedSuffix(count)
+                      : strings.setup.newSuffix(count)}
                   </>
                 ) : (
-                  ''
+                  // The practice takes every card there is.
+                  <span className="font-semibold text-hint">
+                    {choices.saved && !isGuest ? strings.setup.allSaved : strings.setup.allLeft}
+                  </span>
                 )}
               </p>
             </div>

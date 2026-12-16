@@ -101,11 +101,10 @@ const field = (label: string) =>
   screen.getByLabelText(label, { exact: true }).closest('[data-default]');
 const direction = () => screen.getByLabelText<HTMLSelectElement>('Direction', { exact: true });
 const TOAST = 'Sign-in to change';
-/** The "N available" line's text. */
-const availableLine = () =>
-  screen.queryAllByText(
-    (_, el) => el?.tagName === 'P' && / available$/.test(el.textContent ?? ''),
-  )[0]?.textContent;
+/** The line beside the large number: "of 1,240 new", "all that’s left" (D-285). */
+const availableLine = () => screen.queryByTestId('count-line')?.textContent || undefined;
+/** The large number: the cards the practice will deal (D-285). */
+const dealt = () => screen.getByTestId('dealt').textContent;
 const fewer = () => screen.getByRole('button', { name: 'Fewer cards' });
 const more = () => screen.getByRole('button', { name: 'More cards' });
 /** The chosen amount, between − and +. */
@@ -139,7 +138,8 @@ describe('StartCard', () => {
     for (const label of ['Direction', 'Topic'])
       expect(field(label)).toHaveAttribute('data-default', 'true');
     expect(amount()).toBe('10');
-    expect(availableLine()).toBe('1,240 available');
+    expect(availableLine()).toBe('of 1,240 new');
+    expect(dealt()).toBe('10cards');
     expect(screen.queryByText('Reset to defaults')).not.toBeInTheDocument();
   });
 
@@ -416,7 +416,8 @@ describe('StartCard', () => {
       const router = setup(admin);
       fireEvent.change(topic(), { target: { value: 'sample' } });
       expect(topic().value).toBe('sample');
-      await waitFor(() => expect(availableLine()).toBe('4 available'));
+      await waitFor(() => expect(availableLine()).toBe('all that’s left'));
+      expect(dealt()).toBe('4cards');
       fireEvent.click(screen.getByRole('button', { name: 'Start a practice' }));
       await waitFor(() => expect(router.state.location.pathname).toBe('/practice'));
       const post = fetchSpy.mock.calls.find(([u]) => u === '/api/practices');
@@ -440,7 +441,8 @@ describe('StartCard', () => {
         'Home [0]',
       ]),
     );
-    expect(availableLine()).toBe('9 available');
+    expect(availableLine()).toBe('all that’s left');
+    expect(dealt()).toBe('9cards');
     expect([...topic.options].map((o) => o.disabled)).toEqual([false, false, false, true]);
     fireEvent.change(topic, { target: { value: 'sample' } });
     expect([...topic.options].slice(0, 2).map((o) => o.textContent)).toEqual([
@@ -454,9 +456,9 @@ describe('StartCard', () => {
     setup(learner);
     const calls = () =>
       fetchSpy.mock.calls.filter(([u]) => String(u).startsWith('/api/practices/counts'));
-    await waitFor(() => expect(availableLine()).toBe('9 available'));
+    await waitFor(() => expect(availableLine()).toBe('all that’s left'));
     fireEvent.change(screen.getByLabelText('Topic', { exact: true }), { target: { value: '1' } });
-    expect(availableLine()).toBe('3 available');
+    expect(dealt()).toBe('3cards');
     expect(calls()).toHaveLength(0);
     fireEvent.change(direction(), { target: { value: 'he:en' } });
     await waitFor(() => expect(calls()).toHaveLength(1));
@@ -469,7 +471,8 @@ describe('StartCard', () => {
     fireEvent.change(screen.getByLabelText('Topic', { exact: true }), {
       target: { value: 'saved' },
     });
-    await waitFor(() => expect(availableLine()).toBe('2 available'));
+    await waitFor(() => expect(availableLine()).toBe('all your saved cards'));
+    expect(dealt()).toBe('2cards');
     fireEvent.click(screen.getByRole('button', { name: 'Start a practice' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/practice'));
     const post = fetchSpy.mock.calls.find(([u]) => u === '/api/practices');

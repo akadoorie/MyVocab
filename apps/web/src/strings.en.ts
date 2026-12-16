@@ -102,16 +102,23 @@ export const en = {
     fewerCards: 'Fewer cards',
     moreCards: 'More cards',
     cards: (n: number) => `${n} ${n === 1 ? 'card' : 'cards'}`,
-    /** After the amount, which is shown large: "10 cards". */
-    cardsWord: 'cards',
+    /** After the cards the practice will deal, shown large: "10 cards" (D-285). */
+    cardsWord: (n: number) => (n === 1 ? 'card' : 'cards'),
+    /** Shown large when the selection has no cards left (its box below says why). */
+    noCards: 'No cards',
     reset: 'Reset to defaults',
     start: 'Start a practice',
     starting: 'Starting…',
     /** Under a guest's Start, then "· 1,240 with sign-in", the count in yellow (D-264). */
     guestNote: (n: number) => `${n} sample cards now`,
     withSignIn: 'with sign-in',
-    /** After the count, which is shown in yellow: "1,240 available". */
-    availableSuffix: (_n: number) => 'available',
+    /** Beside "10 cards", the count in yellow between them: "of 1,240 new" (D-285). */
+    ofPrefix: 'of',
+    newSuffix: (_n: number) => 'new',
+    savedSuffix: (_n: number) => 'saved',
+    /** Beside the large number when the practice takes every card there is. */
+    allLeft: 'all that’s left',
+    allSaved: 'all your saved cards',
     checking: 'Checking…',
     guestAmountLocked: 'Guests always get 5 cards',
     /** After the "Sign-in" link, over the Cards per practice field (D-043, D-070): "Sign-in to change". */

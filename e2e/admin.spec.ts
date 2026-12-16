@@ -282,7 +282,8 @@ test('✎ on a card in a practice: a fix shows at once in the same round; a card
   await page.goto('/');
   const startCard = page.getByRole('region', { name: 'Your practice' });
   await startCard.getByLabel('Topic', { exact: true }).selectOption(String(topic.id));
-  await expect(startCard.getByText('2 available')).toBeVisible();
+  await expect(startCard.getByTestId('dealt')).toHaveText('2cards');
+  await expect(startCard.getByTestId('count-line')).toHaveText('all that’s left');
   await startCard.getByRole('button', { name: 'Start' }).click();
   await expect(page).toHaveURL(/\/practice$/);
 
