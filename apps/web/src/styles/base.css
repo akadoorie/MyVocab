@@ -1534,6 +1534,11 @@ body {
     display: grid;
     transform-style: preserve-3d;
   }
+  @media (prefers-reduced-motion: no-preference) {
+    .demo-card__turn {
+      transition: transform 450ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+  }
   .demo-card[data-side='back'] .demo-card__turn,
   .demo-card__back {
     transform: rotateY(180deg);
@@ -2044,58 +2049,6 @@ body {
     linear-gradient(180deg, #4b36a3, #33247a);
   clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut));
 }
-/* The card lifted in its turn (D-283, useCardTurn): a bigger glow and shadow, made ready and faded
-   in; the shape under it is the card's own, so only the shadow shows. */
-.card-shape__lift {
-  opacity: 0;
-  filter: drop-shadow(0 0 22px rgba(109, 76, 255, 0.6)) drop-shadow(0 34px 34px rgba(0, 0, 0, 0.6));
-}
-.card-shape__lift > span {
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius-flip-card);
-  background: #6a53c4;
-  clip-path: polygon(0 0, calc(100% - var(--card-cut)) 0, 100% var(--card-cut), 100% 100%, 0 100%);
-}
-.card-shape__lift[data-side='back'] > span {
-  clip-path: polygon(var(--card-cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--card-cut));
-}
-/* Over what is on a side, in its shape: the shade as it turns edge-on and the sheen that slides
-   across it (D-283). Both unseen when the card is still. */
-.card-light {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  border-radius: var(--radius-flip-card);
-  clip-path: polygon(0 0, calc(100% - var(--card-cut)) 0, 100% var(--card-cut), 100% 100%, 0 100%);
-}
-.card-light[data-side='back'] {
-  clip-path: polygon(var(--card-cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--card-cut));
-}
-.card-light__shade {
-  position: absolute;
-  inset: 0;
-  background: #000;
-  opacity: 0;
-}
-.card-light__sheen {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 60%;
-  opacity: 0;
-  /* Clear at both edges, so the band has no edge of its own; the slant comes from the skew. */
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.18) 45%,
-    rgba(255, 255, 255, 0.06) 60%,
-    transparent
-  );
-  transform: translateX(-100%) skewX(-15deg);
-}
 .flip-card__back,
 .demo-card__back {
   --text-muted: #d6cff0;
@@ -2206,6 +2159,7 @@ body {
   grid-template-rows: minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
   transform-style: preserve-3d;
+  transition: transform 450ms cubic-bezier(0.2, 0.7, 0.2, 1);
   border-radius: var(--radius-flip-card);
 }
 .flip-card.is-flipped .flip-card__inner {

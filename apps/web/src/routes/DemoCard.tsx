@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { CardLight, CardShape, DirectionLabel } from '../components/CardShape';
+import { CardShape, DirectionLabel } from '../components/CardShape';
 import { Deck } from '../components/Deck';
 import { FlipIcon } from '../components/Icons';
-import { useCardTurn } from '../lib/card-turn';
 import { useKeptState } from '../lib/kept-state';
 import { readFlag, writeFlag } from '../lib/storage';
 import { strings } from '../strings';
@@ -33,8 +32,6 @@ export function DemoCard() {
   // Each pulse remounts the button, so its one-shot animation plays again; 0 is none yet.
   const [pulse, setPulse] = useState(() => (flippedBefore ? 0 : 1));
   const shone = useRef(false);
-  const cardBox = useRef<HTMLButtonElement>(null);
-  useCardTurn({ enabled: true, side: flipped ? 'back' : 'front', cardKey: 'demo', box: cardBox });
   useEffect(() => {
     if (flipped) return;
     const id = window.setInterval(
@@ -106,7 +103,6 @@ export function DemoCard() {
           </span>
         )}
       </span>
-      <CardLight side={side} />
     </span>
   );
   return (
@@ -119,9 +115,8 @@ export function DemoCard() {
         data-sound="flip"
         onClick={flip}
         className="demo-card"
-        ref={cardBox}
       >
-        <span className="demo-card__turn" data-card-turn>
+        <span className="demo-card__turn">
           {face('front')}
           {face('back')}
         </span>
