@@ -302,6 +302,30 @@ test('✎ on a card in a practice: a fix shows at once in the same round; a card
   const lookup = await page.request.get(`/api/admin/terms/lookup?lang=en&text=${first}-fixed`);
   expect(((await lookup.json()) as { term: unknown }).term).not.toBeNull();
 
+  // Full editor: in the same window (an installed app on an iPhone has no tabs), and "Back to the
+  // practice" returns to the same card, as it is now (D-284).
+  await page.getByTestId('fix-card').click();
+  await sheet.getByRole('link', { name: 'Full editor' }).click();
+  await expect(page).toHaveURL(/\/admin\/terms\/[^/?]+\?view=he$/);
+  const editorText = page.getByLabel('Text (front of the card)', { exact: true });
+  await expect(editorText).toHaveValue(`${first}-fixed`);
+  await editorText.fill(`${first}-full`);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect
+    .poll(
+      async () =>
+        (
+          (await (
+            await page.request.get(`/api/admin/terms/lookup?lang=en&text=${first}-full`)
+          ).json()) as { term: unknown }
+        ).term,
+    )
+    .not.toBeNull();
+  await page.getByRole('button', { name: 'Back to the practice' }).click();
+  await expect(page).toHaveURL(/\/practice$/);
+  await expect(front).toHaveText(`${first}-full`);
+  await expect(page.getByTestId('progress')).toHaveText(progress!);
+
   // The next card is flagged for later, with a note.
   await page.keyboard.press('d');
   await page.keyboard.press('Enter');

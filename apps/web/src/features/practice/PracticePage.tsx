@@ -31,6 +31,7 @@ import {
   type PracticeStartNotice,
 } from '../setup/useStartPractice';
 import { AppVersion } from '../../components/AppVersion';
+import { backState } from '../../components/BackLink';
 import { HomeIcon, LogoMark } from '../../components/Icons';
 import { ButtonBar } from './ButtonBar';
 import type { BookmarkState, CardView } from './card-view';
@@ -74,6 +75,14 @@ import {
 // "Fix this card" (D-281): admins only, its own chunk, so learners never download it.
 const loadFixSheet = () => import('../admin/CardFixSheet');
 const CardFixSheet = lazy(async () => ({ default: (await loadFixSheet()).CardFixSheet }));
+
+/**
+ * The card an admin opened the full editor for from "Fix this card" (D-284): the practice stays
+ * saved meanwhile, and on the way back it shows that card as it is now, with the time away not
+ * counted as idle. Kept here, not in the practice's storage: it only matters within this visit.
+ */
+let awayInEditor: { termId: string; langTarget: string; practiceToken: string | null } | null =
+  null;
 
 /** The swipe hint waits this long after a change, so the card has finished arriving (D-135). */
 const SWIPE_HINT_SETTLE_MS = 900;
@@ -193,6 +202,32 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   useEffect(() => {
     if (isAdmin) void loadFixSheet();
   }, [isAdmin]);
+  // Back from the full editor (D-284): the card as it is now.
+  const [backFromEditor] = useState(() =>
+    awayInEditor?.practiceToken === stored.practiceToken
+      ? { ...awayInEditor, backAt: Date.now() }
+      : null,
+  );
+  useEffect(() => {
+    awayInEditor = null;
+    if (!backFromEditor) return;
+    let current = true;
+    void loadFixSheet()
+      .then((m) => m.freshCard(backFromEditor.termId, backFromEditor.langTarget))
+      .then(
+        (fresh) => {
+          if (!current || !fresh) return;
+          setCardList((list) =>
+            list.map((c) => (c.termId === fresh.termId ? { ...c, ...fresh } : c)),
+          );
+        },
+        // Out of reach: the card stays as it was in this practice.
+        () => undefined,
+      );
+    return () => {
+      current = false;
+    };
+  }, [backFromEditor]);
   // Bookmarks changed in this practice (a card's `saved` is how it came, FR-L80).
   const [saves, setSaves] = useState<Record<string, boolean>>(stored.saves);
   const nextRef = useRef<HTMLButtonElement>(null);
@@ -255,7 +290,8 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   useButtonSounds();
   const idle = useIdle({
     enabled: state.phase !== 'finished' && state.phase !== 'stopped',
-    initialLastActivity: stored.lastActivity,
+    // The time in the full editor isn't idle time (D-284).
+    initialLastActivity: backFromEditor?.backAt ?? stored.lastActivity,
     onExit: leave,
     knockMinutes: stored.knockMinutes,
     exitMinutes: stored.idleExitMinutes,
@@ -967,6 +1003,16 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
               setCardList((list) =>
                 list.map((c) => (c.termId === fresh.termId ? { ...c, ...fresh } : c)),
               );
+            }}
+            onOpenEditor={(path) => {
+              awayInEditor = {
+                termId: fixing.termId,
+                langTarget: fixing.direction.langTarget,
+                practiceToken: stored.practiceToken,
+              };
+              setFixing(null);
+              // "← Back to the practice" in the editor (the back-link rule, D-157).
+              void navigate(path, { state: backState('the practice', '/practice') });
             }}
             onClose={() => {
               setFixing(null);

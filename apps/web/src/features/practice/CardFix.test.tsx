@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BackLink, useBackFrom } from '../../components/BackLink';
 import { ToastProvider } from '../../components/Toast';
 import { directionsOf, makeCard, termIdOf } from '../../test/fixtures';
 import { mockFetch, TEST_USER } from '../../test/render';
@@ -69,6 +70,12 @@ const {
   front: { text: `${TEXT} fixed` },
 });
 
+/** The full editor's page, as far as these tests go: its way back. */
+function EditorStub() {
+  const back = useBackFrom();
+  return back ? <BackLink text={`Back to ${back.label}`} /> : <p>no way back</p>;
+}
+
 function setup({
   user = ADMIN,
   card = FIXED_CARD as ReadyCard | null,
@@ -131,6 +138,7 @@ function setup({
     [
       { path: '/practice', element: <PracticePage /> },
       { path: '/', element: <p>home page</p> },
+      { path: '/admin/terms/:id', element: <EditorStub /> },
     ],
     { initialEntries: ['/practice'] },
   );
@@ -142,7 +150,7 @@ function setup({
       </ToastProvider>
     </QueryClientProvider>,
   );
-  return { flags, saves };
+  return { flags, saves, router };
 }
 
 const frontText = () => screen.getByTestId('front-text').textContent;
@@ -216,6 +224,41 @@ describe('Fix this card (D-281)', () => {
     await waitFor(() => expect(screen.queryByTestId('card-fix')).toBeNull());
     fireEvent.keyDown(document.body, { key: 'f' });
     expect(side()).toBe('back');
+  });
+
+  it('Full editor opens in the same window, and "Back to the practice" returns to the same card, as it is now (D-284)', async () => {
+    const { router } = setup();
+    fireEvent.keyDown(window, { key: 'a' }); // Know · ask again: card 2
+    fireEvent.keyDown(window, { key: 'ArrowLeft' }); // back to card 1
+    const before = progress();
+    const sheet = await openFix();
+    const link = sheet.getByRole('link', { name: 'Full editor' });
+    expect(link).not.toHaveAttribute('target');
+    fireEvent.click(link);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/admin/terms/${FIRST}`));
+    expect(router.state.location.search).toBe('?view=he');
+    // The practice is kept meanwhile.
+    expect(loadPractice()?.state.index).toBe(PRACTICE.index);
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to the practice' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/practice'));
+    expect(progress()).toBe(before);
+    // Saved in the editor or not, the card shows as it is now.
+    await waitFor(() => expect(frontText()).toBe(`${TEXT} fixed`));
+  });
+
+  it('Full editor with unsaved changes asks first', async () => {
+    const { router } = setup();
+    const sheet = await openFix();
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Text (front of the card)' }), {
+      target: { value: `${TEXT} typo` },
+    });
+    fireEvent.click(sheet.getByRole('link', { name: 'Full editor' }));
+    const question = await screen.findByRole('dialog', { name: 'Close without saving?' });
+    expect(router.state.location.pathname).toBe('/practice');
+    fireEvent.click(within(question).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/admin/terms/${FIRST}`));
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to the practice' }));
+    await screen.findByTestId('fix-card');
   });
 
   it('closing with unsaved changes asks first', async () => {

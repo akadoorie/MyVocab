@@ -22,7 +22,13 @@ import {
   fieldErrors,
   sameLettersTerms,
 } from '../admin-api';
-import { isStale, LinksInNewTab, TermPage, useLeaveGuard, useUnloadGuard } from '../editor-shared';
+import {
+  isStale,
+  OpenTermFromPractice,
+  TermPage,
+  useLeaveGuard,
+  useUnloadGuard,
+} from '../editor-shared';
 import { literalShown } from '../editor-view';
 import { MeaningGuard } from '../term-parts';
 import { ghostButton } from '../ui';
@@ -73,6 +79,8 @@ export type CardFix = {
   onSaved: (term: AdminTerm) => void;
   /** How many changes aren't saved, whenever it changes. */
   onUnsaved: (count: number) => void;
+  /** A link to a term's editor: the practice keeps its place and the editor leads back to it. */
+  openTerm: (path: string) => void;
 };
 
 /** Why the last Save didn't go through. */
@@ -398,7 +406,7 @@ export function Editor({
   const meaningToRemove = draft.meanings.findIndex((m) => m.key === confirmRemove);
 
   return (
-    <LinksInNewTab.Provider value={!!card}>
+    <OpenTermFromPractice.Provider value={card?.openTerm ?? null}>
       <div
         ref={root}
         style={{ '--editor-header': `${headerHeight}px` } as CSSProperties}
@@ -717,7 +725,7 @@ export function Editor({
         )}
         {!card && <LeaveGuard active={unsaved > 0} skip={trashed} />}
       </div>
-    </LinksInNewTab.Provider>
+    </OpenTermFromPractice.Provider>
   );
 }
 

@@ -60,10 +60,12 @@ export function TermPage({
 }
 
 /**
- * True inside "Fix this card" over a practice (D-281): a link to another term opens a tab of its
- * own, so the practice and what is being fixed stay as they are.
+ * Inside "Fix this card" over a practice (D-281): a link to a term's editor goes through this, so
+ * the sheet can ask about unsaved changes first and the practice keeps its place. In the same
+ * window, not a new tab: an installed app on an iPhone has no tabs, and the practice was out of
+ * reach.
  */
-export const LinksInNewTab = createContext(false);
+export const OpenTermFromPractice = createContext<((path: string) => void) | null>(null);
 
 /** Kept with the history entry when one term's editor opens another: the "← Back to …" link. */
 type FromTerm = { termId: string; text: string; lang: string };
@@ -87,12 +89,16 @@ export function TermLink({
   const state: { from: FromTerm } = {
     from: { termId: from.termId, text: from.text, lang: from.lang },
   };
-  if (useContext(LinksInNewTab)) {
+  const openFromPractice = useContext(OpenTermFromPractice);
+  if (openFromPractice) {
+    const path = `/admin/terms/${termId}`;
     return (
       <a
-        href={`/admin/terms/${termId}`}
-        target="_blank"
-        rel="noreferrer"
+        href={path}
+        onClick={(e) => {
+          e.preventDefault();
+          openFromPractice(path);
+        }}
         aria-label={label}
         title={title}
         className={className}

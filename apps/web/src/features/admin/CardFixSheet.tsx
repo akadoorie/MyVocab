@@ -37,6 +37,7 @@ export function CardFixSheet({
   onBackSeen,
   onFixed,
   onClose,
+  onOpenEditor,
 }: {
   card: FixedCard;
   /** The phone's (or the browser's) Back was pressed: the practice caught it, and it closes this. */
@@ -46,6 +47,8 @@ export function CardFixSheet({
   /** After a Save: the card as it is now, or null when it is no longer playable. */
   onFixed: (fresh: ReadyCard | null) => void;
   onClose: () => void;
+  /** A term's editor, in place of the practice, which keeps its place (asked first when unsaved). */
+  onOpenEditor: (path: string) => void;
 }) {
   const titleId = useId();
   const toast = useToast();
@@ -53,15 +56,26 @@ export function CardFixSheet({
   const [mode, setMode] = useState<'fix' | 'flag'>('fix');
   const [unsaved, setUnsaved] = useState(0);
   const [askClose, setAskClose] = useState(false);
+  // Where to go once "Close without saving?" is answered: a term's editor, or back to the practice.
+  const [goTo, setGoTo] = useState<string | null>(null);
   const flags = useQuery({ queryKey: CARD_FLAGS_QUERY, queryFn: adminApi.cardFlags });
   const flag = flags.data?.cardFlags.find(
     (x) => x.termId === card.termId && x.langTarget === card.langTarget,
   );
 
   const tryClose = useCallback(() => {
+    setGoTo(null);
     if (unsaved > 0) setAskClose(true);
     else onClose();
   }, [unsaved, onClose]);
+  const openEditor = useCallback(
+    (path: string) => {
+      setGoTo(path);
+      if (unsaved > 0) setAskClose(true);
+      else onOpenEditor(path);
+    },
+    [unsaved, onOpenEditor],
+  );
 
   // The phone's Back, caught by the practice (the router's event, answered right after it).
   useEffect(() => {
@@ -135,13 +149,16 @@ export function CardFixSheet({
               {f.direction(card.langSource, card.langTarget)}
             </span>
           </h2>
+          {/* In the same window; the editor leads back to the practice, which keeps its place. */}
           <a
             href={`/admin/terms/${card.termId}?view=${card.langTarget}`}
-            target="_blank"
-            rel="noreferrer"
+            onClick={(e) => {
+              e.preventDefault();
+              openEditor(`/admin/terms/${card.termId}?view=${card.langTarget}`);
+            }}
             className="ms-auto shrink-0 text-sm text-accent"
           >
-            {f.fullEditor} <span aria-hidden="true">↗</span>
+            {f.fullEditor}
           </a>
           <button
             type="button"
@@ -166,7 +183,7 @@ export function CardFixSheet({
                 term={term}
                 languages={languages}
                 topics={topics}
-                card={{ langTarget: card.langTarget, onSaved, onUnsaved }}
+                card={{ langTarget: card.langTarget, onSaved, onUnsaved, openTerm: openEditor }}
               />
             )}
           </TermPage>
@@ -197,7 +214,8 @@ export function CardFixSheet({
           onCancel={() => setAskClose(false)}
           onConfirm={() => {
             setAskClose(false);
-            onClose();
+            if (goTo) onOpenEditor(goTo);
+            else onClose();
           }}
         />
       )}
@@ -359,4 +377,9 @@ function FlagForm({
       </div>
     </form>
   );
+}
+
+/** The card as it is now (after the full editor), or null when it is no longer playable. */
+export async function freshCard(termId: string, langTarget: string): Promise<ReadyCard | null> {
+  return (await adminApi.termCard(termId, langTarget)).card;
 }
