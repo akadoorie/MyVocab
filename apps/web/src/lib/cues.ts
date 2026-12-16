@@ -143,10 +143,10 @@ const CUES: Record<Cue, (c: AudioContext, t: number) => void> = {
     tick(c, t, 1175);
     tone(c, t + 0.045, { f: 880, dur: 0.07, vol: 0.05 });
   },
-  // A card flicked over.
+  // A card turned over: a soft, low breath of air as long as the turn, no tone (D-283).
   flip: (c, t) => {
-    noise(c, t, { f: 1200, f2: 4200, dur: 0.11, vol: 0.2, q: 1.2 });
-    tone(c, t + 0.06, { f: 520, f2: 380, dur: 0.06, vol: 0.06, type: 'triangle' });
+    noise(c, t, { f: 450, f2: 1500, dur: 0.28, vol: 0.16, q: 0.8, attack: 0.1 });
+    noise(c, t + 0.04, { f: 900, f2: 2600, dur: 0.2, vol: 0.05, q: 1, attack: 0.08 });
   },
   // A small sparkle: something revealed (rising) ...
   hint: (c, t) => {

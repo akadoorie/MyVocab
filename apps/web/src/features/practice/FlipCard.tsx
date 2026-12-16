@@ -1,6 +1,7 @@
 import { emphasizeHint, type CardAnswer, type CardLabels, type CardSide } from '@myvocab/core';
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { CardShape, DirectionLabel } from '../../components/CardShape';
+import { CardLight, CardShape, DirectionLabel } from '../../components/CardShape';
+import { TURN_EASING, TURN_MS, useCardTurn } from '../../lib/card-turn';
 import { BookmarkIcon, FlipIcon, LockIcon, PencilIcon } from '../../components/Icons';
 import { PracticeButton } from './ButtonBar';
 import { strings } from '../../strings';
@@ -343,9 +344,9 @@ function offsetIn(el: HTMLElement, container: HTMLElement) {
   return { x, y, w: el.offsetWidth, h: el.offsetHeight };
 }
 
-/** The same length and curve as the card's turn (.flip-card__inner in base.css). */
-const FLIGHT_MS = 450;
-const FLIGHT_EASING = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
+/** The same length and curve as the card's turn (useCardTurn), without its overshoot. */
+const FLIGHT_MS = TURN_MS;
+const FLIGHT_EASING = TURN_EASING;
 /** The part of the flight, at the chip's end, where the copy and the chip's text cross-fade. */
 const FADE_SHARE = 0.35;
 
@@ -766,10 +767,12 @@ export function FlipCard({
   const frontText = useRef<HTMLParagraphElement>(null);
   const termChip = useRef<HTMLSpanElement>(null);
   useFitWidth(termChip);
+  const cardKey = `${card.termId}-${card.direction.langTarget}`;
+  useCardTurn({ enabled: !decorative, side, cardKey, box: cardBox });
   useTermFlight({
     enabled: termAnimated && !decorative,
     side,
-    cardKey: `${card.termId}-${card.direction.langTarget}`,
+    cardKey,
     card: cardBox,
     frontText,
     chip: termChip,
@@ -853,7 +856,12 @@ export function FlipCard({
         // says it in words.
         <EdgeTrace side={side} />
       )}
-      <div className="flip-card__inner" data-testid={tid('flip-card')} data-side={side}>
+      <div
+        className="flip-card__inner"
+        data-testid={tid('flip-card')}
+        data-side={side}
+        data-card-turn
+      >
         <div className="flip-card__face flip-card__front" inert={!front} aria-hidden={!front}>
           <CardShape side="front" />
           <div className="flip-card__body">
@@ -918,6 +926,7 @@ export function FlipCard({
             )}
             {flipButton}
           </div>
+          <CardLight side="front" />
         </div>
 
         <div className="flip-card__face flip-card__back" inert={front} aria-hidden={front}>
@@ -963,6 +972,7 @@ export function FlipCard({
             </div>
             {flipButton}
           </div>
+          <CardLight side="back" />
         </div>
       </div>
     </div>

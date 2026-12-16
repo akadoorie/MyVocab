@@ -651,6 +651,8 @@ describe('the term flies between the front and the chip as the card turns (D-162
   /** Motion allowed, a layout with sizes, and an animation that lands when told to. */
   function fakeMotion(reduce = false) {
     const flights: { keyframes: Keyframe[]; land: () => void; cancel: () => void }[] = [];
+    /** The card's own turn (D-283): every other animation, kept apart from the term's. */
+    const turns: { el: HTMLElement; keyframes: Keyframe[] }[] = [];
     const real = window.getComputedStyle;
     const spies = [
       vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100),
@@ -666,12 +668,15 @@ describe('the term flies between the front and the chip as the card turns (D-162
     }));
     const animate = vi.fn(function (this: HTMLElement, keyframes: Keyframe[]) {
       const flight = { onfinish: null as null | (() => void), cancel: vi.fn() };
-      flights.push({ keyframes, land: () => flight.onfinish?.(), cancel: flight.cancel });
+      const term = this.matches('.flip-card__term-ghost, .flip-card__term');
+      if (term) flights.push({ keyframes, land: () => flight.onfinish?.(), cancel: flight.cancel });
+      else turns.push({ el: this, keyframes });
       return flight as unknown as Animation;
     });
     HTMLElement.prototype.animate = animate;
     return {
       flights,
+      turns,
       restore: () => {
         spies.forEach((s) => s.mockRestore());
         vi.unstubAllGlobals();
@@ -760,6 +765,123 @@ describe('the term flies between the front and the chip as the card turns (D-162
     expect(turn({})).toBe(0);
     expect(turn({ termAnimated: true }, false, true)).toBe(0);
     expect(turn({ termAnimated: true })).toBeGreaterThan(0); // the control
+  });
+});
+
+describe('the card turns with a lift, a shade and a sheen (D-283)', () => {
+  /** Every animation runs, 40% of the way through, until it is cancelled. */
+  function fakeMotion(reduce = false) {
+    const turns: {
+      el: HTMLElement;
+      keyframes: Keyframe[];
+      options: KeyframeAnimationOptions;
+    }[] = [];
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('no-preference') ? !reduce : reduce,
+    }));
+    HTMLElement.prototype.animate = vi.fn(function (
+      this: HTMLElement,
+      keyframes: Keyframe[],
+      options: KeyframeAnimationOptions,
+    ) {
+      turns.push({ el: this, keyframes, options });
+      const turn = {
+        playState: 'running',
+        effect: { getComputedTiming: () => ({ progress: 0.4 }) },
+        cancel: vi.fn(() => {
+          turn.playState = 'idle';
+        }),
+      };
+      return turn as unknown as Animation;
+    });
+    return {
+      turns,
+      restore: () => {
+        vi.unstubAllGlobals();
+        delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+      },
+    };
+  }
+  const flipped = (
+    props: { decorative?: boolean },
+    { reduce = false, nextCard = false, to = 'back' as 'front' | 'back' } = {},
+  ) => {
+    const { turns, restore } = fakeMotion(reduce);
+    const from = to === 'back' ? 'front' : 'back';
+    try {
+      const { rerender, unmount } = render(
+        <FlipCard card={makeCard(1)} side={from} hintsShown={false} onFlip={vi.fn()} {...props} />,
+      );
+      expect(turns).toHaveLength(0); // never when a card first shows
+      rerender(
+        <FlipCard
+          card={makeCard(nextCard ? 2 : 1)}
+          side={to}
+          hintsShown={false}
+          onFlip={vi.fn()}
+          {...props}
+        />,
+      );
+      const result = [...turns];
+      unmount();
+      return result;
+    } finally {
+      restore();
+    }
+  };
+
+  it('front to back: the card turns past flat and back, lifted halfway, and both faces light up', () => {
+    const turns = flipped({});
+    const card = turns.find((t) => t.el.hasAttribute('data-card-turn'));
+    expect(card?.keyframes[0]).toMatchObject({ transform: 'rotateY(0deg)' });
+    expect(card?.keyframes[1]?.transform).toContain('scale(1.045)');
+    expect(card?.keyframes[2]?.transform).toContain('rotateY(187deg)');
+    expect(card?.keyframes.at(-1)).toMatchObject({ transform: 'rotateY(180deg)' });
+    // The bigger shadow on both faces, the shade and the sheen on both.
+    expect(turns.filter((t) => t.el.matches('.card-shape__lift'))).toHaveLength(2);
+    expect(turns.filter((t) => t.el.matches('.card-light__shade'))).toHaveLength(2);
+    expect(turns.filter((t) => t.el.matches('.card-light__sheen'))).toHaveLength(2);
+    // The front darkens as it leaves; the back starts dark and clears.
+    const shade = (side: string) =>
+      turns.find((t) => t.el.matches(`.card-light[data-side='${side}'] .card-light__shade`));
+    expect(shade('front')?.keyframes[0]).toMatchObject({ opacity: 0 });
+    expect(shade('back')?.keyframes.at(-1)).toMatchObject({ opacity: 0 });
+  });
+
+  it('back to front: the same turn the other way, landing past flat on the other side', () => {
+    const card = flipped({}, { to: 'front' }).find((t) => t.el.hasAttribute('data-card-turn'));
+    expect(card?.keyframes[0]).toMatchObject({ transform: 'rotateY(180deg)' });
+    expect(card?.keyframes[2]?.transform).toContain('rotateY(-7deg)');
+    expect(card?.keyframes.at(-1)).toMatchObject({ transform: 'rotateY(0deg)' });
+  });
+
+  it('flipped again mid-turn: it turns back from where it is, quicker, without a second lift', () => {
+    const { turns, restore } = fakeMotion();
+    try {
+      const card = makeCard(1);
+      const flip = (side: 'front' | 'back') => (
+        <FlipCard card={card} side={side} hintsShown={false} onFlip={vi.fn()} />
+      );
+      const { rerender } = render(flip('front'));
+      rerender(flip('back'));
+      const count = turns.length;
+      rerender(flip('front'));
+      // Only the card itself moves, from its angle at the cut, for 40% of the turn's time.
+      expect(turns.slice(count)).toHaveLength(1);
+      const back = turns.at(-1);
+      expect(back?.el.hasAttribute('data-card-turn')).toBe(true);
+      expect(back?.keyframes).toHaveLength(2);
+      expect(back?.keyframes.at(-1)).toEqual({ transform: 'rotateY(0deg)' });
+      expect(back?.options.duration).toBe(240);
+    } finally {
+      restore();
+    }
+  });
+
+  it('no turn: with "reduce motion", on a decorative copy, or for another card', () => {
+    expect(flipped({}, { reduce: true })).toHaveLength(0);
+    expect(flipped({ decorative: true })).toHaveLength(0);
+    expect(flipped({}, { nextCard: true })).toHaveLength(0);
   });
 });
 
