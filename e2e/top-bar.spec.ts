@@ -10,6 +10,8 @@ type Box = { left: number; right: number; top: number; bottom: number };
 async function bar(page: Page) {
   const header = page.getByRole('banner');
   await expect(header.getByTestId('language-switch')).toBeVisible();
+  // Measured with the fonts in: a button's text measured in the fallback font is a pixel off.
+  await page.evaluate(() => document.fonts.ready);
   return header.evaluate((h) => {
     const box = (e: Element) => {
       const { left, right, top, bottom } = e.getBoundingClientRect();
