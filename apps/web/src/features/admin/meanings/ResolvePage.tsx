@@ -1,7 +1,7 @@
 import type { AdminLanguage, MeaningGroup } from '@myvocab/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { BackLink, backState, useBackFrom } from '../../../components/BackLink';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { useToast } from '../../../components/Toast';
@@ -104,6 +104,13 @@ function Resolve({
   const queryClient = useQueryClient();
   const isOff = useIsDirectionOff();
   const skip = useRef(false);
+  // Opened from the Meanings list for one meaning (D-289): it is outlined and scrolled into view.
+  const [params] = useSearchParams();
+  const focusKey = params.get('meaning');
+  useEffect(() => {
+    if (focusKey)
+      document.getElementById(`meaning-${focusKey}`)?.scrollIntoView?.({ block: 'center' });
+  }, [focusKey]);
 
   const changes = useMemo(() => changesOf(draft, group), [draft, group]);
   const notes = useMemo(() => notesOf(draft), [draft]);
@@ -203,7 +210,14 @@ function Resolve({
       {notes.length > 0 && (
         <ul data-testid="resolve-notes" className="flex flex-col gap-1.5 text-sm">
           {notes.map((n, i) => (
-            <Note key={i} note={n} letter={letter} textOf={textOf} onMerge={startMerge} />
+            <Note
+              key={i}
+              note={n}
+              letter={letter}
+              textOf={textOf}
+              langName={(code) => languages.find((l) => l.code === code)?.name ?? code}
+              onMerge={startMerge}
+            />
           ))}
         </ul>
       )}
@@ -220,6 +234,7 @@ function Resolve({
               meaning={m}
               languages={languages}
               flagged={flagged.has(m.key)}
+              focused={m.key === focusKey}
               onTerm={(termId) => setSheet({ kind: 'term', termId, key: m.key, open: null })}
               onEntry={(termId, list, index) =>
                 setSheet({ kind: 'entry', termId, list, index, key: m.key })
@@ -403,11 +418,13 @@ function Note({
   note,
   letter,
   textOf,
+  langName,
   onMerge,
 }: {
   note: ResolveNote;
   letter: (key: string) => string;
   textOf: (termId: string) => string;
+  langName: (code: string) => string;
   onMerge: (from: string, into: string) => void;
 }) {
   const target = 'key' in note ? note.key : note.a;
@@ -419,12 +436,14 @@ function Note({
         ? s2.notes.hint(textOf(note.termId), letter(note.key))
         : note.kind === 'oneLanguage'
           ? s2.notes.oneLanguage(letter(note.key))
-          : s2.notes.samePair(
-              letter(note.a),
-              letter(note.b),
-              textOf(note.termIds[0]),
-              textOf(note.termIds[1]),
-            );
+          : note.kind === 'crowded'
+            ? s2.notes.crowded(letter(note.key), note.count, langName(note.lang))
+            : s2.notes.samePair(
+                letter(note.a),
+                letter(note.b),
+                textOf(note.termIds[0]),
+                textOf(note.termIds[1]),
+              );
   return (
     <li className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg border border-hint/45 px-3 py-2">
       <span className="min-w-0 flex-1">{text}</span>

@@ -586,6 +586,71 @@ test('Resolve: two meanings that are one, and a translation on the wrong one, fi
   expect(kept.meanings[0]!.terms.map((t) => t.text)).toEqual([wrong]);
 });
 
+test('Meanings: every meaning in a table, the two that may be one warned; a row opens Resolve on it (D-289)', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  await page.request.post('/api/test/session', {
+    data: { role: 'admin', email: `e2e-meanings-${testInfo.project.name}@example.test` },
+    headers: { Origin: baseURL! },
+  });
+  const headers = { Origin: baseURL! };
+  const tag = `${isMobile(testInfo) ? 'נ' : 'ד'}${[...String(Date.now()).slice(-7)]
+    .map((d) => 'אבגדהוזחטי'[Number(d)])
+    .join('')}`;
+  const make = async (text: string) => {
+    const res = await page.request.post('/api/admin/terms', {
+      data: { lang: 'en', text },
+      headers,
+    });
+    expect(res.status(), await res.text()).toBe(201);
+    return ((await res.json()) as { termId: string }).termId;
+  };
+  const add = async (termId: string, meaning: object) => {
+    const res = await page.request.post(`/api/admin/terms/${termId}/meanings`, {
+      data: { meaning },
+      headers,
+    });
+    expect(res.status(), await res.text()).toBe(201);
+    return ((await res.json()) as { meanings: { meaningId: string }[] }).meanings.at(-1)!.meaningId;
+  };
+  // The map mix-up, made up: B and C share no term, but each shares one with A.
+  const first = await make(`e2e-list-a-${tag}`);
+  await add(first, { glosses: { he: 'שרטוט דרכים' }, translations: { he: [`כסת-${tag}`] } });
+  const b = await add(first, {
+    glosses: { he: 'כיסוי לשולחן' },
+    translations: { he: [`שבצ-${tag}`] },
+  });
+  const second = await make(`e2e-list-c-${tag}`);
+  const c = await add(second, {
+    glosses: { he: 'בד על שולחן' },
+    translations: { he: [`כסת-${tag}`] },
+  });
+
+  await page.goto('/admin');
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await openNav(page, 'Meanings');
+  await page.getByLabel('Text or ID').fill(tag);
+  await expect(page.getByTestId('meanings-count')).toHaveText('3 meanings · 2 with warnings');
+  const row = (id: string) => page.locator(`#meaning-row-${id}`);
+  await expect(row(b)).toHaveAttribute('data-warned', 'true');
+  await expect(row(b)).toContainText(b);
+  await expect(row(b)).toContainText('May be the same meaning as (Hebrew glosses share');
+  await expect(row(c)).toHaveAttribute('data-warned', 'true');
+  // Warnings first: the two warned rows lead.
+  const warned = page.locator('[data-testid="meaning-row"][data-warned]');
+  await expect(warned).toHaveCount(2);
+
+  await row(b).getByRole('link').click();
+  await expect(page).toHaveURL(new RegExp(`/admin/meanings/around/${first}\\?meaning=${b}$`));
+  const opened = page.getByTestId('meaning-B');
+  await expect(opened).toHaveClass(/outline-accent/);
+  await expect(opened.getByRole('heading', { name: 'Meaning B' })).toBeVisible();
+  await expect(opened).toContainText(`ID${b}`);
+  await page.getByRole('button', { name: 'Back to Meanings' }).click();
+  await expect(page).toHaveURL(/\/admin\/meanings$/);
+});
+
 test('Swagger is there for admins only', async ({ page, baseURL }, testInfo) => {
   await page.request.post('/api/test/session', {
     data: { role: 'admin', email: `e2e-docs-${testInfo.project.name}@example.test` },

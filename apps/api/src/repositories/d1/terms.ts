@@ -44,6 +44,20 @@ export type MeaningMember = {
 export type LinkLists = { hints: string[]; otherSynonyms: string[] };
 
 /** A meaning of the Resolve page's group (D-288), as stored. */
+/** A meaning on the Meanings list (D-289). */
+export type ListedMeaningRow = {
+  meaningId: string;
+  updatedAt: number;
+  glosses: Record<string, string>;
+  terms: {
+    termId: string;
+    lang: string;
+    text: string;
+    isCard: boolean;
+    awaitingApproval: boolean;
+  }[];
+};
+
 export type GroupMeaningRow = {
   meaningId: string;
   version: number;
@@ -397,6 +411,47 @@ export class D1TermRepository {
    * Meanings with their version, glosses and live terms (in order per language, each with its
    * lists there), in the order asked; a meaning that doesn't exist is left out.
    */
+  /** Every meaning, with its glosses and live terms (each language's in order): the Meanings list. */
+  async allMeanings(): Promise<ListedMeaningRow[]> {
+    const [meanings, glosses, links] = await Promise.all([
+      this.db.all<{ id: string; updated_at: number }>(sql`SELECT id, updated_at FROM meanings`),
+      this.db.all<{ meaning_id: string; lang: string; text: string }>(
+        sql`SELECT meaning_id, lang, text FROM meaning_glosses`,
+      ),
+      this.db.all<{
+        meaning_id: string;
+        term_id: string;
+        lang: string;
+        text: string;
+        is_card: number;
+        awaiting_approval: number;
+      }>(sql`
+        SELECT tm.meaning_id, t.id AS term_id, t.lang, t.text, t.is_card, t.awaiting_approval
+        FROM term_meanings AS tm
+        JOIN terms AS t ON t.id = tm.term_id AND t.deleted_at IS NULL
+        ORDER BY tm.meaning_id, t.lang, tm.position_in_meaning, t.id`),
+    ]);
+    const byMeaning = new Map(
+      meanings.map((m) => [
+        m.id,
+        { meaningId: m.id, updatedAt: m.updated_at, glosses: {}, terms: [] } as ListedMeaningRow,
+      ]),
+    );
+    for (const g of glosses) {
+      const m = byMeaning.get(g.meaning_id);
+      if (m) m.glosses[g.lang] = g.text;
+    }
+    for (const l of links)
+      byMeaning.get(l.meaning_id)?.terms.push({
+        termId: l.term_id,
+        lang: l.lang,
+        text: l.text,
+        isCard: l.is_card === 1,
+        awaitingApproval: l.awaiting_approval === 1,
+      });
+    return [...byMeaning.values()];
+  }
+
   async meaningsById(meaningIds: readonly string[]): Promise<GroupMeaningRow[]> {
     if (meaningIds.length === 0) return [];
     const [meanings, glosses, links] = await Promise.all([

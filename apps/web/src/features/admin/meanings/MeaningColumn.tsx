@@ -56,6 +56,7 @@ export function MeaningColumn({
   onAddTerm,
   onMerge,
   onUnmerge,
+  focused = false,
 }: {
   draft: ResolveDraft;
   meaning: DraftMeaning;
@@ -68,20 +69,20 @@ export function MeaningColumn({
   onAddTerm: (lang: string, text: string) => Promise<boolean>;
   onMerge: (into: string) => void;
   onUnmerge: () => void;
+  /** Opened for this meaning (from the Meanings list): outlined. */
+  focused?: boolean;
 }) {
   const m = meaning;
   const baseId = useId();
+  // "Meaning A": each column is one meaning (its terms are listed under it, not repeated here).
   const header = (
-    <div className="flex min-h-9 items-center gap-2.5">
-      <span className="grid h-6.5 w-6.5 shrink-0 place-items-center rounded-full bg-surface-2 text-[0.8125rem] font-semibold">
-        {m.letter}
-      </span>
-      <h2 className="min-w-0 flex-1 truncate font-semibold">
-        <span className="sr-only">{s2.meaning(m.letter)}: </span>
-        {m.merged
-          ? s2.mergedInto(draft.meanings.find((x) => x.key === m.merged!.into)!.letter)
-          : meaningName(draft, m) || s2.meaning(m.letter)}
-      </h2>
+    <h2 className="flex min-h-9 items-center font-semibold">{s2.meaning(m.letter)}</h2>
+  );
+  const idLine = (id: string) => (
+    // At the column's start, and free to wrap: its copy button stays inside the frame.
+    <div className="mb-1 flex items-baseline gap-1.5">
+      <span className="text-xs text-muted">{s2.idLabel}</span>
+      <IdBadge id={id} />
     </div>
   );
 
@@ -107,11 +108,11 @@ export function MeaningColumn({
             </button>
           )}
         </div>
-        {m.meaningId && (
-          <p className="mt-1 text-xs text-muted">
-            <span className="font-mono">{m.meaningId.slice(0, 13)}…</span> · {s2.deletedOnSave}
-          </p>
-        )}
+        <p className="text-sm">
+          {s2.mergedInto(draft.meanings.find((x) => x.key === m.merged!.into)!.letter)}
+          {m.meaningId && <span className="text-muted"> · {s2.deletedOnSave}</span>}
+        </p>
+        {m.meaningId && <div className="mt-1">{idLine(m.meaningId)}</div>}
       </section>
     );
   }
@@ -122,7 +123,7 @@ export function MeaningColumn({
       id={`meaning-${m.key}`}
       data-testid={`meaning-${m.letter}`}
       aria-label={s2.meaning(m.letter)}
-      className={`scroll-mt-24 rounded-[10px] border bg-surface px-3.5 pt-2.5 pb-3.5 ${flagged ? 'border-hint/45' : 'border-transparent'}`}
+      className={`scroll-mt-24 rounded-[10px] border bg-surface px-3.5 pt-2.5 pb-3.5 ${flagged ? 'border-hint/45' : 'border-transparent'} ${focused ? 'outline-2 outline-offset-2 outline-accent' : ''}`}
     >
       <div className="flex items-center gap-1">
         <div className="min-w-0 flex-1">{header}</div>
@@ -154,12 +155,7 @@ export function MeaningColumn({
           </PopPanel>
         )}
       </div>
-      {m.meaningId && (
-        // At the column's start, and free to wrap: its copy button stays inside the frame.
-        <div className="mb-1">
-          <IdBadge id={m.meaningId} />
-        </div>
-      )}
+      {m.meaningId && idLine(m.meaningId)}
       {m.links.length === 0 && <p className="mt-1 text-sm text-hint">{s2.noTermsLeft}</p>}
 
       {languagesOf(draft, m, languages).map((l) => (

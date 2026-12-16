@@ -365,6 +365,60 @@ export const meaningGroupSaveSchema = z
   .strict();
 export type MeaningGroupSave = z.infer<typeof meaningGroupSaveSchema>;
 
+/** GET /api/admin/meanings (D-289): every meaning, warnings first, 50 at a time. */
+export const MEANING_LIST_PAGE = 50;
+export const meaningListQuerySchema = z
+  .object({
+    /** A term's text, a gloss's words, or a meaning's id (whole, or its start). */
+    q: z.string().trim().max(200).optional(),
+    /** Meanings with a term in this language. */
+    lang: langCodeSchema.optional(),
+    warnings: z.enum(['only']).optional(),
+    sort: z.enum(['warnings', 'recent', 'az']).optional(),
+    cursor: z.coerce.number().int().nonnegative().optional(),
+  })
+  .strict();
+export type MeaningListQuery = z.input<typeof meaningListQuerySchema>;
+export type MeaningListFilter = z.infer<typeof meaningListQuerySchema>;
+export const meaningWarningSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('similar'),
+    other: uuidSchema,
+    lang: langCodeSchema,
+    words: z.array(z.string()),
+  }),
+  z.object({ kind: z.literal('crowded'), lang: langCodeSchema, count: z.number().int() }),
+  z.object({ kind: z.literal('oneLanguage') }),
+  z.object({
+    kind: z.literal('samePair'),
+    other: uuidSchema,
+    termIds: z.tuple([uuidSchema, uuidSchema]),
+  }),
+]);
+export type MeaningWarningView = z.infer<typeof meaningWarningSchema>;
+export const meaningListSchema = z.object({
+  meanings: z.array(
+    z.object({
+      meaningId: uuidSchema,
+      updatedAt: z.number().int(),
+      /**
+       * The term to open the Resolve page from: one whose page shows this meaning and every meaning
+       * its warnings name (a term on the meaning between them, when two steps apart); null: none.
+       */
+      startTermId: uuidSchema.nullable(),
+      /** By language (in the languages' order), each in its order on the meaning. */
+      terms: z.array(meaningTermSchema),
+      glosses: z.record(z.string(), z.string()),
+      warnings: z.array(meaningWarningSchema),
+    }),
+  ),
+  /** Meanings that match the filters, and how many of them have warnings. */
+  total: z.number().int(),
+  withWarnings: z.number().int(),
+  nextCursor: z.number().int().nullable(),
+});
+export type MeaningList = z.infer<typeof meaningListSchema>;
+
 export const adminTermSortSchema = z.enum(['updated', 'created', 'text', 'saved']);
 const GAP = /^(?:(?:no_translation|no_gloss|not_playable):[a-z]{2,3}(?:-[a-z0-9]{2,8})?|no_hints)$/;
 

@@ -127,10 +127,13 @@ export function AdminApp() {
   const secretsMatch = useMatch('/admin/secrets');
   // The Resolve page: its meanings side by side (D-288).
   const resolveMatch = useMatch('/admin/meanings/around/:termId');
+  // The Meanings list: four columns, the warnings last (D-289).
+  const meaningsMatch = useMatch('/admin/meanings');
   const wide =
     (editorMatch !== null && editorMatch.params.id !== 'new') ||
     secretsMatch !== null ||
-    resolveMatch !== null;
+    resolveMatch !== null ||
+    meaningsMatch !== null;
 
   // The menu's dots: the same queries as the Dashboard's rows (cached, so no extra requests there).
   const isAdmin = session.user?.role === 'admin';

@@ -293,3 +293,95 @@ describe('finalMeaningOrder', () => {
     expect(finalOrder(['a', 'x'], group, [], () => false)).toEqual(['x']);
   });
 });
+
+describe('GET /api/admin/meanings (D-289)', () => {
+  type List = { meanings: { meaningId: string; terms: { text: string }[]; warnings: unknown[] }[] };
+  const list = async (query = '') =>
+    (await req(`/admin/meanings${query}`)).json<List & Record<string, unknown>>();
+  const texts = (l: List) => l.meanings.map((m) => m.terms.map((t) => t.text).join(' '));
+
+  it('admins only', async () => {
+    expect((await api('/admin/meanings')).status).toBe(401);
+    const learner = await signIn('user');
+    expect((await authed(learner.cookie, '/admin/meanings')).status).toBe(403);
+  });
+
+  it('every meaning, warnings first, a pair together; terms in the languages’ order', async () => {
+    const [m2a, m2b, m4] = [
+      await meaningOf('fx-word-2'),
+      await meaningOf('fx-word-2', 2),
+      await meaningOf('fx-word-4'),
+    ];
+    const l = await list();
+    expect(l).toMatchObject({ total: 11, withWarnings: 3, nextCursor: null });
+    const warned = l.meanings.slice(0, 3);
+    expect(warned.map((m) => m.meaningId).sort()).toEqual([m2a, m2b, m4].sort());
+    // The two that may be one meaning are next to each other.
+    const at = (id: string) => warned.findIndex((m) => m.meaningId === id);
+    expect(Math.abs(at(m2a) - at(m2b))).toBe(1);
+    expect(warned[at(m2a)]!.warnings).toEqual([
+      { kind: 'similar', other: m2b, lang: 'en', words: ['meaning'] },
+    ]);
+    expect(warned[at(m4)]!.warnings).toEqual([{ kind: 'oneLanguage' }]);
+    expect(l.meanings.slice(3).every((m) => m.warnings.length === 0)).toBe(true);
+    expect(texts(l)).toContain('fx-word-1 מילה-1');
+    expect(texts(l)).toContain('fx-he-a מילה-א');
+  });
+
+  it('filters: a term, a gloss word, an id, a language, only with warnings', async () => {
+    expect(texts(await list('?q=FX-WORD-2'))).toEqual(
+      expect.arrayContaining(['fx-word-2 מילה-2א', 'fx-word-2 מילה-2ב']),
+    );
+    expect(texts(await list('?q=five'))).toEqual(['fx-word-5 מילה-5']);
+    const m1 = await meaningOf('fx-word-1');
+    expect(texts(await list(`?q=${m1.slice(0, 8)}`))).toEqual(['fx-word-1 מילה-1']);
+    expect((await list('?lang=he')).total).toBe(10);
+    expect(await list('?warnings=only')).toMatchObject({ total: 3, withWarnings: 3 });
+    expect((await req('/admin/meanings?sort=nope')).status).toBe(400);
+  });
+
+  it('each row opens Resolve from a term whose page shows the meanings its warnings name', async () => {
+    const [m5, m6, m7] = [
+      await meaningOf('fx-word-5'),
+      await meaningOf('fx-word-6'),
+      await meaningOf('fx-word-7'),
+    ];
+    const link = (term: string, meaning: string) =>
+      env.DB.prepare(
+        `INSERT INTO term_meanings (term_id, meaning_id, position_in_term, position_in_meaning)
+         VALUES (?, ?, 2, 2)`,
+      )
+        .bind(term, meaning)
+        .run();
+    // m5 – m6 share מילה-5, m6 – m7 share fx-word-6: m5 and m7 are two steps apart, and all three
+    // glosses share "gloss".
+    await link(await termId('מילה-5'), m6);
+    await link(await termId('fx-word-6'), m7);
+    type Row = { meaningId: string; startTermId: string; warnings: { other?: string }[] };
+    const rows = (await list('?warnings=only')).meanings as unknown as Row[];
+    const row5 = rows.find((r) => r.meaningId === m5)!;
+    expect(row5.warnings.map((w) => w.other).sort()).toEqual([m6, m7].sort());
+    // Not fx-word-5 (its page has m5 and m6 only): מילה-5, on m5 and on m6, next to m7.
+    expect(row5.startTermId).toBe(await termId('מילה-5'));
+    const around5 = await around(row5.startTermId);
+    expect(around5.meanings.map((m) => m.meaningId)).toEqual(expect.arrayContaining([m5, m6, m7]));
+    // A meaning with warnings about none other opens from its own first term.
+    const m4 = await meaningOf('fx-word-4');
+    expect(rows.find((r) => r.meaningId === m4)!.startTermId).toBe(await termId('fx-word-4'));
+  });
+
+  it('sorted by the latest change, or A–Z; 50 at a time', async () => {
+    const m5 = await meaningOf('fx-word-5');
+    await env.DB.prepare('UPDATE meanings SET updated_at = ? WHERE id = ?')
+      .bind(Date.now() + 60_000, m5)
+      .run();
+    expect((await list('?sort=recent')).meanings[0]!.meaningId).toBe(m5);
+    expect(texts(await list('?sort=az')).slice(0, 2)).toEqual([
+      'fx-draft מילה-טיוטה',
+      'fx-expr-1 ביטוי-1',
+    ]);
+    const rest = await list('?cursor=10');
+    expect(rest.meanings).toHaveLength(1);
+    expect(rest.nextCursor).toBeNull();
+  });
+});

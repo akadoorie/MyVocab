@@ -10,6 +10,7 @@ import {
   cardFlagParamsSchema,
   cardFlagSaveSchema,
   meaningGroupSaveSchema,
+  meaningListQuerySchema,
   meaningOrderSchema,
   meaningPatchSchema,
   meaningTermsOrderSchema,
@@ -188,6 +189,11 @@ export const adminRoutes = new Hono<AppEnv>()
   })
 
   // The meanings around a term, read and saved together (the Resolve page, D-288)
+  /** The Meanings list (D-289). */
+  .get('/meanings', async (c) => {
+    const q = parseOrThrow(meaningListQuerySchema, c.req.query());
+    return c.json(await c.get('container').admin.meanings.list(q));
+  })
   .get('/meanings/around/:id', async (c) => {
     const { id } = parseOrThrow(uuidParam, c.req.param());
     return c.json(await c.get('container').admin.meanings.around(id));

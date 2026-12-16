@@ -24,12 +24,14 @@ import {
   quickTermSchema,
   settingsSchema,
   meaningGroupSchema,
+  meaningListSchema,
   termMeaningsBriefSchema,
   trashListResponseSchema,
   type AdminTermCreate,
   type AdminTermListQuery,
   type AdminTermSave,
   type MeaningGroupSave,
+  type MeaningListQuery,
   type AdminLogsQuery,
   type AdminUsageDetailsQuery,
   type AdminUserPatch,
@@ -175,6 +177,8 @@ export const adminApi = {
   bulkTopics: (body: { termIds: string[]; add?: number; remove?: number }) =>
     adminRequest('/terms/topics', bulkTopicsResponseSchema, json('POST', body)),
 
+  /** The Meanings list (D-289): every meaning with its warnings. */
+  meanings: (q: MeaningListQuery) => adminRequest(`/meanings${query(q)}`, meaningListSchema),
   /** The Resolve page (D-288): the meanings around a term, read and saved together. */
   meaningsAround: (termId: string) =>
     adminRequest(`/meanings/around/${termId}`, meaningGroupSchema),

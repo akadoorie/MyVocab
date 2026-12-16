@@ -1,6 +1,15 @@
-import { MEANING_GROUP_MAX, type MeaningGroup, type MeaningGroupSave } from '@myvocab/contracts';
+import {
+  MEANING_GROUP_MAX,
+  MEANING_LIST_PAGE,
+  type MeaningGroup,
+  type MeaningGroupSave,
+  type MeaningList,
+  type MeaningListFilter,
+} from '@myvocab/contracts';
 import {
   finalMeaningOrder,
+  lettersKey,
+  meaningWarnings,
   termIssues,
   toLanguageMap,
   validateGlosses,
@@ -111,6 +120,102 @@ export class MeaningResolveService {
     const ids = all.slice(0, MEANING_GROUP_MAX);
     const meanings = await this.deps.terms.meaningsById(ids);
     return { start: { termId, ...start }, ids, meanings, total: all.length };
+  }
+
+  /**
+   * The Meanings list (D-289): every meaning with its warnings, worked out over all of them on each
+   * read. Warnings first: a meaning and the ones its warnings name stay together; then the most
+   * recently changed.
+   */
+  async list(query: MeaningListFilter): Promise<MeaningList> {
+    const [rows, languages] = await Promise.all([
+      this.deps.terms.allMeanings(),
+      this.deps.languages.listAll(),
+    ]);
+    const rank = new Map(languages.map((l, i) => [l.code, i]));
+    const rankOf = (lang: string) => rank.get(lang) ?? languages.length;
+    for (const r of rows) r.terms.sort((a, b) => rankOf(a.lang) - rankOf(b.lang));
+    const warnings = meaningWarnings(
+      rows.map((r) => ({ id: r.meaningId, glosses: r.glosses, terms: r.terms })),
+    );
+
+    const q = query.q?.trim() ?? '';
+    const key = lettersKey(q);
+    const matches = (r: (typeof rows)[number]) =>
+      q === '' ||
+      r.meaningId.startsWith(q.toLowerCase()) ||
+      (key !== '' &&
+        (r.terms.some((t) => lettersKey(t.text).includes(key)) ||
+          Object.values(r.glosses).some((g) => lettersKey(g).includes(key))));
+    const shown = rows.filter(
+      (r) =>
+        matches(r) &&
+        (!query.lang || r.terms.some((t) => t.lang === query.lang)) &&
+        (query.warnings !== 'only' || warnings.has(r.meaningId)),
+    );
+
+    const recent = (a: (typeof rows)[number], b: (typeof rows)[number]) =>
+      b.updatedAt - a.updatedAt || (a.meaningId < b.meaningId ? -1 : 1);
+    const firstText = (r: (typeof rows)[number]) => lettersKey(r.terms[0]?.text ?? '');
+    /** A warned meaning's group: the first id among it and the meanings its warnings name. */
+    const cluster = (id: string) =>
+      [id, ...(warnings.get(id) ?? []).flatMap((w) => ('other' in w ? [w.other] : []))].sort()[0]!;
+    const sort = query.sort ?? 'warnings';
+    shown.sort((a, b) => {
+      if (sort === 'recent') return recent(a, b);
+      if (sort === 'az') return firstText(a).localeCompare(firstText(b)) || recent(a, b);
+      const [wa, wb] = [warnings.has(a.meaningId), warnings.has(b.meaningId)];
+      if (wa !== wb) return wa ? -1 : 1;
+      if (!wa) return recent(a, b);
+      const [ca, cb] = [cluster(a.meaningId), cluster(b.meaningId)];
+      return ca === cb ? (a.meaningId < b.meaningId ? -1 : 1) : ca < cb ? -1 : 1;
+    });
+
+    // Where the Resolve page opens for a row: the meanings around a term are its own and those of
+    // the terms on them, so a term on this meaning, or on one next to it, that brings in the
+    // meanings its warnings name.
+    const byId = new Map(rows.map((r) => [r.meaningId, r]));
+    const meaningsOf = new Map<string, string[]>();
+    for (const r of rows)
+      for (const t of r.terms)
+        meaningsOf.set(t.termId, [...(meaningsOf.get(t.termId) ?? []), r.meaningId]);
+    const groupOf = (termId: string) => {
+      const out = new Set(meaningsOf.get(termId) ?? []);
+      for (const m of [...out])
+        for (const t of byId.get(m)!.terms)
+          for (const x of meaningsOf.get(t.termId) ?? []) out.add(x);
+      return out;
+    };
+    const startOf = (r: (typeof rows)[number]): string | null => {
+      const need = [
+        r.meaningId,
+        ...(warnings.get(r.meaningId) ?? []).flatMap((w) => ('other' in w ? [w.other] : [])),
+      ];
+      const nextTo = r.terms.flatMap((t) =>
+        (meaningsOf.get(t.termId) ?? []).flatMap((m) => byId.get(m)!.terms),
+      );
+      const fits = [...r.terms, ...nextTo].find((t) => {
+        const g = groupOf(t.termId);
+        return g.size <= MEANING_GROUP_MAX && need.every((m) => g.has(m));
+      });
+      return fits?.termId ?? r.terms[0]?.termId ?? null;
+    };
+
+    const from = query.cursor ?? 0;
+    const next = from + MEANING_LIST_PAGE;
+    return {
+      meanings: shown.slice(from, next).map((r) => ({
+        meaningId: r.meaningId,
+        updatedAt: r.updatedAt,
+        startTermId: startOf(r),
+        terms: r.terms,
+        glosses: r.glosses,
+        warnings: warnings.get(r.meaningId) ?? [],
+      })),
+      total: shown.length,
+      withWarnings: shown.filter((r) => warnings.has(r.meaningId)).length,
+      nextCursor: next < shown.length ? next : null,
+    };
   }
 
   async around(termId: string): Promise<MeaningGroup> {

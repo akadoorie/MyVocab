@@ -831,18 +831,44 @@ export const adminStrings = {
   meanings: {
     title: (text: string) => `Meanings around “\u2068${text}\u2069”`,
     openTerm: (text: string) => `← “\u2068${text}\u2069”`,
-    /** The Meanings page in part 1: a term search that opens its Resolve page. */
-    pickTitle: 'Meanings',
-    pickHelp: 'Find a term to see the meanings around it, side by side, and fix them.',
-    pickLang: 'Language',
-    pickTerm: 'Term',
     noSuchTerm: (text: string) => `No term “\u2068${text}\u2069” in this language.`,
+    /** The Meanings list (D-289): every meaning, warnings first; a row opens its Resolve page. */
+    list: {
+      title: 'Meanings',
+      refresh: 'Refresh',
+      search: 'Text or ID',
+      language: 'Language',
+      allLanguages: 'All languages',
+      onlyWarnings: 'Only with warnings',
+      sort: 'Sort',
+      sorts: { warnings: 'Warnings first', recent: 'Recently changed', az: 'A–Z' },
+      count: (total: number, warned: number) =>
+        `${total.toLocaleString('en')} ${total === 1 ? 'meaning' : 'meanings'} · ${warned.toLocaleString('en')} with warnings`,
+      empty: 'No meaning matches.',
+      meaningColumn: 'Meaning (ID)',
+      termsColumn: 'Terms',
+      glossesColumn: 'Glosses',
+      warningsColumn: 'Warnings',
+      open: (terms: string) => `Resolve the meanings around “\u2068${terms}\u2069”`,
+      noTerms: 'No terms',
+      warning: {
+        similar: (lang: string, words: string) =>
+          `May be the same meaning as (${lang} glosses share ${words}):`,
+        crowded: (count: number, lang: string) =>
+          `${count} ${lang} terms: do they all mean the same?`,
+        oneLanguage: 'Terms in one language only.',
+        samePair: (x: string, y: string) =>
+          `“\u2068${x}\u2069” and “\u2068${y}\u2069” are together on this one and on:`,
+      },
+      goTo: (id: string) => `Go to meaning ${id}`,
+    },
     resolve: 'Resolve…',
     resolveHelp:
       'This meaning and the meanings around it, side by side: move terms, merge meanings',
     more: (total: number, shown: number) =>
       `Showing ${shown} of ${total} meanings: open this page from another term to see the rest.`,
     meaning: (letter: string) => `Meaning ${letter}`,
+    idLabel: 'ID',
     menu: (letter: string) => `Meaning ${letter}: more`,
     glossIn: (lang: string) => `Gloss · ${lang}`,
     glossPlaceholder: 'Add a gloss (definition/explanation)',
@@ -882,6 +908,8 @@ export const adminStrings = {
       hint: (text: string, letter: string) =>
         `A hint of “\u2068${text}\u2069” on ${letter} doesn’t contain the term.`,
       oneLanguage: (letter: string) => `${letter} has terms in one language only.`,
+      crowded: (letter: string, count: number, lang: string) =>
+        `${letter} has ${count} ${lang} terms: do they all mean the same?`,
       samePair: (a: string, b: string, x: string, y: string) =>
         `“\u2068${x}\u2069” and “\u2068${y}\u2069” are together on both ${a} and ${b}.`,
       show: 'Show',

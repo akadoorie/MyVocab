@@ -48,6 +48,8 @@ import {
   directionSwitchSchema,
   meaningOrderSchema,
   meaningGroupSaveSchema,
+  meaningListQuerySchema,
+  meaningListSchema,
   meaningGroupSchema,
   meaningPatchSchema,
   meaningTermsOrderSchema,
@@ -401,6 +403,14 @@ export const ENDPOINTS: readonly Endpoint[] = [
     summary: 'Take a meaning off a term (a meaning with no term left is removed)',
     params: z.object({ id: uuidSchema, meaningId: uuidSchema }),
     response: adminTermSchema,
+  },
+  {
+    method: 'get',
+    path: '/api/admin/meanings',
+    tag: 'Admin: meanings',
+    summary: 'Every meaning with its warnings, warnings first (50 at a time)',
+    query: meaningListQuerySchema,
+    response: meaningListSchema,
   },
   {
     method: 'get',

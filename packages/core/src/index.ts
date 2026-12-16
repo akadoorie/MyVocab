@@ -12,6 +12,7 @@ export * from './term/limits';
 export * from './term/identity';
 export * from './term/validate';
 export * from './term/meaning-order';
+export * from './term/meaning-checks';
 
 export * from './card/types';
 export * from './card/strategies';

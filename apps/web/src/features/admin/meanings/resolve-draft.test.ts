@@ -16,7 +16,7 @@ import {
   termDataAfter,
   unmerge,
 } from './resolve-draft';
-import { glossWords, notesOf, sameWord } from './resolve-notes';
+import { notesOf } from './resolve-notes';
 import { group, H1, H2, MA, MB, MC, T1, T2 } from '../../../test/resolve-group';
 
 const texts = (lines: { text: string }[]) => lines.map((l) => l.text.replace(/[⁨⁩]/g, ''));
@@ -134,19 +134,6 @@ describe('the Resolve draft (D-288)', () => {
 });
 
 describe('the Resolve notes', () => {
-  it('words for comparing glosses: no vowels, no Hebrew prefix, no plural, no short words', () => {
-    expect([...glossWords('הַדּוּגְמָה של the samples, glass')]).toEqual(['הדוגמה', 'sample', 'glass']);
-  });
-
-  it('the same word with a Hebrew prefix, never by cutting a letter that is its own', () => {
-    // Placeholder words: both start with letters that can be prefixes.
-    expect(sameWord('השוקרן', 'שוקרן')).toBe('שוקרן');
-    expect(sameWord('ושבצת', 'שבצת')).toBe('שבצת');
-    expect(sameWord('שוקרן', 'מוקרן')).toBeNull();
-    expect(sameWord('טשוקרן', 'שוקרן')).toBeNull();
-    expect(sameWord('sample', 'sample')).toBe('sample');
-  });
-
   it('alike glosses, a hint without its term, one language, and the same pair twice', () => {
     const g = group();
     const notes = notesOf(draftOf(g));
