@@ -115,7 +115,7 @@ export function MeaningCard({
               to={`/admin/meanings/around/${from.termId}`}
               state={backState(`“\u2068${from.text}\u2069”`, `/admin/terms/${from.termId}`)}
               title={s.meanings.resolveHelp}
-              className="me-1 rounded-md px-2 py-1.5 text-sm text-accent hover:bg-surface-2"
+              className="me-1 rounded-md px-2 py-1 text-sm text-accent hover:bg-surface-2"
             >
               {s.meanings.resolve}
             </Link>
@@ -143,9 +143,10 @@ export function MeaningCard({
           </ToolButton>
         </span>
       </div>
-      {/* Its id, once saved, under "Meaning" (the number badge + gap before it); wide screens only. */}
+      {/* Its id, once saved, under "Meaning" (the number badge + gap before it); wide screens only. Not
+          tucked under the header: its copy button keeps clear of "Resolve…" above it (target size). */}
       {meaning.source.kind !== 'new' && (
-        <div className="-mt-1.5 mb-1 hidden ps-[2.125rem] md:flex">
+        <div className="mb-1 hidden ps-[2.125rem] md:flex">
           <IdBadge id={meaning.source.meaningId} nowrap />
         </div>
       )}
