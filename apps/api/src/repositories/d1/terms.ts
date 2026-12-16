@@ -43,6 +43,20 @@ export type MeaningMember = {
 /** A term's own lists in one meaning. */
 export type LinkLists = { hints: string[]; otherSynonyms: string[] };
 
+/** A meaning of the Resolve page's group (D-288), as stored. */
+export type GroupMeaningRow = {
+  meaningId: string;
+  version: number;
+  glosses: Record<string, string>;
+  /** Its live terms, in order per language. */
+  links: (LinkLists & {
+    termId: string;
+    lang: string;
+    positionInTerm: number;
+    positionInMeaning: number;
+  })[];
+};
+
 export type TermMeaningRow = {
   meaningId: string;
   version: number;
@@ -343,6 +357,95 @@ export class D1TermRepository {
       out.set(r.meaning_id, list);
     }
     return out;
+  }
+
+  /** The terms' language, text, version and whether they are in Trash; a missing one is left out. */
+  async heads(
+    termIds: readonly string[],
+  ): Promise<Map<string, { lang: string; text: string; version: number; deleted: boolean }>> {
+    if (termIds.length === 0) return new Map();
+    const rows = await this.db.all<{
+      id: string;
+      lang: string;
+      text: string;
+      version: number;
+      deleted_at: number | null;
+    }>(sql`
+      SELECT t.id, t.lang, t.text, t.version, t.deleted_at FROM json_each(${ids(termIds)}) AS j
+      JOIN terms AS t ON t.id = j.value`);
+    return new Map(
+      rows.map((r) => [
+        r.id,
+        { lang: r.lang, text: r.text, version: r.version, deleted: r.deleted_at !== null },
+      ]),
+    );
+  }
+
+  /** Each term's meanings, in its order (terms in Trash included: the caller picks). */
+  async meaningIdsOfTerms(termIds: readonly string[]): Promise<Map<string, string[]>> {
+    const out = new Map<string, string[]>();
+    if (termIds.length === 0) return out;
+    const rows = await this.db.all<{ term_id: string; meaning_id: string }>(sql`
+      SELECT tm.term_id, tm.meaning_id FROM json_each(${ids(termIds)}) AS j
+      JOIN term_meanings AS tm ON tm.term_id = j.value
+      ORDER BY tm.term_id, tm.position_in_term`);
+    for (const r of rows) out.set(r.term_id, [...(out.get(r.term_id) ?? []), r.meaning_id]);
+    return out;
+  }
+
+  /**
+   * Meanings with their version, glosses and live terms (in order per language, each with its
+   * lists there), in the order asked; a meaning that doesn't exist is left out.
+   */
+  async meaningsById(meaningIds: readonly string[]): Promise<GroupMeaningRow[]> {
+    if (meaningIds.length === 0) return [];
+    const [meanings, glosses, links] = await Promise.all([
+      this.db.all<{ id: string; version: number }>(sql`
+        SELECT m.id, m.version FROM json_each(${ids(meaningIds)}) AS j
+        JOIN meanings AS m ON m.id = j.value`),
+      this.db.all<{ meaning_id: string; lang: string; text: string }>(sql`
+        SELECT e.meaning_id, e.lang, e.text FROM json_each(${ids(meaningIds)}) AS j
+        JOIN meaning_glosses AS e ON e.meaning_id = j.value`),
+      this.db.all<{
+        meaning_id: string;
+        term_id: string;
+        lang: string;
+        position_in_term: number;
+        position_in_meaning: number;
+        hints: string;
+        other_synonyms: string;
+      }>(sql`
+        SELECT tm.meaning_id, tm.term_id, t.lang, tm.position_in_term, tm.position_in_meaning,
+          tm.hints, tm.other_synonyms
+        FROM json_each(${ids(meaningIds)}) AS j
+        JOIN term_meanings AS tm ON tm.meaning_id = j.value
+        JOIN terms AS t ON t.id = tm.term_id AND t.deleted_at IS NULL
+        ORDER BY tm.meaning_id, t.lang, tm.position_in_meaning, t.id`),
+    ]);
+    const version = new Map(meanings.map((m) => [m.id, m.version]));
+    return meaningIds.flatMap((id) => {
+      const v = version.get(id);
+      if (v === undefined) return [];
+      return [
+        {
+          meaningId: id,
+          version: v,
+          glosses: Object.fromEntries(
+            glosses.filter((e) => e.meaning_id === id).map((e) => [e.lang, e.text]),
+          ),
+          links: links
+            .filter((l) => l.meaning_id === id)
+            .map((l) => ({
+              termId: l.term_id,
+              lang: l.lang,
+              positionInTerm: l.position_in_term,
+              positionInMeaning: l.position_in_meaning,
+              hints: JSON.parse(l.hints) as string[],
+              otherSynonyms: JSON.parse(l.other_synonyms) as string[],
+            })),
+        },
+      ];
+    });
   }
 
   /** The term's own lists in the meaning, or null when it isn't on it. */

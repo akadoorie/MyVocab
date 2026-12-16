@@ -9,6 +9,7 @@ export const adminStrings = {
     backTo: (page: string) => `Back to ${page}`,
     dashboard: 'Dashboard',
     terms: 'Terms',
+    meanings: 'Meanings',
     trash: 'Trash',
     quickTerms: 'Quick terms',
     topics: 'Topics',
@@ -826,6 +827,80 @@ export const adminStrings = {
    * Fixing a card from a practice (D-281): ✎ on the card opens "Fix this card"; "Flag for later"
    * keeps it, with a note, in the "To fix" list on Quick terms.
    */
+  /** The Resolve page (D-288): the meanings around a term, fixed together. */
+  meanings: {
+    title: (text: string) => `Meanings around “\u2068${text}\u2069”`,
+    openTerm: (text: string) => `← “\u2068${text}\u2069”`,
+    /** The Meanings page in part 1: a term search that opens its Resolve page. */
+    pickTitle: 'Meanings',
+    pickHelp: 'Find a term to see the meanings around it, side by side, and fix them.',
+    pickLang: 'Language',
+    pickTerm: 'Term',
+    noSuchTerm: (text: string) => `No term “\u2068${text}\u2069” in this language.`,
+    resolve: 'Resolve…',
+    resolveHelp:
+      'This meaning and the meanings around it, side by side: move terms, merge meanings',
+    more: (total: number, shown: number) =>
+      `Showing ${shown} of ${total} meanings: open this page from another term to see the rest.`,
+    meaning: (letter: string) => `Meaning ${letter}`,
+    menu: (letter: string) => `Meaning ${letter}: more`,
+    glossIn: (lang: string) => `Gloss · ${lang}`,
+    glossPlaceholder: 'Add a gloss (definition/explanation)',
+    noHints: 'No hints',
+    otherSynonymLead: 'Other synonym: ',
+    addTerm: (lang: string) => `Add a ${lang} term`,
+    findTerm: 'Find a term',
+    cardNo: 'Card: No',
+    card: 'card',
+    termMenu: (text: string, letter: string) => `“\u2068${text}\u2069” · on meaning ${letter}`,
+    listsMove: (n: number) =>
+      n === 1
+        ? 'Its hint here moves with it.'
+        : `Its ${n} hints and other synonyms here move with it.`,
+    moveTo: 'Move to another meaning',
+    alsoAdd: 'Also add to another meaning',
+    newMeaning: 'A new meaning',
+    openInEditor: 'Open in the term editor',
+    takeOff: 'Take off this meaning',
+    deletes: (n: number) => (n === 1 ? 'deletes 1 hint' : `deletes ${n} hints and synonyms`),
+    entryMenu: (entry: string) => `“\u2068${entry}\u2069”`,
+    moveEntryTo: 'Move to the same term on',
+    deleteEntry: 'Delete',
+    mergeInto: 'Merge into',
+    mergeTitle: (from: string, into: string) => `Merge ${from} into ${into}?`,
+    mergeBody: (into: string) =>
+      `Both have a gloss in these languages. Pick the one ${into} keeps; the other is deleted on Save.`,
+    merge: 'Merge',
+    mergedInto: (letter: string) => `Merged into ${letter}`,
+    unmerge: 'Take the merge back',
+    deletedOnSave: 'deleted on Save',
+    noTermsLeft: 'No terms left: deleted on Save.',
+    notes: {
+      similar: (a: string, b: string, lang: string, words: string) =>
+        `${a} and ${b} may be the same: their ${lang} glosses share ${words}.`,
+      mergeAction: (a: string, b: string) => `Merge ${b} into ${a}…`,
+      hint: (text: string, letter: string) =>
+        `A hint of “\u2068${text}\u2069” on ${letter} doesn’t contain the term.`,
+      oneLanguage: (letter: string) => `${letter} has terms in one language only.`,
+      samePair: (a: string, b: string, x: string, y: string) =>
+        `“\u2068${x}\u2069” and “\u2068${y}\u2069” are together on both ${a} and ${b}.`,
+      show: 'Show',
+    },
+    reviewTitle: 'What Save does',
+    cardsTitle: 'Cards that change for learners',
+    noCards: 'No card that learners see changes.',
+    notPlayable: 'not playable',
+    stopsPlayable: (n: number) =>
+      n === 1 ? '1 card stops being playable.' : `${n} cards stop being playable.`,
+    confirmTitle: 'Save these changes?',
+    confirmUnplayable: 'Some cards stop being playable. Save anyway?',
+    hintsChange: 'hints or synonyms change',
+    review: 'Review and save',
+    stale:
+      'The meanings around this term were changed elsewhere. Your changes are still here, but they can’t be saved over the new ones.',
+    loadSaved: 'Load the saved version',
+    saved: 'Meanings saved',
+  },
   cardFix: {
     title: 'Fix this card',
     /** "EN → HE": the card's direction. */

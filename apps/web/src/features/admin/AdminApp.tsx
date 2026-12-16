@@ -15,6 +15,8 @@ import { BackupsPage } from './BackupsPage';
 import { LearnersPage } from './LearnersPage';
 import { LogsPage } from './LogsPage';
 import { PerformancePage } from './PerformancePage';
+import { MeaningsPage } from './meanings/MeaningsPage';
+import { ResolvePage } from './meanings/ResolvePage';
 import { QuickTermsPage } from './QuickTermsPage';
 import { QUICK_TERMS_QUERY } from './QuickTermForm';
 import { SecretsPage } from './SecretsPage';
@@ -58,6 +60,7 @@ const NAV: { label: string | null; items: NavItem[] }[] = [
         count: 'quickTerms',
       },
       { to: '/admin/terms', label: s.nav.terms, icon: 'terms' },
+      { to: '/admin/meanings', label: s.nav.meanings, icon: 'meanings' },
       { to: '/admin/topics', label: s.nav.topics, icon: 'topics' },
       { to: '/admin/languages', label: s.nav.languages, icon: 'languages' },
       { to: '/admin/import', label: s.nav.import, icon: 'import' },
@@ -122,7 +125,12 @@ export function AdminApp() {
   const dashboardMatch = useMatch('/admin');
   // Secrets: a table of nine columns on a wide screen (D-223).
   const secretsMatch = useMatch('/admin/secrets');
-  const wide = (editorMatch !== null && editorMatch.params.id !== 'new') || secretsMatch !== null;
+  // The Resolve page: its meanings side by side (D-288).
+  const resolveMatch = useMatch('/admin/meanings/around/:termId');
+  const wide =
+    (editorMatch !== null && editorMatch.params.id !== 'new') ||
+    secretsMatch !== null ||
+    resolveMatch !== null;
 
   // The menu's dots: the same queries as the Dashboard's rows (cached, so no extra requests there).
   const isAdmin = session.user?.role === 'admin';
@@ -347,6 +355,8 @@ export function AdminApp() {
               <Route path="terms" element={<TermsPage />} />
               <Route path="terms/new" element={<NewTermPage />} />
               <Route path="terms/:id" element={<TermEditorPage />} />
+              <Route path="meanings" element={<MeaningsPage />} />
+              <Route path="meanings/around/:termId" element={<ResolvePage />} />
               <Route path="quick-terms" element={<QuickTermsPage />} />
               <Route path="trash" element={<TrashPage />} />
               <Route path="topics" element={<TopicsPage />} />

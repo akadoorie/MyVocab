@@ -265,6 +265,106 @@ export const termMeaningsBriefSchema = meaningTermSchema.extend({
 });
 export type TermMeaningsBrief = z.infer<typeof termMeaningsBriefSchema>;
 
+/** The most meanings the Resolve page shows around a term (D-288). */
+export const MEANING_GROUP_MAX = 12;
+
+/** A term as the card builder sees it (core's TermData): for the page's card preview. */
+const termDataSchema = z.object({
+  id: uuidSchema,
+  lang: langCodeSchema,
+  text: z.string(),
+  literal: z.record(z.string(), z.array(z.string())),
+  literalSameAsTranslation: z.array(langCodeSchema),
+  meanings: z.array(
+    z.object({
+      meaningId: z.string(),
+      glosses: z.record(z.string(), z.string()),
+      terms: z.array(z.object({ termId: z.string(), lang: langCodeSchema, text: z.string() })),
+      hints: z.array(z.string()),
+      otherSynonyms: z.array(z.string()),
+    }),
+  ),
+});
+
+/** A term on a meaning of the group, with its own hints and other synonyms there. */
+const groupLinkSchema = z.object({
+  termId: uuidSchema,
+  hints: z.array(z.string()),
+  otherSynonyms: z.array(z.string()),
+});
+export type GroupLink = z.infer<typeof groupLinkSchema>;
+
+/**
+ * GET /api/admin/meanings/around/:termId (D-288): the term's meanings and the meanings of the terms
+ * on them, at most MEANING_GROUP_MAX (`total` counts them all). Each meaning's terms are in order
+ * per language. `terms` has every term on them, with its version and all its meanings (also those
+ * outside the group), so the page can show the cards before and after.
+ */
+export const meaningGroupSchema = z.object({
+  start: z.object({ termId: uuidSchema, lang: langCodeSchema, text: z.string() }),
+  meanings: z.array(
+    z.object({
+      meaningId: uuidSchema,
+      version: z.number().int(),
+      glosses: z.record(z.string(), z.string()),
+      terms: z.array(groupLinkSchema),
+    }),
+  ),
+  terms: z.array(
+    z.object({
+      termId: uuidSchema,
+      lang: langCodeSchema,
+      text: z.string(),
+      isCard: z.boolean(),
+      awaitingApproval: z.boolean(),
+      version: z.number().int(),
+      data: termDataSchema,
+    }),
+  ),
+  total: z.number().int(),
+});
+export type MeaningGroup = z.infer<typeof meaningGroupSchema>;
+
+/**
+ * PUT /api/admin/meanings/around/:termId (D-288): the group as it should be, saved in one step or
+ * not at all. `meanings` lists every meaning of the group (by id, with the version it was read at)
+ * and any new ones (`new`: a key of the page's own), each with its glosses (every language it has;
+ * one left out is removed) and its terms in order per language, with their lists. A meaning left
+ * with no terms is deleted. `termVersions`: every term of the group, at the version it was read.
+ */
+export const meaningGroupSaveSchema = z
+  .object({
+    meanings: z
+      .array(
+        z
+          .object({
+            meaningId: uuidSchema.optional(),
+            version: z.number().int().positive().optional(),
+            new: z.string().min(1).max(40).optional(),
+            glosses: z.record(langCodeSchema, rawText),
+            terms: z
+              .array(
+                z
+                  .object({ termId: uuidSchema, hints: rawEntries, otherSynonyms: rawEntries })
+                  .strict(),
+              )
+              .max(200),
+          })
+          .strict()
+          .refine(
+            (m) => (m.meaningId === undefined) !== (m.new === undefined),
+            'Either meaningId (with its version) or new',
+          )
+          .refine((m) => (m.meaningId === undefined) === (m.version === undefined), {
+            message: 'A meaning by id needs its version',
+          }),
+      )
+      .max(MEANING_GROUP_MAX * 2),
+    termVersions: z.record(uuidSchema, z.number().int().positive()),
+  })
+  .strict();
+export type MeaningGroupSave = z.infer<typeof meaningGroupSaveSchema>;
+
 export const adminTermSortSchema = z.enum(['updated', 'created', 'text', 'saved']);
 const GAP = /^(?:(?:no_translation|no_gloss|not_playable):[a-z]{2,3}(?:-[a-z0-9]{2,8})?|no_hints)$/;
 

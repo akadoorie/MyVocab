@@ -563,6 +563,7 @@ export function Editor({
                 onRemoveTerm={(t) =>
                   losesLists(t) ? setConfirmUnlink({ key: m.key, term: t }) : unlink(m.key, t)
                 }
+                resolveLink={!card}
               />
             ))}
             <button

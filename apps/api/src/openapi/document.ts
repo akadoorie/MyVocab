@@ -47,6 +47,8 @@ import {
   languagePatchSchema,
   directionSwitchSchema,
   meaningOrderSchema,
+  meaningGroupSaveSchema,
+  meaningGroupSchema,
   meaningPatchSchema,
   meaningTermsOrderSchema,
   meResponseSchema,
@@ -399,6 +401,25 @@ export const ENDPOINTS: readonly Endpoint[] = [
     summary: 'Take a meaning off a term (a meaning with no term left is removed)',
     params: z.object({ id: uuidSchema, meaningId: uuidSchema }),
     response: adminTermSchema,
+  },
+  {
+    method: 'get',
+    path: '/api/admin/meanings/around/{id}',
+    tag: 'Admin: meanings',
+    summary:
+      "The meanings around a term: its own and those of the terms on them (at most 12), with every term's data",
+    params: uuidParam,
+    response: meaningGroupSchema,
+  },
+  {
+    method: 'put',
+    path: '/api/admin/meanings/around/{id}',
+    tag: 'Admin: meanings',
+    summary:
+      'Save the meanings around a term as they should be, in one step or not at all (with their versions)',
+    params: uuidParam,
+    body: meaningGroupSaveSchema,
+    response: meaningGroupSchema,
   },
   {
     method: 'patch',

@@ -181,6 +181,7 @@ export function TermPicker({
   typed,
   onTypedChange,
   bare = false,
+  placeholder = s.editor.addTermPlaceholder,
 }: {
   lang: string;
   dir: 'ltr' | 'rtl';
@@ -194,6 +195,8 @@ export function TermPicker({
   onTypedChange?: (value: string) => void;
   /** Without a box of its own: the chips around it have one (D-242). */
   bare?: boolean;
+  /** Where only existing terms can be added (the Resolve page, D-288): no "or create one". */
+  placeholder?: string;
 }) {
   const [own, setOwn] = useState('');
   const value = typed ?? own;
@@ -242,7 +245,7 @@ export function TermPicker({
           aria-autocomplete="list"
           aria-activedescendant={shown && active >= 0 ? `${listId}-${active}` : undefined}
           aria-label={label}
-          placeholder={bare ? ltrText(s.editor.addTermPlaceholder) : s.editor.addTermPlaceholder}
+          placeholder={bare ? ltrText(placeholder) : placeholder}
           autoComplete="off"
           lang={lang}
           dir={dir}

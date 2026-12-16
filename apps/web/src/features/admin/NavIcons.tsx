@@ -41,6 +41,13 @@ export const NAV_ICONS = {
       <path d="M9 8h7M9 11.5h5" />
     </Icon>
   ),
+  /** Two meanings that share terms (D-288). */
+  meanings: (
+    <Icon>
+      <circle cx="9" cy="12" r="5.5" />
+      <circle cx="15" cy="12" r="5.5" />
+    </Icon>
+  ),
   topics: (
     <Icon>
       <path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1a1 1 0 0 1 .7.3l7.4 7.4a1 1 0 0 1 0 1.4l-8.1 8.1a1 1 0 0 1-1.4 0l-7.4-7.4a1 1 0 0 1-.3-.7z" />

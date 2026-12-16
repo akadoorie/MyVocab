@@ -161,6 +161,11 @@ describe('the term editor (D-242)', () => {
       `/admin/terms/${HE_ID}`,
     );
     expect(meaning(2).getByRole('textbox', { name: 'Gloss' })).toHaveValue('פירוש');
+    // The meanings around it, side by side (D-288).
+    expect(meaning(1).getByRole('link', { name: 'Resolve…' })).toHaveAttribute(
+      'href',
+      `/admin/meanings/around/${TERM_ID}`,
+    );
     expect(screen.getByRole('switch', { name: 'Card' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'Sample set' })).toBeChecked();
     expect(save()).toBeDisabled();

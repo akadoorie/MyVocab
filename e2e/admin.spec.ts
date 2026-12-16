@@ -492,6 +492,100 @@ test('the term editor says when a term was changed in another tab, and keeps wha
   await expect(field).toHaveValue(text);
 });
 
+test('Resolve: two meanings that are one, and a translation on the wrong one, fixed side by side (D-288)', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  await page.request.post('/api/test/session', {
+    data: { role: 'admin', email: `e2e-resolve-${testInfo.project.name}@example.test` },
+    headers: { Origin: baseURL! },
+  });
+  const headers = { Origin: baseURL! };
+  // Made-up terms, unique per run: a Hebrew tag from the time's digits.
+  const tag = `${isMobile(testInfo) ? 'נ' : 'ד'}${[...String(Date.now()).slice(-7)]
+    .map((d) => 'אבגדהוזחטי'[Number(d)])
+    .join('')}`;
+  const en = `e2e-resolve-${testInfo.project.name}-${Date.now()}`;
+  const [right, wrong, other] = [`כסת-${tag}`, `שבצ-${tag}`, `e2e-other-${tag}`];
+  const create = await page.request.post('/api/admin/terms', {
+    data: { lang: 'en', text: en },
+    headers,
+  });
+  expect(create.status(), await create.text()).toBe(201);
+  const { termId } = (await create.json()) as { termId: string };
+  // Its first meaning, right; a second one, the same meaning again with a wrong translation, which
+  // another term's meaning has too.
+  for (const meaning of [
+    { glosses: { en: 'A synthetic cover for tables' }, translations: { he: [right] } },
+    { glosses: { en: 'A cover on a table' }, translations: { he: [wrong] } },
+  ]) {
+    const res = await page.request.post(`/api/admin/terms/${termId}/meanings`, {
+      data: { meaning },
+      headers,
+    });
+    expect(res.status(), await res.text()).toBe(201);
+  }
+  const second = await page.request.post('/api/admin/terms', {
+    data: { lang: 'en', text: other },
+    headers,
+  });
+  const otherId = ((await second.json()) as { termId: string }).termId;
+  await page.request.post(`/api/admin/terms/${otherId}/meanings`, {
+    data: { meaning: { glosses: { en: 'Small squares in rows' }, translations: { he: [wrong] } } },
+    headers,
+  });
+
+  // From the term editor's first meaning.
+  await page.goto(`/admin/terms/${termId}`);
+  await page.getByTestId('meaning-1').getByRole('link', { name: 'Resolve…' }).click();
+  await expect(page).toHaveURL(new RegExp(`/admin/meanings/around/${termId}$`));
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(en);
+  const column = (letter: string) => page.getByTestId(`meaning-${letter}`);
+  await expect(column('C').getByRole('button', { name: new RegExp(other) })).toBeVisible();
+  await expect(page.getByTestId('resolve-notes')).toContainText('A and B may be the same');
+
+  // The wrong translation off B, then B merged into A, keeping A's gloss.
+  await column('B')
+    .getByRole('button', { name: new RegExp(wrong) })
+    .click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Take off this meaning/ })
+    .click();
+  await page.getByRole('button', { name: 'Merge B into A…' }).click();
+  const ask = page.getByRole('dialog', { name: 'Merge B into A?' });
+  await expect(ask.getByRole('radio', { name: /A synthetic cover for tables/ })).toBeChecked();
+  await ask.getByRole('button', { name: 'Merge' }).click();
+  await expect(column('B')).toContainText('Merged into A');
+  await expect(page.getByTestId('unsaved-count')).toHaveText('2 unsaved changes');
+
+  if (isMobile(testInfo)) {
+    await page.getByRole('button', { name: 'Review and save' }).click();
+    const review = page.getByRole('dialog', { name: 'Save these changes?' });
+    await expect(review).toContainText('B merged into A; B is deleted.');
+    await review.getByRole('button', { name: 'Save', exact: true }).click();
+  } else {
+    await expect(page.getByTestId('resolve-review')).toContainText(
+      'B merged into A; B is deleted.',
+    );
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+  }
+  await expect(page.getByText('Meanings saved')).toBeVisible();
+  await expect(page.getByTestId('unsaved-count')).toHaveText('');
+
+  // Saved: one meaning left on the term, with its own translation; the other term keeps its own.
+  const term = (await (await page.request.get(`/api/admin/terms/${termId}`)).json()) as {
+    meanings: { glosses: Record<string, string>; terms: { text: string }[] }[];
+  };
+  expect(term.meanings).toHaveLength(1);
+  expect(term.meanings[0]!.glosses.en).toBe('A synthetic cover for tables');
+  expect(term.meanings[0]!.terms.map((t) => t.text)).toEqual([right]);
+  const kept = (await (await page.request.get(`/api/admin/terms/${otherId}`)).json()) as {
+    meanings: { terms: { text: string }[] }[];
+  };
+  expect(kept.meanings[0]!.terms.map((t) => t.text)).toEqual([wrong]);
+});
+
 test('Swagger is there for admins only', async ({ page, baseURL }, testInfo) => {
   await page.request.post('/api/test/session', {
     data: { role: 'admin', email: `e2e-docs-${testInfo.project.name}@example.test` },

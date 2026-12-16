@@ -1,6 +1,8 @@
 import type { AdminLanguage } from '@myvocab/contracts';
 import { emphasizeHint, hasBoldMarks, TERM_LIMITS } from '@myvocab/core';
 import { useId } from 'react';
+import { Link } from 'react-router';
+import { backState } from '../../../components/BackLink';
 import { adminStrings as s } from '../../../strings-admin';
 import { glossShown, type EditorView } from '../editor-view';
 import { IdBadge, useCopyText } from '../ui';
@@ -33,6 +35,7 @@ export function MeaningCard({
   onMove,
   onRemove,
   onRemoveTerm,
+  resolveLink = true,
 }: {
   from: { termId: string; text: string; lang: string };
   /** The term as typed: hints bold it. */
@@ -50,6 +53,8 @@ export function MeaningCard({
   onRemove: () => void;
   /** × on a translation or synonym: the page asks first when the term loses something (D-287). */
   onRemoveTerm: (term: DraftTerm) => void;
+  /** "Resolve…" (D-288): not in "Fix this card", which keeps the practice open. */
+  resolveLink?: boolean;
 }) {
   const copy = useCopyText();
   const glossId = useId();
@@ -103,7 +108,18 @@ export function MeaningCard({
           </span>
           {meaning.source.kind === 'new' ? s.editor.newMeaning : s.editor.meaningWord}
         </h2>
-        <span data-tools className="ms-auto flex gap-0.5">
+        <span data-tools className="ms-auto flex items-center gap-0.5">
+          {/* The meanings around this one, side by side (D-288): once the term is saved. */}
+          {resolveLink && meaning.source.kind !== 'new' && from.termId && (
+            <Link
+              to={`/admin/meanings/around/${from.termId}`}
+              state={backState(`“\u2068${from.text}\u2069”`, `/admin/terms/${from.termId}`)}
+              title={s.meanings.resolveHelp}
+              className="me-1 rounded-md px-2 py-1.5 text-sm text-accent hover:bg-surface-2"
+            >
+              {s.meanings.resolve}
+            </Link>
+          )}
           {count > 1 && (
             <>
               <ToolButton

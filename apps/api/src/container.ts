@@ -37,6 +37,7 @@ import { CatalogAdminService } from './services/admin/catalog-admin-service';
 import { OpsAdminService } from './services/admin/ops-admin-service';
 import { CardFlagService } from './services/admin/card-flag-service';
 import { QuickTermService } from './services/admin/quick-term-service';
+import { MeaningResolveService } from './services/admin/meaning-resolve-service';
 import { TermAdminService } from './services/admin/term-admin-service';
 import { UserAdminService } from './services/admin/user-admin-service';
 import { CsvImportService } from './services/csv-import-service';
@@ -165,6 +166,7 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
     }),
     admin: {
       terms,
+      meanings: new MeaningResolveService({ terms: termRepo, graph, derived, languages }),
       catalog: new CatalogAdminService({
         topics: new D1AdminTopicRepository(db, d1),
         languages,
