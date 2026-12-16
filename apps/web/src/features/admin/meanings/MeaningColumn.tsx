@@ -108,7 +108,7 @@ export function MeaningColumn({
           )}
         </div>
         {m.meaningId && (
-          <p className="mt-1 ps-9 text-xs text-muted">
+          <p className="mt-1 text-xs text-muted">
             <span className="font-mono">{m.meaningId.slice(0, 13)}…</span> · {s2.deletedOnSave}
           </p>
         )}
@@ -155,8 +155,9 @@ export function MeaningColumn({
         )}
       </div>
       {m.meaningId && (
-        <div className="mb-1 ps-9">
-          <IdBadge id={m.meaningId} nowrap />
+        // At the column's start, and free to wrap: its copy button stays inside the frame.
+        <div className="mb-1">
+          <IdBadge id={m.meaningId} />
         </div>
       )}
       {m.links.length === 0 && <p className="mt-1 text-sm text-hint">{s2.noTermsLeft}</p>}
