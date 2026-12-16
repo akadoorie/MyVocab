@@ -265,9 +265,10 @@ test('the knock tilts the card and settles; the card does not slide out and back
   const starts = () => page.evaluate(() => (window as unknown as { starts: string[] }).starts);
   await page.clock.fastForward('02:01');
   await expect(page.getByTestId('glass-knock')).toBeAttached();
-  // Real pauses between the steps, so the browser draws the tilt and its end.
+  // The tilt starts once the taps are over; the test waits until the browser has drawn it (a fixed
+  // 200 ms was too short on a busy machine), then lets it end.
   await page.clock.fastForward(1100);
-  await page.waitForTimeout(200);
+  await expect.poll(starts).toContain('knock-box:knock-tilt');
   await page.clock.fastForward(900);
   await expect(page.getByTestId('glass-knock')).toHaveCount(0);
   await page.waitForTimeout(300);
