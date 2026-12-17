@@ -15,18 +15,29 @@ import {
 
 const s2 = s.meanings;
 
-/** The languages a meaning shows: the active ones, and any other it has a term or gloss in. */
-export function languagesOf(
+/**
+ * The languages every column shows, in one order: the active ones, and any other a meaning has a
+ * term or gloss in. The same for each column, so their rows pair up across the page.
+ */
+export function languagesShown(
   d: ResolveDraft,
-  m: DraftMeaning,
   languages: readonly AdminLanguage[],
 ): AdminLanguage[] {
-  const used = new Set([
-    ...Object.keys(m.glosses),
-    ...m.links.map((l) => d.terms[l.termId]?.lang ?? ''),
-  ]);
+  const used = new Set(
+    d.meanings.flatMap((m) => [
+      ...Object.keys(m.glosses),
+      ...m.links.map((l) => d.terms[l.termId]?.lang ?? ''),
+    ]),
+  );
   return languages.filter((l) => l.isActive || used.has(l.code));
 }
+
+/**
+ * The rows a column spans in the page's grid: its header, its ID, a gloss per language and the
+ * terms of each language. Every column spans the same rows (subgrid), so a field sits level with the
+ * same field of the meaning beside it, whatever is above it.
+ */
+export const rowsOf = (languages: readonly AdminLanguage[]) => 2 + 2 * languages.length;
 
 /** "Map · מפה": the first term of each language, for a meaning's title and the menus. */
 export function meaningName(d: ResolveDraft, m: DraftMeaning): string {
@@ -43,7 +54,8 @@ export function meaningName(d: ResolveDraft, m: DraftMeaning): string {
 
 /**
  * One meaning of the Resolve page (D-288): its glosses, then its terms by language, each with its
- * hints and other synonyms in this meaning. A tap on a term or an entry opens its actions.
+ * hints and other synonyms in this meaning. A tap on a term or an entry opens its actions. It spans
+ * the page grid's rows (`rowsOf`), one for each of its parts.
  */
 export function MeaningColumn({
   draft,
@@ -60,6 +72,7 @@ export function MeaningColumn({
 }: {
   draft: ResolveDraft;
   meaning: DraftMeaning;
+  /** The languages every column shows (`languagesShown`). */
   languages: readonly AdminLanguage[];
   /** A note is about it: outlined in yellow. */
   flagged: boolean;
@@ -74,6 +87,7 @@ export function MeaningColumn({
 }) {
   const m = meaning;
   const baseId = useId();
+  const span = { gridRow: `span ${rowsOf(languages)}` };
   // "Meaning A": each column is one meaning (its terms are listed under it, not repeated here).
   const header = (
     <h2 className="flex min-h-9 items-center font-semibold">{s2.meaning(m.letter)}</h2>
@@ -92,6 +106,7 @@ export function MeaningColumn({
         id={`meaning-${m.key}`}
         data-testid={`meaning-${m.letter}`}
         aria-label={s2.meaning(m.letter)}
+        style={span}
         className="self-start rounded-[10px] border border-dashed border-border px-3.5 pt-2.5 pb-3.5 opacity-60"
       >
         <div className="flex items-center gap-2">
@@ -123,7 +138,8 @@ export function MeaningColumn({
       id={`meaning-${m.key}`}
       data-testid={`meaning-${m.letter}`}
       aria-label={s2.meaning(m.letter)}
-      className={`scroll-mt-24 rounded-[10px] border bg-surface px-3.5 pt-2.5 pb-3.5 ${flagged ? 'border-hint/45' : 'border-transparent'} ${focused ? 'outline-2 outline-offset-2 outline-accent' : ''}`}
+      style={span}
+      className={`grid scroll-mt-24 grid-rows-subgrid gap-y-0 rounded-[10px] border bg-surface px-3.5 pt-2.5 pb-3.5 ${flagged ? 'border-hint/45' : 'border-transparent'} ${focused ? 'outline-2 outline-offset-2 outline-accent' : ''}`}
     >
       <div className="flex items-center gap-1">
         <div className="min-w-0 flex-1">{header}</div>
@@ -155,10 +171,12 @@ export function MeaningColumn({
           </PopPanel>
         )}
       </div>
-      {m.meaningId && idLine(m.meaningId)}
-      {m.links.length === 0 && <p className="mt-1 text-sm text-hint">{s2.noTermsLeft}</p>}
+      <div>
+        {m.meaningId && idLine(m.meaningId)}
+        {m.links.length === 0 && <p className="mt-1 text-sm text-hint">{s2.noTermsLeft}</p>}
+      </div>
 
-      {languagesOf(draft, m, languages).map((l) => (
+      {languages.map((l) => (
         <div key={`gloss-${l.code}`} className="mt-2">
           <label htmlFor={`${baseId}-${l.code}`} className="text-xs text-muted">
             {s2.glossIn(l.name)}
@@ -176,7 +194,7 @@ export function MeaningColumn({
         </div>
       ))}
 
-      {languagesOf(draft, m, languages).map((l) => {
+      {languages.map((l) => {
         const links = linksIn(draft, m, l.code);
         return (
           <div key={`terms-${l.code}`} className="mt-3">

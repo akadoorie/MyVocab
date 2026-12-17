@@ -512,7 +512,8 @@ test('Resolve: two meanings that are one, and a translation on the wrong one, fi
   const word = `${isMobile(testInfo) ? 'm' : 'd'}${[...String(Date.now()).slice(-7)]
     .map((d) => 'abcdefghij'[Number(d)])
     .join('')}`;
-  const firstGloss = `A synthetic cover for ${word}`;
+  // Long, so it wraps to more lines than the glosses beside it.
+  const firstGloss = `A synthetic cover for ${word}, sewn from placeholder fabric and laid over furniture during storage`;
   const create = await page.request.post('/api/admin/terms', {
     data: { lang: 'en', text: en },
     headers,
@@ -549,6 +550,23 @@ test('Resolve: two meanings that are one, and a translation on the wrong one, fi
   const column = (letter: string) => page.getByTestId(`meaning-${letter}`);
   await expect(column('C').getByRole('button', { name: new RegExp(other) })).toBeVisible();
   await expect(page.getByTestId('resolve-notes')).toContainText('A and B may be the same');
+  if (!isMobile(testInfo)) {
+    // Side by side, each field is level with the same field of the meanings beside it: A's long
+    // gloss leaves room under B's and C's, so their Hebrew gloss and Hebrew terms start on A's line.
+    const top = async (letter: string, text: string) =>
+      (await column(letter).getByText(text, { exact: true }).boundingBox())!.y;
+    const glossHeight = async (letter: string) =>
+      (await column(letter).getByLabel('Gloss · English').boundingBox())!.height;
+    expect(await glossHeight('A')).toBeGreaterThan((await glossHeight('B')) + 10);
+    const labels = (letter: string) => [`Meaning ${letter}`, 'Gloss · Hebrew', 'Hebrew'];
+    for (const [i, label] of labels('A').entries()) {
+      const a = await top('A', label);
+      for (const letter of ['B', 'C']) {
+        const text = labels(letter)[i]!;
+        expect(Math.abs((await top(letter, text)) - a), `${letter}: ${text}`).toBeLessThan(1);
+      }
+    }
+  }
 
   // The wrong translation off B, then B merged into A, keeping A's gloss.
   await column('B')

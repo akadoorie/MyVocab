@@ -13,7 +13,7 @@ import { useLeaveGuard, useUnloadGuard } from '../editor-shared';
 import { useCatalog, useIsDirectionOff } from '../term-parts';
 import { ErrorState, Loading } from '../ui';
 import { ActionSheet, SheetButton } from './ActionSheet';
-import { MeaningColumn, meaningName } from './MeaningColumn';
+import { languagesShown, MeaningColumn, meaningName } from './MeaningColumn';
 import {
   addTerm,
   alsoAdd,
@@ -124,6 +124,7 @@ function Resolve({
     };
     return cardChanges(draft, group, on);
   }, [draft, group, languages, isOff]);
+  const shownLanguages = useMemo(() => languagesShown(draft, languages), [draft, languages]);
   const unsaved = changes.count;
   useUnloadGuard(unsaved > 0);
 
@@ -232,7 +233,7 @@ function Resolve({
               key={m.key}
               draft={draft}
               meaning={m}
-              languages={languages}
+              languages={shownLanguages}
               flagged={flagged.has(m.key)}
               focused={m.key === focusKey}
               onTerm={(termId) => setSheet({ kind: 'term', termId, key: m.key, open: null })}
