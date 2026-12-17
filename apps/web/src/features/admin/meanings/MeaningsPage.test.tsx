@@ -28,6 +28,7 @@ const term = (termId: string, lang: string, text: string) => ({
 });
 // Synthetic content only: two meanings that may be one, and one without warnings.
 const [P, Q, R] = [id(21), id(22), id(23)];
+const pairMark = { key: `similar:${P}:${Q}`, reviewed: false };
 const LIST: MeaningList = {
   meanings: [
     {
@@ -36,7 +37,7 @@ const LIST: MeaningList = {
       startTermId: id(1),
       terms: [term(id(1), 'en', 'sample-a'), term(id(3), 'he', 'מילה-א')],
       glosses: { he: 'בד על שולחן' },
-      warnings: [{ kind: 'similar', other: Q, lang: 'he', words: ['שולחן'] }],
+      warnings: [{ kind: 'similar', other: Q, lang: 'he', words: ['שולחן'], ...pairMark }],
     },
     {
       meaningId: Q,
@@ -45,8 +46,8 @@ const LIST: MeaningList = {
       terms: [term(id(2), 'en', 'sample-b'), term(id(4), 'he', 'מילה-ב')],
       glosses: { he: 'כיסוי לשולחן', en: 'A long synthetic gloss' },
       warnings: [
-        { kind: 'similar', other: P, lang: 'he', words: ['שולחן'] },
-        { kind: 'crowded', lang: 'en', count: 3 },
+        { kind: 'similar', other: P, lang: 'he', words: ['שולחן'], ...pairMark },
+        { kind: 'crowded', lang: 'en', count: 3, key: `crowded:${Q}:en`, reviewed: false },
       ],
     },
     {
@@ -65,6 +66,7 @@ const LIST: MeaningList = {
 
 function open() {
   const urls: string[] = [];
+  const marks: string[] = [];
   mockFetch(
     {
       'GET /api/admin/languages': () =>
@@ -78,6 +80,14 @@ function open() {
         return Response.json(LIST);
       },
       [`GET /api/admin/meanings/around/${T1}`]: () => Response.json(group()),
+      [`PUT /api/admin/meanings/reviews/${encodeURIComponent(pairMark.key)}`]: (_init, url) => {
+        marks.push(`PUT ${decodeURIComponent(url.split('/reviews/')[1]!)}`);
+        return Response.json({ ok: true });
+      },
+      [`DELETE /api/admin/meanings/reviews/${encodeURIComponent(pairMark.key)}`]: (_init, url) => {
+        marks.push(`DELETE ${decodeURIComponent(url.split('/reviews/')[1]!)}`);
+        return Response.json({ ok: true });
+      },
     },
     ADMIN,
   );
@@ -85,7 +95,7 @@ function open() {
     [{ path: '/admin/*', element: <AdminApp /> }],
     ['/admin/meanings'],
   );
-  return { urls, router };
+  return { urls, router, marks };
 }
 
 const rows = () => screen.getAllByTestId('meaning-row');
@@ -147,5 +157,22 @@ describe('the Meanings list (D-289)', () => {
     expect(within(c).getByRole('heading', { name: 'Meaning C' })).toBeInTheDocument();
     expect(within(c).getByText('ID')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back to Meanings' })).toBeInTheDocument();
+  });
+
+  it('✓ marks a warning reviewed (Undo takes it back); "Show reviewed" asks for them too', async () => {
+    const { urls, marks } = open();
+    await screen.findByTestId('meanings-count');
+    const [first] = within(rows()[1]!).getAllByRole('button', {
+      name: 'Not a problem: mark it reviewed',
+    });
+    fireEvent.click(first!);
+    await waitFor(() => expect(marks).toEqual([`PUT similar:${P}:${Q}`]));
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() =>
+      expect(marks).toEqual([`PUT similar:${P}:${Q}`, `DELETE similar:${P}:${Q}`]),
+    );
+
+    fireEvent.click(screen.getByLabelText('Show reviewed'));
+    await waitFor(() => expect(urls.at(-1)).toMatch(/reviewed=show$/));
   });
 });

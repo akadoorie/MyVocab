@@ -17,6 +17,8 @@ export const CONTENT_TABLES = [
   'quick_terms',
   // Cards flagged to fix, with the admin's notes (D-281).
   'card_flags',
+  // Meaning warnings marked "Reviewed" (D-290).
+  'meaning_warning_reviews',
   'app_settings',
 ] as const;
 

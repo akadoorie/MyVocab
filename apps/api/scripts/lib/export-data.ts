@@ -88,6 +88,7 @@ const ACCOUNT_COLUMNS: Record<string, readonly string[]> = {
   terms: ['created_by', 'deleted_by'],
   quick_terms: ['created_by'],
   card_flags: ['created_by'],
+  meaning_warning_reviews: ['reviewed_by'],
   app_settings: ['updated_by'],
 };
 

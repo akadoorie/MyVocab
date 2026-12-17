@@ -217,6 +217,12 @@ export const adminApi = {
   deleteCardFlag: (termId: string, langTarget: string, keepalive = false) =>
     adminRequest(`/card-flags/${termId}/${langTarget}`, ok, { method: 'DELETE', keepalive }),
 
+  /** A meaning warning marked "Reviewed" (D-290), and taken back. */
+  reviewWarning: (key: string) =>
+    adminRequest(`/meanings/reviews/${encodeURIComponent(key)}`, ok, json('PUT', {})),
+  unreviewWarning: (key: string) =>
+    adminRequest(`/meanings/reviews/${encodeURIComponent(key)}`, ok, { method: 'DELETE' }),
+
   trash: () => adminRequest('/trash', trashListResponseSchema),
   restore: (id: string) => adminRequest(`/trash/${id}/restore`, ok, json('POST', {})),
   purge: (id: string) => adminRequest(`/trash/${id}`, ok, json('DELETE', { confirm: 'PURGE' })),

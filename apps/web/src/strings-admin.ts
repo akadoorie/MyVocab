@@ -840,6 +840,7 @@ export const adminStrings = {
       language: 'Language',
       allLanguages: 'All languages',
       onlyWarnings: 'Only with warnings',
+      showReviewed: 'Show reviewed',
       sort: 'Sort',
       sorts: { warnings: 'Warnings first', recent: 'Recently changed', az: 'A–Z' },
       count: (total: number, warned: number) =>
@@ -860,6 +861,11 @@ export const adminStrings = {
         samePair: (x: string, y: string) =>
           `“\u2068${x}\u2069” and “\u2068${y}\u2069” are together on this one and on:`,
       },
+      /** "Reviewed" (D-290): looked at, not a problem; it holds until those glosses or terms change. */
+      review: 'Not a problem: mark it reviewed',
+      reviewed: 'Reviewed',
+      reviewedToast: 'Marked reviewed',
+      unreview: 'Show this warning again',
       goTo: (id: string) => `Go to meaning ${id}`,
     },
     resolve: 'Resolve…',

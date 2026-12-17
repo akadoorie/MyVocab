@@ -452,6 +452,17 @@ export class D1TermRepository {
     return [...byMeaning.values()];
   }
 
+  /** Every meaning's glosses, by meaning (for the common gloss words, D-290). */
+  async allGlosses(): Promise<Record<string, string>[]> {
+    const rows = await this.db.all<{ meaning_id: string; lang: string; text: string }>(
+      sql`SELECT meaning_id, lang, text FROM meaning_glosses`,
+    );
+    const out = new Map<string, Record<string, string>>();
+    for (const r of rows)
+      out.set(r.meaning_id, { ...(out.get(r.meaning_id) ?? {}), [r.lang]: r.text });
+    return [...out.values()];
+  }
+
   async meaningsById(meaningIds: readonly string[]): Promise<GroupMeaningRow[]> {
     if (meaningIds.length === 0) return [];
     const [meanings, glosses, links] = await Promise.all([

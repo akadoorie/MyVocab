@@ -113,7 +113,7 @@ function Resolve({
   }, [focusKey]);
 
   const changes = useMemo(() => changesOf(draft, group), [draft, group]);
-  const notes = useMemo(() => notesOf(draft), [draft]);
+  const notes = useMemo(() => notesOf(draft, group.checks), [draft, group.checks]);
   const cards = useMemo(() => {
     const byCode = new Map(languages.map((l) => [l.code, l]));
     const on = (from: string) => {

@@ -319,10 +319,12 @@ describe('GET /api/admin/meanings (D-289)', () => {
     // The two that may be one meaning are next to each other.
     const at = (id: string) => warned.findIndex((m) => m.meaningId === id);
     expect(Math.abs(at(m2a) - at(m2b))).toBe(1);
-    expect(warned[at(m2a)]!.warnings).toEqual([
-      { kind: 'similar', other: m2b, lang: 'en', words: ['meaning'] },
+    expect(warned[at(m2a)]!.warnings).toMatchObject([
+      { kind: 'similar', other: m2b, lang: 'en', words: ['meaning'], reviewed: false },
     ]);
-    expect(warned[at(m4)]!.warnings).toEqual([{ kind: 'oneLanguage' }]);
+    expect(warned[at(m4)]!.warnings).toMatchObject([
+      { kind: 'oneLanguage', key: `oneLanguage:${m4}` },
+    ]);
     expect(l.meanings.slice(3).every((m) => m.warnings.length === 0)).toBe(true);
     expect(texts(l)).toContain('fx-word-1 מילה-1');
     expect(texts(l)).toContain('fx-he-a מילה-א');
@@ -354,9 +356,15 @@ describe('GET /api/admin/meanings (D-289)', () => {
         .bind(term, meaning)
         .run();
     // m5 – m6 share מילה-5, m6 – m7 share fx-word-6: m5 and m7 are two steps apart, and all three
-    // glosses share "gloss".
+    // glosses share "quuxen" (the fixture's own gloss words are in too many glosses to count).
     await link(await termId('מילה-5'), m6);
     await link(await termId('fx-word-6'), m7);
+    for (const m of [m5, m6, m7])
+      await env.DB.prepare(
+        `UPDATE meaning_glosses SET text = ? WHERE meaning_id = ? AND lang = 'en'`,
+      )
+        .bind(`Synthetic quuxen ${m.slice(0, 4)}`, m)
+        .run();
     type Row = { meaningId: string; startTermId: string; warnings: { other?: string }[] };
     const rows = (await list('?warnings=only')).meanings as unknown as Row[];
     const row5 = rows.find((r) => r.meaningId === m5)!;
@@ -383,5 +391,70 @@ describe('GET /api/admin/meanings (D-289)', () => {
     const rest = await list('?cursor=10');
     expect(rest.meanings).toHaveLength(1);
     expect(rest.nextCursor).toBeNull();
+  });
+});
+
+describe('"Reviewed" marks on meaning warnings (D-290)', () => {
+  type Warning = { kind: string; key: string; reviewed: boolean };
+  type List = {
+    meanings: { meaningId: string; warnings: Warning[] }[];
+    withWarnings: number;
+  };
+  const list = async (query = '') => (await req(`/admin/meanings${query}`)).json<List>();
+  const warningsOf = (l: List, id: string) => l.meanings.find((m) => m.meaningId === id)!.warnings;
+  const mark = (key: string, method: 'PUT' | 'DELETE' = 'PUT') =>
+    req(`/admin/meanings/reviews/${encodeURIComponent(key)}`, {
+      method,
+      ...(method === 'PUT' ? { json: {} } : {}),
+    });
+
+  it('a mark hides the warning, from both meanings of a pair; ?reviewed=show shows it dimmed', async () => {
+    const [m2a, m2b] = [await meaningOf('fx-word-2'), await meaningOf('fx-word-2', 2)];
+    const key = warningsOf(await list(), m2a)[0]!.key;
+    expect(key).toBe(`similar:${[m2a, m2b].sort().join(':')}`);
+    expect((await mark(key)).status).toBe(200);
+
+    const after = await list();
+    expect(after.withWarnings).toBe(1);
+    expect(warningsOf(after, m2a)).toEqual([]);
+    expect(warningsOf(after, m2b)).toEqual([]);
+    expect(warningsOf(await list('?reviewed=show'), m2b)).toMatchObject([
+      { kind: 'similar', key, reviewed: true },
+    ]);
+    expect((await audits()).some((a) => a.action === 'meaningWarning.review')).toBe(true);
+    // The Resolve page gets the mark, and the common words, for its notes.
+    const group = (await (
+      await req(`/admin/meanings/around/${await termId('fx-word-2')}`)
+    ).json()) as {
+      checks: { reviewed: { key: string }[]; common: Record<string, string[]> };
+    };
+    expect(group.checks.reviewed.map((r) => r.key)).toEqual([key]);
+    expect(group.checks.common).toBeTypeOf('object');
+
+    // Taken back: it shows again; a second time there is nothing to take back.
+    expect((await mark(key, 'DELETE')).status).toBe(200);
+    expect(warningsOf(await list(), m2a)).toHaveLength(1);
+    expect((await mark(key, 'DELETE')).status).toBe(404);
+  });
+
+  it('when what it was found from changes, the warning shows again', async () => {
+    const m4 = await meaningOf('fx-word-4');
+    const key = `oneLanguage:${m4}`;
+    expect((await mark(key)).status).toBe(200);
+    expect(warningsOf(await list(), m4)).toEqual([]);
+    // Another term of the same language: still one language, but not what was reviewed.
+    await env.DB.prepare(
+      `INSERT INTO term_meanings (term_id, meaning_id, position_in_term, position_in_meaning)
+       VALUES (?, ?, 2, 2)`,
+    )
+      .bind(await termId('fx-word-1'), m4)
+      .run();
+    expect(warningsOf(await list(), m4)).toMatchObject([{ key, reviewed: false }]);
+  });
+
+  it('only a warning there is now; a key in its own form', async () => {
+    const m1 = await meaningOf('fx-word-1');
+    expect((await mark(`oneLanguage:${m1}`)).status).toBe(404);
+    expect((await mark('nope:1')).status).toBe(400);
   });
 });

@@ -49,6 +49,7 @@ import {
   meaningOrderSchema,
   meaningGroupSaveSchema,
   meaningListQuerySchema,
+  meaningWarningKeySchema,
   meaningListSchema,
   meaningGroupSchema,
   meaningPatchSchema,
@@ -411,6 +412,23 @@ export const ENDPOINTS: readonly Endpoint[] = [
     summary: 'Every meaning with its warnings, warnings first (50 at a time)',
     query: meaningListQuerySchema,
     response: meaningListSchema,
+  },
+  {
+    method: 'put',
+    path: '/api/admin/meanings/reviews/{key}',
+    tag: 'Admin: meanings',
+    summary:
+      'Mark a warning "Reviewed": not a problem, until what it was found from changes (404: no such warning now)',
+    params: z.object({ key: meaningWarningKeySchema }),
+    response: ok,
+  },
+  {
+    method: 'delete',
+    path: '/api/admin/meanings/reviews/{key}',
+    tag: 'Admin: meanings',
+    summary: 'Take a "Reviewed" mark back: the warning shows again',
+    params: z.object({ key: meaningWarningKeySchema }),
+    response: ok,
   },
   {
     method: 'get',

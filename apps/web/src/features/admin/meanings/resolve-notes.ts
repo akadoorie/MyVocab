@@ -1,10 +1,12 @@
+import type { MeaningGroup } from '@myvocab/contracts';
 import { emphasizeHint, hasBoldMarks, meaningWarnings } from '@myvocab/core';
 import { live, type ResolveDraft } from './resolve-draft';
 
 /**
  * The Resolve page's notes (D-288): what looks wrong in the meanings around a term, worked out from
  * the draft as it is now, so a note goes away once it is fixed. The checks are the Meanings list's
- * (core's `meaningWarnings`, D-289), each pair said once; a hint without its term is the page's own.
+ * (core's `meaningWarnings`, D-289), each pair said once, with the list's common gloss words and
+ * "Reviewed" marks (D-290); a hint without its term is the page's own.
  */
 export type ResolveNote =
   /** Two meanings whose glosses in one language share a word: maybe one meaning twice. */
@@ -18,16 +20,21 @@ export type ResolveNote =
   /** Two terms of different languages together on two meanings. */
   | { kind: 'samePair'; a: string; b: string; termIds: [string, string] };
 
-export function notesOf(d: ResolveDraft): ResolveNote[] {
+export function notesOf(d: ResolveDraft, checks?: MeaningGroup['checks']): ResolveNote[] {
   const meanings = live(d).filter((m) => m.links.length > 0);
   const order = new Map(meanings.map((m, i) => [m.key, i]));
-  const warnings = meaningWarnings(
+  const all = meaningWarnings(
     meanings.map((m) => ({
       id: m.key,
       glosses: m.glosses,
       terms: m.links.map((l) => ({ termId: l.termId, lang: d.terms[l.termId]?.lang ?? '' })),
     })),
+    checks && {
+      common: new Map(Object.entries(checks.common).map(([lang, w]) => [lang, new Set(w)])),
+      reviewed: new Map(checks.reviewed.map((r) => [r.key, r.fingerprint])),
+    },
   );
+  const warnings = new Map([...all].map(([id, list]) => [id, list.filter((w) => !w.reviewed)]));
   const pairs: ResolveNote[] = [];
   const own: ResolveNote[] = [];
   for (const m of meanings) {

@@ -23,6 +23,7 @@ import { D1LanguageRepository } from './repositories/d1/languages';
 import { D1LearnerTerms } from './repositories/d1/learner-terms';
 import { D1PracticePool } from './repositories/d1/practice-pool';
 import { D1CardFlagRepository } from './repositories/d1/card-flags';
+import { D1MeaningReviewRepository } from './repositories/d1/meaning-reviews';
 import { D1QuickTermRepository } from './repositories/d1/quick-terms';
 import { D1SettingsRepository } from './repositories/d1/settings';
 import { D1TermGraph } from './repositories/d1/term-graph';
@@ -166,7 +167,13 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
     }),
     admin: {
       terms,
-      meanings: new MeaningResolveService({ terms: termRepo, graph, derived, languages }),
+      meanings: new MeaningResolveService({
+        terms: termRepo,
+        graph,
+        derived,
+        languages,
+        reviews: new D1MeaningReviewRepository(db, d1),
+      }),
       catalog: new CatalogAdminService({
         topics: new D1AdminTopicRepository(db, d1),
         languages,

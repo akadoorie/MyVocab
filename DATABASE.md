@@ -25,13 +25,13 @@ repository contains no real vocabulary.
 
 ## 1. The tables at a glance
 
-| Group                     | Tables                                                                                                                         | Who writes them                                     |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
-| **Sign-in** (Better Auth) | `user`, `session`, `account`, `verification`                                                                                   | The sign-in library                                 |
-| **Vocabulary**            | `languages`, `topics`, `terms`, `meanings`, `meaning_glosses`, `term_meanings`, `term_topics`, `quick_terms`, `card_flags`     | Admins (editor, import, practice)                   |
-| **Learners**              | `user_known_terms`, `user_saved_cards`                                                                                         | Learners, through their practices                   |
-| **Derived**               | `term_cards`, `practice_pool`, `practice_counts`, `term_gaps`, `term_search_words`, `term_derived_pending`                     | The app, rebuilt from the vocabulary; never by hand |
-| **Operations**            | `app_settings`, `usage_counters`, `usage_daily`, `learner_daily`, `known_term_ranks`, `audit_log`, `backup_runs`, `job_status` | Admins (settings) and the app                       |
+| Group                     | Tables                                                                                                                                                | Who writes them                                     |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| **Sign-in** (Better Auth) | `user`, `session`, `account`, `verification`                                                                                                          | The sign-in library                                 |
+| **Vocabulary**            | `languages`, `topics`, `terms`, `meanings`, `meaning_glosses`, `term_meanings`, `term_topics`, `quick_terms`, `card_flags`, `meaning_warning_reviews` | Admins (editor, import, practice)                   |
+| **Learners**              | `user_known_terms`, `user_saved_cards`                                                                                                                | Learners, through their practices                   |
+| **Derived**               | `term_cards`, `practice_pool`, `practice_counts`, `term_gaps`, `term_search_words`, `term_derived_pending`                                            | The app, rebuilt from the vocabulary; never by hand |
+| **Operations**            | `app_settings`, `usage_counters`, `usage_daily`, `learner_daily`, `known_term_ranks`, `audit_log`, `backup_runs`, `job_status`                        | Admins (settings) and the app                       |
 
 The **vocabulary** tables are the source of truth for content. The **derived** tables are copies prepared from them
 so that learner screens read a few ready rows instead of assembling cards from several tables (see
@@ -80,6 +80,7 @@ erDiagram
   user |o--o{ app_settings : "updated_by"
   user |o--o{ quick_terms : "created_by"
   user |o--o{ card_flags : "created_by"
+  user |o--o{ meaning_warning_reviews : "reviewed_by"
   user ||--o{ user_known_terms : "marked"
   user ||--o{ user_saved_cards : "saved"
 
@@ -91,6 +92,7 @@ erDiagram
   terms ||--o{ term_meanings : "term_id"
   meanings ||--|{ term_meanings : "meaning_id"
   meanings ||--o{ meaning_glosses : "meaning_id"
+  meanings ||--o{ meaning_warning_reviews : "meaning_id / other_meaning_id"
   terms ||--o{ term_topics : "term_id"
   topics ||--o{ term_topics : "topic_id"
   topics |o..o| topics : "excludes_topic_id"
@@ -166,6 +168,12 @@ erDiagram
     text term_id PK, FK
     text lang_target PK, FK
     text created_by FK
+  }
+  meaning_warning_reviews {
+    text key PK
+    text meaning_id FK
+    text other_meaning_id FK
+    text reviewed_by FK
   }
   user_known_terms {
     text user_id PK, FK
@@ -253,27 +261,29 @@ table allows more.
 
 ### One-to-many (1 : N)
 
-| One               | Many                | Through (column on the "many" side)                                     | On delete of the "one"                     |
-| ----------------- | ------------------- | ----------------------------------------------------------------------- | ------------------------------------------ |
-| `user`            | `session`           | `session.user_id`                                                       | Deleted with it                            |
-| `user`            | `account`           | `account.user_id`                                                       | Deleted with it                            |
-| `user`            | `terms` (two links) | `terms.created_by`, `terms.deleted_by`                                  | The field is emptied; the term stays       |
-| `user`            | `app_settings`      | `app_settings.updated_by`                                               | The field is emptied                       |
-| `user`            | `quick_terms`       | `quick_terms.created_by`                                                | The field is emptied                       |
-| `user`            | `card_flags`        | `card_flags.created_by`                                                 | The field is emptied                       |
-| `languages`       | `terms`             | `terms.lang`                                                            | Blocked while terms use it                 |
-| `languages`       | `meaning_glosses`   | `meaning_glosses.lang`                                                  | Blocked while glosses use it               |
-| `languages`       | `quick_terms`       | `quick_terms.lang`                                                      | Blocked while quick terms use it           |
-| `languages`       | `card_flags`        | `card_flags.lang_target`                                                | Blocked while flagged cards use it         |
-| `meanings`        | `meaning_glosses`   | `meaning_glosses.meaning_id`                                            | Deleted with it (at most one per language) |
-| `terms`           | `card_flags`        | `card_flags.term_id`                                                    | Deleted with it (one per direction)        |
-| `terms`           | `term_cards`        | `term_cards.term_id`                                                    | Deleted with it (one per direction)        |
-| `terms`           | `practice_pool`     | `practice_pool.term_id`                                                 | Deleted with it                            |
-| `terms`           | `term_gaps`         | `term_gaps.term_id`                                                     | Deleted with it                            |
-| `terms`           | `term_search_words` | `term_search_words.term_id`                                             | Deleted with it                            |
-| `terms`           | `known_term_ranks`  | `known_term_ranks.term_id`                                              | Deleted with it                            |
-| `topics`          | `practice_pool`     | `practice_pool.topic_id` (by value; 0 = all topics)                     | Kept by the app                            |
-| `practice_counts` | `practice_pool`     | the same (`lang_source`, `lang_target`, `topic_id`, `sample`), by value | Kept by the app                            |
+| One                    | Many                      | Through (column on the "many" side)                                     | On delete of the "one"                     |
+| ---------------------- | ------------------------- | ----------------------------------------------------------------------- | ------------------------------------------ |
+| `user`                 | `session`                 | `session.user_id`                                                       | Deleted with it                            |
+| `user`                 | `account`                 | `account.user_id`                                                       | Deleted with it                            |
+| `user`                 | `terms` (two links)       | `terms.created_by`, `terms.deleted_by`                                  | The field is emptied; the term stays       |
+| `user`                 | `app_settings`            | `app_settings.updated_by`                                               | The field is emptied                       |
+| `user`                 | `quick_terms`             | `quick_terms.created_by`                                                | The field is emptied                       |
+| `user`                 | `card_flags`              | `card_flags.created_by`                                                 | The field is emptied                       |
+| `user`                 | `meaning_warning_reviews` | `meaning_warning_reviews.reviewed_by`                                   | The field is emptied                       |
+| `languages`            | `terms`                   | `terms.lang`                                                            | Blocked while terms use it                 |
+| `languages`            | `meaning_glosses`         | `meaning_glosses.lang`                                                  | Blocked while glosses use it               |
+| `languages`            | `quick_terms`             | `quick_terms.lang`                                                      | Blocked while quick terms use it           |
+| `languages`            | `card_flags`              | `card_flags.lang_target`                                                | Blocked while flagged cards use it         |
+| `meanings`             | `meaning_glosses`         | `meaning_glosses.meaning_id`                                            | Deleted with it (at most one per language) |
+| `meanings` (two links) | `meaning_warning_reviews` | `meaning_warning_reviews.meaning_id`, `.other_meaning_id`               | Deleted with either                        |
+| `terms`                | `card_flags`              | `card_flags.term_id`                                                    | Deleted with it (one per direction)        |
+| `terms`                | `term_cards`              | `term_cards.term_id`                                                    | Deleted with it (one per direction)        |
+| `terms`                | `practice_pool`           | `practice_pool.term_id`                                                 | Deleted with it                            |
+| `terms`                | `term_gaps`               | `term_gaps.term_id`                                                     | Deleted with it                            |
+| `terms`                | `term_search_words`       | `term_search_words.term_id`                                             | Deleted with it                            |
+| `terms`                | `known_term_ranks`        | `known_term_ranks.term_id`                                              | Deleted with it                            |
+| `topics`               | `practice_pool`           | `practice_pool.topic_id` (by value; 0 = all topics)                     | Kept by the app                            |
+| `practice_counts`      | `practice_pool`           | the same (`lang_source`, `lang_target`, `topic_id`, `sample`), by value | Kept by the app                            |
 
 ### Many-to-many (N : M), each through a link table
 
@@ -568,6 +578,23 @@ restored. At most 500 at a time.
 | `created_at`  | integer     | When it was flagged (a new note on a flagged card keeps its place in the list) |
 
 Index `ix_card_flags_created` (`created_at`) gives the newest first.
+
+### `meaning_warning_reviews`
+
+Warnings on the admin Meanings list that an admin looked at and marked "Reviewed": not a problem (D-290). The list
+and the Resolve page's notes don't show them. A mark holds only while what the warning was found from is the same:
+when those glosses or terms change, the warning shows again (its row stays until it is taken back or a meaning goes).
+
+| Column             | Type    | Notes                                                                                                 |
+| ------------------ | ------- | ----------------------------------------------------------------------------------------------------- |
+| `key`              | text PK | The warning: `similar:<a>:<b>`, `samePair:<a>:<b>` (a < b), `crowded:<id>:<lang>`, `oneLanguage:<id>` |
+| `meaning_id`       | text FK | → `meanings.id`, deleted with the meaning                                                             |
+| `other_meaning_id` | text FK | → `meanings.id` (the pair's other meaning; empty for a meaning's own), deleted with it                |
+| `fingerprint`      | text    | A short hash of what the warning was found from (the two glosses; the terms)                          |
+| `reviewed_by`      | text FK | → `user.id`; emptied if that account is deleted                                                       |
+| `reviewed_at`      | integer | When it was marked                                                                                    |
+
+Indexes `ix_meaning_warning_reviews_meaning` and `ix_meaning_warning_reviews_other` serve the deletes with a meaning.
 
 ## 7. Learner tables
 

@@ -507,6 +507,12 @@ test('Resolve: two meanings that are one, and a translation on the wrong one, fi
     .join('')}`;
   const en = `e2e-resolve-${testInfo.project.name}-${Date.now()}`;
   const [right, wrong, other] = [`כסת-${tag}`, `שבצ-${tag}`, `e2e-other-${tag}`];
+  // The glosses' shared word, unique per run too: words in 4 glosses or more don't count (D-290),
+  // and every run adds these glosses again.
+  const word = `${isMobile(testInfo) ? 'm' : 'd'}${[...String(Date.now()).slice(-7)]
+    .map((d) => 'abcdefghij'[Number(d)])
+    .join('')}`;
+  const firstGloss = `A synthetic cover for ${word}`;
   const create = await page.request.post('/api/admin/terms', {
     data: { lang: 'en', text: en },
     headers,
@@ -516,8 +522,8 @@ test('Resolve: two meanings that are one, and a translation on the wrong one, fi
   // Its first meaning, right; a second one, the same meaning again with a wrong translation, which
   // another term's meaning has too.
   for (const meaning of [
-    { glosses: { en: 'A synthetic cover for tables' }, translations: { he: [right] } },
-    { glosses: { en: 'A cover on a table' }, translations: { he: [wrong] } },
+    { glosses: { en: firstGloss }, translations: { he: [right] } },
+    { glosses: { en: `A cover on a ${word}` }, translations: { he: [wrong] } },
   ]) {
     const res = await page.request.post(`/api/admin/terms/${termId}/meanings`, {
       data: { meaning },
@@ -554,7 +560,7 @@ test('Resolve: two meanings that are one, and a translation on the wrong one, fi
     .click();
   await page.getByRole('button', { name: 'Merge B into A…' }).click();
   const ask = page.getByRole('dialog', { name: 'Merge B into A?' });
-  await expect(ask.getByRole('radio', { name: /A synthetic cover for tables/ })).toBeChecked();
+  await expect(ask.getByRole('radio', { name: firstGloss })).toBeChecked();
   await ask.getByRole('button', { name: 'Merge' }).click();
   await expect(column('B')).toContainText('Merged into A');
   await expect(page.getByTestId('unsaved-count')).toHaveText('2 unsaved changes');
@@ -578,7 +584,7 @@ test('Resolve: two meanings that are one, and a translation on the wrong one, fi
     meanings: { glosses: Record<string, string>; terms: { text: string }[] }[];
   };
   expect(term.meanings).toHaveLength(1);
-  expect(term.meanings[0]!.glosses.en).toBe('A synthetic cover for tables');
+  expect(term.meanings[0]!.glosses.en).toBe(firstGloss);
   expect(term.meanings[0]!.terms.map((t) => t.text)).toEqual([right]);
   const kept = (await (await page.request.get(`/api/admin/terms/${otherId}`)).json()) as {
     meanings: { terms: { text: string }[] }[];
@@ -614,16 +620,18 @@ test('Meanings: every meaning in a table, the two that may be one warned; a row 
     expect(res.status(), await res.text()).toBe(201);
     return ((await res.json()) as { meanings: { meaningId: string }[] }).meanings.at(-1)!.meaningId;
   };
+  // Their glosses' shared word, unique per run: words in 4 glosses or more don't count (D-290).
+  const word = `מפ${tag}`;
   // The map mix-up, made up: B and C share no term, but each shares one with A.
   const first = await make(`e2e-list-a-${tag}`);
   await add(first, { glosses: { he: 'שרטוט דרכים' }, translations: { he: [`כסת-${tag}`] } });
   const b = await add(first, {
-    glosses: { he: 'כיסוי לשולחן' },
+    glosses: { he: `כיסוי ל${word}` },
     translations: { he: [`שבצ-${tag}`] },
   });
   const second = await make(`e2e-list-c-${tag}`);
   const c = await add(second, {
-    glosses: { he: 'בד על שולחן' },
+    glosses: { he: `בד על ${word}` },
     translations: { he: [`כסת-${tag}`] },
   });
 
@@ -640,6 +648,20 @@ test('Meanings: every meaning in a table, the two that may be one warned; a row 
   // Warnings first: the two warned rows lead.
   const warned = page.locator('[data-testid="meaning-row"][data-warned]');
   await expect(warned).toHaveCount(2);
+
+  // Not a problem (D-290): ✓ marks the pair's warning reviewed, on both rows; Undo takes it back.
+  const review = row(b).getByRole('button', { name: 'Not a problem: mark it reviewed' });
+  await review.click();
+  await expect(page.getByTestId('meanings-count')).toHaveText('3 meanings · 0 with warnings');
+  await expect(row(c)).not.toHaveAttribute('data-warned');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByTestId('meanings-count')).toHaveText('3 meanings · 2 with warnings');
+  await review.click();
+  await expect(page.getByTestId('meanings-count')).toHaveText('3 meanings · 0 with warnings');
+  await page.getByLabel('Show reviewed').check();
+  await expect(row(b).getByTestId('meaning-warning')).toHaveAttribute('data-reviewed', 'true');
+  await row(b).getByRole('button', { name: 'Show this warning again' }).click();
+  await expect(page.getByTestId('meanings-count')).toHaveText('3 meanings · 2 with warnings');
 
   await row(b).getByRole('link').click();
   await expect(page).toHaveURL(new RegExp(`/admin/meanings/around/${first}\\?meaning=${b}$`));

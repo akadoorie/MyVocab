@@ -59,6 +59,8 @@ describe('admin RBAC in development/test (lock 1)', () => {
         'DELETE',
         '/admin/meanings/00000000-0000-4000-8000-000000000001/terms/00000000-0000-4000-8000-000000000001',
       ],
+      ['PUT', '/admin/meanings/reviews/oneLanguage:00000000-0000-4000-8000-000000000001'],
+      ['DELETE', '/admin/meanings/reviews/oneLanguage:00000000-0000-4000-8000-000000000001'],
       ['GET', '/admin/trash'],
       ['POST', '/admin/trash/00000000-0000-4000-8000-000000000001/restore'],
       ['DELETE', '/admin/trash/00000000-0000-4000-8000-000000000001'],

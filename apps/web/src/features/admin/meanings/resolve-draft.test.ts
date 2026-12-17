@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { meaningWarnings } from '@myvocab/core';
 import {
+  live,
   alsoAdd,
   backLine,
   canUnmerge,
@@ -145,6 +147,28 @@ describe('the Resolve notes', () => {
     expect(notesOf(lonely)).toContainEqual({ kind: 'oneLanguage', key: MC });
     const pair = alsoAdd(draftOf(g), H1, MC);
     expect(notesOf(pair)).toContainEqual({ kind: 'samePair', a: MA, b: MC, termIds: [T1, H1] });
+  });
+
+  it('as the Meanings list: common gloss words don’t count, a “Reviewed” warning isn’t said (D-290)', () => {
+    const d = draftOf(group());
+    const similar = (n: { kind: string }) => n.kind === 'similar';
+    expect(notesOf(d, { common: { he: ['דוגמה'] }, reviewed: [] }).some(similar)).toBe(false);
+    // Marked with what it is found from now: not said; with an older fingerprint: said again.
+    const found = meaningWarnings(
+      live(d).map((m) => ({
+        id: m.key,
+        glosses: m.glosses,
+        terms: m.links.map((l) => ({ termId: l.termId, lang: d.terms[l.termId]!.lang })),
+      })),
+    )
+      .get(MB)!
+      .find((w) => w.kind === 'similar')!;
+    const marked = (fingerprint: string) => ({
+      common: {},
+      reviewed: [{ key: found.key, fingerprint }],
+    });
+    expect(notesOf(d, marked(found.fingerprint)).some(similar)).toBe(false);
+    expect(notesOf(d, marked('00000000')).some(similar)).toBe(true);
   });
 
   it('a merged meaning has no notes', () => {

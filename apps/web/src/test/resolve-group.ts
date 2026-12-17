@@ -69,5 +69,6 @@ export function group(): MeaningGroup {
       data: data(t),
     })),
     total: 3,
+    checks: { common: {}, reviewed: [] },
   };
 }

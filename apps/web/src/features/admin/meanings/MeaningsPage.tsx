@@ -1,9 +1,10 @@
 import type { AdminLanguage, MeaningList, MeaningListQuery } from '@myvocab/contracts';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { backState } from '../../../components/BackLink';
 import { Clearable } from '../../../components/ClearableField';
+import { useToast } from '../../../components/Toast';
 import { adminStrings as s } from '../../../strings-admin';
 import { useDebounced } from '../../setup/useDebounced';
 import { adminApi } from '../admin-api';
@@ -32,10 +33,11 @@ const HERE = '/admin/meanings';
  * Resolve page (D-288) with that meaning outlined.
  */
 export function MeaningsPage() {
-  const ids = { q: useId(), lang: useId(), sort: useId(), only: useId() };
+  const ids = { q: useId(), lang: useId(), sort: useId(), only: useId(), reviewed: useId() };
   const [q, setQ] = useState('');
   const [lang, setLang] = useState('');
   const [only, setOnly] = useState(false);
+  const [showReviewed, setShowReviewed] = useState(false);
   const [sort, setSort] = useState<Sort>('warnings');
   const [flash, setFlash] = useState<string | null>(null);
   const { languages } = useCatalog();
@@ -45,6 +47,7 @@ export function MeaningsPage() {
     ...(lang ? { lang } : {}),
     ...(only ? { warnings: 'only' as const } : {}),
     ...(sort !== 'warnings' ? { sort } : {}),
+    ...(showReviewed ? { reviewed: 'show' as const } : {}),
   };
   const list = useInfiniteQuery({
     queryKey: ['admin', 'meanings', query],
@@ -56,6 +59,23 @@ export function MeaningsPage() {
   const rows = list.data?.pages.flatMap((p) => p.meanings) ?? [];
   const first = list.data?.pages[0];
   const langName = (code: string) => languages.find((l) => l.code === code)?.name ?? code;
+
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  /** Marks a warning "Reviewed" (D-290), or takes the mark back; the list is read again. */
+  const mark = async (key: string, reviewed: boolean) => {
+    try {
+      await (reviewed ? adminApi.reviewWarning(key) : adminApi.unreviewWarning(key));
+      if (reviewed)
+        toast.show({
+          message: s2.reviewedToast,
+          action: { label: s.quickTerms.undo, onClick: () => void mark(key, false) },
+        });
+    } catch {
+      toast.show({ message: s.common.genericError });
+    }
+    await queryClient.invalidateQueries({ queryKey: ['admin', 'meanings'] });
+  };
 
   /** Another meaning a warning names: its row, if it is in the list; else the list shows only it. */
   const goTo = (id: string) => {
@@ -125,19 +145,29 @@ export function MeaningsPage() {
             ))}
           </select>
         </Field>
-        <label
-          htmlFor={ids.only}
-          className="col-span-2 flex min-h-11 items-center gap-2 lg:col-span-1"
-        >
-          <input
-            id={ids.only}
-            type="checkbox"
-            checked={only}
-            onChange={(e) => setOnly(e.target.checked)}
-            className="h-5 w-5 accent-[var(--color-accent)]"
-          />
-          {s2.onlyWarnings}
-        </label>
+        {/* Both switches in one cell: the filters stay on one line on a wide screen. */}
+        <div className="col-span-2 flex flex-col lg:col-span-1">
+          <label htmlFor={ids.only} className="flex min-h-9 items-center gap-2">
+            <input
+              id={ids.only}
+              type="checkbox"
+              checked={only}
+              onChange={(e) => setOnly(e.target.checked)}
+              className="h-5 w-5 accent-[var(--color-accent)]"
+            />
+            {s2.onlyWarnings}
+          </label>
+          <label htmlFor={ids.reviewed} className="flex min-h-9 items-center gap-2">
+            <input
+              id={ids.reviewed}
+              type="checkbox"
+              checked={showReviewed}
+              onChange={(e) => setShowReviewed(e.target.checked)}
+              className="h-5 w-5 accent-[var(--color-accent)]"
+            />
+            {s2.showReviewed}
+          </label>
+        </div>
       </div>
       {first && (
         <p className="text-sm text-muted" role="status" data-testid="meanings-count">
@@ -172,6 +202,7 @@ export function MeaningsPage() {
                   langName={langName}
                   flashed={flash === r.meaningId}
                   onGoTo={goTo}
+                  onMark={(key, reviewed) => void mark(key, reviewed)}
                 />
               ))}
             </tbody>
@@ -207,16 +238,18 @@ function MeaningRow({
   langName,
   flashed,
   onGoTo,
+  onMark,
 }: {
   row: Row;
   languages: readonly AdminLanguage[];
   langName: (code: string) => string;
   flashed: boolean;
   onGoTo: (id: string) => void;
+  onMark: (key: string, reviewed: boolean) => void;
 }) {
   const navigate = useNavigate();
   const cell = 'px-2 py-2 align-top first:ps-3 last:pe-3';
-  const warned = row.warnings.length > 0;
+  const warned = row.warnings.some((w) => !w.reviewed);
   const dirOf = (code: string) => languages.find((l) => l.code === code)?.dir ?? 'auto';
   const to = row.startTermId
     ? `/admin/meanings/around/${row.startTermId}?meaning=${row.meaningId}`
@@ -288,22 +321,39 @@ function MeaningRow({
         ))}
       </td>
       <td className={`${cell} min-w-56`}>
-        {row.warnings.map((w, i) => (
-          <div key={i} className="text-hint">
-            {w.kind === 'similar' ? (
-              <>
-                {s2.warning.similar(langName(w.lang), w.words.map((x) => `“⁨${x}⁩”`).join(', '))}{' '}
-                {other(w.other)}
-              </>
-            ) : w.kind === 'crowded' ? (
-              s2.warning.crowded(w.count, langName(w.lang))
-            ) : w.kind === 'oneLanguage' ? (
-              s2.warning.oneLanguage
-            ) : (
-              <>
-                {s2.warning.samePair(textOf(w.termIds[0]), textOf(w.termIds[1]))} {other(w.other)}
-              </>
-            )}
+        {row.warnings.map((w) => (
+          <div
+            key={w.key}
+            data-testid="meaning-warning"
+            data-reviewed={w.reviewed || undefined}
+            className={`flex items-start gap-1 ${w.reviewed ? 'text-muted' : 'text-hint'}`}
+          >
+            <div className="min-w-0 flex-1">
+              {w.reviewed && <span className="me-1 font-medium">{s2.reviewed}:</span>}
+              {w.kind === 'similar' ? (
+                <>
+                  {s2.warning.similar(langName(w.lang), w.words.map((x) => `“⁨${x}⁩”`).join(', '))}{' '}
+                  {other(w.other)}
+                </>
+              ) : w.kind === 'crowded' ? (
+                s2.warning.crowded(w.count, langName(w.lang))
+              ) : w.kind === 'oneLanguage' ? (
+                s2.warning.oneLanguage
+              ) : (
+                <>
+                  {s2.warning.samePair(textOf(w.termIds[0]), textOf(w.termIds[1]))} {other(w.other)}
+                </>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => onMark(w.key, !w.reviewed)}
+              title={w.reviewed ? s2.unreview : s2.review}
+              aria-label={w.reviewed ? s2.unreview : s2.review}
+              className="-my-2 grid h-9 w-9 shrink-0 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
+            >
+              {w.reviewed ? '↶' : '✓'}
+            </button>
           </div>
         ))}
       </td>

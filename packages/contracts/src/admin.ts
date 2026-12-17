@@ -322,6 +322,14 @@ export const meaningGroupSchema = z.object({
     }),
   ),
   total: z.number().int(),
+  /**
+   * For the page's notes to match the Meanings list (D-290): by language, the gloss words too
+   * common to count, and the warnings marked "Reviewed" (key and fingerprint).
+   */
+  checks: z.object({
+    common: z.record(z.string(), z.array(z.string())),
+    reviewed: z.array(z.object({ key: z.string(), fingerprint: z.string() })),
+  }),
 });
 export type MeaningGroup = z.infer<typeof meaningGroupSchema>;
 
@@ -375,24 +383,42 @@ export const meaningListQuerySchema = z
     lang: langCodeSchema.optional(),
     warnings: z.enum(['only']).optional(),
     sort: z.enum(['warnings', 'recent', 'az']).optional(),
+    /** Show the warnings marked "Reviewed" too (D-290), dimmed; they never count as warnings. */
+    reviewed: z.literal('show').optional(),
     cursor: z.coerce.number().int().nonnegative().optional(),
   })
   .strict();
 export type MeaningListQuery = z.input<typeof meaningListQuerySchema>;
 export type MeaningListFilter = z.infer<typeof meaningListQuerySchema>;
+/**
+ * A warning's key (D-290), the same from either meaning of a pair: what a "Reviewed" mark is for.
+ */
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+export const meaningWarningKeySchema = z
+  .string()
+  .max(120)
+  .regex(
+    new RegExp(
+      `^(?:(?:similar|samePair):${UUID}:${UUID}|crowded:${UUID}:[a-z]{2,3}(?:-[a-z0-9]{2,8})?|oneLanguage:${UUID})$`,
+    ),
+  );
+/** Its key, and whether it is marked "Reviewed" (shown only when asked for). */
+const mark = { key: meaningWarningKeySchema, reviewed: z.boolean() };
 export const meaningWarningSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('similar'),
     other: uuidSchema,
     lang: langCodeSchema,
     words: z.array(z.string()),
+    ...mark,
   }),
-  z.object({ kind: z.literal('crowded'), lang: langCodeSchema, count: z.number().int() }),
-  z.object({ kind: z.literal('oneLanguage') }),
+  z.object({ kind: z.literal('crowded'), lang: langCodeSchema, count: z.number().int(), ...mark }),
+  z.object({ kind: z.literal('oneLanguage'), ...mark }),
   z.object({
     kind: z.literal('samePair'),
     other: uuidSchema,
     termIds: z.tuple([uuidSchema, uuidSchema]),
+    ...mark,
   }),
 ]);
 export type MeaningWarningView = z.infer<typeof meaningWarningSchema>;

@@ -9,6 +9,7 @@ import {
 import {
   finalMeaningOrder,
   lettersKey,
+  commonGlossWords,
   meaningWarnings,
   termIssues,
   toLanguageMap,
@@ -20,6 +21,7 @@ import {
 } from '@myvocab/core';
 import { sql, type SQL } from 'drizzle-orm';
 import { auditInsert } from '../../db/batch';
+import type { D1MeaningReviewRepository } from '../../repositories/d1/meaning-reviews';
 import { ConflictError, NotFoundError, ValidationError } from '../../middleware/errors';
 import type { D1TermGraph, TermNode } from '../../repositories/d1/term-graph';
 import {
@@ -90,6 +92,7 @@ export class MeaningResolveService {
       graph: D1TermGraph;
       derived: DerivedDataService;
       languages: LanguageRepository;
+      reviews: D1MeaningReviewRepository;
       now?: () => number;
       newId?: () => string;
     },
@@ -127,17 +130,37 @@ export class MeaningResolveService {
    * read. Warnings first: a meaning and the ones its warnings name stay together; then the most
    * recently changed.
    */
-  async list(query: MeaningListFilter): Promise<MeaningList> {
-    const [rows, languages] = await Promise.all([
+  /**
+   * Every meaning, its terms in the languages' order, and its warnings (D-289), worked out over all
+   * of them, common gloss words aside and with their "Reviewed" marks (D-290).
+   */
+  private async checkAll() {
+    const [rows, languages, reviewed] = await Promise.all([
       this.deps.terms.allMeanings(),
       this.deps.languages.listAll(),
+      this.deps.reviews.all(),
     ]);
     const rank = new Map(languages.map((l, i) => [l.code, i]));
     const rankOf = (lang: string) => rank.get(lang) ?? languages.length;
     for (const r of rows) r.terms.sort((a, b) => rankOf(a.lang) - rankOf(b.lang));
-    const warnings = meaningWarnings(
+    const common = commonGlossWords(rows.map((r) => r.glosses));
+    const all = meaningWarnings(
       rows.map((r) => ({ id: r.meaningId, glosses: r.glosses, terms: r.terms })),
+      { common, reviewed },
     );
+    return { rows, all };
+  }
+
+  async list(query: MeaningListFilter): Promise<MeaningList> {
+    const { rows, all } = await this.checkAll();
+    // Warnings that count: not marked "Reviewed".
+    const warnings = new Map(
+      [...all]
+        .map(([id, list]) => [id, list.filter((w) => !w.reviewed)] as const)
+        .filter(([, list]) => list.length > 0),
+    );
+    const shownOf = (id: string) =>
+      (query.reviewed === 'show' ? all.get(id) : warnings.get(id)) ?? [];
 
     const q = query.q?.trim() ?? '';
     const key = lettersKey(q);
@@ -189,7 +212,7 @@ export class MeaningResolveService {
     const startOf = (r: (typeof rows)[number]): string | null => {
       const need = [
         r.meaningId,
-        ...(warnings.get(r.meaningId) ?? []).flatMap((w) => ('other' in w ? [w.other] : [])),
+        ...shownOf(r.meaningId).flatMap((w) => ('other' in w ? [w.other] : [])),
       ];
       const nextTo = r.terms.flatMap((t) =>
         (meaningsOf.get(t.termId) ?? []).flatMap((m) => byId.get(m)!.terms),
@@ -210,7 +233,7 @@ export class MeaningResolveService {
         startTermId: startOf(r),
         terms: r.terms,
         glosses: r.glosses,
-        warnings: warnings.get(r.meaningId) ?? [],
+        warnings: shownOf(r.meaningId).map(({ fingerprint: _, ...w }) => w),
       })),
       total: shown.length,
       withWarnings: shown.filter((r) => warnings.has(r.meaningId)).length,
@@ -218,8 +241,42 @@ export class MeaningResolveService {
     };
   }
 
+  /** Marks the warning "Reviewed" (D-290), as it is found now. Not found: it isn't one (any more). */
+  async review(key: string, actor: Actor): Promise<void> {
+    const { all } = await this.checkAll();
+    const found = [...all.values()].flat().find((w) => w.key === key);
+    if (!found) throw new NotFoundError('No such warning');
+    const [, meaningId, other] = key.split(':') as [string, string, string | undefined];
+    const pair = found.kind === 'similar' || found.kind === 'samePair';
+    await this.deps.reviews.save(
+      { key, meaningId, otherMeaningId: pair ? other! : null, fingerprint: found.fingerprint },
+      { key, kind: found.kind, ...(pair ? { other } : {}) },
+      actor,
+      this.now(),
+    );
+  }
+
+  /** Takes the mark back: the warning shows again. */
+  async unreview(key: string, actor: Actor): Promise<void> {
+    if (!(await this.deps.reviews.delete(key, actor, this.now())))
+      throw new NotFoundError('Not marked');
+  }
+
   async around(termId: string): Promise<MeaningGroup> {
     const { start, meanings, total } = await this.group(termId);
+    const [glosses, reviewed] = await Promise.all([
+      this.deps.terms.allGlosses(),
+      this.deps.reviews.all(),
+    ]);
+    const ids = new Set(meanings.map((m) => m.meaningId));
+    const checks = {
+      common: Object.fromEntries(
+        [...commonGlossWords(glosses)].map(([lang, words]) => [lang, [...words]]),
+      ),
+      reviewed: [...reviewed]
+        .filter(([key]) => key.split(':').some((part) => ids.has(part)))
+        .map(([key, fingerprint]) => ({ key, fingerprint })),
+    };
     const termIds = [
       ...new Set([termId, ...meanings.flatMap((m) => m.links.map((l) => l.termId))]),
     ];
@@ -256,6 +313,7 @@ export class MeaningResolveService {
         ];
       }),
       total,
+      checks,
     };
   }
 

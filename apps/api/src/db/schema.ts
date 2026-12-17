@@ -364,6 +364,34 @@ export const cardFlags = sqliteTable(
 );
 
 /**
+ * Meaning warnings marked "Reviewed" (D-290): the admin looked and it's not a problem, so the
+ * Meanings list and the Resolve page's notes don't show it. Keyed by the warning ("similar:<a>:<b>",
+ * "crowded:<id>:<lang>", …, from @myvocab/core); the fingerprint is what it was found from, and the
+ * mark holds only while that is the same. Goes with either meaning. Typed by hand: in the content
+ * backups.
+ */
+export const meaningWarningReviews = sqliteTable(
+  'meaning_warning_reviews',
+  {
+    key: text('key').primaryKey(),
+    meaningId: text('meaning_id')
+      .notNull()
+      .references(() => meanings.id, { onDelete: 'cascade' }),
+    // The other meaning of a pair's warning; null for a meaning's own.
+    otherMeaningId: text('other_meaning_id').references(() => meanings.id, {
+      onDelete: 'cascade',
+    }),
+    fingerprint: text('fingerprint').notNull(),
+    reviewedBy: text('reviewed_by').references(() => user.id, { onDelete: 'set null' }),
+    reviewedAt: integer('reviewed_at').notNull(),
+  },
+  (t) => [
+    index('ix_meaning_warning_reviews_meaning').on(t.meaningId),
+    index('ix_meaning_warning_reviews_other').on(t.otherMeaningId),
+  ],
+);
+
+/**
  * Known memory: one row per user + term + target language. It hides the term only in the
  * direction it was marked in (FR-L54, D-028). WITHOUT ROWID.
  */

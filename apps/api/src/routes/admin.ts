@@ -11,6 +11,7 @@ import {
   cardFlagSaveSchema,
   meaningGroupSaveSchema,
   meaningListQuerySchema,
+  meaningWarningKeySchema,
   meaningOrderSchema,
   meaningPatchSchema,
   meaningTermsOrderSchema,
@@ -193,6 +194,17 @@ export const adminRoutes = new Hono<AppEnv>()
   .get('/meanings', async (c) => {
     const q = parseOrThrow(meaningListQuerySchema, c.req.query());
     return c.json(await c.get('container').admin.meanings.list(q));
+  })
+  // A warning marked "Reviewed": not a problem (D-290); and taken back.
+  .put('/meanings/reviews/:key', async (c) => {
+    const key = parseOrThrow(meaningWarningKeySchema, c.req.param('key'));
+    await c.get('container').admin.meanings.review(key, c.get('actor'));
+    return c.json({ ok: true as const });
+  })
+  .delete('/meanings/reviews/:key', async (c) => {
+    const key = parseOrThrow(meaningWarningKeySchema, c.req.param('key'));
+    await c.get('container').admin.meanings.unreview(key, c.get('actor'));
+    return c.json({ ok: true as const });
   })
   .get('/meanings/around/:id', async (c) => {
     const { id } = parseOrThrow(uuidParam, c.req.param());
