@@ -226,7 +226,7 @@ function Resolve({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div
           className="grid min-w-0 flex-1 gap-3"
-          style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, 17rem), 1fr))` }}
+          style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, 21rem), 1fr))` }}
         >
           {draft.meanings.map((m) => (
             <MeaningColumn

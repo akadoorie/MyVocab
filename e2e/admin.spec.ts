@@ -558,10 +558,21 @@ test('Resolve: two meanings that are one, and a translation on the wrong one, fi
     const glossHeight = async (letter: string) =>
       (await column(letter).getByLabel('Gloss · English').boundingBox())!.height;
     expect(await glossHeight('A')).toBeGreaterThan((await glossHeight('B')) + 10);
+    // Each column is wide enough for its meaning's ID on one line.
+    for (const letter of ['A', 'B', 'C']) {
+      const id = column(letter).locator('[translate="no"]').first();
+      expect((await id.boundingBox())!.height, `${letter}: ID on one line`).toBeLessThan(20);
+    }
     const labels = (letter: string) => [`Meaning ${letter}`, 'Gloss · Hebrew', 'Hebrew'];
+    // The columns on A's line (at this width C may wrap to the next one, with its own rows).
+    const beside = [];
+    for (const letter of ['B', 'C'])
+      if ((await top(letter, `Meaning ${letter}`)) === (await top('A', 'Meaning A')))
+        beside.push(letter);
+    expect(beside).toContain('B');
     for (const [i, label] of labels('A').entries()) {
       const a = await top('A', label);
-      for (const letter of ['B', 'C']) {
+      for (const letter of beside) {
         const text = labels(letter)[i]!;
         expect(Math.abs((await top(letter, text)) - a), `${letter}: ${text}`).toBeLessThan(1);
       }
