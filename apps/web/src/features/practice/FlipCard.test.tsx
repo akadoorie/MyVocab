@@ -279,6 +279,40 @@ describe('FlipCard', () => {
     expect(boxes[1]).toHaveTextContent(/^2\s*Synonyms: alt\s*•?\s*Second hint\.$/);
   });
 
+  it('neighbours with the same translation, each with its gloss: the translation once, the glosses numbered (D-291)', () => {
+    const card = (secondGloss: string | null) =>
+      makeCard(1, {
+        multipleMeanings: true,
+        back: back({
+          meanings: [
+            { translations: ['מילה-א'], gloss: 'גלוס-א' },
+            { translations: ['מילה-א'], gloss: secondGloss },
+            { translations: ['מילה-ב'], gloss: null },
+          ],
+        }),
+        extras: [
+          { hints: [], synonyms: [] },
+          { hints: [], synonyms: [] },
+          { hints: [], synonyms: [] },
+        ],
+      });
+    const { rerender } = render(
+      <FlipCard card={card('גלוס-ב')} side="back" hintsShown={false} onFlip={vi.fn()} />,
+    );
+    expect(within(face('back')).getAllByText('מילה-א')).toHaveLength(1);
+    expect(screen.getByTestId('back-meaning-1')).toHaveTextContent(
+      /^תרגום\s*מילה-אפירוש\s*1\s*גלוס-א$/,
+    );
+    expect(screen.getByTestId('back-meaning-2')).toHaveTextContent(/^פירוש\s*2\s*גלוס-ב$/);
+    // A different translation after them keeps its own number.
+    expect(screen.getByTestId('back-meaning-3')).toHaveTextContent(/^תרגום\s*3\s*מילה-ב$/);
+
+    // One without a gloss: each shows its translation, as before.
+    rerender(<FlipCard card={card(null)} side="back" hintsShown={false} onFlip={vi.fn()} />);
+    expect(within(face('back')).getAllByText('מילה-א')).toHaveLength(2);
+    expect(screen.getByTestId('back-meaning-2')).toHaveTextContent(/^תרגום\s*2\s*מילה-א$/);
+  });
+
   it('no meaning has synonyms: no Synonyms lines; an empty meaning\'s box shows "–" (D-227)', () => {
     render(
       <FlipCard

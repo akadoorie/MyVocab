@@ -17,6 +17,7 @@ export * from './term/meaning-checks';
 export * from './card/types';
 export * from './card/strategies';
 export * from './card/build-card';
+export * from './card/same-translation';
 
 export * from './derived/derived';
 

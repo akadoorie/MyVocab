@@ -701,6 +701,9 @@ export const adminStrings = {
     previewOff: 'off',
     previewOffNote: (from: string, to: string) =>
       `${from} → ${to} is off: learners won’t see this card until it is switched on in Languages.`,
+    /** D-291: the same translation as another meaning, and no gloss to tell them apart. */
+    sameTranslationNote: (n: number, other: number, lang: string) =>
+      `Meaning ${n} shows the same translation as meaning ${other}: add a ${lang} gloss so learners can tell them apart.`,
     previewInactiveNote: (name: string) =>
       `${name} is inactive: learners won’t see this card until it is switched on in Languages.`,
     /** Inactive languages in the editor (D-027). */

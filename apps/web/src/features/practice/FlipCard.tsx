@@ -1,4 +1,10 @@
-import { emphasizeHint, type CardAnswer, type CardLabels, type CardSide } from '@myvocab/core';
+import {
+  emphasizeHint,
+  sharedTranslationRuns,
+  type CardAnswer,
+  type CardLabels,
+  type CardSide,
+} from '@myvocab/core';
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { CardShape, DirectionLabel } from '../../components/CardShape';
 import { BookmarkIcon, FlipIcon, LockIcon, PencilIcon } from '../../components/Icons';
@@ -218,6 +224,9 @@ function Back({ card, tid }: { card: CardView; tid: (id: string) => string | und
   const labels = useCardLabels()(card.direction.langTarget);
   const { back } = card;
   const numbered = back.meanings.length > 1;
+  // Neighbouring meanings with the same translations, each with its gloss (D-291): the translation
+  // once, then their glosses, each with its meaning's number (its hints keep the same number).
+  const runOf = new Map(sharedTranslationRuns(back).flatMap((run) => run.map((i) => [i, run])));
   // The first line on the card is the main one: shrinking to fit stops at its smallest size.
   const mainMeaning = back.meanings.findIndex(
     (m) => (back.kind === 'translation' && m.translations.length > 0) || m.gloss,
@@ -227,18 +236,21 @@ function Back({ card, tid }: { card: CardView; tid: (id: string) => string | und
       {back.meanings.map((m, i) => {
         const number = numbered ? i + 1 : null;
         const hasTranslation = back.kind === 'translation' && m.translations.length > 0;
+        const run = runOf.get(i);
+        // In a run, after its first meaning: only the gloss, right under the one before.
+        const joined = run !== undefined && run[0] !== i;
         const meaningGap = i > 0 ? NEXT_MEANING_GAP : '';
         const sizer = i === mainMeaning ? labels : undefined;
         return (
           <div key={i} className="contents" data-testid={tid(`back-meaning-${i + 1}`)}>
-            {hasTranslation && (
+            {hasTranslation && !joined && (
               <Line
                 part={`${i}.terms`}
                 label={
                   back.literalSameAsTranslation ? labels.translationAlsoLiteral : labels.translation
                 }
                 text={m.translations.join(', ')}
-                number={number}
+                number={run ? null : number}
                 card={card}
                 main={i === mainMeaning}
                 sizer={sizer}
@@ -252,13 +264,13 @@ function Back({ card, tid }: { card: CardView; tid: (id: string) => string | und
                 testId={tid(`gloss-${i + 1}`)}
                 label={labels.gloss}
                 text={m.gloss}
-                number={hasTranslation ? null : number}
+                number={hasTranslation && !run ? null : number}
                 card={card}
                 main={i === mainMeaning && !hasTranslation}
                 sizer={hasTranslation ? undefined : sizer}
                 oneLineFirst={back.kind === 'gloss'}
                 muted={hasTranslation}
-                spacing={hasTranslation ? PAIRED_GLOSS_PULL : meaningGap}
+                spacing={joined ? '' : hasTranslation ? PAIRED_GLOSS_PULL : meaningGap}
                 className={
                   hasTranslation
                     ? PAIRED_GLOSS_SIZE

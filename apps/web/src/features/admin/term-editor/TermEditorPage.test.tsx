@@ -289,6 +289,27 @@ describe('the term editor (D-242)', () => {
     ).toBeVisible();
   });
 
+  it('the same translation on two meanings and a gloss missing: said under the card (D-291)', async () => {
+    const [first, second] = TERM.meanings;
+    open({
+      term: {
+        ...TERM,
+        meanings: [
+          { ...first!, glosses: { en: 'A synthetic gloss' } },
+          { ...second!, terms: [HE], glosses: { he: 'פירוש' } },
+        ],
+      },
+    });
+    await loaded();
+    const note =
+      'Meaning 1 shows the same translation as meaning 2: add a Hebrew gloss so learners can tell them apart.';
+    expect(screen.getByText(note)).toBeVisible();
+    // Only the one without a gloss is named.
+    expect(screen.queryByText(/^Meaning 2 shows the same translation/)).toBeNull();
+    type(meaning(1).getByRole('textbox', { name: /Gloss/ }), 'פירוש אחר');
+    await waitFor(() => expect(screen.queryByText(note)).toBeNull());
+  });
+
   it('Ctrl+S saves from a field; Discard brings back what is saved', async () => {
     const { saves } = open();
     const field = await loaded();

@@ -1,5 +1,12 @@
 import type { AdminLanguage } from '@myvocab/contracts';
-import { buildCard, strategyFor, termIssues, toLanguageMap, type TermData } from '@myvocab/core';
+import {
+  buildCard,
+  strategyFor,
+  termIssues,
+  toLanguageMap,
+  unglossedTwins,
+  type TermData,
+} from '@myvocab/core';
 import { adminStrings as s } from '../../../strings-admin';
 import { CardLabelsProvider } from '../../practice/card-labels';
 import { CardPartProvider, type CardPart } from '../../practice/card-parts';
@@ -104,9 +111,15 @@ export function CardPanel({
     onField(`${key}:${onlyOther ? 'other' : name}`);
   };
 
+  /** A meaning's number on the page, from its place on the card. */
+  const pageNumber = (i: number) => data.meanings.findIndex((m) => m.meaningId === shown[i]) + 1;
   const notes = [
     ...data.meanings.flatMap((m, i) =>
       shown.includes(m.meaningId) ? [] : [s.editor.notOnCard(i + 1, target.name, isGloss)],
+    ),
+    // The same translation as another meaning and no gloss: on the back the two read the same (D-291).
+    ...unglossedTwins(card.back).map((t) =>
+      s.editor.sameTranslationNote(pageNumber(t.index), pageNumber(t.same), target.name),
     ),
     ...termIssues(data, { languages: toLanguageMap(languages), activeCodes: [] })
       // Whether a card is ready is in its tab, and a meaning missing from it is above.
