@@ -8,6 +8,7 @@ import { api } from '../../lib/api';
 import { adminStrings as s } from '../../strings-admin';
 import { adminApi } from './admin-api';
 import { InfoTip } from './InfoTip';
+import type { TermsLinkState } from './TermsPage';
 import { ErrorState, Loading, PageTitle } from './ui';
 import { meterSummary, StatusLabel } from './UsagePage';
 
@@ -23,11 +24,14 @@ function Stat({
   label,
   value,
   to,
+  terms,
   info,
 }: {
   label: string;
   value: number;
   to?: string;
+  /** Filters the Terms list opens with. */
+  terms?: TermsLinkState['terms'];
   /** "What is this?" (D-195). */
   info: string;
 }) {
@@ -45,7 +49,7 @@ function Stat({
       {/* The page it opens offers "← Back to Dashboard" (D-157). */}
       <Link
         to={to}
-        state={backState(s.nav.dashboard, '/admin')}
+        state={{ ...backState(s.nav.dashboard, '/admin'), ...(terms ? { terms } : {}) }}
         className={`${layout} h-full ${BUTTON_TILE}`}
       >
         {body}
@@ -344,6 +348,13 @@ export function Dashboard() {
         ))}
         <Stat label={s.dashboard.noGloss} value={d.terms.noGloss} info={s.dashboard.info.noGloss} />
         <Stat label={s.dashboard.noHints} value={d.terms.noHints} info={s.dashboard.info.noHints} />
+        <Stat
+          label={s.dashboard.noMeanings}
+          value={d.terms.noMeanings}
+          to="/admin/terms"
+          terms={{ gap: 'no_meanings' }}
+          info={s.dashboard.info.noMeanings}
+        />
         <Stat
           label={s.dashboard.multipleMeanings}
           value={d.terms.multipleMeanings}

@@ -255,6 +255,7 @@ export interface StatsRepository {
     awaitingApproval: number;
     noGloss: number;
     noHints: number;
+    noMeanings: number;
     multipleMeanings: number;
     sampleSet: number;
     sampleByDirection: { langSource: string; langTarget: string; count: number }[];

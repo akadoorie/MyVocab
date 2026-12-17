@@ -795,6 +795,7 @@ describe('audit log (FR-A70–71) and dashboard (FR-A1)', () => {
         missingTranslation: Record<string, number>;
         noGloss: number;
         noHints: number;
+        noMeanings: number;
         multipleMeanings: number;
         byLang: { lang: string; count: number }[];
       };
@@ -820,5 +821,9 @@ describe('audit log (FR-A70–71) and dashboard (FR-A1)', () => {
     expect(stats.terms.noGloss).toBeGreaterThanOrEqual(1);
     expect(stats.users).toEqual({ total: 1, admins: 1 });
     expect(stats.trash).toBe(0);
+    // A new term has no meaning yet: one more under "No meanings".
+    await req('/admin/terms', { method: 'POST', json: { lang: 'en', text: 'fx-bare' } });
+    const after = await (await req('/admin/stats')).json<typeof stats>();
+    expect(after.terms.noMeanings).toBe(stats.terms.noMeanings + 1);
   });
 });

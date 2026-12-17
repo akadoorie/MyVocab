@@ -206,6 +206,7 @@ describe('AdminApp', () => {
             missingTranslation: {},
             noGloss: 0,
             noHints: 0,
+            noMeanings: 0,
             multipleMeanings: 0,
             sampleSet: 0,
             sampleByDirection: [],
@@ -260,6 +261,7 @@ describe('AdminApp', () => {
             missingTranslation: {},
             noGloss: 0,
             noHints: 0,
+            noMeanings: 0,
             multipleMeanings: 0,
             sampleSet: 0,
             sampleByDirection: [],
@@ -295,6 +297,49 @@ describe('AdminApp', () => {
       expect(last.get('gap')).toBe('no_translation:he');
       expect(last.get('isCard')).toBe('false');
     });
+  });
+
+  it('dashboard: "No meanings" opens Terms filtered to them, whatever was left there', async () => {
+    const urls: string[] = [];
+    render('/admin/terms', {});
+    fireEvent.change(await screen.findByLabelText('Gaps'), { target: { value: 'no_hints' } });
+    cleanup();
+    const { router } = render('/admin', {
+      'GET /api/admin/stats': () =>
+        Response.json({
+          terms: {
+            total: 3,
+            byLang: [],
+            notCards: 0,
+            awaitingApproval: 0,
+            missingTranslation: {},
+            noGloss: 0,
+            noHints: 0,
+            noMeanings: 2,
+            multipleMeanings: 0,
+            sampleSet: 0,
+            sampleByDirection: [],
+          },
+          users: { total: 1, admins: 1 },
+          trash: 0,
+          limitEvents24h: 0,
+        }),
+      'GET /api/admin/terms': (_init, url) => {
+        urls.push(url);
+        return emptyList();
+      },
+    });
+    fireEvent.click(await screen.findByRole('link', { name: /^2\s*No meanings$/ }));
+    expect(await screen.findByLabelText('Gaps')).toHaveValue('no_meanings');
+    await waitFor(() =>
+      expect(new URL(urls.at(-1) ?? '', 'http://x').searchParams.get('gap')).toBe('no_meanings'),
+    );
+    // Changed there, then a term and back: the list as it was left, not the box's filter again.
+    fireEvent.change(screen.getByLabelText('Gaps'), { target: { value: 'no_hints' } });
+    expect(screen.getByRole('button', { name: 'Back to Dashboard' })).toBeVisible();
+    act(() => void router.navigate('/admin/users'));
+    act(() => void router.navigate(-1));
+    expect(await screen.findByLabelText('Gaps')).toHaveValue('no_hints');
   });
 
   it('terms: coming back shows the list as it was left', async () => {

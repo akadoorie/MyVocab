@@ -7,7 +7,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { readJson, writeJson } from '../../lib/storage';
 import { BackLink, backState, useBackFrom } from '../../components/BackLink';
 import { adminStrings as s } from '../../strings-admin';
@@ -54,6 +54,9 @@ const DEFAULT_LIST: ListState = {
   sort: 'updated',
 };
 
+/** Filters a link sets on its way here (a Dashboard box): the rest start empty. */
+export type TermsLinkState = { terms?: Partial<ListState> };
+
 function savedList(): ListState {
   const saved = readJson(
     'session',
@@ -67,7 +70,7 @@ function savedList(): ListState {
   if (!valid) return DEFAULT_LIST;
   // A gap filter saved by an older version, with a kind since renamed, starts empty.
   const gapKind = merged.gap.split(':')[0] ?? '';
-  return merged.gap && !(GAP_KINDS as readonly string[]).includes(gapKind)
+  return merged.gap && ![...GAP_KINDS, 'no_meanings'].includes(gapKind)
     ? { ...merged, gap: '' }
     : merged;
 }
@@ -87,7 +90,17 @@ export function TermsPage() {
   };
   const queryClient = useQueryClient();
   // Back from a term (or the menu) shows the list as it was left, in this tab.
-  const [state, setState] = useState(savedList);
+  // A link with filters (a Dashboard box) starts from them instead.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const linked = (location.state as TermsLinkState | null)?.terms;
+  const [state, setState] = useState(() => (linked ? { ...DEFAULT_LIST, ...linked } : savedList()));
+  // Used once: back here from a term shows the list as it was left, not the link's filters again.
+  useEffect(() => {
+    if (!linked) return;
+    const { terms: _used, ...rest } = location.state as TermsLinkState & Record<string, unknown>;
+    void navigate(location.pathname, { replace: true, state: rest });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const set = <K extends keyof ListState>(key: K, value: ListState[K]) =>
     setState((v) => ({ ...v, [key]: value }));
   useEffect(() => writeJson('session', LIST_KEY, state), [state]);
@@ -285,6 +298,7 @@ export function TermsPage() {
           (v) => set('gap', v),
           [
             ['', s.terms.gapNone],
+            ['no_meanings', s.terms.gapMeanings],
             ...allLangs.flatMap((l): [string, string][] => [
               [`no_translation:${l.code}`, s.terms.gapTranslation(l.name)],
               [`no_gloss:${l.code}`, s.terms.gapGloss(l.name)],

@@ -474,6 +474,20 @@ describe('GET /api/admin/terms', () => {
     expect((await req('/admin/terms?gap=bad')).status).toBe(400);
   });
 
+  it('"No meanings" lists the live terms without a meaning', async () => {
+    const texts = async (q: string) => (await list(q)).terms.map((t) => t.text);
+    const before = await texts('?gap=no_meanings');
+    const made = await req('/admin/terms', {
+      method: 'POST',
+      json: { lang: 'en', text: 'fx-bare' },
+    });
+    expect(made.status).toBe(201);
+    expect(await texts('?gap=no_meanings')).toEqual(expect.arrayContaining([...before, 'fx-bare']));
+    expect(await texts('?gap=no_meanings')).not.toContain('fx-word-2');
+    expect((await list('?gap=no_meanings')).total).toBe(before.length + 1);
+    expect((await req('/admin/terms?gap=no_meanings:en')).status).toBe(400);
+  });
+
   it('paginates with a cursor in every sort, Hebrew texts included', async () => {
     const now = Date.now();
     const stmts = [];

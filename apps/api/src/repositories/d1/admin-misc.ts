@@ -541,12 +541,14 @@ export class D1StatsRepository implements StatsRepository {
         not_cards: number;
         awaiting: number;
         multiple_meanings: number;
+        no_meanings: number;
         sample_set: number;
       }>(sql`
         SELECT COUNT(*) AS total,
                COALESCE(SUM(is_card = 0), 0) AS not_cards,
                COALESCE(SUM(awaiting_approval = 1), 0) AS awaiting,
                COALESCE(SUM(meaning_count > 1), 0) AS multiple_meanings,
+               COALESCE(SUM(meaning_count = 0), 0) AS no_meanings,
                COALESCE(SUM(in_sample_set), 0) AS sample_set
         FROM terms WHERE deleted_at IS NULL`),
       this.db.all<{ lang: string; count: number }>(sql`
@@ -593,6 +595,7 @@ export class D1StatsRepository implements StatsRepository {
       awaitingApproval: totals?.awaiting ?? 0,
       noGloss,
       noHints,
+      noMeanings: totals?.no_meanings ?? 0,
       multipleMeanings: totals?.multiple_meanings ?? 0,
       sampleSet: totals?.sample_set ?? 0,
       sampleByDirection: sampleByDirection.map((r) => ({

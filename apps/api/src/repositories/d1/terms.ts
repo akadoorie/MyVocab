@@ -626,7 +626,10 @@ export class D1TermRepository {
     if (filter.gap) {
       const [kind, lang = ''] = filter.gap.split(':');
       conds.push(
-        sql`t.id IN (SELECT g.term_id FROM term_gaps g WHERE g.kind = ${kind} AND g.lang = ${lang})`,
+        // No meanings: from the term's own count, not the stored gaps (it has no language).
+        kind === 'no_meanings'
+          ? sql`t.meaning_count = 0`
+          : sql`t.id IN (SELECT g.term_id FROM term_gaps g WHERE g.kind = ${kind} AND g.lang = ${lang})`,
       );
     }
     const where = sql.join(conds, sql` AND `);

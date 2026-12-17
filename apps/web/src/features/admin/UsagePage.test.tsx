@@ -33,6 +33,7 @@ const STATS = {
     missingTranslation: {},
     noGloss: 0,
     noHints: 0,
+    noMeanings: 0,
     multipleMeanings: 0,
     sampleSet: 0,
     sampleByDirection: [],

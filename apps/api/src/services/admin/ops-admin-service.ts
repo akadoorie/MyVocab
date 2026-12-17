@@ -126,6 +126,7 @@ export class OpsAdminService {
         missingTranslation: s.missingTranslation,
         noGloss: s.noGloss,
         noHints: s.noHints,
+        noMeanings: s.noMeanings,
         multipleMeanings: s.multipleMeanings,
         sampleSet: s.sampleSet,
         // What guests can play: not the directions that are off (D-259).

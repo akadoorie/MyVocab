@@ -98,6 +98,7 @@ export const adminStrings = {
     missingTranslation: (lang: string) => `No ${lang} translation`,
     noGloss: 'No gloss in their own language',
     noHints: 'Without hints',
+    noMeanings: 'No meanings',
     multipleMeanings: 'Multiple meanings',
     sampleSet: 'In the Sample set',
     sampleByDirection: 'What guests can play (Sample set)',
@@ -120,6 +121,8 @@ export const adminStrings = {
         `Terms with no ${lang} translation. A card without one can’t be practised into ${lang}.`,
       noGloss: 'Terms with no gloss (a short explanation) in their own language.',
       noHints: 'Terms without hints.',
+      noMeanings:
+        'Terms with no meaning: no translations or glosses, so no card. Opens the Terms list with them.',
       multipleMeanings: 'Terms with more than one meaning; each meaning has its own card back.',
       sampleSet:
         'Terms in the Sample set: what guests practise without signing in. Opens the Terms list.',
@@ -590,6 +593,7 @@ export const adminStrings = {
     sortSaved: 'Most saved',
     gaps: 'Gaps',
     gapNone: 'Any',
+    gapMeanings: 'No meanings',
     gapTranslation: (lang: string) => `No ${lang} translation`,
     gapGloss: (lang: string) => `No ${lang} gloss`,
     gapNotPlayable: (lang: string) => `Not playable into ${lang}`,
