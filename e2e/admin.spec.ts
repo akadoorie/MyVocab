@@ -77,11 +77,20 @@ test('admin creates a term with a translation, edits it, previews it, bulk-topic
   // A click on the card goes to the field behind it.
   await back.locator('[data-card-part="0.terms"]').click();
   await expect(meaning.getByRole('combobox', { name: 'Add to Hebrew translations' })).toBeFocused();
-  // The English gloss is on the English card only, so its field is in that card's tab (D-153).
-  await page.getByRole('button', { name: 'English card, empty' }).click();
-  await meaning.getByRole('textbox', { name: 'Gloss' }).fill('A synthetic gloss');
+  // The English gloss is in the meaning's top part, the term's own: typed without leaving Hebrew; it
+  // is on the English gloss card (D-293).
+  await meaning.getByRole('textbox', { name: 'English gloss' }).fill('A synthetic gloss');
+  await expect(page.getByRole('button', { name: 'English gloss card, ready' })).toBeVisible();
+  // Switching languages changes only the part under it: the top part stays where it is on the page
+  // (measured from the page's top: a shorter page may scroll less).
+  const hintsField = meaning.getByRole('textbox', { name: 'Hints 1' });
+  const pageTop = () =>
+    hintsField.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  const before = await pageTop();
+  await page.getByRole('button', { name: 'English gloss card, ready' }).click();
   await expect(back.locator('.flip-card__back').getByText('A synthetic gloss')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'English card, ready' })).toBeVisible();
+  expect(await pageTop()).toBeCloseTo(before, 0);
+  await expect(meaning.getByRole('textbox', { name: 'Hebrew gloss' })).toHaveCount(0);
   // One Save for all of it.
   await expect(unsaved).toHaveText('2 unsaved changes');
   await page.keyboard.press('Control+s');

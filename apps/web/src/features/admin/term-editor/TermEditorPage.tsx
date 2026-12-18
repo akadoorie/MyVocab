@@ -34,7 +34,7 @@ import { MeaningGuard } from '../term-parts';
 import { ghostButton } from '../ui';
 import { useReorderAnimation } from '../useReorderAnimation';
 import { CardPanel, placeOf } from './CardPanel';
-import { CardTabs } from './CardTabs';
+import { LanguageSwitch } from './LanguageSwitch';
 import { Row } from './fields';
 import { MeaningCard, type MeaningAbout } from './MeaningCard';
 import { SaveBar, TermHeader } from './TermHeader';
@@ -163,7 +163,7 @@ export function Editor({
   const unlink = (key: string, t: DraftTerm) =>
     editMeaning(key, (m) => ({ ...m, terms: m.terms.filter((x) => x !== t) }));
 
-  // The cards, and the one in the chosen tab: it opens on the first ready translation.
+  // The cards, and the one the language switch shows (D-293): it opens on the first ready translation.
   const own = languages.find((l) => l.code === term.lang)!;
   const options = [...languages.filter((l) => l !== own), own];
   const data = useMemo(() => termDataOf(draft, base), [draft, base]);
@@ -179,9 +179,10 @@ export function Editor({
   const target = languages.find((l) => l.code === chosen) ?? own;
   const ready = (code: string) => isPlayable(data, code);
   const onCard = keysOnCard(data, target.code);
-  // A meaning not on the chosen card says what it is: from the first other card it is on, in tab
-  // order. Once shown, the line stays while the tab is open, also after the meaning gets on the
-  // card, so the fields under it don't move as its first letter is typed (D-273).
+  // A meaning not on the chosen card says what it is: from the first other translation card it is
+  // on, in the switch's order. Once shown, the line stays while that language is chosen, also after
+  // the meaning gets on the card, so the fields under it don't move as its first letter is typed
+  // (D-273).
   const notOnCard = data.meanings.map((m) => m.meaningId).filter((k) => !onCard.includes(k));
   const [kept, setKept] = useState<{ lang: string; keys: string[] }>({ lang: '', keys: [] });
   const keptKeys = kept.lang === target.code ? kept.keys : [];
@@ -191,7 +192,10 @@ export function Editor({
   const aboutOf = (key: string): MeaningAbout | null => {
     const m = data.meanings.find((x) => x.meaningId === key);
     if (!m || !(notOnCard.includes(key) || keptKeys.includes(key))) return null;
-    const card = options.find((l) => l !== target && keysOnCard(data, l.code).includes(key));
+    // Not the gloss card: its gloss is in the meaning's top part already (D-293).
+    const card = options.find(
+      (l) => l !== target && l !== own && keysOnCard(data, l.code).includes(key),
+    );
     if (!card) return null;
     return {
       card: {
@@ -245,7 +249,7 @@ export function Editor({
   const added = useRef(0);
   const addMeaning = () => {
     const key = `new-${(added.current += 1)}`;
-    afterChange.current = () => focusField(`${key}:${target === own ? 'gloss' : 'terms'}`);
+    afterChange.current = () => focusField(`${key}:${target === own ? 'own-gloss' : 'terms'}`);
     edit((d) => ({ ...d, meanings: [...d.meanings, newMeaning(key)] }));
   };
 
@@ -496,7 +500,7 @@ export function Editor({
             onEdit={(change) => edit((d) => ({ ...d, ...change }))}
           />
           {!card && (
-            <CardTabs
+            <LanguageSwitch
               own={own}
               options={options}
               target={target}

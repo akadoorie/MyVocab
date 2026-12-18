@@ -736,15 +736,20 @@ export const adminStrings = {
     sampleSetTip: 'Guests play only Sample-set cards. With Card off, nobody plays it.',
     addTopic: 'Add a topic',
     removeTopic: (name: string) => `Remove the topic ${name}`,
-    cardInto: (name: string) => `${name} card`,
+    /** The language switch (D-293): whose translations and gloss each meaning shows under the term's own part. */
+    switchLabel: 'Translations into',
+    /** Its last choice: the card in the term's own language, with only the gloss. */
+    glossCard: (lang: string) => `${lang} gloss card`,
     cardEmpty: 'empty',
     translationsTip: (lang: string) =>
       `Same meaning, in ${lang}. Each is a real term with its own page.`,
     synonymsTip: 'Same meaning: real terms that share its translations and glosses.',
     otherSynonymsTip: "Close in meaning: plain text, shown only on this term's cards.",
     /** The two parts of a meaning: what only the chosen card shows, and what every card shows. */
-    partThisCard: (lang: string) => `${lang} · this card`,
-    partEveryCard: (lang: string) => `${lang} · every card`,
+    /** A meaning's top part: the term's own language, the same whatever the switch shows (D-293). */
+    partTerm: (lang: string) => `${lang} · this term`,
+    /** A gloss field's name, for screen readers: a meaning has one per part. */
+    glossOf: (lang: string) => `${lang} gloss`,
     /** What a meaning not yet on the chosen card is, from another card. */
     aboutCard: (lang: string) => `${lang} card:`,
     otherSynonymPlaceholder: 'Add a close word (text only)',

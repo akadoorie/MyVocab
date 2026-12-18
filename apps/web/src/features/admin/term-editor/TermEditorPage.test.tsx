@@ -160,7 +160,7 @@ describe('the term editor (D-242)', () => {
       'href',
       `/admin/terms/${HE_ID}`,
     );
-    expect(meaning(2).getByRole('textbox', { name: 'Gloss' })).toHaveValue('פירוש');
+    expect(meaning(2).getByRole('textbox', { name: 'Hebrew gloss' })).toHaveValue('פירוש');
     // The meanings around it, side by side (D-288).
     expect(meaning(1).getByRole('link', { name: 'Resolve…' })).toHaveAttribute(
       'href',
@@ -173,18 +173,44 @@ describe('the term editor (D-242)', () => {
     expect(unsaved()).toBe('');
   });
 
-  it("each meaning has two labelled parts: the chosen card's own, and the term's language on every card", async () => {
+  it("each meaning shows the term's own part once, on top, whatever language is chosen; the chosen language under it (D-293)", async () => {
     open();
     await loaded();
     const parts = () =>
       meaning(1)
         .getAllByRole('heading', { level: 3 })
         .map((h) => h.textContent);
-    expect(parts()).toEqual(['Hebrew · this card', 'English · every card']);
-    // The hints are under the term's language, the same field in every tab.
-    fireEvent.click(screen.getByRole('button', { name: 'English card, ready' }));
-    expect(parts()).toEqual(['English · this card', 'English · every card']);
-    expect(meaning(1).getByRole('textbox', { name: 'Hints 1' })).toHaveValue('First hint.');
+    expect(parts()).toEqual(['English · this term', 'Hebrew']);
+    // The English gloss is in the top part: edited without switching to its card.
+    expect(meaning(1).getByRole('textbox', { name: 'English gloss' })).toHaveValue(
+      'A synthetic gloss',
+    );
+    expect(meaning(1).getByRole('combobox', { name: 'Add to Hebrew translations' })).toBeVisible();
+    // The gloss card: no lower part (its only field, the English gloss, is on top); the top part is
+    // the same fields.
+    const hint = meaning(1).getByRole('textbox', { name: 'Hints 1' });
+    fireEvent.click(screen.getByRole('button', { name: 'English gloss card, ready' }));
+    expect(parts()).toEqual(['English · this term']);
+    expect(meaning(1).queryByRole('textbox', { name: 'Hebrew gloss' })).toBeNull();
+    expect(meaning(1).getByRole('textbox', { name: 'Hints 1' })).toBe(hint);
+    expect(meaning(1).getByRole('textbox', { name: 'English gloss' })).toHaveValue(
+      'A synthetic gloss',
+    );
+  });
+
+  it('the language switch: "Translations into" each other language, then the gloss card, each marked (D-293)', async () => {
+    open();
+    await loaded();
+    const group = screen.getByRole('group', { name: 'Translations into' });
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Hebrew, ready', 'English gloss card, ready']);
+    expect(within(group).getByRole('button', { name: 'Hebrew, ready' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('a meaning not on the chosen card says what it is, from another card; the line stays while in the tab', async () => {
@@ -192,19 +218,19 @@ describe('the term editor (D-242)', () => {
     await loaded();
     // Both meanings are on the Hebrew card: nothing to say.
     expect(screen.queryAllByTestId('meaning-about')).toEqual([]);
-    fireEvent.click(screen.getByRole('button', { name: 'English card, ready' }));
+    fireEvent.click(screen.getByRole('button', { name: 'English gloss card, ready' }));
     expect(meaning(1).queryByTestId('meaning-about')).toBeNull();
     expect(meaning(2).getByTestId('meaning-about')).toHaveTextContent('Hebrew card: פירוש');
     // Once it has an English gloss it is on this card, but the line stays so nothing moves...
-    type(meaning(2).getByRole('textbox', { name: 'Gloss' }), 'A gloss');
+    type(meaning(2).getByRole('textbox', { name: 'English gloss' }), 'A gloss');
     expect(meaning(2).getByTestId('meaning-about')).toHaveTextContent('Hebrew card: פירוש');
-    // ...until the tab is opened again: then the fields speak for themselves.
-    fireEvent.click(screen.getByRole('button', { name: /^Hebrew card/ }));
-    fireEvent.click(screen.getByRole('button', { name: /^English card/ }));
+    // ...until the card is chosen again: then the fields speak for themselves.
+    fireEvent.click(screen.getByRole('button', { name: /^Hebrew,/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^English gloss card/ }));
     expect(meaning(2).queryByTestId('meaning-about')).toBeNull();
   });
 
-  it('a meaning not on the chosen card still shows its every-card part, and the line has no hint', async () => {
+  it("a meaning not on the chosen card still shows the term's own part, and the line has no hint", async () => {
     open({
       term: {
         ...TERM,
@@ -212,12 +238,12 @@ describe('the term editor (D-242)', () => {
       },
     });
     await loaded();
-    fireEvent.click(screen.getByRole('button', { name: 'English card, ready' }));
+    fireEvent.click(screen.getByRole('button', { name: 'English gloss card, ready' }));
     expect(
       meaning(2)
         .getAllByRole('heading', { level: 3 })
         .map((h) => h.textContent),
-    ).toEqual(['English · this card', 'English · every card']);
+    ).toEqual(['English · this term']);
     expect(meaning(2).getByRole('textbox', { name: 'Hints 1' })).toHaveValue('A **bold** hint.');
     expect(meaning(2).getByTestId('meaning-about')).toHaveTextContent(/^Hebrew card: פירוש$/);
   });
@@ -247,9 +273,8 @@ describe('the term editor (D-242)', () => {
     type(meaning(1).getByRole('textbox', { name: 'Hints 1' }), 'Edited hint.');
     type(meaning(1).getByRole('textbox', { name: 'Add: Hints' }), 'Third hint.');
     type(meaning(2).getByRole('textbox', { name: 'Add: Other synonyms' }), 'close');
-    // Another card's field, in its own tab.
-    fireEvent.click(screen.getByRole('button', { name: 'English card, ready' }));
-    type(meaning(1).getByRole('textbox', { name: 'Gloss' }), '');
+    // The English gloss, in the top part: no need to switch to its card (D-293).
+    type(meaning(1).getByRole('textbox', { name: 'English gloss' }), '');
     expect(unsaved()).toBe('6 unsaved changes');
     expect(saves).toEqual([]);
     fireEvent.click(save());
@@ -276,12 +301,12 @@ describe('the term editor (D-242)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'renamed-term' })).toBeInTheDocument();
   });
 
-  it('a card in a direction that is off is marked in its tab and under the card (D-259)', async () => {
+  it('a card in a direction that is off is marked in the language switch and under the card (D-259)', async () => {
     open({ off: ['en:en'] });
     await loaded();
-    expect(screen.getByRole('button', { name: 'Hebrew card, ready' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Hebrew, ready' })).toBeVisible();
     expect(screen.queryByText(/ is off: learners/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'English card (off), ready' }));
+    fireEvent.click(screen.getByRole('button', { name: 'English gloss card (off), ready' }));
     expect(
       screen.getByText(
         'English → English is off: learners won’t see this card until it is switched on in Languages.',
@@ -306,7 +331,7 @@ describe('the term editor (D-242)', () => {
     expect(screen.getByText(note)).toBeVisible();
     // Only the one without a gloss is named.
     expect(screen.queryByText(/^Meaning 2 shows the same translation/)).toBeNull();
-    type(meaning(1).getByRole('textbox', { name: /Gloss/ }), 'פירוש אחר');
+    type(meaning(1).getByRole('textbox', { name: 'Hebrew gloss' }), 'פירוש אחר');
     await waitFor(() => expect(screen.queryByText(note)).toBeNull());
   });
 
@@ -389,7 +414,7 @@ describe('the term editor (D-242)', () => {
     await loaded();
     expect(meaning(1).getByRole('button', { name: 'Move meaning 1 up' })).toBeDisabled();
     fireEvent.click(meaning(2).getByRole('button', { name: 'Move meaning 2 up' }));
-    expect(meaning(1).getByRole('textbox', { name: 'Gloss' })).toHaveValue('פירוש');
+    expect(meaning(1).getByRole('textbox', { name: 'Hebrew gloss' })).toHaveValue('פירוש');
     // The keyboard stays on the meaning that moved.
     expect(meaning(1).getByRole('button', { name: 'Move meaning 1 down' })).toHaveFocus();
     expect(unsaved()).toBe('1 unsaved change');
@@ -445,14 +470,23 @@ describe('the term editor (D-242)', () => {
     expect(part(front, 'text')).not.toHaveAttribute('data-lit');
     expect(part(front, '0.hints')).toHaveAttribute('data-lit');
     fireEvent.click(part(back, '1.gloss'));
-    expect(meaning(2).getByRole('textbox', { name: 'Gloss' })).toHaveFocus();
+    expect(meaning(2).getByRole('textbox', { name: 'Hebrew gloss' })).toHaveFocus();
     expect(part(back, '1.gloss')).toHaveAttribute('data-lit');
+    // The English gloss is on the English gloss card only: nothing on this card is outlined for it.
+    act(() => meaning(1).getByRole('textbox', { name: 'English gloss' }).focus());
+    expect(back.querySelector('[data-lit]')).toBeNull();
     fireEvent.click(part(back, '0.terms'));
     expect(meaning(1).getByRole('combobox', { name: 'Add to Hebrew translations' })).toHaveFocus();
     // Only other synonyms on the line: it goes to them.
     fireEvent.click(part(back, '0.synonyms'));
     expect(meaning(1).getByRole('textbox', { name: 'Add: Other synonyms' })).toHaveFocus();
     expect(part(back, '0.synonyms')).toHaveAttribute('data-lit');
+    // On the gloss card, its gloss goes to the English gloss in the top part, and back.
+    fireEvent.click(screen.getByRole('button', { name: 'English gloss card, ready' }));
+    const glossBack = await side('back');
+    fireEvent.click(part(glossBack, '0.gloss'));
+    expect(meaning(1).getByRole('textbox', { name: 'English gloss' })).toHaveFocus();
+    expect(part(glossBack, '0.gloss')).toHaveAttribute('data-lit');
   });
 
   it('the ✕ empties a field as one unsaved change; Discard brings the text back (D-268)', async () => {

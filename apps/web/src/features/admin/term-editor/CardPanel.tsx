@@ -39,20 +39,24 @@ export function placeOf(
   return field ? `${meaning}, ${field}` : meaning;
 }
 
-/** The part of the card a field is on: the two kinds of synonyms share one line. */
-function partOf(field: string | null, shown: readonly string[]): CardPart | null {
+/**
+ * The part of the card a field is on: the two kinds of synonyms share one line. The gloss in the
+ * term's own language (`own-gloss`, in the meaning's top part) is on the gloss card only (D-293).
+ */
+function partOf(field: string | null, shown: readonly string[], isGloss: boolean): CardPart | null {
   if (field === 'text' || field === 'literal') return field;
   if (!field) return null;
   const at = field.lastIndexOf(':');
   const i = shown.indexOf(field.slice(0, at));
   const name = field.slice(at + 1);
   if (i < 0) return null;
+  if (name === 'own-gloss') return isGloss ? `${i}.gloss` : null;
   if (name === 'terms' || name === 'gloss' || name === 'hints') return `${i}.${name}`;
   return `${i}.synonyms`;
 }
 
 /**
- * The card in the chosen tab, front and back, as a learner will see it once saved (D-242). The part
+ * The card of the chosen language (the language switch, D-293), front and back, as a learner will see it once saved (D-242). The part
  * of the field being edited is outlined; a click on a part goes to its field. Under it, what is
  * worth knowing, only when there is something.
  */
@@ -108,7 +112,8 @@ export function CardPanel({
       name === 'synonyms' &&
       meaning.otherSynonyms.length > 0 &&
       !meaning.terms.some((t) => t.lang === own.code);
-    onField(`${key}:${onlyOther ? 'other' : name}`);
+    const gloss = isGloss ? 'own-gloss' : 'gloss';
+    onField(`${key}:${onlyOther ? 'other' : name === 'gloss' ? gloss : name}`);
   };
 
   /** A meaning's number on the page, from its place on the card. */
@@ -122,7 +127,7 @@ export function CardPanel({
       s.editor.sameTranslationNote(pageNumber(t.index), pageNumber(t.same), target.name),
     ),
     ...termIssues(data, { languages: toLanguageMap(languages), activeCodes: [] })
-      // Whether a card is ready is in its tab, and a meaning missing from it is above.
+      // Whether a card is ready is in the language switch, and a meaning missing from it is above.
       .warnings.filter((w) => w.code === 'MIXED_SCRIPT')
       .map((w) => `${placeOf(w.path, languages)}: ${w.message}`),
     ...[own, ...(isGloss ? [] : [target])]
@@ -134,7 +139,7 @@ export function CardPanel({
     <section aria-label={s.editor.preview} className="flex flex-col gap-3">
       <h2 className="sr-only">{s.editor.preview}</h2>
       <CardLabelsProvider languages={languages}>
-        <CardPartProvider value={{ lit: partOf(field, shown), onPick: pick }}>
+        <CardPartProvider value={{ lit: partOf(field, shown, isGloss), onPick: pick }}>
           <PreviewSides key={target.code} card={card} quiet />
         </CardPartProvider>
       </CardLabelsProvider>

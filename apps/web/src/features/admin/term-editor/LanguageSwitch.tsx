@@ -4,15 +4,16 @@ import { adminStrings as s } from '../../../strings-admin';
 import { useIsDirectionOff } from '../term-parts';
 import { inputClass } from '../ui';
 
-/** Above this many cards, a dropdown instead of tabs. */
-const TABS_MAX = 6;
+/** Above this many choices, a dropdown instead of buttons. */
+const CHOICES_MAX = 6;
 
 /**
- * Which of the term's cards the page shows and edits (D-153): into each other language, then the
- * gloss card in its own; each marked ready or empty, inactive languages (D-027) and directions that
- * are off (D-259) marked too.
+ * "Translations into" (D-293, was the card tabs of D-153): the language whose translations and gloss
+ * each meaning shows under the term's own part, and whose card the preview shows; last, the gloss
+ * card in the term's own language. Each is marked ready or empty; inactive languages (D-027) and
+ * directions that are off (D-259) are marked too.
  */
-export function CardTabs({
+export function LanguageSwitch({
   own,
   options,
   target,
@@ -20,22 +21,24 @@ export function CardTabs({
   onChoose,
 }: {
   own: AdminLanguage;
+  /** The other languages, then the term's own (the gloss card). */
   options: AdminLanguage[];
   target: AdminLanguage;
   ready: (code: string) => boolean;
   onChoose: (code: string) => void;
 }) {
   const id = useId();
+  const labelId = useId();
   const isOff = useIsDirectionOff();
   const mark = (l: AdminLanguage) =>
     !l.isActive ? s.editor.previewInactive : isOff(own, l) ? s.editor.previewOff : null;
   const name = (l: AdminLanguage) =>
-    `${s.editor.cardInto(l.name)}${mark(l) ? ` (${mark(l)})` : ''}`;
-  if (options.length > TABS_MAX) {
+    `${l === own ? s.editor.glossCard(l.name) : l.name}${mark(l) ? ` (${mark(l)})` : ''}`;
+  if (options.length > CHOICES_MAX) {
     return (
       <div className="flex items-center gap-3 border-b border-border pb-3">
         <label htmlFor={id} className="text-sm text-muted">
-          {s.editor.card}
+          {s.editor.switchLabel}
         </label>
         <select
           id={id}
@@ -55,9 +58,13 @@ export function CardTabs({
   return (
     <div
       role="group"
-      aria-label={s.editor.previewBackIn}
-      className="flex flex-wrap gap-1 border-b border-border"
+      aria-labelledby={labelId}
+      className="flex flex-wrap items-center gap-x-1 border-b border-border"
     >
+      {/* On its own line on a phone, so the choices have the width. */}
+      <span id={labelId} className="w-full pt-2 text-sm text-muted md:me-1.5 md:w-auto md:pt-0">
+        {s.editor.switchLabel}
+      </span>
       {options.map((l) => {
         const on = l.code === target.code;
         const isReady = ready(l.code);

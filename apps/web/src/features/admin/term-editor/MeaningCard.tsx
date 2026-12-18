@@ -4,7 +4,6 @@ import { useId } from 'react';
 import { Link } from 'react-router';
 import { backState } from '../../../components/BackLink';
 import { adminStrings as s } from '../../../strings-admin';
-import { glossShown, type EditorView } from '../editor-view';
 import { IdBadge, useCopyText } from '../ui';
 import { LineTools, Row, TextField, ToolButton, ToolIcon } from './fields';
 import { TermChips, WordList } from './TermChips';
@@ -17,9 +16,9 @@ export type MeaningAbout = {
 };
 
 /**
- * One meaning, always open (D-242). It shows the fields of the card in the chosen tab (D-153,
- * D-154), in two labelled parts: the chosen card's own (translations and gloss in its language),
- * and the term's own language, shown on every card (synonyms, hints), in every tab.
+ * One meaning, always open (D-242), in two labelled parts (D-293): on top, the term's own language
+ * (its gloss, synonyms and hints), shown once and the same whatever language is chosen; under it,
+ * the chosen language's translations and gloss (none on the gloss card, whose gloss is on top).
  */
 export function MeaningCard({
   from,
@@ -57,11 +56,12 @@ export function MeaningCard({
   resolveLink?: boolean;
 }) {
   const copy = useCopyText();
-  const glossId = useId();
   const n = index + 1;
   const { key } = meaning;
-  const view: EditorView = { own: own.code, view: target.code };
   const joined = meaning.source.kind === 'joined';
+  // The lower part: the chosen language's translations and gloss; none on the gloss card, whose
+  // only field (the gloss in the term's own language) is in the top part (D-293).
+  const other = target.code !== own.code;
   const set = (change: Partial<DraftMeaning>) => onEdit((m) => ({ ...m, ...change }));
 
   const chips = (l: AdminLanguage, field: 'terms' | 'synonyms', label: string, tip: string) => (
@@ -83,8 +83,6 @@ export function MeaningCard({
       />
     </Row>
   );
-  const gloss = meaning.glosses[target.code] ?? '';
-  const thisCard = target.code !== own.code || glossShown(target.code, view);
   const termMissing = (hint: string) =>
     hint.trim() && !hasBoldMarks(hint) && !emphasizeHint(hint, termText).some((part) => part.bold)
       ? s.list.termNotFound
@@ -153,46 +151,19 @@ export function MeaningCard({
 
       {about && <About about={about} />}
       {joined && <p className="mb-1 text-sm text-hint">{s.editor.joinsOnSave}</p>}
-      {thisCard && <PartLabel>{s.editor.partThisCard(target.name)}</PartLabel>}
-      {target.code !== own.code &&
-        chips(target, 'terms', s.editor.translations, s.editor.translationsTip(target.name))}
-      {glossShown(target.code, view) && (
-        <Row field={`${key}:gloss`} label={s.editor.glossLabel} labelFor={glossId}>
-          {joined ? (
-            <p id={glossId} lang={target.code} dir={target.dir} className="px-2.5 py-1.5">
-              {gloss || '–'}
-            </p>
-          ) : (
-            <div className="group/entry">
-              <TextField
-                id={glossId}
-                value={gloss}
-                onChange={(value) =>
-                  onEdit((m) => ({ ...m, glosses: { ...m.glosses, [target.code]: value } }))
-                }
-                lang={target.code}
-                dir={target.dir}
-                placeholder={s.editor.glossHint}
-                maxLength={TERM_LIMITS.glossMax}
-                toolCount={1}
-                tools={
-                  gloss && (
-                    <LineTools>
-                      <ToolButton
-                        label={s.editor.copyGloss(target.name)}
-                        onClick={() => copy(gloss)}
-                      >
-                        <span aria-hidden="true">⧉</span>
-                      </ToolButton>
-                    </LineTools>
-                  )
-                }
-              />
-            </div>
-          )}
-        </Row>
-      )}
-      <PartLabel divided={thisCard}>{s.editor.partEveryCard(own.name)}</PartLabel>
+
+      {/* The term's own part: first, so switching languages never moves it (D-293). */}
+      <PartLabel>{s.editor.partTerm(own.name)}</PartLabel>
+      <Gloss
+        field={`${key}:own-gloss`}
+        lang={own}
+        value={meaning.glosses[own.code] ?? ''}
+        joined={joined}
+        onChange={(value) =>
+          onEdit((m) => ({ ...m, glosses: { ...m.glosses, [own.code]: value } }))
+        }
+        onCopy={copy}
+      />
       {chips(own, 'synonyms', s.editor.synonyms, s.editor.synonymsTip)}
       <Row field={`${key}:other`} label={s.editor.otherSynonyms} tip={s.editor.otherSynonymsTip}>
         <WordList
@@ -223,7 +194,75 @@ export function MeaningCard({
           note={termMissing}
         />
       </Row>
+
+      {other && (
+        <>
+          <PartLabel divided>{target.name}</PartLabel>
+          {chips(target, 'terms', s.editor.translations, s.editor.translationsTip(target.name))}
+          <Gloss
+            field={`${key}:gloss`}
+            lang={target}
+            value={meaning.glosses[target.code] ?? ''}
+            joined={joined}
+            onChange={(value) =>
+              onEdit((m) => ({ ...m, glosses: { ...m.glosses, [target.code]: value } }))
+            }
+            onCopy={copy}
+          />
+        </>
+      )}
     </section>
+  );
+}
+
+/** A meaning's gloss in one language: read only while the meaning joins another (it keeps that one's). */
+function Gloss({
+  field,
+  lang,
+  value,
+  joined,
+  onChange,
+  onCopy,
+}: {
+  field: string;
+  lang: AdminLanguage;
+  value: string;
+  joined: boolean;
+  onChange: (value: string) => void;
+  onCopy: (text: string) => void;
+}) {
+  const id = useId();
+  return (
+    <Row field={field} label={s.editor.glossLabel} labelFor={id}>
+      {joined ? (
+        <p id={id} lang={lang.code} dir={lang.dir} className="px-2.5 py-1.5">
+          {value || '–'}
+        </p>
+      ) : (
+        <div className="group/entry">
+          <TextField
+            id={id}
+            label={s.editor.glossOf(lang.name)}
+            value={value}
+            onChange={onChange}
+            lang={lang.code}
+            dir={lang.dir}
+            placeholder={s.editor.glossHint}
+            maxLength={TERM_LIMITS.glossMax}
+            toolCount={1}
+            tools={
+              value && (
+                <LineTools>
+                  <ToolButton label={s.editor.copyGloss(lang.name)} onClick={() => onCopy(value)}>
+                    <span aria-hidden="true">⧉</span>
+                  </ToolButton>
+                </LineTools>
+              )
+            }
+          />
+        </div>
+      )}
+    </Row>
   );
 }
 
