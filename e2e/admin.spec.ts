@@ -918,3 +918,31 @@ test('a page left open across a deploy still draws the card previews styled', as
     await expect(face).toHaveCSS('backface-visibility', 'hidden');
   }
 });
+
+test('Storage shows the database by type, measured on demand (D-294)', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  await page.request.post('/api/test/session', {
+    data: { role: 'admin', email: `e2e-storage-${testInfo.project.name}@example.test` },
+    headers: { Origin: baseURL! },
+  });
+  await page.goto('/admin/usage');
+  await page.getByRole('link', { name: 'See what takes the space in Storage' }).click();
+  await expect(page.getByRole('heading', { name: 'Storage', level: 1 })).toBeVisible();
+  const database = page.getByTestId('storage-database');
+  const measure = database.getByRole('button', { name: 'Measure now' });
+  // The other project may have measured in the last 10 minutes: then the button waits.
+  if (await measure.isEnabled()) await measure.click();
+  await expect(database.getByText(/^again from /)).toBeVisible();
+  await expect(page.getByTestId('storage-composition')).toBeVisible();
+  const groups = page.getByTestId('storage-groups');
+  const vocabulary = groups.getByRole('button', { name: 'Vocabulary: show its tables' });
+  await vocabulary.click();
+  await expect(groups.getByRole('rowheader', { name: 'terms', exact: true })).toBeVisible();
+  await expect(groups.getByRole('rowheader', { name: /Free space and overhead/ })).toBeVisible();
+  // GitHub reports through the backup workflow, which the test server doesn't run.
+  await expect(page.getByText(/GitHub not reported yet/)).toBeVisible();
+  await page.getByRole('button', { name: 'Back to Usage' }).click();
+  await expect(page.getByRole('heading', { name: 'Usage', level: 1 })).toBeVisible();
+});

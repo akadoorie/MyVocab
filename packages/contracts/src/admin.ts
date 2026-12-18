@@ -1,3 +1,4 @@
+import { STORAGE_GROUPS } from '@myvocab/core';
 import { z } from 'zod';
 import {
   cardLabelsDraftSchema,
@@ -1063,6 +1064,119 @@ export const adminBackupsSchema = z.object({
   live: z.record(z.string(), z.number().int()),
 });
 export type AdminBackups = z.infer<typeof adminBackupsSchema>;
+
+// ---------------------------------------------------------------------------------------------
+// Storage (D-294): the database by type, and the GitHub repositories, against their limits
+// ---------------------------------------------------------------------------------------------
+
+const bytes = z.number().min(0).max(1e15);
+/** "owner/name". */
+const repoNameSchema = z.string().regex(/^[\w.-]{1,100}\/[\w.-]{1,100}$/);
+/** A top folder of a repository, or "." for the files at its top. */
+const folderSchema = z.string().regex(/^[\w.-]{1,64}$/);
+const MAX_FOLDERS = 50;
+
+/**
+ * POST /api/internal/storage: the GitHub figures, measured by the backup workflow once a day.
+ * Sizes and counts only, never content.
+ */
+export const storageReportSchema = z
+  .object({
+    repos: z
+      .array(
+        z
+          .object({
+            repo: repoNameSchema,
+            visibility: z.enum(['public', 'private']),
+            /** GitHub's size of the repository, all its history included. */
+            sizeBytes: bytes,
+            /** The files of the default branch now, by top folder. */
+            files: z
+              .record(folderSchema, bytes)
+              .refine((f) => Object.keys(f).length <= MAX_FOLDERS, 'Too many folders')
+              .optional(),
+            largestFileBytes: bytes.optional(),
+            /** Workflow artifacts not yet expired, by kind (a run's number dropped from the name). */
+            artifacts: z
+              .array(z.object({ kind: z.string().regex(/^[\w.-]{1,100}$/), count, bytes }).strict())
+              .max(50)
+              .optional(),
+            cacheBytes: bytes.optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(5),
+  })
+  .strict();
+export type StorageReport = z.infer<typeof storageReportSchema>;
+
+/** One figure against its limit (@myvocab/core gauge): amber from 70%, red from 90%. */
+const storageGaugeSchema = z.object({
+  value: z.number(),
+  limit: z.number().nullable(),
+  percent: z.number().nullable(),
+  status: meterStatusSchema,
+});
+export type StorageGaugeView = z.infer<typeof storageGaugeSchema>;
+/** The change since the oldest day kept in the last 30 (since: "YYYY-MM-DD"); null without one. */
+const storageChangeSchema = z.object({ bytes: z.number(), since: z.string() }).nullable();
+
+export const STORAGE_GROUP_IDS = [...STORAGE_GROUPS, 'overhead'] as const;
+
+export const adminStorageSchema = z.object({
+  plan: z.enum(['free', 'paid']),
+  /** The worst of every gauge on the page. */
+  status: meterStatusSchema,
+  database: z.object({
+    /** The database's size now (Cloudflare's) against the plan's limit; null when unknown. */
+    size: storageGaugeSchema.nullable(),
+    change: storageChangeSchema,
+    /** When the split by type was measured; null before the first time. */
+    measuredAt: z.number().int().nullable(),
+    /** "Measure now" works again from this time (ms); null: now. */
+    measureAgainAt: z.number().int().nullable(),
+    /** By type, estimated from the data and indexes of each table; "overhead" is the rest. */
+    groups: z.array(
+      z.object({
+        id: z.enum(STORAGE_GROUP_IDS),
+        bytes: z.number(),
+        rows: z.number().int().nullable(),
+        change: storageChangeSchema,
+        tables: z.array(z.object({ name: z.string(), rows: z.number().int(), bytes: z.number() })),
+      }),
+    ),
+  }),
+  github: z.object({
+    /** When the backup workflow last reported; null before the first report. */
+    measuredAt: z.number().int().nullable(),
+    /** Not reported for more than 36 hours. */
+    stale: z.boolean(),
+    repos: z.array(
+      z.object({
+        repo: z.string(),
+        visibility: z.enum(['public', 'private']),
+        size: storageGaugeSchema,
+        change: storageChangeSchema,
+        files: z.array(z.object({ name: z.string(), bytes: z.number() })),
+        /** Older versions: the size beyond the files of now; null when the files weren't listed. */
+        history: z.number().nullable(),
+        largestFile: storageGaugeSchema.nullable(),
+        /** null when GitHub didn't list them. */
+        artifacts: z
+          .object({
+            total: storageGaugeSchema,
+            kinds: z.array(
+              z.object({ name: z.string(), count: z.number().int(), bytes: z.number() }),
+            ),
+          })
+          .nullable(),
+        cache: storageGaugeSchema.nullable(),
+      }),
+    ),
+  }),
+});
+export type AdminStorage = z.infer<typeof adminStorageSchema>;
 
 // ---------------------------------------------------------------------------------------------
 // Logs (PRD §7.13, D-216): Cloudflare's Worker logs, read back with the analytics token

@@ -1,4 +1,4 @@
-import type { CardLabelsDraft, LanguageInfo, TextDir, UsageDay } from '@myvocab/core';
+import type { CardLabelsDraft, LanguageInfo, TableSize, TextDir, UsageDay } from '@myvocab/core';
 import type { BackupKind, BackupReport, BackupRunView } from '@myvocab/contracts';
 
 /**
@@ -282,4 +282,24 @@ export interface BackupRunRepository {
   latest(limit: number): Promise<(BackupRunView & { kind: BackupKind })[]>;
   /** Rows of the content tables now. */
   contentCounts(): Promise<Record<string, number>>;
+}
+
+export type StorageSource = 'd1' | 'github';
+/** One day's measurement of one place (`storage_daily`, D-294). Sizes and counts only. */
+export type StorageDay = {
+  day: string;
+  source: StorageSource;
+  measuredAt: number;
+  data: Record<string, unknown>;
+};
+
+export interface StorageRepository {
+  /** Every table's rows and estimated bytes (data and indexes), read from the database now. */
+  measureTables(): Promise<TableSize[]>;
+  /** Stores a day's measurement, replacing that day's earlier one. */
+  save(day: StorageDay): Promise<void>;
+  /** A place's measurements from `sinceDay` (YYYY-MM-DD), oldest first. */
+  since(source: StorageSource, sinceDay: string): Promise<StorageDay[]>;
+  /** Deletes the days before `beforeDay`. */
+  prune(beforeDay: string): Promise<void>;
 }

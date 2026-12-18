@@ -31,6 +31,7 @@ import { D1TermRepository } from './repositories/d1/terms';
 import { D1TopicRepository } from './repositories/d1/topics';
 import { D1LearnerStats } from './repositories/d1/learner-stats';
 import { D1UsageRepository } from './repositories/d1/usage';
+import { D1StorageRepository } from './repositories/d1/storage';
 import { D1UsageDailyRepository } from './repositories/d1/usage-daily';
 import { AccountService } from './services/account-service';
 import { BackupService } from './services/backup-service';
@@ -49,6 +50,7 @@ import { PracticeService } from './services/practice-service';
 import { SettingsService } from './services/settings-service';
 import { LearnerStatsService } from './services/learner-stats-service';
 import { UsageLimitService } from './services/usage-limit-service';
+import { StorageService } from './services/storage-service';
 import { UsageService } from './services/usage-service';
 import { LogsService } from './services/logs-service';
 import { SecretsService } from './services/secrets-service';
@@ -95,6 +97,13 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
     config?.CF_ACCOUNT_ID && config.CF_ANALYTICS_TOKEN
       ? new CloudflareEventCounts(config.CF_ACCOUNT_ID, config.CF_ANALYTICS_TOKEN)
       : null;
+  const usageDaily = new D1UsageDailyRepository(db, d1);
+  // The Storage page (D-294): the database by type and the GitHub repositories.
+  const storage = new StorageService({
+    repo: new D1StorageRepository(db, d1),
+    databaseSize: () => usageDaily.databaseSize(),
+    settings,
+  });
   const usage = new UsageService({
     analytics:
       config?.CF_ACCOUNT_ID && config.CF_ANALYTICS_TOKEN
@@ -109,7 +118,7 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
             config.CF_D1_DATABASE_ID,
           )
         : null,
-    daily: new D1UsageDailyRepository(db, d1),
+    daily: usageDaily,
     settings,
     cache: createPublicCache((config?.PUBLIC_CACHE_SECONDS ?? 0) > 0 ? USAGE_CACHE_SECONDS : 0),
   });
@@ -217,8 +226,9 @@ export function createContainer(d1: D1Database, config?: ContainerConfig) {
         appRepo: config?.APP_REPO || null,
       }),
     backups,
+    storage,
     logs,
-    maintenance: new MaintenanceService({ db, terms, derived, usage, learners }),
+    maintenance: new MaintenanceService({ db, terms, derived, usage, learners, storage }),
     accounts: new AccountService({ accounts: new D1AccountRepository(db) }),
     practices: new PracticeService({
       languages,

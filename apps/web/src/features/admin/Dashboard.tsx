@@ -10,6 +10,7 @@ import { adminApi } from './admin-api';
 import { InfoTip } from './InfoTip';
 import type { TermsLinkState } from './TermsPage';
 import { ErrorState, Loading, PageTitle } from './ui';
+import { STORAGE_QUERY, storageHeadline, storageSummary } from './StoragePage';
 import { meterSummary, StatusLabel } from './UsagePage';
 
 /**
@@ -156,6 +157,38 @@ function UsageRow() {
         data-testid="usage-row"
       >
         <span>{s.usage.title}:</span> <StatusLabel status={d.status} />{' '}
+        <span className="pe-8 text-muted">· {summary}</span>
+        <span aria-hidden="true" className="ms-auto text-accent rtl:-scale-x-100">
+          →
+        </span>
+      </Link>
+    </RowWithTip>
+  );
+}
+
+/**
+ * The storage row (D-294): the worst status and the figure nearest its limit, linking to the
+ * Storage page. Its own query, like the usage row; on failure it isn't shown.
+ */
+function StorageRow() {
+  const q = useQuery({ queryKey: STORAGE_QUERY, queryFn: adminApi.storage });
+  const d = q.data;
+  if (!d) return null;
+  const head = storageHeadline(d);
+  const summary = !head
+    ? s.storage.rowNever
+    : d.status === 'ok'
+      ? s.usage.highest(storageSummary(head))
+      : storageSummary(head);
+  return (
+    <RowWithTip label={s.storage.title} info={s.dashboard.info.storageRow}>
+      <Link
+        to="/admin/storage"
+        state={backState(s.nav.dashboard, '/admin')}
+        className={`flex flex-wrap items-center gap-x-2 py-3 ps-4 pe-4 text-sm ${BUTTON_TILE}`}
+        data-testid="storage-row"
+      >
+        <span>{s.storage.title}:</span> <StatusLabel status={d.status} />{' '}
         <span className="pe-8 text-muted">· {summary}</span>
         <span aria-hidden="true" className="ms-auto text-accent rtl:-scale-x-100">
           →
@@ -318,6 +351,7 @@ export function Dashboard() {
         </div>
       </div>
       <UsageRow />
+      <StorageRow />
       <BackupsRow />
       <SecretsRow />
       <HourlyJobLine job={d.hourlyJob} deployedAt={live?.deployedAt ?? null} />

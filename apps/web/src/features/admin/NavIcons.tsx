@@ -97,6 +97,15 @@ export const NAV_ICONS = {
       <circle cx="12" cy="13.5" r="1.3" />
     </Icon>
   ),
+  // A drive: what the app keeps (Backups has the database cylinder).
+  storage: (
+    <Icon>
+      <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+      <path d="M3.5 13.5h17" />
+      <circle cx="16.5" cy="16.3" r="0.9" fill="currentColor" stroke="none" />
+      <path d="M7 16.3h5" />
+    </Icon>
+  ),
   performance: (
     <Icon>
       <path d="M3 12h4l2.5-6 4 12 2.5-6H21" />

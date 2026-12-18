@@ -27,6 +27,7 @@ import { NewTermPage } from './NewTermPage';
 import { TermEditorPage } from './term-editor/TermEditorPage';
 import { TermsPage } from './TermsPage';
 import { Loading } from './ui';
+import { StoragePage, STORAGE_QUERY } from './StoragePage';
 import { UsagePage } from './UsagePage';
 import { UsersPage } from './UsersPage';
 
@@ -39,7 +40,7 @@ type NavItem = {
   label: string;
   icon: NavIcon;
   end?: boolean;
-  status?: 'usage' | 'backups' | 'secrets';
+  status?: 'usage' | 'storage' | 'backups' | 'secrets';
   /** How many are waiting, after the name (quick terms and cards to fix, D-274, D-281). */
   count?: 'quickTerms';
 };
@@ -78,6 +79,7 @@ const NAV: { label: string | null; items: NavItem[] }[] = [
     label: s.nav.groups.system,
     items: [
       { to: '/admin/usage', label: s.nav.usage, icon: 'usage', status: 'usage' },
+      { to: '/admin/storage', label: s.nav.storage, icon: 'storage', status: 'storage' },
       { to: '/admin/performance', label: s.nav.performance, icon: 'performance' },
       { to: '/admin/backups', label: s.nav.backups, icon: 'backups', status: 'backups' },
       { to: '/admin/logs', label: s.nav.logs, icon: 'logs' },
@@ -89,7 +91,7 @@ const NAV: { label: string | null; items: NavItem[] }[] = [
 
 type Attention = 'ok' | 'warn' | 'danger';
 
-/** A yellow or red dot after Usage, Backups or Secrets when they need attention (nothing when all is well). */
+/** A yellow or red dot after Usage, Storage, Backups or Secrets when they need attention (nothing when all is well). */
 function StatusDot({ status }: { status: Attention | undefined }) {
   if (!status || status === 'ok') return null;
   return (
@@ -142,6 +144,11 @@ export function AdminApp() {
     queryFn: adminApi.usage,
     enabled: isAdmin,
   });
+  const storage = useQuery({
+    queryKey: STORAGE_QUERY,
+    queryFn: adminApi.storage,
+    enabled: isAdmin,
+  });
   const backups = useQuery({
     queryKey: ['admin', 'backups'],
     queryFn: adminApi.backups,
@@ -167,6 +174,7 @@ export function AdminApp() {
   const counts = { quickTerms: quickTerms.data || cardFlags.data ? waiting : undefined };
   const statuses = {
     usage: usage.data?.status,
+    storage: storage.data?.status,
     backups: backups.data?.status,
     secrets: secrets.data?.status,
   };
@@ -368,6 +376,7 @@ export function AdminApp() {
               <Route path="users" element={<UsersPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="usage" element={<UsagePage />} />
+              <Route path="storage" element={<StoragePage />} />
               <Route path="performance" element={<PerformancePage />} />
               <Route path="backups" element={<BackupsPage />} />
               <Route path="learners" element={<LearnersPage />} />

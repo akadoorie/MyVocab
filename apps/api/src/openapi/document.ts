@@ -4,6 +4,8 @@ import {
   adminLanguageListSchema,
   adminLearnersSchema,
   adminBackupsSchema,
+  adminStorageSchema,
+  storageReportSchema,
   adminSecretsSchema,
   adminLogsQuerySchema,
   adminUsageDetailsQuerySchema,
@@ -263,6 +265,21 @@ export const ENDPOINTS: readonly Endpoint[] = [
   },
   {
     method: 'get',
+    path: '/api/admin/storage',
+    tag: 'Admin: dashboard',
+    summary: 'Storage: the database by type and the GitHub repositories, against their limits',
+    response: adminStorageSchema,
+  },
+  {
+    method: 'post',
+    path: '/api/admin/storage/measure',
+    tag: 'Admin: dashboard',
+    summary:
+      'Measure the database by type now (at most once in 10 minutes); returns the Storage page',
+    response: adminStorageSchema,
+  },
+  {
+    method: 'get',
     path: '/api/admin/secrets',
     tag: 'Admin: dashboard',
     summary: 'Secrets: whether each is set and, for tokens, when it expires (values never shown)',
@@ -284,6 +301,14 @@ export const ENDPOINTS: readonly Endpoint[] = [
     summary:
       'A backup run, reported by the backup workflow (signed: X-Report-Timestamp, X-Report-Signature)',
     body: backupReportSchema,
+  },
+  {
+    method: 'post',
+    path: '/api/internal/storage',
+    tag: 'Internal',
+    summary:
+      'The GitHub repositories’ sizes, reported daily by the backup workflow (signed like a backup run)',
+    body: storageReportSchema,
   },
   {
     method: 'get',

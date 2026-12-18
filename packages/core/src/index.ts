@@ -35,3 +35,4 @@ export * from './csv/merge-planner';
 export * from './csv/serialize-terms';
 
 export * from './usage/meters';
+export * from './storage/storage';

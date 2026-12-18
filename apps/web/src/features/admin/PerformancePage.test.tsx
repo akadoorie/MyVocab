@@ -93,6 +93,7 @@ describe('Performance (FR-A84b–c, D-218, D-220)', () => {
     const menu = within(screen.getAllByRole('group', { name: 'System' })[0]!);
     expect(menu.getAllByRole('link').map((a) => a.textContent)).toEqual([
       'Usage',
+      'Storage',
       'Performance',
       'Backups',
       'Logs',

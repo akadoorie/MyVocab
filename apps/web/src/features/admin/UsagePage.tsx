@@ -224,6 +224,15 @@ function MeterCard({ meter: m }: { meter: UsageMeterView }) {
             >
               {u.rowsInPerformance}
             </Link>
+          ) : m.id === 'dbSize' ? (
+            // What takes the space, by type (D-294).
+            <Link
+              to="/admin/storage"
+              state={backState(s.nav.usage, '/admin/usage')}
+              className="w-fit text-sm text-accent"
+            >
+              {u.sizeInStorage}
+            </Link>
           ) : m.id === 'errors' ? (
             // The errors behind the numbers (D-216): the Logs page's last 3 days of problems.
             <Link

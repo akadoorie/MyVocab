@@ -141,6 +141,12 @@ describe('Usage page (FR-A80)', () => {
     expect(requests).toHaveTextContent('busiest day: 41% (10/12)');
     expect(within(requests).getByText('Watch')).toBeVisible();
     expect(screen.getByTestId('meter-dbSize')).toHaveTextContent('38 MB/ 500 MB· 7.6%');
+    // What takes the space, by type (D-294).
+    expect(
+      within(screen.getByTestId('meter-dbSize')).getByRole('link', {
+        name: 'See what takes the space in Storage',
+      }),
+    ).toHaveAttribute('href', '/admin/storage');
     expect(screen.getByTestId('meter-cpu')).toHaveTextContent(
       'typical 10 ms · slowest 1% 78 ms · limit 10 ms per request',
     );

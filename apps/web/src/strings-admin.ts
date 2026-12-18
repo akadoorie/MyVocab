@@ -18,13 +18,14 @@ export const adminStrings = {
     learners: 'Learners',
     settings: 'Settings',
     usage: 'Usage',
+    storage: 'Storage',
     performance: 'Performance',
     backups: 'Backups',
     logs: 'Logs',
     secrets: 'Secrets',
     /** The menu's section labels. */
     groups: { content: 'Content', people: 'People', system: 'System' },
-    /** After Usage, Backups or Secrets when they need attention (the dot’s words, for screen readers). */
+    /** After Usage, Storage, Backups or Secrets when they need attention (the dot’s words, for screen readers). */
     attention: { warn: 'needs a look', danger: 'urgent' },
     audit: 'Audit log',
     import: 'Import',
@@ -82,6 +83,7 @@ export const adminStrings = {
     steps: {
       usage: 'Usage numbers',
       learners: 'Learner numbers',
+      storage: 'Storage measurement',
       cleanup: 'clean-up',
     } as Record<string, string | undefined>,
     minutesAgo: (n: number) => (n < 1 ? 'just now' : `${n} min ago`),
@@ -136,6 +138,8 @@ export const adminStrings = {
         'How close the app is to Cloudflare’s limits; names the meter nearest its limit. Opens Usage.',
       backupsRow:
         'Whether the daily backups and the monthly restore test are up to date. Opens Backups.',
+      storageRow:
+        'How full the database and the GitHub repositories are against their limits; names the one nearest its limit. Opens Storage.',
       secretsRow:
         'Whether every secret is set and how long until the next Cloudflare token expires. Opens Secrets.',
     },
@@ -157,6 +161,8 @@ export const adminStrings = {
     rowsInPerformance: 'See what reads them in Performance',
     /** Under the Server errors card (D-216). */
     errorsInLogs: 'See the errors in Logs',
+    /** Under the Database size card (D-294). */
+    sizeInStorage: 'See what takes the space in Storage',
     /** The Dashboard row: "Usage: OK · highest: API requests 41% today". */
     row: (status: string, summary: string) => `Usage: ${status} · ${summary}`,
     highest: (summary: string) => `highest: ${summary}`,
@@ -284,6 +290,100 @@ export const adminStrings = {
     /** The Dashboard row: "Backups: OK · content 07/12/2026 03:17". */
     rowContent: (when: string) => `content ${when}`,
     rowNever: 'content never backed up',
+  },
+  /** System → Storage (D-294): the database by type and the GitHub repositories, against limits. */
+  storage: {
+    title: 'Storage',
+    measure: 'Measure now',
+    measuring: 'Measuring…',
+    /** Beside the disabled button: measuring reads every row, so at most once in 10 minutes. */
+    measureAgain: (time: string) => `again from ${time}`,
+    database: 'Database',
+    databaseScope: 'Cloudflare D1',
+    measured: (when: string) => `measured ${when}`,
+    notMeasured: 'not measured yet: the hourly job measures once a day',
+    /** "/ 500 MB", "/ 1 GB recommended". */
+    of: (limit: string) => `/ ${limit}`,
+    recommended: 'recommended',
+    /** "+12 KB since 18/11". */
+    since: (change: string, day: string) => `${change} since ${day}`,
+    noChange: 'no change',
+    groups: {
+      vocabulary: 'Vocabulary',
+      derived: 'Cards and search',
+      learners: 'Learners',
+      admin: 'Admin records',
+      housekeeping: 'Housekeeping',
+      other: 'Other',
+      overhead: 'Free space and overhead',
+    },
+    /** What each type holds, under its name. */
+    groupScope: {
+      vocabulary: 'terms, meanings, glosses, topics, languages',
+      derived: 'cards, gaps, practice pool, search words · rebuilt from the vocabulary',
+      learners: 'accounts, sign-ins, known words, saved cards, statistics',
+      admin: 'audit log, backup and storage reports',
+      housekeeping: 'usage counters, settings, the hourly job',
+      other: 'tables without a type yet',
+      overhead: 'empty pages and page headers in the database file',
+    },
+    type: 'Type',
+    size: 'Size',
+    share: 'Share',
+    rows: 'Rows',
+    change30: 'Last 30 days',
+    table: 'Table',
+    /** The disclosure of a type's tables. */
+    showTables: (group: string) => `${group}: show its tables`,
+    composition: 'The database by type',
+    estimate:
+      'Sizes by type are estimates from each table’s data and indexes; the total is Cloudflare’s.',
+    github: 'GitHub',
+    visibility: { public: 'public', private: 'private' },
+    githubNever: 'GitHub not reported yet: the daily backup workflow sends its sizes.',
+    githubStale: (when: string) =>
+      `GitHub last reported ${when}: the daily backup workflow may have stopped.`,
+    filesNow: 'Files now',
+    folders: { '.': 'top-level files', _more: 'other folders' } as Record<
+      string,
+      string | undefined
+    >,
+    history: 'Older versions',
+    largestFile: 'Largest file',
+    artifacts: 'Workflow artifacts',
+    artifactsNoLimit: 'no limit for a public repository',
+    artifactKinds: {
+      'content-backup': 'Content backups',
+      'full-backup': 'Learner data backups',
+      'playwright-report': 'Test reports',
+      'web-dist': 'Web builds',
+    } as Record<string, string | undefined>,
+    cache: 'Caches',
+    unmeasured: 'Not measured',
+    unmeasuredScope: 'Cloudflare reports no size for these; it keeps them for a set time.',
+    events: (kept: string) => `Event counts (Analytics Engine) · kept ${kept}`,
+    logs: (kept: string) => `Worker logs · kept ${kept}`,
+    limitsSource: (date: string) => `Limits as published, checked ${date}:`,
+    limitsLink: {
+      githubRepo: 'GitHub repositories',
+      githubActions: 'GitHub Actions',
+      cloudflareLogs: 'Workers Logs',
+      cloudflareEvents: 'Analytics Engine',
+    },
+    info: {
+      database:
+        'The app’s database and what fills it, by type, against Cloudflare’s limit for one database. Each type opens to its tables.',
+      repo: 'This repository’s size with its history, the files it holds now, the workflow artifacts kept (backups, test reports) and the caches, each against GitHub’s limit.',
+    },
+    /** The Dashboard row's figure nearest its limit: "Database 0.4%", "MyVocab-Content artifacts 92%". */
+    names: {
+      database: 'Database',
+      repo: (repo: string) => repo,
+      artifacts: (repo: string) => `${repo} artifacts`,
+      largestFile: (repo: string) => `${repo} largest file`,
+      cache: (repo: string) => `${repo} caches`,
+    },
+    rowNever: 'not measured yet',
   },
   /** System → Performance (D-218, D-220). */
   performance: {

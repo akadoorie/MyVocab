@@ -376,7 +376,9 @@ plans (Workers Free, D1, Turnstile, Zero Trust ≤ 50 users, GitHub Free).
     cd apps/api
     pnpm exec wrangler secret put BACKUP_REPORT_SECRET   # the same value as in the workflow's secrets
     ```
-    Without it the Backups page says it isn't set up and reports are refused.
+    Without it the Backups page says it isn't set up and reports are refused. The same workflow also
+    sends the GitHub repositories' sizes once a day for the admin **Storage** page, signed with this
+    secret (`pnpm storage:report`).
 17. **Outage alerts** (optional): the app can't report that it is down, so a free external uptime
     monitor (for example UptimeRobot or Better Stack) checks it from outside. Create an HTTP(S)
     monitor for `https://<your app>/api/health` every 5 minutes, expecting status 200, and set its

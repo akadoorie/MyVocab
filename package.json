@@ -26,6 +26,7 @@
     "db:export": "pnpm --filter @myvocab/api db:export",
     "backup:report": "pnpm --filter @myvocab/api backup:report",
     "backup:restore-test": "pnpm --filter @myvocab/api backup:restore-test",
+    "storage:report": "pnpm --filter @myvocab/api storage:report",
     "db:rebuild-derived": "pnpm --filter @myvocab/api db:rebuild-derived"
   },
   "devDependencies": {

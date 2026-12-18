@@ -12,6 +12,7 @@ import {
   adminUserSchema,
   auditListResponseSchema,
   adminBackupsSchema,
+  adminStorageSchema,
   adminSecretsSchema,
   adminLogsSchema,
   adminUsageDetailsSchema,
@@ -153,6 +154,9 @@ export const adminApi = {
   usage: () => adminRequest('/usage', adminUsageSchema),
   learners: () => adminRequest('/learners', adminLearnersSchema),
   backups: () => adminRequest('/backups', adminBackupsSchema),
+  storage: () => adminRequest('/storage', adminStorageSchema),
+  /** Measures the database by type now (at most once in 10 minutes, D-294). */
+  measureStorage: () => adminRequest('/storage/measure', adminStorageSchema, json('POST', {})),
   secrets: () => adminRequest('/secrets', adminSecretsSchema),
   usageDetails: (q: AdminUsageDetailsQuery) =>
     adminRequest(`/usage/details${query(q)}`, adminUsageDetailsSchema),

@@ -124,7 +124,14 @@ describe('the daily snapshot (FR-A83)', () => {
     expect(result.usageDaily).toBeNull();
     expect(result).toHaveProperty('sessions');
     // Each step's time is logged with the result, to see which one grows (D-217).
-    expect(Object.keys(result.ms)).toEqual(['purge', 'derived', 'cleanup', 'usage', 'learners']);
+    expect(Object.keys(result.ms)).toEqual([
+      'purge',
+      'derived',
+      'cleanup',
+      'usage',
+      'learners',
+      'storage',
+    ]);
     // The client's own message is logged (it never holds the token or the account id).
     expect(JSON.stringify(spy.mock.calls)).toContain('HTTP 500');
     spy.mockRestore();

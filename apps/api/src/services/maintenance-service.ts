@@ -6,6 +6,7 @@ import type { DerivedDataService } from './derived-data-service';
 import { analyticsMessage } from '../lib/cloudflare-analytics';
 import type { LearnerStatsService } from './learner-stats-service';
 import { BACKUP_RUN_RETENTION_MS } from './backup-service';
+import type { StorageService } from './storage-service';
 import type { UsageService } from './usage-service';
 import { dayPeriod, hourPeriod } from './usage-limit-service';
 
@@ -31,14 +32,23 @@ type HourlyResult = {
   usageDaily: number | null;
   /** Learner statistics rows written; null when that step failed. */
   learnerDaily: number | null;
+  /** The database measured for the Storage page (once a UTC day, D-294); null when that failed. */
+  storage: boolean | null;
   /** How long each step took (ms), to see which one grows (D-217). */
-  ms: { purge: number; derived: number; cleanup: number; usage: number; learners: number };
+  ms: {
+    purge: number;
+    derived: number;
+    cleanup: number;
+    usage: number;
+    learners: number;
+    storage: number;
+  };
 };
 
 /**
  * The hourly Cron Trigger (PRD FR-A23, §11.1–11.2): Trash purge, unfinished derived-data rebuilds,
- * counter, audit and session cleanup, and the daily numbers of the Usage page (FR-A83) and the
- * Learners page (FR-A86).
+ * counter, audit and session cleanup, and the daily numbers of the Usage page (FR-A83), the
+ * Learners page (FR-A86) and the Storage page (D-294).
  */
 export class MaintenanceService {
   constructor(
@@ -48,6 +58,7 @@ export class MaintenanceService {
       derived: DerivedDataService;
       usage?: UsageService;
       learners?: LearnerStatsService;
+      storage?: StorageService;
       now?: () => number;
     },
   ) {}
@@ -154,6 +165,23 @@ export class MaintenanceService {
         );
       }
     }
+    const learnersMs = lap();
+    let storage: boolean | null = false;
+    if (this.deps.storage) {
+      try {
+        storage = await this.deps.storage.daily();
+      } catch (error) {
+        storage = null;
+        failed.push('storage');
+        console.error(
+          JSON.stringify({
+            level: 'error',
+            msg: 'storage measurement failed',
+            name: (error as Error).name,
+          }),
+        );
+      }
+    }
     return {
       purged,
       rebuilt,
@@ -162,12 +190,14 @@ export class MaintenanceService {
       sessions: sessions.meta.changes,
       usageDaily,
       learnerDaily,
+      storage,
       ms: {
         purge: purgeMs,
         derived: derivedMs,
         cleanup: cleanupMs,
         usage: usageMs,
-        learners: lap(),
+        learners: learnersMs,
+        storage: lap(),
       },
     };
   }

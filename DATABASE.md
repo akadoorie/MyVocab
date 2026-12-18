@@ -31,7 +31,7 @@ repository contains no real vocabulary.
 | **Vocabulary**            | `languages`, `topics`, `terms`, `meanings`, `meaning_glosses`, `term_meanings`, `term_topics`, `quick_terms`, `card_flags`, `meaning_warning_reviews` | Admins (editor, import, practice)                   |
 | **Learners**              | `user_known_terms`, `user_saved_cards`                                                                                                                | Learners, through their practices                   |
 | **Derived**               | `term_cards`, `practice_pool`, `practice_counts`, `term_gaps`, `term_search_words`, `term_derived_pending`                                            | The app, rebuilt from the vocabulary; never by hand |
-| **Operations**            | `app_settings`, `usage_counters`, `usage_daily`, `learner_daily`, `known_term_ranks`, `audit_log`, `backup_runs`, `job_status`                        | Admins (settings) and the app                       |
+| **Operations**            | `app_settings`, `usage_counters`, `usage_daily`, `learner_daily`, `known_term_ranks`, `audit_log`, `backup_runs`, `storage_daily`, `job_status`       | Admins (settings) and the app                       |
 
 The **vocabulary** tables are the source of truth for content. The **derived** tables are copies prepared from them
 so that learner screens read a few ready rows instead of assembling cards from several tables (see
@@ -242,9 +242,13 @@ erDiagram
     integer id PK
     text actor_user_id "no foreign key"
   }
+  storage_daily {
+    text day PK
+    text source PK
+  }
 ```
 
-`verification`, `usage_counters`, `usage_daily`, `learner_daily` and `audit_log` have no relationships on purpose (section 9 explains
+`verification`, `usage_counters`, `usage_daily`, `learner_daily`, `storage_daily` and `audit_log` have no relationships on purpose (section 9 explains
 why).
 
 ## 3. Relationships, one by one
@@ -810,6 +814,18 @@ Backup runs as the backup workflow reports them (the Backups page): kind, status
 | `run_id`  | text       | The workflow run; unique with `kind` and `status` (`ux_backup_run`)                     |
 | `at`      | time       | When the report arrived                                                                 |
 | `details` | JSON       | Repository, commit, size in bytes, rows per table, and changes (added, edited, deleted) |
+
+### `storage_daily`
+
+What the Storage page shows (D-294), one measurement per place per UTC day, replaced when measured again that day:
+sizes and counts only, never content. Kept 90 days by the hourly job, for each type's change over 30 days.
+
+| Column        | Type    | Notes                                                                                                |
+| ------------- | ------- | ---------------------------------------------------------------------------------------------------- |
+| `day`         | text PK | `YYYY-MM-DD` (UTC)                                                                                   |
+| `source`      | text PK | `d1`: the hourly job once a day, or **Measure now**; `github`: the backup workflow's daily report    |
+| `measured_at` | time    |                                                                                                      |
+| `data`        | JSON    | `d1`: the database size and each table's rows and estimated bytes; `github`: each repository's sizes |
 
 ### `job_status`
 

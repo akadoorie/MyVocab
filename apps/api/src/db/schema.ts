@@ -663,3 +663,20 @@ export const jobStatus = sqliteTable('job_status', {
   /** The steps that failed in that run (empty when all passed). */
   failed: text('failed', { mode: 'json' }).$type<string[]>().notNull(),
 });
+
+/**
+ * Storage (D-294): one measurement per place per UTC day, replaced when measured again that day.
+ * `d1`: the database's size and each table's rows and estimated bytes (the hourly job, once a day,
+ * or "Measure now"); `github`: the repositories' sizes as the backup workflow reports them. Sizes
+ * and counts only. Kept 90 days, for each type's change over 30 days.
+ */
+export const storageDaily = sqliteTable(
+  'storage_daily',
+  {
+    day: text('day').notNull(),
+    source: text('source').$type<'d1' | 'github'>().notNull(),
+    measuredAt: integer('measured_at').notNull(),
+    data: text('data', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.source] })],
+);
