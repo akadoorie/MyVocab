@@ -474,6 +474,32 @@ describe('GET /api/admin/terms', () => {
     expect((await req('/admin/terms?gap=bad')).status).toBe(400);
   });
 
+  it('a pasted ID finds that term, or the terms of that meaning, whatever the other filters', async () => {
+    const texts = async (q: string) => (await list(q)).terms.map((t) => t.text).sort();
+    const id = await termId('fx-word-3');
+    expect(await texts(`?q=${id}`)).toEqual(['fx-word-3']);
+    // Any case, spaces around it, and filters it doesn't fit.
+    expect(await texts(`?q=%20${id.toUpperCase()}%20&lang=he&gap=no_meanings`)).toEqual([
+      'fx-word-3',
+    ]);
+    const meaning = await meaningOf('fx-word-2');
+    const users = (
+      await env.DB.prepare(
+        `SELECT t.text FROM term_meanings tm JOIN terms t ON t.id = tm.term_id WHERE tm.meaning_id = ?`,
+      )
+        .bind(meaning)
+        .all<{ text: string }>()
+    ).results.map((r) => r.text);
+    expect(users.length).toBeGreaterThan(1);
+    expect(await texts(`?q=${meaning}&lang=en`)).toEqual(users.sort());
+    expect((await list(`?q=${meaning}`)).total).toBe(users.length);
+    expect(await texts(`?q=${crypto.randomUUID()}`)).toEqual([]);
+    expect(await texts(`?q=${id.slice(0, 8)}`)).toEqual([]); // part of an ID is a text search
+    // A term in Trash isn't listed.
+    expect((await req(`/admin/terms/${id}`, { method: 'DELETE' })).status).toBe(200);
+    expect(await texts(`?q=${id}`)).toEqual([]);
+  });
+
   it('"No meanings" lists the live terms without a meaning', async () => {
     const texts = async (q: string) => (await list(q)).terms.map((t) => t.text);
     const before = await texts('?gap=no_meanings');

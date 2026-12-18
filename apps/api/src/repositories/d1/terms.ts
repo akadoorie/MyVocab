@@ -173,6 +173,8 @@ function toRecord(r: TermDbRow): TermRecord {
 
 const ids = (list: readonly string[]) => JSON.stringify(list);
 const MAX_CHAR = String.fromCodePoint(0x10ffff);
+/** A whole ID (a term's or a meaning's), as the Terms search takes it when pasted. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Topic chips for a page of terms (one query). */
 export async function topicsForTerms(
@@ -604,35 +606,42 @@ export class D1TermRepository {
     allLangs: readonly string[],
   ): Promise<{ rows: TermListRow[]; total: number | null }> {
     const conds: SQL[] = [sql`t.deleted_at IS NULL`];
-    if (filter.q) {
+    const id = filter.q && UUID.test(filter.q) ? filter.q.toLowerCase() : null;
+    if (id) {
+      // A pasted ID: that term, or the terms that use that meaning; the other filters don't apply.
+      conds.push(
+        sql`(t.id = ${id} OR t.id IN (SELECT tm.term_id FROM term_meanings tm WHERE tm.meaning_id = ${id}))`,
+      );
+    } else if (filter.q) {
       const search = termSearchCondition(filter.q, filter.lang ? [filter.lang] : allLangs);
       if (search) conds.push(search);
     }
-    if (filter.lang) conds.push(sql`t.lang = ${filter.lang}`);
+    const filters: SQL[] = [];
+    if (filter.lang) filters.push(sql`t.lang = ${filter.lang}`);
     if (filter.topicId !== undefined) {
-      conds.push(
+      filters.push(
         sql`EXISTS (SELECT 1 FROM term_topics tt WHERE tt.term_id = t.id AND tt.topic_id = ${filter.topicId})`,
       );
     }
-    if (filter.isCard !== undefined) conds.push(sql`t.is_card = ${filter.isCard ? 1 : 0}`);
+    if (filter.isCard !== undefined) filters.push(sql`t.is_card = ${filter.isCard ? 1 : 0}`);
     if (filter.awaitingApproval !== undefined) {
-      conds.push(sql`t.awaiting_approval = ${filter.awaitingApproval ? 1 : 0}`);
+      filters.push(sql`t.awaiting_approval = ${filter.awaitingApproval ? 1 : 0}`);
     }
     if (filter.inSampleSet !== undefined)
-      conds.push(sql`t.in_sample_set = ${filter.inSampleSet ? 1 : 0}`);
+      filters.push(sql`t.in_sample_set = ${filter.inSampleSet ? 1 : 0}`);
     if (filter.multipleMeanings !== undefined) {
-      conds.push(filter.multipleMeanings ? sql`t.meaning_count > 1` : sql`t.meaning_count <= 1`);
+      filters.push(filter.multipleMeanings ? sql`t.meaning_count > 1` : sql`t.meaning_count <= 1`);
     }
     if (filter.gap) {
       const [kind, lang = ''] = filter.gap.split(':');
-      conds.push(
+      filters.push(
         // No meanings: from the term's own count, not the stored gaps (it has no language).
         kind === 'no_meanings'
           ? sql`t.meaning_count = 0`
           : sql`t.id IN (SELECT g.term_id FROM term_gaps g WHERE g.kind = ${kind} AND g.lang = ${lang})`,
       );
     }
-    const where = sql.join(conds, sql` AND `);
+    const where = sql.join(id ? conds : [...conds, ...filters], sql` AND `);
     const sort = SORTS[filter.sort];
     const after = cursor
       ? sort.dir === 'DESC'

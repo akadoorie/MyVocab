@@ -299,6 +299,21 @@ describe('AdminApp', () => {
     });
   });
 
+  it('terms: a pasted ID is searched as it is, without the spaces around it', async () => {
+    const urls: string[] = [];
+    render('/admin/terms', {
+      'GET /api/admin/terms': (_init, url) => {
+        urls.push(url);
+        return emptyList();
+      },
+    });
+    const search = await screen.findByPlaceholderText('Text, translation or ID');
+    fireEvent.change(search, { target: { value: ` ${TERM_ID} ` } });
+    await waitFor(() =>
+      expect(new URL(urls.at(-1) ?? '', 'http://x').searchParams.get('q')).toBe(TERM_ID),
+    );
+  });
+
   it('dashboard: "No meanings" opens Terms filtered to them, whatever was left there', async () => {
     const urls: string[] = [];
     render('/admin/terms', {});
