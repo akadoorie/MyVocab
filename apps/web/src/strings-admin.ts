@@ -1169,6 +1169,12 @@ export const adminStrings = {
     adding: 'Adding…',
     added: (name: string) => `${name} added (inactive)`,
     saved: 'Language saved',
+    /** Delete (D-295): an inactive language only; the server refuses one still in use. */
+    deleteLabel: (name: string) => `Delete ${name}`,
+    deleteTitle: (name: string) => `Delete ${name}?`,
+    deleteBody:
+      'It leaves every admin list: Gaps, the term editor, import and practice directions. Only a language nothing uses can be deleted. To use it again later, add it again.',
+    deleted: (name: string) => `${name} deleted`,
     /** The card's labels in this language (D-229); an empty one shows the English placeholder. */
     cardLabels: 'Card labels',
     cardLabelsHelp: 'Shown on cards in this language. Empty = the English label.',

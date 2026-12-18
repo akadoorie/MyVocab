@@ -253,6 +253,9 @@ export const adminApi = {
     adminRequest(`/languages/${code}`, adminLanguageListSchema, json('PATCH', { isActive })),
   setDirection: (body: DirectionSwitch) =>
     adminRequest('/languages/directions', adminLanguageListSchema, json('PUT', body)),
+  /** Deletes an inactive language nothing uses (D-295). */
+  deleteLanguage: (code: string) =>
+    adminRequest(`/languages/${code}`, adminLanguageListSchema, { method: 'DELETE' }),
   createLanguage: (body: LanguageCreate) =>
     adminRequest('/languages', adminLanguageListSchema, json('POST', body)),
   /** Rename, or change its card labels (D-229). */

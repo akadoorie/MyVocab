@@ -658,6 +658,14 @@ export const ENDPOINTS: readonly Endpoint[] = [
     response: adminLanguageListSchema,
   },
   {
+    method: 'delete',
+    path: '/api/admin/languages/{code}',
+    tag: 'Admin: languages',
+    summary: 'Delete an inactive language nothing uses',
+    params: z.object({ code: langCodeSchema }),
+    response: adminLanguageListSchema,
+  },
+  {
     method: 'put',
     path: '/api/admin/languages/directions',
     tag: 'Admin: languages',

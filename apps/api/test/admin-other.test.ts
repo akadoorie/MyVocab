@@ -351,6 +351,77 @@ describe('languages (FR-A35)', () => {
     expect(home.languages.find((l) => l.code === 'he')?.labels.gloss).toBe('פירוש');
   });
 
+  it('deletes an inactive language nothing uses, with its gaps and turned-off directions (D-295)', async () => {
+    const del = (code: string) => req(`/admin/languages/${code}`, { method: 'DELETE' });
+    const rows = async (q: string) => (await env.DB.prepare(q).first<{ n: number }>())!.n;
+    expect((await addArabic()).status).toBe(201);
+    await createContainer(env.DB).derived.rebuildAll();
+    const arGaps = "SELECT COUNT(*) AS n FROM term_gaps WHERE lang = 'ar'";
+    expect(await rows(arGaps)).toBeGreaterThan(0);
+    const turn = (langSource: string, langTarget: string) =>
+      req('/admin/languages/directions', {
+        method: 'PUT',
+        json: { langSource, langTarget, isOn: false },
+      });
+    expect((await turn('en', 'ar')).status).toBe(200);
+    expect((await turn('he', 'en')).status).toBe(200);
+
+    // Active, unknown, or in the default direction: refused.
+    const active = await del('he');
+    expect(active.status).toBe(409);
+    expect(await active.json()).toMatchObject({ error: { details: { reason: 'active' } } });
+    expect((await del('xx')).status).toBe(404);
+    await env.DB.prepare(
+      `INSERT INTO app_settings (key, value, updated_at) VALUES ('defaults.targetLang', '"ar"', 0)
+       ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+    ).run();
+    const byDefault = await del('ar');
+    expect(byDefault.status).toBe(409);
+    expect(await byDefault.json()).toMatchObject({
+      error: { details: { reason: 'default_direction' } },
+    });
+    await env.DB.prepare("DELETE FROM app_settings WHERE key = 'defaults.targetLang'").run();
+
+    // A term in it, in Trash too: refused, saying what uses it.
+    const made = await req('/admin/terms', { method: 'POST', json: { lang: 'ar', text: 'fx-ar' } });
+    const { termId: arTerm } = await made.json<{ termId: string }>();
+    expect((await req(`/admin/terms/${arTerm}`, { method: 'DELETE' })).status).toBe(200);
+    const used = await del('ar');
+    expect(used.status).toBe(409);
+    expect(await used.json()).toMatchObject({
+      error: {
+        message:
+          'Arabic is still used by 1 term (Trash included). Only a language nothing uses can be deleted.',
+        details: { reason: 'in_use', terms: 1, glosses: 0, known: 0 },
+      },
+    });
+    await env.DB.prepare('DELETE FROM terms WHERE id = ?').bind(arTerm).run();
+
+    const res = await del('ar');
+    expect(res.status).toBe(200);
+    const after = await res.json<{
+      languages: { code: string }[];
+      directions: { langSource: string; langTarget: string; isOn: boolean }[];
+    }>();
+    expect(after.languages.map((l) => l.code)).toEqual(['en', 'he']);
+    expect(after.directions.filter((d) => !d.isOn)).toEqual([
+      expect.objectContaining({ langSource: 'he', langTarget: 'en' }),
+    ]);
+    const off = await env.DB.prepare(
+      "SELECT value FROM app_settings WHERE key = 'directions.off'",
+    ).first<{ value: string }>();
+    expect(JSON.parse(off!.value)).toEqual(['he:en']);
+    expect(await rows(arGaps)).toBe(0);
+    expect(await actions()).toEqual([
+      'language.create',
+      'direction.update',
+      'direction.update',
+      'term.create',
+      'term.trash',
+      'language.delete',
+    ]);
+  });
+
   describe('practice directions (D-259)', () => {
     type Direction = { langSource: string; langTarget: string; isOn: boolean; cards: number };
     const turn = (langSource: string, langTarget: string, isOn: boolean) =>

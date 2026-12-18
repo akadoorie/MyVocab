@@ -477,6 +477,20 @@ export function LanguagesPage() {
     },
     onError: fail,
   });
+  const [deleting, setDeleting] = useState<{ code: string; name: string } | null>(null);
+  const remove = useMutation({
+    mutationFn: (v: { code: string; name: string }) => adminApi.deleteLanguage(v.code),
+    onSuccess: (data, v) => {
+      applied(data);
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'terms'] });
+      setDeleting(null);
+      toast.show({ message: s.languages.deleted(v.name) });
+    },
+    onError: (e) => {
+      setDeleting(null);
+      fail(e);
+    },
+  });
   const languages = list.data?.languages ?? [];
 
   return (
@@ -614,12 +628,35 @@ export function LanguagesPage() {
                     {s.common.edit}
                   </button>
                 )}
+                {/* Only an inactive one; the server says what still uses it, if anything. */}
+                {editing?.code !== l.code && !l.isActive && (
+                  <button
+                    type="button"
+                    className={ghostButton}
+                    aria-label={s.languages.deleteLabel(l.name)}
+                    onClick={() => setDeleting({ code: l.code, name: l.name })}
+                  >
+                    {s.common.delete}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
           <DirectionsGrid {...list.data} onChanged={applied} onError={fail} />
           <AddLanguageForm languages={languages} onAdded={applied} onError={fail} />
         </>
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title={s.languages.deleteTitle(deleting.name)}
+          body={s.languages.deleteBody}
+          confirmLabel={s.common.delete}
+          cancelLabel={s.common.cancel}
+          danger
+          busy={remove.isPending}
+          onConfirm={() => remove.mutate(deleting)}
+          onCancel={() => setDeleting(null)}
+        />
       )}
     </div>
   );

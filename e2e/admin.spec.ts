@@ -863,6 +863,32 @@ test('a direction the admin turns off leaves Home at once, and comes back (D-259
   expect(await offered()).toEqual(all);
 });
 
+test('an inactive language nothing uses is deleted from the Languages page, after asking (D-295)', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const headers = { Origin: baseURL! };
+  await page.request.post('/api/test/session', {
+    data: { role: 'admin', email: `e2e-lang-del-${testInfo.project.name}@example.test` },
+    headers,
+  });
+  // A made-up language per project (both run on one database).
+  const [code, name] = isMobile(testInfo) ? ['qm', 'Sample M'] : ['qd', 'Sample D'];
+  const made = await page.request.post('/api/admin/languages', {
+    data: { code, name, nativeName: name, nameHe: 'דוגמה', dir: 'ltr', script: 'Latn' },
+    headers,
+  });
+  expect(made.status()).toBe(201);
+  await page.goto('/admin/languages');
+  await expect(page.getByRole('button', { name: 'Delete English' })).toHaveCount(0);
+  await page.getByRole('button', { name: `Delete ${name}` }).click();
+  const dialog = page.getByRole('dialog', { name: `Delete ${name}?` });
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText(`${name} deleted`)).toBeVisible();
+  await expect(page.getByRole('button', { name: `Delete ${name}` })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Languages' })).not.toContainText(name);
+});
+
 test('terms with the same letters and other vowels are separate; without vowels is refused with a link (D-269)', async ({
   page,
   baseURL,

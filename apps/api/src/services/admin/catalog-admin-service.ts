@@ -295,6 +295,70 @@ export class CatalogAdminService {
   }
 
   /**
+   * Deletes a language (D-295): only an inactive one that nothing uses (terms, in Trash too, glosses,
+   * literals, quick terms, card flags, learners' known or saved cards) and that isn't in the default
+   * direction. Its stored gaps and other derived rows go with it, and its directions leave the
+   * turned-off list.
+   */
+  async deleteLanguage(code: string, actor: Actor): Promise<AdminLanguageList> {
+    const [all, settings] = await Promise.all([
+      this.deps.languages.listAll(),
+      this.deps.settings.get(),
+    ]);
+    const language = all.find((l) => l.code === code);
+    if (!language) throw new NotFoundError('Language not found');
+    if (language.isActive) {
+      throw new ConflictError(`Turn ${language.name} off first, then delete it.`, {
+        reason: 'active',
+      });
+    }
+    if ([settings['defaults.sourceLang'], settings['defaults.targetLang']].includes(code)) {
+      throw new ConflictError(
+        `${language.name} is in the default direction. Choose another default in Settings first.`,
+        { reason: 'default_direction' },
+      );
+    }
+    const inUse = () => this.inUse(language.name, code);
+    await inUse();
+    const off = settings['directions.off'].filter((key) => !key.split(':').includes(code));
+    const snapshot = { ...language };
+    const deleted = await this.deps.adminLanguages.delete(
+      code,
+      off,
+      actor,
+      { action: 'language.delete', details: { snapshot } },
+      this.now(),
+    );
+    if (!deleted) {
+      await inUse(); // used since the check
+      throw new ConflictError('The language could not be deleted. Reload and try again.');
+    }
+    return this.listLanguages(off);
+  }
+
+  /** Refuses with what still uses the language, if anything does. */
+  private async inUse(name: string, code: string): Promise<void> {
+    const u = await this.deps.adminLanguages.usage(code);
+    const count = (n: number, one: string, many: string) =>
+      n > 0 ? [`${n} ${n === 1 ? one : many}`] : [];
+    const uses = [
+      ...count(u.terms, 'term', 'terms'),
+      ...count(u.glosses, 'gloss', 'glosses'),
+      ...count(u.literals, 'literal translation', 'literal translations'),
+      ...count(u.quickTerms, 'quick term', 'quick terms'),
+      ...count(u.cardFlags, 'card flag', 'card flags'),
+      ...count(u.known, 'known card', 'known cards'),
+      ...count(u.saved, 'saved card', 'saved cards'),
+    ];
+    if (uses.length === 0) return;
+    const list = uses.length === 1 ? uses[0] : `${uses.slice(0, -1).join(', ')} and ${uses.at(-1)}`;
+    throw new ConflictError(
+      `${name} is still used by ${list} (Trash included). Only a language nothing uses can be deleted.`,
+      { reason: 'in_use', ...u },
+    );
+  }
+
+  /**
    * Activate / deactivate, rename, or change card labels (D-229; only the ones that differ are
    * written). At least one language stays active, with a direction that is on (the start card needs
    * one).

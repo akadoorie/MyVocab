@@ -17,6 +17,7 @@ import type {
   TopicRow,
   TopicWithCount,
   LanguageChanges,
+  LanguageUsage,
   StatsRepository,
 } from '../interfaces';
 import { labelColumns } from './languages';
@@ -286,6 +287,59 @@ export class D1AdminLanguageRepository implements AdminLanguageRepository {
       LEFT JOIN practice_counts AS c
         ON c.lang_source = s.code AND c.lang_target = t.code AND c.topic_id = 0 AND c.sample = 0
       ORDER BY s.sort_order, s.code, t.sort_order, t.code`);
+  }
+
+  async usage(code: string): Promise<LanguageUsage> {
+    const row = await this.db.get<LanguageUsage>(sql`
+      SELECT (SELECT COUNT(*) FROM terms WHERE lang = ${code}) AS terms,
+             (SELECT COUNT(*) FROM meaning_glosses WHERE lang = ${code}) AS glosses,
+             (SELECT COUNT(*) FROM terms WHERE json_extract(literal, ${`$."${code}"`}) IS NOT NULL) AS literals,
+             (SELECT COUNT(*) FROM quick_terms WHERE lang = ${code}) AS quickTerms,
+             (SELECT COUNT(*) FROM card_flags WHERE lang_target = ${code}) AS cardFlags,
+             (SELECT COUNT(*) FROM user_known_terms WHERE lang_target = ${code}) AS known,
+             (SELECT COUNT(*) FROM user_saved_cards WHERE lang_target = ${code}) AS saved`);
+    return row!;
+  }
+
+  async delete(
+    code: string,
+    off: readonly string[],
+    actor: Actor,
+    audit: AuditDetails,
+    now: number,
+  ): Promise<boolean> {
+    // Each clean-up runs only once the language is gone, so a refused delete changes nothing.
+    const gone = sql`NOT EXISTS (SELECT 1 FROM languages WHERE code = ${code})`;
+    const [result] = await runBatch(this.d1, [
+      sql`DELETE FROM languages WHERE code = ${code} AND is_active = 0
+          AND NOT EXISTS (SELECT 1 FROM terms WHERE lang = ${code})
+          AND NOT EXISTS (SELECT 1 FROM meaning_glosses WHERE lang = ${code})
+          AND NOT EXISTS (SELECT 1 FROM terms WHERE json_extract(literal, ${`$."${code}"`}) IS NOT NULL)
+          AND NOT EXISTS (SELECT 1 FROM quick_terms WHERE lang = ${code})
+          AND NOT EXISTS (SELECT 1 FROM card_flags WHERE lang_target = ${code})
+          AND NOT EXISTS (SELECT 1 FROM user_known_terms WHERE lang_target = ${code})
+          AND NOT EXISTS (SELECT 1 FROM user_saved_cards WHERE lang_target = ${code})`,
+      auditInsert(
+        {
+          actor,
+          action: audit.action,
+          entityType: 'language',
+          entityId: code,
+          details: audit.details,
+        },
+        now,
+        AFTER_ONE_CHANGE,
+      ),
+      sql`DELETE FROM term_gaps WHERE lang = ${code} AND ${gone}`,
+      sql`DELETE FROM term_search_words WHERE lang = ${code} AND ${gone}`,
+      sql`DELETE FROM term_cards WHERE lang_target = ${code} AND ${gone}`,
+      sql`DELETE FROM practice_pool WHERE (lang_source = ${code} OR lang_target = ${code}) AND ${gone}`,
+      sql`DELETE FROM practice_counts WHERE (lang_source = ${code} OR lang_target = ${code}) AND ${gone}`,
+      sql`UPDATE app_settings SET value = ${JSON.stringify(off)}, updated_by = ${actor?.userId ?? null},
+            updated_at = ${now}
+          WHERE key = 'directions.off' AND ${gone}`,
+    ]);
+    return result?.meta.changes === 1;
   }
 
   async update(

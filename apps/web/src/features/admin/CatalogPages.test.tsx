@@ -185,6 +185,67 @@ describe('LanguagesPage (FR-A35, D-027)', () => {
     return { posts, patches, switches };
   }
 
+  it('deletes an inactive language after asking; one still in use says why (D-295)', async () => {
+    const inactive = (code: string, name: string, sortOrder: number): AdminLanguage => ({
+      ...LANGS[0]!,
+      code,
+      name,
+      nativeName: name,
+      isActive: false,
+      sortOrder,
+    });
+    let languages = [...LANGS, inactive('ar', 'Arabic', 3), inactive('es', 'Spanish', 4)];
+    const deletes: string[] = [];
+    const list = () => ({
+      languages,
+      directions: directionsOf(
+        languages.map((l) => l.code),
+        [],
+        1,
+      ),
+    });
+    const routes = Object.fromEntries(
+      ['ar', 'es'].map((code) => [
+        `DELETE /api/admin/languages/${code}`,
+        () => {
+          deletes.push(code);
+          if (code === 'ar') {
+            const message =
+              'Arabic is still used by 1 term (Trash included). Only a language nothing uses can be deleted.';
+            return Response.json({ error: { code: 'CONFLICT', message } }, { status: 409 });
+          }
+          languages = languages.filter((l) => l.code !== code);
+          return Response.json(list());
+        },
+      ]),
+    );
+    mockFetch({ 'GET /api/admin/languages': () => Response.json(list()), ...routes }, ADMIN);
+    renderRoutes([{ path: '/admin/*', element: <AdminApp /> }], ['/admin/languages']);
+
+    await screen.findByRole('button', { name: 'Delete Spanish' });
+    // Active languages have none.
+    expect(screen.queryByRole('button', { name: 'Delete English' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete Hebrew' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Spanish' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete Spanish?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText('Spanish deleted')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Delete Spanish' })).toBeNull(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Arabic' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Delete Arabic?' })).getByRole('button', {
+        name: 'Delete',
+      }),
+    );
+    expect(await screen.findByText(/Arabic is still used by 1 term/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete Arabic' })).toBeInTheDocument();
+    expect(deletes).toEqual(['es', 'ar']);
+  });
+
   it('a preset fills the details; the new language is added inactive', async () => {
     const { posts } = setupLanguages();
     const preset = await screen.findByLabelText('Language');

@@ -333,6 +333,10 @@ export const adminRoutes = new Hono<AppEnv>()
       await c.get('container').admin.catalog.updateLanguage(code, patch, c.get('actor')),
     );
   })
+  .delete('/languages/:code', async (c) => {
+    const { code } = parseOrThrow(codeParam, c.req.param());
+    return c.json(await c.get('container').admin.catalog.deleteLanguage(code, c.get('actor')));
+  })
   .put('/languages/directions', async (c) => {
     const body = parseOrThrow(directionSwitchSchema, await readJson(c.req));
     return c.json(await c.get('container').admin.catalog.setDirection(body, c.get('actor')));

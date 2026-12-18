@@ -173,7 +173,30 @@ export interface AdminLanguageRepository {
   update(code: string, changes: LanguageChanges, actor: Actor, now: number): Promise<boolean>;
   /** The ready cards of every direction, inactive languages too (D-259), in the languages' order. */
   directionCards(): Promise<{ langSource: string; langTarget: string; cards: number }[]>;
+  /** What still uses a language (terms in Trash too): a language is deleted only without any. */
+  usage(code: string): Promise<LanguageUsage>;
+  /**
+   * Deletes an inactive language nothing uses (D-295), with its derived rows (gaps, cards, practice
+   * pool) and with `off` as the turned-off directions; false if it is active or in use by then.
+   */
+  delete(
+    code: string,
+    off: readonly string[],
+    actor: Actor,
+    audit: AuditDetails,
+    now: number,
+  ): Promise<boolean>;
 }
+
+export type LanguageUsage = {
+  terms: number;
+  glosses: number;
+  literals: number;
+  quickTerms: number;
+  cardFlags: number;
+  known: number;
+  saved: number;
+};
 
 export type AdminUserRow = {
   id: string;
