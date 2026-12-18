@@ -23,7 +23,7 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
-import type { GapKind, LangCode, ReadyCard, TextDir } from '@myvocab/core';
+import type { GapKind, LangCode, StoredCard, TextDir } from '@myvocab/core';
 
 // ---------------------------------------------------------------------------------------------
 // Better Auth (core tables + admin plugin fields)
@@ -439,7 +439,11 @@ export const userSavedCards = sqliteTable(
 // (PRD §11.2). All WITHOUT ROWID except term_cards (rows of about 1 KB).
 // ---------------------------------------------------------------------------------------------
 
-/** Ready cards: one finished card per term and playable direction. */
+/**
+ * Ready cards: one finished card per term and playable direction, stored without its ID and empty
+ * values (`storedCard`, D-296). "All topics" and guests pick from here at random (`rand_key`, the
+ * two partial indexes); the practice pool holds only the topics.
+ */
 export const termCards = sqliteTable(
   'term_cards',
   {
@@ -448,12 +452,30 @@ export const termCards = sqliteTable(
       .notNull()
       .references(() => terms.id, { onDelete: 'cascade' }),
     langTarget: text('lang_target').notNull(),
-    card: text('card', { mode: 'json' }).$type<ReadyCard>().notNull(),
+    card: text('card', { mode: 'json' }).$type<StoredCard>().notNull(),
+    /** The term's language. */
+    langSource: text('lang_source').notNull().default(''),
+    /** Practised as a card of its own, once approved (FR-A10b): what a practice can deal. */
+    inPool: integer('in_pool', { mode: 'boolean' }).notNull().default(false),
+    /** In the sample set (guests, D-038). */
+    sample: integer('sample', { mode: 'boolean' }).notNull().default(false),
+    randKey: integer('rand_key').notNull().default(0),
   },
-  (t) => [uniqueIndex('ux_term_cards').on(t.termId, t.langTarget)],
+  (t) => [
+    uniqueIndex('ux_term_cards').on(t.termId, t.langTarget),
+    index('ix_cards_pick')
+      .on(t.langSource, t.langTarget, t.randKey)
+      .where(sql`in_pool = 1`),
+    index('ix_cards_pick_sample')
+      .on(t.langSource, t.langTarget, t.randKey)
+      .where(sql`in_pool = 1 AND sample = 1`),
+  ],
 );
 
-/** The practice pool: one row per playable card, per topic (0 = all) and sample flag. */
+/**
+ * The practice pool: one row per playable card and topic. "All topics" (topic 0) and the sample set
+ * are picked from `term_cards` (D-296); `sample` is always 0 in new rows.
+ */
 export const practicePool = sqliteTable(
   'practice_pool',
   {

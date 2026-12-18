@@ -3,13 +3,12 @@ import { makeIdiom, makeTerm, meaning } from '../test-fixtures';
 import { searchWords, termGaps } from './derived';
 
 describe('termGaps', () => {
-  it('lists missing translations, glosses, playability and hints per language', () => {
+  it('lists missing translations, glosses and hints per language; not playability (D-296)', () => {
     const gaps = termGaps(makeTerm(), ['en', 'he', 'ar']);
     expect(gaps).toEqual([
       { kind: 'no_gloss', lang: 'he' },
       { kind: 'no_translation', lang: 'ar' },
       { kind: 'no_gloss', lang: 'ar' },
-      { kind: 'not_playable', lang: 'ar' },
     ]);
   });
 

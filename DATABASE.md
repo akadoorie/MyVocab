@@ -107,7 +107,7 @@ erDiagram
   terms ||--o{ term_search_words : "term_id"
   terms ||--o{ known_term_ranks : "term_id"
   terms ||--o| term_derived_pending : "term_id"
-  topics |o..o{ practice_pool : "topic_id (0 = all)"
+  topics |o..o{ practice_pool : "topic_id"
   practice_counts ||..o{ practice_pool : "counts"
 
   user {
@@ -189,6 +189,10 @@ erDiagram
     integer id PK
     text term_id FK "unique with lang_target"
     text lang_target
+    text lang_source
+    integer in_pool
+    integer sample
+    integer rand_key
   }
   practice_pool {
     text lang_source PK
@@ -286,7 +290,7 @@ table allows more.
 | `terms`                | `term_gaps`               | `term_gaps.term_id`                                                     | Deleted with it                            |
 | `terms`                | `term_search_words`       | `term_search_words.term_id`                                             | Deleted with it                            |
 | `terms`                | `known_term_ranks`        | `known_term_ranks.term_id`                                              | Deleted with it                            |
-| `topics`               | `practice_pool`           | `practice_pool.topic_id` (by value; 0 = all topics)                     | Kept by the app                            |
+| `topics`               | `practice_pool`           | `practice_pool.topic_id` (by value)                                     | Kept by the app                            |
 | `practice_counts`      | `practice_pool`           | the same (`lang_source`, `lang_target`, `topic_id`, `sample`), by value | Kept by the app                            |
 
 ### Many-to-many (N : M), each through a link table
@@ -650,49 +654,64 @@ is deleted with it. `pnpm db:rebuild-derived` rebuilds them all.
 The **ready card** of a term in one direction: everything a practice, "My known terms" or "My saved cards" shows, in
 one row.
 
-| Column        | Type       | Notes                                                                                                                |
-| ------------- | ---------- | -------------------------------------------------------------------------------------------------------------------- |
-| `id`          | integer PK | SQLite's row number                                                                                                  |
-| `term_id`     | text FK    | → `terms.id`                                                                                                         |
-| `lang_target` | text       | Unique together with `term_id` (`ux_term_cards`)                                                                     |
-| `card`        | JSON       | `termId`, `multipleMeanings`, `front.text`, `back` (kind, meanings, literal), `extras` (hints, synonyms per meaning) |
+| Column        | Type       | Notes                                                                                                                                                                                                                                |
+| ------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Column        | Type       | Notes                                                                                                                                                                                                                                |
+| ------------- | ---------- | -----                                                                                                                                                                                                                                |
+| `id`          | integer PK | SQLite's row number                                                                                                                                                                                                                  |
+| `term_id`     | text FK    | → `terms.id`                                                                                                                                                                                                                         |
+| `lang_target` | text       | Unique together with `term_id` (`ux_term_cards`)                                                                                                                                                                                     |
+| `card`        | JSON       | `front.text`, `back` (kind, meanings, literal), `extras` (hints, synonyms per meaning), `multipleMeanings`. Stored without the term's ID and without empty or "no" values; the app fills them back in when it reads the card (D-296) |
+| `lang_source` | text       | The term's language                                                                                                                                                                                                                  |
+| `in_pool`     | 0/1        | `1` = a practice can deal it: the term is a card of its own and approved                                                                                                                                                             |
+| `sample`      | 0/1        | `1` = in the guests' sample set (only with `in_pool = 1`)                                                                                                                                                                            |
+| `rand_key`    | integer    | A random number, new on every rebuild                                                                                                                                                                                                |
+
+"All topics" and the sample set are picked here, by jumping to random keys through two partial indexes:
+`ix_cards_pick` (`lang_source`, `lang_target`, `rand_key`, where `in_pool = 1`) and `ix_cards_pick_sample` (the same,
+where `in_pool = 1 AND sample = 1`). A topic is picked in `practice_pool`.
 
 ### `practice_pool`
 
-One row per **playable card**, per topic and sample set, with a random key. A practice picks cards by jumping to random
-keys (see [ARCHITECTURE.md §5](./ARCHITECTURE.md#5-starting-a-practice-and-the-random-key)). `WITHOUT ROWID`.
+One row per **playable card and topic it is in**, with a random key. A topic practice picks cards by jumping to random
+keys (see [ARCHITECTURE.md §5](./ARCHITECTURE.md#5-starting-a-practice-and-the-random-key)); "All topics" and the
+sample set are picked from `term_cards` (D-296). `WITHOUT ROWID`.
 
 | Column        | Type        | Notes                                               |
 | ------------- | ----------- | --------------------------------------------------- |
 | `lang_source` | text PK     | The term's language                                 |
 | `lang_target` | text PK     |                                                     |
-| `topic_id`    | integer PK  | `0` = all topics; otherwise a topic the term is in  |
-| `sample`      | 0/1 PK      | `1` = the guests' sample set                        |
+| `topic_id`    | integer PK  | A topic the term is in                              |
+| `sample`      | 0/1 PK      | Always `0` (guests never choose a topic)            |
 | `rand_key`    | integer PK  | A random number, new on every rebuild               |
 | `term_id`     | text PK, FK | → `terms.id`. Indexed (`ix_pool_term`) for rebuilds |
 
-**Rows per card:** one for topic `0`, plus one per topic the term is in. A term in the sample set gets the same rows
-again with `sample = 1`.
+**Rows per card:** one per topic the term is in; none for a term in no topic. Rows from before D-296 with `topic_id = 0`
+or `sample = 1` are no longer read, and a later migration removes them.
 
 ### `practice_counts`
 
-How many rows each group of `practice_pool` has: the numbers on Home. Changed by +1 / −1 on rebuilds, never recounted.
+How many cards each selection can deal: the numbers on Home. `topic_id = 0` counts the ready cards with `in_pool = 1`
+(and `sample = 1` for the sample set), any other topic its `practice_pool` rows. Changed by +1 / −1 on rebuilds, never
+recounted.
 `WITHOUT ROWID`.
 
-| Column                                             | Type    | Notes                                     |
-| -------------------------------------------------- | ------- | ----------------------------------------- |
-| `lang_source`, `lang_target`, `topic_id`, `sample` | PK      | The same group columns as `practice_pool` |
-| `count`                                            | integer |                                           |
+| Column                                             | Type    | Notes                                      |
+| -------------------------------------------------- | ------- | ------------------------------------------ |
+| `lang_source`, `lang_target`, `topic_id`, `sample` | PK      | The selection (`topic_id = 0`: all topics) |
+| `count`                                            | integer |                                            |
 
 ### `term_gaps`
 
 What a term lacks, for the admin filters: a row exists when the term lacks it. `WITHOUT ROWID`.
 
-| Column    | Type        | Notes                                                                                                          |
-| --------- | ----------- | -------------------------------------------------------------------------------------------------------------- |
-| `kind`    | text PK     | `no_translation`, `no_gloss`, `not_playable` or `no_hints` (checked)                                           |
-| `lang`    | text PK     | The language it lacks (`no_translation`: into that language; `not_playable`: as a target). `''` for `no_hints` |
-| `term_id` | text PK, FK | → `terms.id`. Indexed (`ix_gaps_term`)                                                                         |
+| Column    | Type        | Notes                                                                                                           |
+| --------- | ----------- | --------------------------------------------------------------------------------------------------------------- |
+| `kind`    | text PK     | `no_translation`, `no_gloss` or `no_hints` (`not_playable` is still allowed by the check, but no longer stored) |
+| `lang`    | text PK     | The language it lacks (`no_translation`: into that language). `''` for `no_hints`                               |
+| `term_id` | text PK, FK | → `terms.id`. Indexed (`ix_gaps_term`)                                                                          |
+
+"Not playable" in a language isn't stored: it is "no row in `term_cards` for that language" (D-296).
 
 ### `term_search_words`
 
@@ -977,18 +996,23 @@ FROM term_cards
 WHERE term_id = '<term id>';
 ```
 
-### The counts on Home, checked against the pool
+### The counts on Home, checked against the cards and the pool
 
 ```sql
 SELECT c.lang_source, c.lang_target, c.topic_id, c.sample, c.count,
-       (SELECT COUNT(*) FROM practice_pool p
-        WHERE p.lang_source = c.lang_source AND p.lang_target = c.lang_target
-          AND p.topic_id = c.topic_id AND p.sample = c.sample) AS pool_rows
+       CASE WHEN c.topic_id = 0
+         THEN (SELECT COUNT(*) FROM term_cards k
+               WHERE k.lang_source = c.lang_source AND k.lang_target = c.lang_target
+                 AND k.in_pool = 1 AND k.sample >= c.sample)
+         ELSE (SELECT COUNT(*) FROM practice_pool p
+               WHERE p.lang_source = c.lang_source AND p.lang_target = c.lang_target
+                 AND p.topic_id = c.topic_id AND p.sample = 0)
+       END AS dealable
 FROM practice_counts c
 ORDER BY c.lang_source, c.lang_target, c.topic_id, c.sample;
 ```
 
-`count` and `pool_rows` should always be equal. This reads the whole pool: run it now and then, not in a loop.
+`count` and `dealable` should always be equal. This reads the whole pool: run it now and then, not in a loop.
 
 ### One learner's known terms, per direction
 

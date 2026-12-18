@@ -1,5 +1,5 @@
 import type { CardFlag } from '@myvocab/contracts';
-import type { ReadyCard, TextDir } from '@myvocab/core';
+import { readStoredCard, type ReadyCard, type TextDir } from '@myvocab/core';
 import { sql } from 'drizzle-orm';
 import { AFTER_ONE_CHANGE, auditInsert, runBatch } from '../../db/batch';
 import type { Db } from '../../db/client';
@@ -124,6 +124,6 @@ export class D1CardFlagRepository {
           JOIN terms AS t ON t.id = c.term_id AND t.deleted_at IS NULL
           WHERE c.term_id = ${key.termId} AND c.lang_target = ${key.langTarget}`,
     );
-    return row ? (JSON.parse(row.card) as ReadyCard) : null;
+    return row ? readStoredCard(row.card, key.termId) : null;
   }
 }

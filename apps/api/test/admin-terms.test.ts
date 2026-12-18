@@ -461,6 +461,9 @@ describe('GET /api/admin/terms', () => {
     expect(await texts('?lang=he&isCard=true')).toEqual(['מילה-א']);
     expect(await texts('?isCard=false&lang=en')).toEqual(['fx-draft', 'fx-he-a']);
     expect(await texts('?lang=en&gap=no_translation:he')).toEqual(['fx-word-4']);
+    // Not playable: no ready card in that language, looked up instead of stored (D-296).
+    expect(await texts('?lang=en&gap=not_playable:he')).toEqual(['fx-word-4']);
+    expect(await texts('?lang=en&gap=not_playable:en')).toEqual(['fx-he-a', 'fx-word-3']);
     expect(await texts('?multipleMeanings=true')).toEqual(['fx-word-2']);
     expect(await texts(`?topicId=${await topicId('nature')}`)).toEqual(['fx-word-3', 'fx-word-5']);
     expect(await texts('?q=word-3')).toEqual(['fx-word-3']);

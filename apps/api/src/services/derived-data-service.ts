@@ -1,4 +1,12 @@
-import { buildCard, isPlayable, lettersKey, normalize, searchWords, termGaps } from '@myvocab/core';
+import {
+  buildCard,
+  isPlayable,
+  lettersKey,
+  normalize,
+  searchWords,
+  storedCard,
+  termGaps,
+} from '@myvocab/core';
 import { sql, type SQL } from 'drizzle-orm';
 import { runBatch } from '../db/batch';
 import type { Db } from '../db/client';
@@ -11,7 +19,7 @@ export const DERIVED_CHUNK = 50;
 const json = (value: unknown) => JSON.stringify(value);
 const inList = (termIds: string) => sql`(SELECT value FROM json_each(${termIds}))`;
 
-/** A random 31-bit key for a practice-pool row (PRD §11.3). */
+/** A random 31-bit key for a ready card or a practice-pool row (PRD §11.3). */
 function randKey(): number {
   const buf = new Uint32Array(1);
   crypto.getRandomValues(buf);
@@ -19,20 +27,27 @@ function randKey(): number {
 }
 
 /**
- * Removes every derived row of the given terms, keeping the stored counts equal to the pool. Used in
- * the change batch (so a changed or trashed term is never served stale) and at the start of a
- * rebuild (a full replace).
+ * Removes every derived row of the given terms, keeping the stored counts equal to what a practice
+ * can deal: "All topics" and the sample set from the ready cards, each topic from its pool rows
+ * (D-296). Used in the change batch (so a changed or trashed term is never served stale) and at the
+ * start of a rebuild (a full replace).
  */
 export function removeDerived(termIds: readonly string[]): SQL[] {
   const ids = json(termIds);
-  const sameKey = sql`p.lang_source = practice_counts.lang_source
-    AND p.lang_target = practice_counts.lang_target AND p.topic_id = practice_counts.topic_id
-    AND p.sample = practice_counts.sample`;
+  // Only topic rows count: rows from before D-296 (topic 0, sample) are left for a later migration.
+  const samePool = sql`p.term_id IN ${inList(ids)} AND p.topic_id <> 0 AND p.sample = 0
+    AND p.lang_source = practice_counts.lang_source AND p.lang_target = practice_counts.lang_target
+    AND p.topic_id = practice_counts.topic_id AND p.sample = practice_counts.sample`;
+  const sameCards = sql`c.term_id IN ${inList(ids)} AND c.in_pool = 1
+    AND c.lang_source = practice_counts.lang_source AND c.lang_target = practice_counts.lang_target
+    AND (practice_counts.sample = 0 OR c.sample = 1)`;
   return [
     sql`UPDATE practice_counts
-        SET count = count - (SELECT COUNT(*) FROM practice_pool AS p
-                             WHERE p.term_id IN ${inList(ids)} AND ${sameKey})
-        WHERE EXISTS (SELECT 1 FROM practice_pool AS p WHERE p.term_id IN ${inList(ids)} AND ${sameKey})`,
+        SET count = count - (SELECT COUNT(*) FROM practice_pool AS p WHERE ${samePool})
+        WHERE topic_id <> 0 AND EXISTS (SELECT 1 FROM practice_pool AS p WHERE ${samePool})`,
+    sql`UPDATE practice_counts
+        SET count = count - (SELECT COUNT(*) FROM term_cards AS c WHERE ${sameCards})
+        WHERE topic_id = 0 AND EXISTS (SELECT 1 FROM term_cards AS c WHERE ${sameCards})`,
     sql`DELETE FROM practice_pool WHERE term_id IN ${inList(ids)}`,
     sql`DELETE FROM term_cards WHERE term_id IN ${inList(ids)}`,
     sql`DELETE FROM term_gaps WHERE term_id IN ${inList(ids)}`,
@@ -110,8 +125,10 @@ export class DerivedDataService {
     const ids = json(termIds);
     const statements: SQL[] = [
       ...removeDerived(termIds),
-      sql`INSERT INTO term_cards (term_id, lang_target, card)
-          SELECT json_extract(value, '$.t'), json_extract(value, '$.l'), json_extract(value, '$.c')
+      sql`INSERT INTO term_cards (term_id, lang_target, card, lang_source, in_pool, sample, rand_key)
+          SELECT json_extract(value, '$.t'), json_extract(value, '$.l'), json_extract(value, '$.c'),
+                 json_extract(value, '$.s'), json_extract(value, '$.p'), json_extract(value, '$.m'),
+                 json_extract(value, '$.k')
           FROM json_each(${json(rows.cards)})`,
       sql`INSERT INTO practice_pool (lang_source, lang_target, topic_id, sample, rand_key, term_id)
           SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'),
@@ -120,7 +137,7 @@ export class DerivedDataService {
       sql`INSERT INTO practice_counts (lang_source, lang_target, topic_id, sample, count)
           SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'),
                  json_extract(value, '$[3]'), COUNT(*)
-          FROM json_each(${json(rows.pool)}) WHERE true
+          FROM json_each(${json(rows.counted)}) WHERE true
           GROUP BY 1, 2, 3, 4
           ON CONFLICT (lang_source, lang_target, topic_id, sample)
           DO UPDATE SET count = count + excluded.count`,
@@ -150,8 +167,11 @@ export class DerivedDataService {
 
   /** The derived rows of the given terms (terms in Trash get none). Exported for the tests. */
   rowsFor(nodes: readonly TermNode[], langs: readonly string[]) {
-    const cards: { t: string; l: string; c: unknown }[] = [];
+    const cards: { t: string; l: string; c: unknown; s: string; p: 0 | 1; m: 0 | 1; k: number }[] =
+      [];
     const pool: [string, string, number, number, number, string][] = [];
+    /** One entry per card a selection can deal: [lang_source, lang_target, topic_id, sample]. */
+    const counted: [string, string, number, number][] = [];
     const gaps: [string, string, string][] = [];
     const words: [string, string, string][] = [];
     const meaningCounts: [string, number][] = [];
@@ -164,17 +184,31 @@ export class DerivedDataService {
       if (node.deleted) continue;
       for (const target of langs) {
         if (!isPlayable(term, target)) continue;
-        cards.push({ t: term.id, l: target, c: buildCard(term, target) });
         // Practised only as a card of its own, and only once approved (FR-A10b).
-        if (!node.isCard || node.awaitingApproval) continue;
-        for (const topicId of [0, ...node.topicIds]) {
+        const inPool = node.isCard && !node.awaitingApproval;
+        const sample = inPool && node.inSampleSet;
+        cards.push({
+          t: term.id,
+          l: target,
+          c: storedCard(buildCard(term, target)),
+          s: term.lang,
+          p: inPool ? 1 : 0,
+          m: sample ? 1 : 0,
+          k: key(),
+        });
+        if (!inPool) continue;
+        // "All topics" and the sample set are picked from the card itself; guests never choose a
+        // topic, so the pool holds only the topics (D-296).
+        counted.push([term.lang, target, 0, 0]);
+        if (sample) counted.push([term.lang, target, 0, 1]);
+        for (const topicId of node.topicIds) {
           pool.push([term.lang, target, topicId, 0, key(), term.id]);
-          if (node.inSampleSet) pool.push([term.lang, target, topicId, 1, key(), term.id]);
+          counted.push([term.lang, target, topicId, 0]);
         }
       }
       for (const gap of termGaps(term, langs)) gaps.push([gap.kind, gap.lang, term.id]);
       for (const word of searchWords(term.text)) words.push([term.lang, word, term.id]);
     }
-    return { cards, pool, gaps, words, meaningCounts, keys };
+    return { cards, pool, counted, gaps, words, meaningCounts, keys };
   }
 }

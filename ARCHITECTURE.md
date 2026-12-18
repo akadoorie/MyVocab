@@ -148,7 +148,8 @@ flowchart TD
 ## 5. Starting a practice and the random key
 
 **The problem:** "give me 50 random cards" normally means reading every candidate and shuffling, so the cost grows with
-the vocabulary. **The idea:** every pool row gets a random number, `rand_key`, when it's written. Sorted by that number,
+the vocabulary. **The idea:** every ready card (and every topic's pool row) gets a random number, `rand_key`, when it's
+written. Sorted by that number,
 the rows are already a random shuffle, made in advance. (PRD §11.3.)
 
 **A worked example** (keys 0–99 for readability; really 0 to about 2 billion). The pool for English → Hebrew, all
@@ -192,7 +193,8 @@ sequenceDiagram
   B->>A: one progress request at the end (Know marks + saves), with the token
 ```
 
-- **Topics** have their own pool rows (topic 0 = all topics), and guests use the sample-set rows.
+- **"All topics" and the guests' sample set** jump through the ready cards themselves: each card keeps its random key,
+  with a small index for each of the two (D-296). **A topic** has its own pool rows.
 - **A "Saved cards" practice** picks from the learner's own saved cards (at most their limit), known ones included.
 - **The home page** shows stored counts minus the learner's own known terms, in one request.
 

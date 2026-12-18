@@ -636,9 +636,13 @@ export class D1TermRepository {
       const [kind, lang = ''] = filter.gap.split(':');
       filters.push(
         // No meanings: from the term's own count, not the stored gaps (it has no language).
+        // Not playable: no ready card in that language, not stored as a gap (D-296).
         kind === 'no_meanings'
           ? sql`t.meaning_count = 0`
-          : sql`t.id IN (SELECT g.term_id FROM term_gaps g WHERE g.kind = ${kind} AND g.lang = ${lang})`,
+          : kind === 'not_playable'
+            ? sql`t.deleted_at IS NULL
+                AND NOT EXISTS (SELECT 1 FROM term_cards c WHERE c.term_id = t.id AND c.lang_target = ${lang})`
+            : sql`t.id IN (SELECT g.term_id FROM term_gaps g WHERE g.kind = ${kind} AND g.lang = ${lang})`,
       );
     }
     const where = sql.join(id ? conds : [...conds, ...filters], sql` AND `);

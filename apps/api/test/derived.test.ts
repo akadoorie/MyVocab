@@ -13,7 +13,9 @@ const rows = async (query: string) => (await env.DB.prepare(query).all()).result
 
 async function derived() {
   return {
-    cards: await rows('SELECT term_id, lang_target, card FROM term_cards ORDER BY 1, 2'),
+    cards: await rows(
+      'SELECT term_id, lang_target, card, lang_source, in_pool, sample FROM term_cards ORDER BY 1, 2',
+    ),
     // The random keys differ on every rebuild: compare the rows without them.
     pool: await rows(
       'SELECT lang_source, lang_target, topic_id, sample, term_id FROM practice_pool ORDER BY 1, 2, 3, 4, 5',
@@ -31,12 +33,22 @@ async function expectConsistent(step: string) {
   const pending = await rows('SELECT term_id FROM term_derived_pending');
   expect(pending, `${step}: rebuilds left pending`).toEqual([]);
   const kept = await derived();
-  // The stored counts always equal the pool they count.
+  // The stored counts always equal what a practice can deal (D-296): "All topics" and the sample
+  // set from the ready cards, each topic from the pool, which holds nothing else.
   const fromPool = await rows(
-    `SELECT lang_source, lang_target, topic_id, sample, COUNT(*) AS count FROM practice_pool
+    `SELECT lang_source, lang_target, topic_id, sample, COUNT(*) AS count FROM (
+       SELECT lang_source, lang_target, 0 AS topic_id, 0 AS sample FROM term_cards WHERE in_pool = 1
+       UNION ALL
+       SELECT lang_source, lang_target, 0, 1 FROM term_cards WHERE in_pool = 1 AND sample = 1
+       UNION ALL
+       SELECT lang_source, lang_target, topic_id, sample FROM practice_pool)
      GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4`,
   );
   expect(kept.counts, `${step}: counts vs pool`).toEqual(fromPool);
+  expect(
+    await rows('SELECT term_id FROM practice_pool WHERE topic_id = 0 OR sample <> 0'),
+    `${step}: the pool holds only topics`,
+  ).toEqual([]);
   await createContainer(env.DB).derived.rebuildAll();
   const rebuilt = await derived();
   for (const key of Object.keys(kept) as (keyof typeof kept)[]) {
@@ -152,6 +164,37 @@ describe('derived data consistency', () => {
     await terms.trash(await termId('fx-word-6'), actor);
     await terms.purge(await termId('fx-word-6'), actor);
     await expectConsistent('purge');
+  });
+
+  it('stores cards without their ID and empty values, and serves them whole (D-296)', async () => {
+    const stored = (await rows('SELECT term_id, card FROM term_cards')) as {
+      term_id: string;
+      card: string;
+    }[];
+    expect(stored.length).toBeGreaterThan(5);
+    for (const { card } of stored) {
+      expect(card).not.toMatch(/"termId"|\[\]|false|null|\{\}(?!\])/);
+    }
+    // Served whole: every field is back, the ID included.
+    const learner = await signIn();
+    const practice = await createContainer(env.DB, {
+      TURNSTILE_SECRET_KEY: 'x',
+      turnstileHostname: null,
+      ownerEmails: new Set(),
+      PRACTICE_TOKEN_SECRET: env.PRACTICE_TOKEN_SECRET,
+      PUBLIC_CACHE_SECONDS: 0,
+    }).practices.start(
+      { langSource: 'en', langTarget: 'he', size: 10, selection: { kind: 'all' } },
+      { kind: 'learner', userId: learner.userId, isAdmin: false },
+    );
+    expect(practice.cards.length).toBeGreaterThan(0);
+    for (const card of practice.cards) {
+      expect(card).toMatchObject({
+        termId: expect.any(String),
+        multipleMeanings: expect.any(Boolean),
+        back: { literal: expect.any(Array), literalSameAsTranslation: expect.any(Boolean) },
+      });
+    }
   });
 
   it('notices a stale card or a wrong count (the check itself works)', async () => {

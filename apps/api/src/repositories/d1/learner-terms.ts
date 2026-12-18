@@ -1,4 +1,4 @@
-import { searchWords, type ReadyCard } from '@myvocab/core';
+import { readStoredCard, searchWords, type ReadyCard } from '@myvocab/core';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import type { TopicRef } from '../interfaces';
@@ -147,7 +147,7 @@ export class D1LearnerTerms {
       langTarget: r.lang_target,
       at: r.at,
       knownInRound: r.round,
-      card: r.card ? (JSON.parse(r.card) as ReadyCard) : null,
+      card: r.card ? readStoredCard(r.card, r.term_id) : null,
     }));
   }
 

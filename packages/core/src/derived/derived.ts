@@ -1,6 +1,5 @@
 import type { LangCode } from '../lang/languages';
 import { lettersKey } from '../text/normalize';
-import { isPlayable } from '../card/strategies';
 import { translationCount, type TermData } from '../term/types';
 
 /**
@@ -16,7 +15,8 @@ export type TermGap = { kind: GapKind; lang: LangCode };
 
 /**
  * What a term lacks, for the admin filters. `langs`: every known language (inactive ones too, so
- * their content can be prepared, D-027).
+ * their content can be prepared, D-027). `not_playable` isn't stored: it is "no ready card in that
+ * language", looked up in `term_cards` (D-296).
  */
 export function termGaps(term: TermData, langs: readonly LangCode[]): TermGap[] {
   const gaps: TermGap[] = [];
@@ -27,7 +27,6 @@ export function termGaps(term: TermData, langs: readonly LangCode[]): TermGap[] 
     if (!term.meanings.some((m) => m.glosses[lang] !== undefined)) {
       gaps.push({ kind: 'no_gloss', lang });
     }
-    if (!isPlayable(term, lang)) gaps.push({ kind: 'not_playable', lang });
   }
   if (!term.meanings.some((m) => m.hints.length > 0)) gaps.push({ kind: 'no_hints', lang: '' });
   return gaps;

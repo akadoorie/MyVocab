@@ -169,6 +169,13 @@
       "when": 1797580844764,
       "tag": "0023_storage_daily",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1797619001295,
+      "tag": "0024_slimmer_derived",
+      "breakpoints": true
     }
   ]
 }

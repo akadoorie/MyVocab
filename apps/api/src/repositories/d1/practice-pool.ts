@@ -1,12 +1,13 @@
-import type { ReadyCard } from '@myvocab/core';
+import { readStoredCard, type ReadyCard } from '@myvocab/core';
 import { sql, type SQL } from 'drizzle-orm';
 import { runBatch } from '../../db/batch';
 import type { Db } from '../../db/client';
 
 /**
- * Practice selection (PRD §11.3): random-key lookups in the practice pool, stored counts and ready
- * cards. Each lookup jumps through the pool's primary key, so a practice reads about as many rows as
- * it serves, whatever the vocabulary size.
+ * Practice selection (PRD §11.3): random-key lookups, stored counts and ready cards. "All topics"
+ * and the sample set jump through the ready cards' pick indexes, a topic through the practice
+ * pool's primary key (D-296), so a practice reads about as many rows as it serves, whatever the
+ * vocabulary size.
  */
 
 export type PoolSelection = {
@@ -40,11 +41,29 @@ export class D1PracticePool {
       : sql``;
   }
 
+  /**
+   * The rows a selection deals from, as `p` (term_id, lang_target, rand_key): the ready cards for
+   * "All topics" and the sample set (through ix_cards_pick / ix_cards_pick_sample), the pool for a
+   * topic. Guests never choose a topic.
+   */
+  private source(s: PoolSelection): SQL {
+    if (s.topicId !== 0) {
+      return sql`practice_pool AS p
+        WHERE p.lang_source = ${s.langSource} AND p.lang_target = ${s.langTarget}
+          AND p.topic_id = ${s.topicId} AND p.sample = 0`;
+    }
+    return s.sample === 1
+      ? sql`term_cards AS p INDEXED BY ix_cards_pick_sample
+          WHERE p.lang_source = ${s.langSource} AND p.lang_target = ${s.langTarget}
+            AND p.in_pool = 1 AND p.sample = 1`
+      : sql`term_cards AS p INDEXED BY ix_cards_pick
+          WHERE p.lang_source = ${s.langSource} AND p.lang_target = ${s.langTarget}
+            AND p.in_pool = 1`;
+  }
+
   private lookup(s: PoolSelection, from: number): SQL {
     return sql`
-      SELECT p.term_id FROM practice_pool AS p
-      WHERE p.lang_source = ${s.langSource} AND p.lang_target = ${s.langTarget}
-        AND p.topic_id = ${s.topicId} AND p.sample = ${s.sample} AND p.rand_key >= ${from}
+      SELECT p.term_id FROM ${this.source(s)} AND p.rand_key >= ${from}
         ${this.notKnown(s)}
       ORDER BY p.rand_key LIMIT 1`;
   }
@@ -61,9 +80,7 @@ export class D1PracticePool {
     // keep hitting the same terms), and the learner was told there were only that many.
     if (available <= want * READ_ALL_FACTOR) {
       const rows = await this.db.all<{ term_id: string }>(sql`
-        SELECT p.term_id FROM practice_pool AS p
-        WHERE p.lang_source = ${s.langSource} AND p.lang_target = ${s.langTarget}
-          AND p.topic_id = ${s.topicId} AND p.sample = ${s.sample} ${this.notKnown(s)}`);
+        SELECT p.term_id FROM ${this.source(s)} ${this.notKnown(s)}`);
       return shuffle(
         rows.map((r) => r.term_id),
         this.random,
@@ -109,14 +126,27 @@ export class D1PracticePool {
    * learner's marks (found in the phase 7 rehearsal).
    */
   async knownCounts(userId: string, langSource: string, langTarget: string): Promise<PoolCounts> {
-    const rows = await this.db.all<{ topic_id: number; sample: number; n: number }>(sql`
-      SELECT p.topic_id, p.sample, COUNT(*) AS n
-      FROM user_known_terms AS k
-      CROSS JOIN practice_pool AS p ON p.term_id = k.term_id AND p.lang_target = k.lang_target
-        AND p.lang_source = ${langSource}
-      WHERE k.user_id = ${userId} AND k.lang_target = ${langTarget}
-      GROUP BY p.topic_id, p.sample`);
-    return toCounts(rows.map((r) => ({ topicId: r.topic_id, sample: r.sample, n: r.n })));
+    const [topics, all] = await Promise.all([
+      this.db.all<{ topic_id: number; n: number }>(sql`
+        SELECT p.topic_id, COUNT(*) AS n
+        FROM user_known_terms AS k
+        CROSS JOIN practice_pool AS p ON p.term_id = k.term_id AND p.lang_target = k.lang_target
+          AND p.lang_source = ${langSource} AND p.topic_id <> 0 AND p.sample = 0
+        WHERE k.user_id = ${userId} AND k.lang_target = ${langTarget}
+        GROUP BY p.topic_id`),
+      // "All topics" and the sample set: one ready-card lookup per mark (D-296).
+      this.db.get<{ n: number; sample: number | null }>(sql`
+        SELECT COUNT(*) AS n, SUM(c.sample) AS sample
+        FROM user_known_terms AS k
+        CROSS JOIN term_cards AS c ON c.term_id = k.term_id AND c.lang_target = k.lang_target
+          AND c.lang_source = ${langSource} AND c.in_pool = 1
+        WHERE k.user_id = ${userId} AND k.lang_target = ${langTarget}`),
+    ]);
+    return toCounts([
+      ...topics.map((r) => ({ topicId: r.topic_id, sample: 0, n: r.n })),
+      { topicId: 0, sample: 0, n: all?.n ?? 0 },
+      { topicId: 0, sample: 1, n: all?.sample ?? 0 },
+    ]);
   }
 
   /** How many cards one selection can serve now. */
@@ -131,11 +161,19 @@ export class D1PracticePool {
     if (!s.userId) return total;
     // Only this selection's known cards: one pool lookup per mark (the per-topic counts of
     // knownCounts read every topic row of each known term).
-    const known = await this.db.get<{ n: number }>(sql`
-      SELECT COUNT(*) AS n FROM user_known_terms AS k
-      CROSS JOIN practice_pool AS p ON p.term_id = k.term_id AND p.lang_source = ${s.langSource}
-        AND p.lang_target = k.lang_target AND p.topic_id = ${s.topicId} AND p.sample = ${s.sample}
-      WHERE k.user_id = ${s.userId} AND k.lang_target = ${s.langTarget}`);
+    const known = await this.db.get<{ n: number }>(
+      s.topicId !== 0
+        ? sql`
+          SELECT COUNT(*) AS n FROM user_known_terms AS k
+          CROSS JOIN practice_pool AS p ON p.term_id = k.term_id AND p.lang_source = ${s.langSource}
+            AND p.lang_target = k.lang_target AND p.topic_id = ${s.topicId} AND p.sample = 0
+          WHERE k.user_id = ${s.userId} AND k.lang_target = ${s.langTarget}`
+        : sql`
+          SELECT COUNT(*) AS n FROM user_known_terms AS k
+          CROSS JOIN term_cards AS c ON c.term_id = k.term_id AND c.lang_target = k.lang_target
+            AND c.lang_source = ${s.langSource} AND c.in_pool = 1 AND c.sample >= ${s.sample}
+          WHERE k.user_id = ${s.userId} AND k.lang_target = ${s.langTarget}`,
+    );
     return Math.max(0, total - (known?.n ?? 0));
   }
 
@@ -160,7 +198,7 @@ export class D1PracticePool {
     const rows = await this.db.all<{ term_id: string; card: string }>(sql`
       SELECT c.term_id, c.card FROM json_each(${JSON.stringify(termIds)}) AS j
       JOIN term_cards AS c ON c.term_id = j.value AND c.lang_target = ${langTarget}`);
-    for (const r of rows) out.set(r.term_id, JSON.parse(r.card) as ReadyCard);
+    for (const r of rows) out.set(r.term_id, readStoredCard(r.card, r.term_id));
     return out;
   }
 

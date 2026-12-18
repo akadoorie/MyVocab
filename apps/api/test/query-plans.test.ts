@@ -136,6 +136,11 @@ describe('query plans of the frequent requests', () => {
       requester,
     );
     await c.practices.start({ ...base, selection: { kind: 'saved' } }, requester);
+    // The sample set (what guests play), picked from the ready cards (D-296).
+    await c.practices.start(
+      { ...base, selection: { kind: 'all' }, sample: true },
+      { ...requester, isAdmin: true },
+    );
     await c.learner.progress(learner.userId, {
       practiceToken: practice.practiceToken!,
       known: practice.cards
@@ -154,6 +159,7 @@ describe('query plans of the frequent requests', () => {
     await c.admin.terms.list({ sort: 'updated' });
     await c.admin.terms.list({ sort: 'text', lang: 'en', q: 'word' });
     await c.admin.terms.list({ sort: 'saved', gap: 'no_translation:he' });
+    await c.admin.terms.list({ sort: 'updated', gap: 'not_playable:he' });
     await c.admin.terms.get(one);
     await c.usage.snapshot();
     await c.usage.report();
