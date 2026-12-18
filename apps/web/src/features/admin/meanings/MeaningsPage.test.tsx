@@ -118,6 +118,13 @@ describe('the Meanings list (D-289)', () => {
     ).toEqual(['Meaning (ID)', 'Terms', 'Glosses', 'Warnings']);
     const [p, q, r] = rows();
     expect(p).toHaveTextContent(P);
+    // On a phone only its first part (the whole in the tooltip); ⧉ copies all of it.
+    const short = p!.querySelector('[data-id-short]')!;
+    expect(short).toHaveTextContent(new RegExp(`^${P.split('-')[0]}-…$`));
+    expect(short).toHaveAttribute('title', P);
+    expect(short).toHaveClass('md:hidden');
+    expect(p!.querySelector('[data-id-full]')).toHaveClass('max-md:hidden');
+    expect(within(p!).getByRole('button', { name: `Copy id ${P}` })).toBeInTheDocument();
     expect(p).toHaveAttribute('data-warned', 'true');
     expect(r).not.toHaveAttribute('data-warned');
     expect(p).toHaveTextContent(/May be the same meaning as \(Hebrew glosses share “.שולחן.”\):/);

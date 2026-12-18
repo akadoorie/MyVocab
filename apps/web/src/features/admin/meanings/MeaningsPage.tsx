@@ -283,7 +283,7 @@ function MeaningRow({
       <td
         className={`${cell} border-s-[3px] whitespace-nowrap ${warned ? 'border-hint' : 'border-transparent'}`}
       >
-        <IdBadge id={row.meaningId} nowrap />
+        <IdBadge id={row.meaningId} nowrap shortOnPhone />
         <div className="text-xs text-muted tabular-nums">
           {deployedText(new Date(row.updatedAt).toISOString())}
         </div>
