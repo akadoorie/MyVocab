@@ -13,6 +13,7 @@ import { BackLink, backState, useBackFrom } from '../../components/BackLink';
 import { adminStrings as s } from '../../strings-admin';
 import { useDebounced } from '../setup/useDebounced';
 import { adminApi, errorMessage } from './admin-api';
+import { timeText } from './LogsPage';
 import {
   Badge,
   ErrorState,
@@ -23,6 +24,7 @@ import {
   inputClass,
   Loading,
   PageTitle,
+  RefreshButton,
 } from './ui';
 import { Clearable } from '../../components/ClearableField';
 
@@ -239,13 +241,26 @@ export function TermsPage() {
       {back && <BackLink text={s.nav.backTo(back.label)} className="text-sm" />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle>{s.terms.title}</PageTitle>
-        <Link
-          to="/admin/terms/new"
-          state={fromTerms}
-          className={`${ghostButton} flex items-center`}
-        >
-          + {s.terms.newTerm}
-        </Link>
+        <div className="flex items-center gap-3">
+          {list.dataUpdatedAt > 0 && (
+            <span className="text-sm text-muted tabular-nums">
+              {s.audit.updated(timeText(list.dataUpdatedAt))}
+            </span>
+          )}
+          {/* Reads the loaded pages again with the same filters; ticked terms stay ticked. */}
+          <RefreshButton
+            label={s.terms.refresh}
+            busy={list.isFetching && !list.isPending && !list.isFetchingNextPage}
+            onClick={() => void list.refetch()}
+          />
+          <Link
+            to="/admin/terms/new"
+            state={fromTerms}
+            className={`${ghostButton} flex items-center`}
+          >
+            + {s.terms.newTerm}
+          </Link>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 rounded-[14px] border border-border bg-surface p-4 lg:grid-cols-4">

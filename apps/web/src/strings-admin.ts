@@ -672,6 +672,7 @@ export const adminStrings = {
   terms: {
     title: 'Terms',
     newTerm: 'New term',
+    refresh: 'Refresh',
     count: (n: number) => `${n} ${n === 1 ? 'term' : 'terms'}`,
     searchPlaceholder: 'Text, translation or ID',
     language: 'Language',

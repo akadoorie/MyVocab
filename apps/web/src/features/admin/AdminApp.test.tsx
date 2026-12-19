@@ -299,6 +299,46 @@ describe('AdminApp', () => {
     });
   });
 
+  it('terms: Refresh reads the list again with the same filters and shows a term added since', async () => {
+    const urls: string[] = [];
+    let added = false;
+    const row = {
+      termId: HE_ID,
+      text: 'מילה',
+      lang: 'he',
+      dir: 'rtl',
+      isCard: false,
+      awaitingApproval: false,
+      inSampleSet: false,
+      multipleMeanings: false,
+      topics: [],
+      translationCounts: { en: 1 },
+      glossLangs: [],
+      hintCount: 0,
+      savedCount: 0,
+      updatedAt: 1,
+    };
+    render('/admin/terms', {
+      'GET /api/admin/terms': (_init, url) => {
+        urls.push(url);
+        return added
+          ? Response.json({ terms: [row], nextCursor: null, total: 1, pageSize: 50 })
+          : emptyList();
+      },
+    });
+    fireEvent.change(await screen.findByLabelText('Card'), { target: { value: 'false' } });
+    await waitFor(() =>
+      expect(new URL(urls.at(-1) ?? '', 'http://x').searchParams.get('isCard')).toBe('false'),
+    );
+    expect(await screen.findByText('No terms match.')).toBeVisible();
+    const before = urls.length;
+    added = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByRole('link', { name: 'מילה' })).toBeVisible();
+    expect(urls.length).toBe(before + 1);
+    expect(new URL(urls.at(-1) ?? '', 'http://x').searchParams.get('isCard')).toBe('false');
+  });
+
   it('terms: a pasted ID is searched as it is, without the spaces around it', async () => {
     const urls: string[] = [];
     render('/admin/terms', {
