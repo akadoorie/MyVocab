@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createContainer } from '../src/container';
 import { slugToName } from '../src/repositories/d1/import-writer';
 import type { ImportInput } from '../src/services/csv-import-service';
+import { signIn } from './helpers';
 
 // Synthetic content only (PRD §14.2). One row per term in one meaning.
 const HEADER =
@@ -307,6 +308,46 @@ describe('the sample column (D-038)', () => {
     expect([await sampleOf('fx-s-1'), await sampleOf('fx-s-2'), await sampleOf('fx-s-3')]).toEqual([
       0, 1, 1,
     ]);
+  });
+});
+
+describe('the awaiting column (D-297)', () => {
+  const state = (text: string) =>
+    env.DB.prepare(
+      `SELECT t.id, t.awaiting_approval AS awaiting,
+              (SELECT COUNT(*) FROM term_cards c WHERE c.term_id = t.id AND c.in_pool = 1) AS practised
+       FROM terms t WHERE t.text = ?`,
+    )
+      .bind(text)
+      .first<{ id: string; awaiting: number; practised: number }>();
+  const importRows = (rows: string) =>
+    createContainer(env.DB).csvImport.run({
+      csvText: `meaning,lang,text,card,awaiting\n${rows}`,
+      fileName: 'awaiting.csv',
+      dryRun: false,
+      createMissingTopics: false,
+      actor: null,
+    });
+
+  it('creates new terms awaiting approval, outside practices until approved; an existing term is left as it is', async () => {
+    await importRows('k,he,מילה-קיימת,false,');
+    const report = await importRows(
+      'a,en,fx-aw-1,true,true\na,he,מילה-קיימת,false,true\na,he,מילה-חדשה,false,true\nb,en,fx-aw-2,true,',
+    );
+    expect(report.errors).toEqual([]);
+    expect(await state('fx-aw-1')).toMatchObject({ awaiting: 1, practised: 0 });
+    expect(await state('מילה-חדשה')).toMatchObject({ awaiting: 1 });
+    expect(await state('מילה-קיימת')).toMatchObject({ awaiting: 0 });
+    expect(await state('fx-aw-2')).toMatchObject({ awaiting: 0 });
+
+    const admin = await signIn('admin');
+    const c = createContainer(env.DB);
+    await c.admin.terms.approve((await state('fx-aw-1'))!.id, {
+      userId: admin.userId,
+      email: 'admin@example.test',
+    });
+    expect(await state('fx-aw-1')).toMatchObject({ awaiting: 0, practised: 1 });
+    expect(await state('מילה-חדשה')).toMatchObject({ awaiting: 0 });
   });
 });
 

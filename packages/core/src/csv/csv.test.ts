@@ -120,12 +120,13 @@ describe('parseImportCsv', () => {
 
   it('reads UUIDs, flags, positions and the (same) marker', () => {
     const [row] = rowsOf(
-      `meaning,lang,text,card,sample,position_in_meaning,literal_he\n${MEANING_ID.toUpperCase()},en,needle,false,true,3,(Same)`,
+      `meaning,lang,text,card,sample,awaiting,position_in_meaning,literal_he\n${MEANING_ID.toUpperCase()},en,needle,false,true,true,3,(Same)`,
     );
     expect(row).toMatchObject({
       meaning: { id: MEANING_ID },
       card: false,
       sample: true,
+      awaiting: true,
       positionInMeaning: 3,
       literal: {},
       literalSameAsTranslation: ['he'],
@@ -412,6 +413,7 @@ describe('serializeTermsCsv and the round trip', () => {
       lang: 'en',
       text: 'Once in a blue moon',
       isCard: true,
+      awaitingApproval: false,
       inSampleSet: true,
       topics: ['idioms'],
       literal: { he: ['פעם בירח כחול'] },
@@ -430,6 +432,7 @@ describe('serializeTermsCsv and the round trip', () => {
       lang: 'he',
       text: 'אחת ליובל',
       isCard: false,
+      awaitingApproval: true,
       inSampleSet: false,
       topics: [],
       literal: {},
@@ -448,6 +451,7 @@ describe('serializeTermsCsv and the round trip', () => {
       lang: 'en',
       text: 'orphan',
       isCard: true,
+      awaitingApproval: false,
       inSampleSet: false,
       topics: [],
       literal: {},
@@ -463,6 +467,7 @@ describe('serializeTermsCsv and the round trip', () => {
       'text',
       'card',
       'sample',
+      'awaiting',
       'topics',
       'position_in_meaning',
       'gloss_en',
@@ -485,15 +490,16 @@ describe('serializeTermsCsv and the round trip', () => {
         t.lang,
         t.text,
         t.isCard,
+        t.awaitingApproval,
         t.inSampleSet,
         t.topics,
         t.literal,
         t.literalSameAsTranslation,
       ]),
     ).toEqual([
-      ['en', 'Once in a blue moon', true, true, ['idioms'], { he: ['פעם בירח כחול'] }, []],
-      ['he', 'אחת ליובל', false, false, [], {}, ['en']],
-      ['en', 'orphan', true, false, [], {}, []],
+      ['en', 'Once in a blue moon', true, false, true, ['idioms'], { he: ['פעם בירח כחול'] }, []],
+      ['he', 'אחת ליובל', false, true, false, [], {}, ['en']],
+      ['en', 'orphan', true, false, false, [], {}, []],
     ]);
     expect(plan.meaningCreates).toEqual([
       {

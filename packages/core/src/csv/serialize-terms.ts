@@ -13,6 +13,7 @@ export type ExportTerm = {
   lang: LangCode;
   text: string;
   isCard: boolean;
+  awaitingApproval: boolean;
   inSampleSet: boolean;
   topics: readonly string[];
   literal: Record<LangCode, string[]>;
@@ -48,6 +49,7 @@ export function csvHeader(langs: readonly LangCode[]): string[] {
     CSV_COLUMNS.text,
     CSV_COLUMNS.card,
     CSV_COLUMNS.sample,
+    CSV_COLUMNS.awaiting,
     CSV_COLUMNS.topics,
     CSV_COLUMNS.positionInMeaning,
     ...langs.map((l) => perLanguageColumn('gloss', l)),
@@ -71,10 +73,11 @@ export function serializeTermsCsv(
   const explained = new Set<string>();
   const rows: string[][] = [];
   for (const t of terms) {
-    // Term-level cells (card, sample, topics, literal) go on the term's first row only.
+    // Term-level cells (card, sample, awaiting, topics, literal) go on the term's first row only.
     const termCells = (first: boolean) => [
       first ? String(t.isCard) : '',
       first ? String(t.inSampleSet) : '',
+      first ? String(t.awaitingApproval) : '',
       first ? joinList(t.topics) : '',
     ];
     const literalCells = (first: boolean) =>

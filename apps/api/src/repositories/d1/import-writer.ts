@@ -67,7 +67,7 @@ export class D1ImportWriter {
             lang: t.lang,
             text: t.text,
             isCard: t.isCard,
-            awaitingApproval: false,
+            awaitingApproval: t.awaitingApproval,
             inSampleSet: t.inSampleSet,
             literal: t.literal,
             literalSameAsTranslation: t.literalSameAsTranslation,

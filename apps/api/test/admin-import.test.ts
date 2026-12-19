@@ -43,7 +43,7 @@ describe('GET /api/admin/import/template', () => {
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const text = new TextDecoder().decode(bytes);
     expect(text.split(/\r?\n/)[0]).toBe(
-      'meaning,lang,text,card,sample,topics,position_in_meaning,gloss_en,gloss_he,literal_en,literal_he,hints,other_synonyms',
+      'meaning,lang,text,card,sample,awaiting,topics,position_in_meaning,gloss_en,gloss_he,literal_en,literal_he,hints,other_synonyms',
     );
     const report = await (await upload(bytes)).json<Report>();
     expect(report.errors).toEqual([]);

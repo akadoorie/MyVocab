@@ -35,6 +35,8 @@ export type ParsedRow = {
   card?: boolean;
   /** Only set when the cell had a value: in or out of the sample set (D-038). */
   sample?: boolean;
+  /** Only set when the cell had a value; applies to new terms: created awaiting approval. */
+  awaiting?: boolean;
   topics: string[];
   /** Only set when the cell had a value (the export writes it). */
   positionInMeaning?: number;
@@ -181,6 +183,7 @@ export function parseImportCsv(text: string, opts: ParseRowsOptions): ParseRowsR
     };
     const card = flag(CSV_COLUMNS.card);
     const sample = flag(CSV_COLUMNS.sample);
+    const awaiting = flag(CSV_COLUMNS.awaiting);
 
     const rawMeaning = cleanText(cell(CSV_COLUMNS.meaning));
     let meaning: ParsedRow['meaning'] = null;
@@ -263,6 +266,7 @@ export function parseImportCsv(text: string, opts: ParseRowsOptions): ParseRowsR
       text: fields.value.text,
       ...(card === undefined ? {} : { card }),
       ...(sample === undefined ? {} : { sample }),
+      ...(awaiting === undefined ? {} : { awaiting }),
       topics,
       ...(positionInMeaning === undefined ? {} : { positionInMeaning }),
       glosses: glosses.set,

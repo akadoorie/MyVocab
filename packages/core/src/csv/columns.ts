@@ -12,6 +12,7 @@ export const CSV_COLUMNS = {
   text: 'text',
   card: 'card',
   sample: 'sample',
+  awaiting: 'awaiting',
   topics: 'topics',
   /** The order of this term among the meaning's terms in its language (written by the export). */
   positionInMeaning: 'position_in_meaning',

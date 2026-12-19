@@ -55,6 +55,8 @@ export type PlannedTermCreate = {
   lang: LangCode;
   text: string;
   isCard: boolean;
+  /** Created awaiting approval (the `awaiting` column): not practised until an admin approves it. */
+  awaitingApproval: boolean;
   inSampleSet: boolean;
   topics: string[];
   literal: Record<LangCode, string[]>;
@@ -383,6 +385,7 @@ export function planImport(rows: readonly ParsedRow[], ctx: PlanContext): Import
         lang: first.lang,
         text: first.text,
         isCard: term.rows.find((r) => r.card !== undefined)?.card ?? true,
+        awaitingApproval: term.rows.find((r) => r.awaiting !== undefined)?.awaiting ?? false,
         inSampleSet: sample ?? false,
         topics: [...term.topics],
         literal: term.literal,

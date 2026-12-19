@@ -276,7 +276,7 @@ export async function vocabularyCsv(d1: D1Database): Promise<{ csv: string; term
     d1.prepare('SELECT code FROM languages ORDER BY sort_order, code').all<{ code: string }>(),
     d1
       .prepare(
-        `SELECT t.id, t.lang, t.text, t.is_card, t.in_sample_set, t.literal, t.literal_same_as_translation,
+        `SELECT t.id, t.lang, t.text, t.is_card, t.awaiting_approval, t.in_sample_set, t.literal, t.literal_same_as_translation,
                 (SELECT json_group_array(slug) FROM (
                    SELECT c.slug FROM term_topics tt JOIN topics c ON c.id = tt.topic_id
                    WHERE tt.term_id = t.id ORDER BY c.slug)) AS topics
@@ -287,6 +287,7 @@ export async function vocabularyCsv(d1: D1Database): Promise<{ csv: string; term
         lang: string;
         text: string;
         is_card: number;
+        awaiting_approval: number;
         in_sample_set: number;
         literal: string;
         literal_same_as_translation: string;
@@ -331,6 +332,7 @@ export async function vocabularyCsv(d1: D1Database): Promise<{ csv: string; term
     lang: r.lang,
     text: r.text,
     isCard: r.is_card === 1,
+    awaitingApproval: r.awaiting_approval === 1,
     inSampleSet: r.in_sample_set === 1,
     topics: JSON.parse(r.topics) as string[],
     literal: JSON.parse(r.literal) as Record<string, string[]>,
