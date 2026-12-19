@@ -1,5 +1,5 @@
 /**
- * pnpm db:seed [--file <path>] [--remote]   (PRD §8.5)
+ * pnpm db:seed [--file <path>] [--remote] [--dry-run]   (PRD §8.5)
  *
  * Imports a CSV through the same CsvImportService as the admin upload (append-only, no size
  * limits). Without --file it uses $CONTENT_DIR/starter.csv (default ../MyVocab-Content), or the
@@ -7,6 +7,9 @@
  *
  * Local D1 by default (the same database `wrangler dev` uses). --remote targets production through
  * the owner's `wrangler login` and asks for a typed confirmation. Never run in CI.
+ *
+ * --dry-run: the admin upload's dry run (§8.3): checks the file against the database and reports
+ * totals, errors and warnings, writing nothing (so no confirmation is asked, even with --remote).
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -22,6 +25,7 @@ function parseArgs(argv: string[]) {
   const args = {
     file: undefined as string | undefined,
     remote: false,
+    dryRun: false,
     persistTo: undefined as string | undefined,
     /** Tests: a wrangler config copy whose local state is a throw-away database. */
     config: undefined as string | undefined,
@@ -29,6 +33,7 @@ function parseArgs(argv: string[]) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--remote') args.remote = true;
+    else if (a === '--dry-run') args.dryRun = true;
     else if (a === '--file') args.file = argv[++i];
     else if (a === '--persist-to') args.persistTo = argv[++i];
     else if (a === '--config') args.config = argv[++i];
@@ -62,7 +67,7 @@ async function main() {
   if (!existsSync(csvPath)) throw new Error(`File not found: ${csvPath}`);
 
   if (args.remote) {
-    if (!(await confirmRemote())) {
+    if (!args.dryRun && !(await confirmRemote())) {
       console.log('Cancelled.');
       return;
     }
@@ -100,13 +105,13 @@ async function main() {
     const report = await createContainer(proxy.env.DB).csvImport.run({
       csvText: readFileSync(csvPath, 'utf8'),
       fileName: path.basename(csvPath),
-      dryRun: false,
+      dryRun: args.dryRun,
       createMissingTopics: true,
       actor: null,
       limits: null,
     });
     console.log(
-      `Seed source: ${path.basename(csvPath)} → ${args.remote ? 'PRODUCTION' : 'local'} D1`,
+      `Seed source: ${path.basename(csvPath)} → ${args.remote ? 'PRODUCTION' : 'local'} D1${args.dryRun ? ' (dry run: nothing written)' : ''}`,
     );
     if (report.errors.length > 0) {
       console.error(`Not imported: ${report.errors.length} error(s). Fix the file and run again:`);
@@ -115,9 +120,9 @@ async function main() {
       process.exitCode = 1;
       return;
     }
-    console.log('Imported:', report.totals);
-    if (report.warnings.length > 0)
-      console.log(`Warnings: ${report.warnings.length} (check them in the admin import dry run)`);
+    console.log(args.dryRun ? 'Would import:' : 'Imported:', report.totals);
+    for (const w of report.warnings)
+      console.log(`  warning, row ${w.row}${w.column ? `, ${w.column}` : ''}: ${w.message}`);
   } finally {
     await proxy.dispose();
   }
