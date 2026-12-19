@@ -7,17 +7,21 @@ export class D1TopicRepository implements TopicRepository {
   constructor(private readonly db: Db) {}
 
   async listAll(): Promise<TopicRow[]> {
-    return this.db
-      .select({
-        id: topics.id,
-        slug: topics.slug,
-        name: topics.name,
-        nameHe: topics.nameHe,
-        isActive: topics.isActive,
-        sortOrder: topics.sortOrder,
-        excludesTopicId: topics.excludesTopicId,
-      })
-      .from(topics)
-      .orderBy(asc(topics.sortOrder), asc(topics.name));
+    return (
+      this.db
+        .select({
+          id: topics.id,
+          slug: topics.slug,
+          name: topics.name,
+          nameHe: topics.nameHe,
+          isActive: topics.isActive,
+          sortOrder: topics.sortOrder,
+          excludesTopicId: topics.excludesTopicId,
+          builtin: topics.builtin,
+        })
+        .from(topics)
+        // "Other" (built in) always comes last.
+        .orderBy(asc(topics.builtin), asc(topics.sortOrder), asc(topics.name))
+    );
   }
 }

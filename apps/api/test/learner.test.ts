@@ -473,6 +473,7 @@ describe('known terms (FR-L54, FR-L60–63)', () => {
     expect(await names('?lang=en&langTarget=he')).toEqual(['fx-expr-1', 'fx-word-1', 'fx-word-3']);
     expect(await names('?langTarget=en')).toEqual(['מילה-א']);
     expect(await names(`?topicId=${await topicId('nature')}`)).toEqual(['fx-word-3']);
+    expect(await names(`?topicId=${await topicId('other')}`)).toEqual(['fx-expr-1']); // no topic
     expect((await authed(learner.cookie, '/me/known?sort=random')).status).toBe(400);
     expect((await authed(learner.cookie, '/me/known?target=he')).status).toBe(400);
   });

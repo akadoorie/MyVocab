@@ -94,9 +94,13 @@ export class DerivedDataService {
   async refresh(termIds: readonly string[]): Promise<void> {
     const unique = [...new Set(termIds)];
     if (unique.length === 0) return;
-    const langs = (await this.deps.languages.listAll()).map((l) => l.code);
+    const [languages, other] = await Promise.all([
+      this.deps.languages.listAll(),
+      this.deps.db.get<{ id: number }>(sql`SELECT id FROM topics WHERE builtin = 1`),
+    ]);
+    const langs = languages.map((l) => l.code);
     for (let i = 0; i < unique.length; i += DERIVED_CHUNK) {
-      await this.refreshChunk(unique.slice(i, i + DERIVED_CHUNK), langs);
+      await this.refreshChunk(unique.slice(i, i + DERIVED_CHUNK), langs, other?.id ?? null);
     }
   }
 
@@ -118,10 +122,14 @@ export class DerivedDataService {
     return rows.length;
   }
 
-  private async refreshChunk(termIds: string[], langs: readonly string[]): Promise<void> {
+  private async refreshChunk(
+    termIds: string[],
+    langs: readonly string[],
+    otherTopicId: number | null,
+  ): Promise<void> {
     const startedAt = this.now();
     const nodes = await this.deps.graph.load(termIds);
-    const rows = this.rowsFor([...nodes.values()], langs);
+    const rows = this.rowsFor([...nodes.values()], langs, otherTopicId);
     const ids = json(termIds);
     const statements: SQL[] = [
       ...removeDerived(termIds),
@@ -165,8 +173,15 @@ export class DerivedDataService {
     await runBatch(this.deps.d1, statements);
   }
 
-  /** The derived rows of the given terms (terms in Trash get none). Exported for the tests. */
-  rowsFor(nodes: readonly TermNode[], langs: readonly string[]) {
+  /**
+   * The derived rows of the given terms (terms in Trash get none). A term with no topic is dealt
+   * under the built-in "Other" (`otherTopicId`, D-298). Exported for the tests.
+   */
+  rowsFor(
+    nodes: readonly TermNode[],
+    langs: readonly string[],
+    otherTopicId: number | null = null,
+  ) {
     const cards: { t: string; l: string; c: unknown; s: string; p: 0 | 1; m: 0 | 1; k: number }[] =
       [];
     const pool: [string, string, number, number, number, string][] = [];
@@ -201,7 +216,9 @@ export class DerivedDataService {
         // topic, so the pool holds only the topics (D-296).
         counted.push([term.lang, target, 0, 0]);
         if (sample) counted.push([term.lang, target, 0, 1]);
-        for (const topicId of node.topicIds) {
+        const topicIds =
+          node.topicIds.length === 0 && otherTopicId !== null ? [otherTopicId] : node.topicIds;
+        for (const topicId of topicIds) {
           pool.push([term.lang, target, topicId, 0, key(), term.id]);
           counted.push([term.lang, target, topicId, 0]);
         }

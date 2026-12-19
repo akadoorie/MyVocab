@@ -972,3 +972,26 @@ test('Storage shows the database by type, measured on demand (D-294)', async ({
   await page.getByRole('button', { name: 'Back to Usage' }).click();
   await expect(page.getByRole('heading', { name: 'Usage', level: 1 })).toBeVisible();
 });
+
+test('the built-in "Other" is last on the Topics page with nothing to set, and last in the practice picker (D-298)', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  await page.request.post('/api/test/session', {
+    data: { role: 'admin', email: `e2e-other-${testInfo.project.name}@example.test` },
+    headers: { Origin: baseURL! },
+  });
+  await page.goto('/admin/topics');
+  const rows = page.getByRole('list', { name: 'Topics' }).getByRole('listitem');
+  const other = rows.last();
+  await expect(other.getByText('Other', { exact: true })).toBeVisible();
+  await expect(other.getByText('Terms with no topic')).toBeVisible();
+  await expect(other.getByRole('button')).toHaveCount(0);
+  await expect(other.getByRole('checkbox')).toHaveCount(0);
+
+  await page.goto('/');
+  const picker = page
+    .getByRole('region', { name: 'Your practice' })
+    .getByLabel('Topic', { exact: true });
+  await expect(picker.locator('option').last()).toHaveText(/^Other/);
+});

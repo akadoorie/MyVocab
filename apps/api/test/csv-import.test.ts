@@ -71,8 +71,9 @@ describe('CsvImportService', () => {
     expect(await count('terms')).toBe(8);
     expect(await count('meanings')).toBe(4);
     expect(await count('term_meanings')).toBe(9);
-    // home and food, plus "Expressions (except Idioms)" from migration 0007.
-    expect(await count('topics')).toBe(3);
+    // home and food, plus "Expressions (except Idioms)" from migration 0007 and the built-in
+    // "Other" from migration 0025.
+    expect(await count('topics')).toBe(4);
     expect(await count('term_topics')).toBe(2);
 
     const word = await termRow('sample-word-1');

@@ -372,7 +372,8 @@ export async function schemaVersion(d1: D1Database): Promise<string | null> {
 const TABLE_NOTES: Record<string, string> = {
   languages:
     "Languages (data-driven). `dir` is the text direction, `script` the ISO 15924 script. `label_*` are the card's labels in this language (null = the English one is shown).",
-  topics: 'Topics. Terms link to them through `term_topics`.',
+  topics:
+    'Topics. Terms link to them through `term_topics`. `builtin` = "Other": the terms with no topic (it has no `term_topics` rows).',
   terms:
     'One row per term (a word, expression or idiom in one language), with a UUID. `literal` is `{ "<lang>": [entries] }` (word for word); `literal_same_as_translation` lists the languages whose translation is also literal. `is_card` = shown in practices; `awaiting_approval` = added by an agent, not yet approved. `deleted_at` set = in Trash.',
   meanings:
@@ -457,7 +458,7 @@ export async function exportReadme(
     '  label_translation text, label_translation_also_literal text, label_gloss text, label_literal text,',
     '  label_synonyms text, label_no_synonyms text, label_no_hints text);',
     'CREATE TABLE topics (id int PRIMARY KEY, slug text UNIQUE NOT NULL, name text NOT NULL, name_he text,',
-    '  is_active boolean NOT NULL, sort_order int NOT NULL, excludes_topic_id int,',
+    '  is_active boolean NOT NULL, sort_order int NOT NULL, excludes_topic_id int, builtin boolean NOT NULL,',
     '  created_at bigint, updated_at bigint);',
     'CREATE TABLE terms (id uuid PRIMARY KEY, lang text NOT NULL REFERENCES languages(code), text text NOT NULL,',
     '  normalized_text text NOT NULL, letters_text text NOT NULL, is_card boolean NOT NULL, awaiting_approval boolean NOT NULL,',
@@ -487,8 +488,9 @@ export async function exportReadme(
     '     l.label_translation_also_literal, l.label_gloss, l.label_literal, l.label_synonyms, l.label_no_synonyms,',
     '     l.label_no_hints]);',
     "for (const c of rows('topics'))",
-    "  await db.query('INSERT INTO topics VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',",
-    '    [c.id, c.slug, c.name, c.name_he, c.is_active === 1, c.sort_order, c.excludes_topic_id, c.created_at, c.updated_at]);',
+    "  await db.query('INSERT INTO topics VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',",
+    '    [c.id, c.slug, c.name, c.name_he, c.is_active === 1, c.sort_order, c.excludes_topic_id, c.builtin === 1,',
+    '     c.created_at, c.updated_at]);',
     "for (const t of rows('terms'))",
     "  await db.query('INSERT INTO terms VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)', [",
     '    t.id, t.lang, t.text, t.normalized_text, t.letters_text, t.is_card === 1, t.awaiting_approval === 1, t.in_sample_set === 1,',

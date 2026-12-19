@@ -34,6 +34,8 @@ export type TopicRow = {
   sortOrder: number;
   /** A term can't be in this topic and that one together (D-046); kept symmetric. */
   excludesTopicId: number | null;
+  /** The built-in "Other": the terms with no other topic; can't be changed or deleted (D-298). */
+  builtin: boolean;
 };
 
 /** A topic as shown next to a term (known terms, saved cards, admin Terms list). */

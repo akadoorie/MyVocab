@@ -42,6 +42,26 @@ export function slugify(name: string): string {
 /** The Topics list's columns on desktop, shared by the headings and every row (D-061). */
 const TOPIC_COLUMNS = 'md:grid-cols-[minmax(0,1fr)_14rem_4rem_7rem_9.5rem] md:gap-3';
 
+/** A topic's names, slug and term count, as the Topics list shows them. */
+function TopicName({ topic: c }: { topic: AdminTopic }) {
+  return (
+    <div className="w-full min-w-0">
+      <p className="font-medium">{c.name}</p>
+      {/* The Hebrew name on its own line, under the English (left-aligned as the page). */}
+      {c.nameHe && (
+        <p className="text-sm text-muted">
+          <span dir="rtl" lang="he">
+            {c.nameHe}
+          </span>
+        </p>
+      )}
+      <p className="text-xs text-muted">
+        {c.slug} · {s.topics.terms(c.termCount)}
+      </p>
+    </div>
+  );
+}
+
 /** `/admin/topics` (FR-A30). */
 export function TopicsPage() {
   const queryClient = useQueryClient();
@@ -110,6 +130,9 @@ export function TopicsPage() {
     },
   });
   const topics = list.data?.topics ?? [];
+  // The built-in "Other" (the terms with no topic) is always last and has nothing to set (D-298).
+  const ordered = topics.filter((c) => !c.builtin);
+  const builtins = topics.filter((c) => c.builtin);
   // The list moves at once (rolled back if the server refuses), so the swap animates without a
   // wait (D-076).
   const reorder = useMutation({
@@ -120,7 +143,10 @@ export function TopicsPage() {
         const byId = new Map(previous.topics.map((c) => [c.id, c]));
         queryClient.setQueryData(['admin', 'topics'], {
           ...previous,
-          topics: order.map((id) => byId.get(id)!),
+          topics: [
+            ...order.map((id) => byId.get(id)!),
+            ...previous.topics.filter((c) => c.builtin),
+          ],
         });
       }
       return { previous };
@@ -147,7 +173,7 @@ export function TopicsPage() {
   const canAdd = !!slugValue && !!name.trim() && !slugError && !create.isPending;
 
   const move = (index: number, delta: number) => {
-    const order = topics.map((c) => c.id);
+    const order = ordered.map((c) => c.id);
     const [id] = order.splice(index, 1);
     order.splice(index + delta, 0, id!);
     snapshotOrder(id!);
@@ -247,7 +273,7 @@ export function TopicsPage() {
             <span />
           </div>
           <ul ref={listRef} className="flex flex-col gap-2" aria-label={s.topics.title}>
-            {topics.map((c, index) => (
+            {ordered.map((c, index) => (
               <li
                 key={c.id}
                 data-id={c.id}
@@ -319,20 +345,7 @@ export function TopicsPage() {
                     </div>
                   </form>
                 ) : (
-                  <div className="w-full min-w-0">
-                    <p className="font-medium">{c.name}</p>
-                    {/* The Hebrew name on its own line, under the English (left-aligned as the page). */}
-                    {c.nameHe && (
-                      <p className="text-sm text-muted">
-                        <span dir="rtl" lang="he">
-                          {c.nameHe}
-                        </span>
-                      </p>
-                    )}
-                    <p className="text-xs text-muted">
-                      {c.slug} · {s.topics.terms(c.termCount)}
-                    </p>
-                  </div>
+                  <TopicName topic={c} />
                 )}
                 {/* "Can't be combined with" (D-046): set on either topic, applies both ways. The
                   options are the topic names; "—" means no pairing (D-061). */}
@@ -354,7 +367,7 @@ export function TopicsPage() {
                     className={inputClass}
                   >
                     <option value="">{s.topics.noExclusion}</option>
-                    {topics
+                    {ordered
                       .filter((other) => other.id !== c.id)
                       .map((other) => (
                         <option key={other.id} value={other.id}>
@@ -391,7 +404,7 @@ export function TopicsPage() {
                   <button
                     type="button"
                     className={ghostButton}
-                    disabled={index === topics.length - 1 || reorder.isPending}
+                    disabled={index === ordered.length - 1 || reorder.isPending}
                     aria-label={`${c.name} ↓`}
                     onClick={() => move(index, 1)}
                   >
@@ -416,6 +429,17 @@ export function TopicsPage() {
                     {s.common.delete}
                   </button>
                 </div>
+              </li>
+            ))}
+            {builtins.map((c) => (
+              <li
+                key={c.id}
+                data-id={c.id}
+                className={`flex flex-wrap items-center gap-3 rounded-[14px] border border-border bg-surface p-3 md:grid md:items-center ${TOPIC_COLUMNS}`}
+              >
+                <TopicName topic={c} />
+                {/* Nothing to set: it fills itself with the terms that have no topic (D-298). */}
+                <p className="text-sm text-muted md:col-span-4">{s.topics.builtinNote}</p>
               </li>
             ))}
           </ul>

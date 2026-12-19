@@ -619,6 +619,8 @@ export const adminTopicSchema = z.object({
   termCount: z.number().int(),
   /** A term can't be in this topic and that one together (D-046). */
   excludesTopicId: z.number().int().nullable(),
+  /** The built-in "Other": the terms with no other topic; listed last, can't be changed (D-298). */
+  builtin: z.boolean(),
 });
 export type AdminTopic = z.infer<typeof adminTopicSchema>;
 export const adminTopicListSchema = z.object({ topics: z.array(adminTopicSchema) });

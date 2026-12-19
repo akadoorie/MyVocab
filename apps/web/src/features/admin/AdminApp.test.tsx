@@ -420,6 +420,7 @@ describe('AdminApp', () => {
               sortOrder: 1,
               termCount: 0,
               excludesTopicId: null,
+              builtin: false,
             },
           ],
         }),
@@ -609,6 +610,7 @@ describe('AdminApp', () => {
       sortOrder: id,
       termCount: 0,
       excludesTopicId: null,
+      builtin: false,
       ...extra,
     });
     render('/admin/topics', {
@@ -642,6 +644,7 @@ describe('AdminApp', () => {
       sortOrder: id,
       termCount: 0,
       excludesTopicId: null,
+      builtin: false,
     });
     const names = () =>
       [...document.querySelectorAll('ul[aria-label="Topics"] li[data-id]')].map(

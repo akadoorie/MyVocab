@@ -62,8 +62,15 @@ describe('GET /api/home', () => {
     expect(home.sizeOptions).toEqual([10, 20, 30, 40, 50]);
     expect(home.guest).toEqual({ enabled: true, practiceSize: 5 });
     expect(home.saved).toEqual({ enabled: true });
-    // "Expressions (except Idioms)" comes with migration 0007 (D-046).
-    expect(home.topics.map((c) => c.slug).sort()).toEqual(['expressions', 'home', 'nature']);
+    // "Expressions (except Idioms)" comes with migration 0007 (D-046), "Other" (built in, last)
+    // with migration 0025.
+    expect(home.topics.map((c) => c.slug).sort()).toEqual([
+      'expressions',
+      'home',
+      'nature',
+      'other',
+    ]);
+    expect(home.topics.at(-1)?.slug).toBe('other');
     expect(home.turnstileSiteKey).toBeTruthy();
     expect(home.user).toBeNull();
     expect(home.direction).toEqual({ langSource: 'en', langTarget: 'he' });

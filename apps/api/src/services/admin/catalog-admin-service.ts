@@ -24,6 +24,10 @@ import type {
 } from '../../repositories/interfaces';
 import type { SettingsService } from '../settings-service';
 
+/** The built-in "Other" (D-298) holds the terms with no topic; it can't be changed or deleted. */
+const builtinError = (name: string) =>
+  new ConflictError(`“${name}” is built in: it can't be changed or deleted`, { reason: 'builtin' });
+
 /** Topics (FR-A30) and languages (FR-A35). Every change is audited in the same batch. */
 export class CatalogAdminService {
   constructor(
@@ -91,6 +95,7 @@ export class CatalogAdminService {
   ): Promise<AdminTopic> {
     const current = await this.deps.topics.get(id);
     if (!current) throw new NotFoundError('Topic not found');
+    if (current.builtin) throw builtinError(current.name);
     if (patch.excludesTopicId !== undefined && patch.excludesTopicId !== current.excludesTopicId) {
       await this.setExclusion(current, patch.excludesTopicId, actor);
     }
@@ -139,6 +144,7 @@ export class CatalogAdminService {
       }
       const partner = await this.deps.topics.get(partnerId);
       if (!partner) throw new NotFoundError('Topic not found');
+      if (partner.builtin) throw builtinError(partner.name);
       const inBoth = await this.deps.topics.countInBoth(current.id, partnerId);
       if (inBoth > 0) {
         throw new ConflictError(
@@ -165,6 +171,7 @@ export class CatalogAdminService {
   async deleteTopic(id: number, actor: Actor): Promise<void> {
     const current = await this.deps.topics.get(id);
     if (!current) throw new NotFoundError('Topic not found');
+    if (current.builtin) throw builtinError(current.name);
     const blocked = () =>
       new ConflictError(
         `“${current.name}” is used by ${current.termCount} ${current.termCount === 1 ? 'term' : 'terms'}. Deactivate it instead, or remove it from those terms first.`,
@@ -180,9 +187,14 @@ export class CatalogAdminService {
     if (!ok) throw blocked();
   }
 
-  /** The given topics come first, in that order; the others follow in their current order. */
+  /**
+   * The given topics come first, in that order; the others follow in their current order. The
+   * built-in "Other" isn't ordered: it is always last.
+   */
   async reorderTopics(ids: readonly number[], actor: Actor): Promise<AdminTopic[]> {
-    const current = (await this.deps.topics.listWithCounts()).map((c) => c.id);
+    const current = (await this.deps.topics.listWithCounts())
+      .filter((c) => !c.builtin)
+      .map((c) => c.id);
     const known = new Set(current);
     const first = [...new Set(ids)].filter((id) => known.has(id));
     const rest = current.filter((id) => !first.includes(id));

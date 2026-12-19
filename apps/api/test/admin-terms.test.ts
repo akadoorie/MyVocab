@@ -466,6 +466,13 @@ describe('GET /api/admin/terms', () => {
     expect(await texts('?lang=en&gap=not_playable:en')).toEqual(['fx-he-a', 'fx-word-3']);
     expect(await texts('?multipleMeanings=true')).toEqual(['fx-word-2']);
     expect(await texts(`?topicId=${await topicId('nature')}`)).toEqual(['fx-word-3', 'fx-word-5']);
+    // "Other" (built in): the terms with no topic.
+    expect(await texts(`?lang=en&topicId=${await topicId('other')}`)).toEqual([
+      'fx-expr-1',
+      'fx-he-a',
+      'fx-word-4',
+      'fx-word-7',
+    ]);
     expect(await texts('?q=word-3')).toEqual(['fx-word-3']);
     expect(await texts('?q=%25')).toEqual([]);
     const row = (await list('?q=fx-word-2')).terms[0];

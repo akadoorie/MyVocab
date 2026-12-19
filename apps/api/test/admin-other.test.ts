@@ -103,6 +103,167 @@ describe('topics (FR-A30)', () => {
   });
 });
 
+describe('the built-in topic "Other" (D-298)', () => {
+  type Topic = { id: number; slug: string; builtin: boolean; termCount: number };
+  const topics = async () =>
+    (await (await req('/admin/topics')).json<{ topics: Topic[] }>()).topics;
+  const enHe = async () =>
+    (
+      await (
+        await api('/practices/counts?langSource=en&langTarget=he')
+      ).json<{
+        topics: Record<string, number>;
+      }>()
+    ).topics;
+
+  it('comes with migration 0025, last, counting the terms with no topic', async () => {
+    const all = await topics();
+    // fx-word-4, fx-word-7, fx-expr-1, fx-he-a, and the Hebrew translations.
+    const noTopic = (
+      await env.DB.prepare(
+        'SELECT COUNT(*) AS n FROM terms t WHERE NOT EXISTS (SELECT 1 FROM term_topics tt WHERE tt.term_id = t.id)',
+      ).first<{ n: number }>()
+    )?.n;
+    expect(all.at(-1)).toMatchObject({ slug: 'other', builtin: true, termCount: noTopic });
+    expect(all.filter((t) => t.builtin)).toHaveLength(1);
+    // A new topic and a reorder leave it last.
+    const added = await (
+      await req('/admin/topics', { method: 'POST', json: { slug: 'zz', name: 'Zz' } })
+    ).json<{ id: number }>();
+    const other = await topicId('other');
+    await req('/admin/topics/order', { method: 'PUT', json: { ids: [other, added.id] } });
+    expect((await topics()).map((t) => t.slug).at(-1)).toBe('other');
+  });
+
+  it("can't be changed, deleted or paired", async () => {
+    const other = await topicId('other');
+    for (const json of [{ name: 'Misc' }, { isActive: false }, { slug: 'misc' }]) {
+      const res = await req(`/admin/topics/${other}`, { method: 'PATCH', json });
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({ error: { details: { reason: 'builtin' } } });
+    }
+    expect((await req(`/admin/topics/${other}`, { method: 'DELETE' })).status).toBe(409);
+    const home = await topicId('home');
+    const paired = await req(`/admin/topics/${home}`, {
+      method: 'PATCH',
+      json: { excludesTopicId: other },
+    });
+    expect(paired.status).toBe(409);
+    expect((await topics()).find((t) => t.slug === 'other')).toMatchObject({ name: 'Other' });
+    expect(await actions()).toEqual([]);
+  });
+
+  it('no term is added to it: not in the editor, in bulk or in a CSV import', async () => {
+    const other = await topicId('other');
+    const created = await req('/admin/terms', {
+      method: 'POST',
+      json: { lang: 'en', text: 'fx-other', topicIds: [other] },
+    });
+    expect(created.status).toBe(400);
+    const bulk = await req('/admin/terms/topics', {
+      method: 'POST',
+      json: { termIds: [await termId('fx-word-1')], add: other },
+    });
+    expect(bulk.status).toBe(400);
+    const report = await createContainer(env.DB).csvImport.run({
+      csvText: 'meaning,lang,text,topics,gloss_en\nm,en,fx-other,other,x',
+      fileName: 'other.csv',
+      dryRun: true,
+      createMissingTopics: true,
+      actor: null,
+    });
+    expect(report.errors.map((e) => e.message)).toContain(
+      '"other" fills itself with the terms that have no topic: leave it out',
+    );
+    expect(await count('term_topics')).toBe(
+      (
+        await env.DB.prepare('SELECT COUNT(*) AS n FROM term_topics WHERE topic_id <> ?')
+          .bind(other)
+          .first<{ n: number }>()
+      )?.n,
+    );
+  });
+
+  it('a term with no topic is dealt under it; a topic takes it out, removing it brings it back', async () => {
+    const other = String(await topicId('other'));
+    // EN → HE: fx-word-7 and fx-expr-1 (fx-word-4 has no Hebrew translation).
+    expect((await enHe())[other]).toBe(2);
+    const c = createContainer(env.DB);
+    const actor = { userId: admin.userId, email: 'admin@example.test' };
+    const seven = await c.admin.terms.get(await termId('fx-word-7'));
+    const home = await topicId('home');
+    await c.admin.terms.update(seven.termId, { version: seven.version, topicIds: [home] }, actor);
+    expect((await enHe())[other]).toBe(1);
+    expect((await enHe())[String(home)]).toBe(4);
+    const again = await c.admin.terms.get(seven.termId);
+    await c.admin.terms.update(seven.termId, { version: again.version, topicIds: [] }, actor);
+    expect((await enHe())[other]).toBe(2);
+    const learner = await signIn();
+    const res = await authed(learner.cookie, '/practices', {
+      method: 'POST',
+      json: {
+        langSource: 'en',
+        langTarget: 'he',
+        size: 10,
+        selection: { kind: 'topic', topicId: Number(other) },
+        turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX',
+      },
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json<{ cards: { front: { text: string } }[] }>();
+    expect(body.cards.map((x) => x.front.text).sort()).toEqual(['fx-expr-1', 'fx-word-7']);
+  });
+});
+
+describe('migration 0025 (the built-in "Other")', () => {
+  const rows = async (id: number) => ({
+    pool: (
+      await env.DB.prepare(
+        'SELECT lang_source, lang_target, sample, term_id FROM practice_pool WHERE topic_id = ? ORDER BY 1, 2, 4',
+      )
+        .bind(id)
+        .all()
+    ).results,
+    counts: (
+      await env.DB.prepare(
+        'SELECT lang_source, lang_target, sample, count FROM practice_counts WHERE topic_id = ? ORDER BY 1, 2, 3',
+      )
+        .bind(id)
+        .all()
+    ).results,
+  });
+
+  it('fills its pool and counts from the ready cards, as a rebuild would', async () => {
+    const before = await topicId('other');
+    const built = await rows(before);
+    expect(built.pool.length).toBeGreaterThan(0);
+    // Back to the data before 0025: no "Other", none of its derived rows (the column stays).
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM practice_pool WHERE topic_id = ?').bind(before),
+      env.DB.prepare('DELETE FROM practice_counts WHERE topic_id = ?').bind(before),
+      env.DB.prepare('DELETE FROM topics WHERE id = ?').bind(before),
+    ]);
+    const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith('0025'));
+    const data = (migration?.queries ?? []).filter(
+      (q) => !/\b(?:ALTER TABLE|CREATE UNIQUE INDEX)\b/.test(q),
+    );
+    expect(data).toHaveLength(3);
+    for (const q of data) await env.DB.prepare(q).run();
+    expect(await topicsRow()).toMatchObject({
+      name: 'Other',
+      name_he: 'שונות',
+      is_active: 1,
+      builtin: 1,
+    });
+    expect(await rows(await topicId('other'))).toEqual(built);
+  });
+
+  const topicsRow = () =>
+    env.DB.prepare('SELECT name, name_he, is_active, builtin FROM topics WHERE slug = ?')
+      .bind('other')
+      .first();
+});
+
 describe("topics that can't be combined (D-046)", () => {
   type Topic = { id: number; slug: string; excludesTopicId: number | null };
   const topics = async () =>

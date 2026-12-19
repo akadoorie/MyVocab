@@ -19,13 +19,24 @@ const EXISTING = {
   sortOrder: 0,
   termCount: 0,
   excludesTopicId: null,
+  builtin: false,
+};
+/** The built-in "Other": the terms with no topic (D-298). */
+const OTHER = {
+  ...EXISTING,
+  id: 9,
+  slug: 'other',
+  name: 'Other',
+  nameHe: 'שונות',
+  termCount: 4,
+  builtin: true,
 };
 
 function setup() {
   const posts: unknown[] = [];
   mockFetch(
     {
-      'GET /api/admin/topics': () => Response.json({ topics: [EXISTING] }),
+      'GET /api/admin/topics': () => Response.json({ topics: [EXISTING, OTHER] }),
       'POST /api/admin/topics': (init) => {
         posts.push(JSON.parse(String(init?.body)));
         return Response.json({ ...EXISTING, id: 2, slug: 'x', name: 'x' }, { status: 201 });
@@ -95,6 +106,24 @@ describe('TopicsPage add form (FR-A30)', () => {
     expect(screen.getByLabelText('Slug')).toHaveValue('');
     expect(screen.getByText('Type a slug in English letters, e.g. food.')).toBeVisible();
     expect(screen.getByRole('button', { name: '+ Add topic' })).toBeDisabled();
+  });
+
+  it('lists the built-in "Other" last, with nothing to set (D-298)', async () => {
+    setup();
+    await screen.findByText('Sample One');
+    const rows = within(screen.getByRole('list', { name: 'Topics' })).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    const other = rows[1]!;
+    expect(within(other).getByText('Other')).toBeVisible();
+    expect(within(other).getByText('Terms with no topic')).toBeVisible();
+    expect(within(other).getByText('other · 4 terms')).toBeVisible();
+    expect(within(other).queryAllByRole('button')).toEqual([]);
+    expect(within(other).queryByRole('checkbox')).toBeNull();
+    expect(within(other).queryByRole('combobox')).toBeNull();
+    // The topic above it is last among the ones that move, and can't be paired with "Other".
+    expect(within(rows[0]!).getByRole('button', { name: 'Sample One ↓' })).toBeDisabled();
+    const partner = within(rows[0]!).getByRole('combobox');
+    expect(within(partner).queryByRole('option', { name: 'Other' })).toBeNull();
   });
 });
 

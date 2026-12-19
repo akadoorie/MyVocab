@@ -1124,6 +1124,8 @@ export const adminStrings = {
     },
     /** No pairing: the topic combines with any other (D-061). */
     noExclusion: '— (none)',
+    /** The built-in "Other" row, in place of its settings (D-298). */
+    builtinNote: 'Terms with no topic',
     created: 'Topic created',
     updated: 'Topic updated',
     deleted: 'Topic deleted',

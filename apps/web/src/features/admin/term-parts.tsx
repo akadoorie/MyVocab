@@ -16,7 +16,8 @@ export function useCatalog() {
   const topics = useQuery({ queryKey: ['admin', 'topics'], queryFn: adminApi.topics });
   return {
     languages: languages.data?.languages ?? [],
-    topics: topics.data?.topics ?? [],
+    // Not the built-in "Other": it fills itself with the terms that have no topic (D-298).
+    topics: (topics.data?.topics ?? []).filter((c) => !c.builtin),
     ready: languages.isSuccess && topics.isSuccess,
   };
 }

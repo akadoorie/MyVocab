@@ -29,8 +29,12 @@ type Statement = SQL | { toSQL(): { sql: string; params: unknown[] } };
 // Topics (FR-A30)
 // ---------------------------------------------------------------------------------------------
 
+// "Other" (built in) holds the terms with no topic: it has no term_topics rows of its own.
 const TOPIC_COLUMNS = sql`c.id, c.slug, c.name, c.name_he, c.is_active, c.sort_order, c.excludes_topic_id,
-  (SELECT COUNT(*) FROM term_topics tt WHERE tt.topic_id = c.id) AS term_count`;
+  c.builtin,
+  CASE WHEN c.builtin = 1
+    THEN (SELECT COUNT(*) FROM terms t WHERE NOT EXISTS (SELECT 1 FROM term_topics tt WHERE tt.term_id = t.id))
+    ELSE (SELECT COUNT(*) FROM term_topics tt WHERE tt.topic_id = c.id) END AS term_count`;
 
 type TopicDbRow = {
   id: number;
@@ -40,6 +44,7 @@ type TopicDbRow = {
   is_active: number;
   sort_order: number;
   excludes_topic_id: number | null;
+  builtin: number;
   term_count: number;
 };
 
@@ -51,6 +56,7 @@ const toTopic = (r: TopicDbRow): TopicWithCount => ({
   isActive: r.is_active === 1,
   sortOrder: r.sort_order,
   excludesTopicId: r.excludes_topic_id,
+  builtin: r.builtin === 1,
   termCount: r.term_count,
 });
 
@@ -62,7 +68,7 @@ export class D1AdminTopicRepository implements AdminTopicRepository {
 
   async listWithCounts(): Promise<TopicWithCount[]> {
     const rows = await this.db.all<TopicDbRow>(
-      sql`SELECT ${TOPIC_COLUMNS} FROM topics AS c ORDER BY c.sort_order, c.name`,
+      sql`SELECT ${TOPIC_COLUMNS} FROM topics AS c ORDER BY c.builtin, c.sort_order, c.name`,
     );
     return rows.map(toTopic);
   }
@@ -85,6 +91,7 @@ export class D1AdminTopicRepository implements AdminTopicRepository {
           isActive: row.isActive,
           sortOrder: row.sortOrder,
           excludesTopicId: row.excludesTopicId,
+          builtin: row.builtin,
         }
       : null;
   }
@@ -97,7 +104,7 @@ export class D1AdminTopicRepository implements AdminTopicRepository {
     await runBatch(this.d1, [
       sql`INSERT INTO topics (slug, name, name_he, is_active, sort_order, created_at, updated_at)
           SELECT ${input.slug}, ${input.name}, ${input.nameHe}, ${input.isActive ? 1 : 0},
-                 COALESCE((SELECT MAX(sort_order) FROM topics), 0) + 1, ${now}, ${now}`,
+                 COALESCE((SELECT MAX(sort_order) FROM topics WHERE builtin = 0), 0) + 1, ${now}, ${now}`,
       auditInsert(
         {
           actor,

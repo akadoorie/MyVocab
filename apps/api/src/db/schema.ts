@@ -134,23 +134,36 @@ export const languages = sqliteTable(
   () => [check('ck_languages_dir', sql`dir IN ('ltr','rtl')`)],
 );
 
-export const topics = sqliteTable('topics', {
-  id: integer('id').primaryKey(),
-  slug: text('slug').notNull().unique(),
-  name: text('name').notNull(),
-  /** The name in the Hebrew UI (D-080); null = the UI shows `name`. */
-  nameHe: text('name_he'),
-  isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
-  sortOrder: integer('sort_order').notNull().default(0),
-  /**
-   * A term can't be in this topic and that one together (D-046), e.g. "Expressions (except
-   * Idioms)" and "Idioms". Kept symmetric by the topic service; a plain id (no foreign key, so
-   * the column can be added without rebuilding the table).
-   */
-  excludesTopicId: integer('excludes_topic_id'),
-  createdAt: integer('created_at').notNull(),
-  updatedAt: integer('updated_at').notNull(),
-});
+export const topics = sqliteTable(
+  'topics',
+  {
+    id: integer('id').primaryKey(),
+    slug: text('slug').notNull().unique(),
+    name: text('name').notNull(),
+    /** The name in the Hebrew UI (D-080); null = the UI shows `name`. */
+    nameHe: text('name_he'),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    sortOrder: integer('sort_order').notNull().default(0),
+    /**
+     * A term can't be in this topic and that one together (D-046), e.g. "Expressions (except
+     * Idioms)" and "Idioms". Kept symmetric by the topic service; a plain id (no foreign key, so
+     * the column can be added without rebuilding the table).
+     */
+    excludesTopicId: integer('excludes_topic_id'),
+    /**
+     * The built-in "Other" (D-298): the terms with no other topic. It has no `term_topics` rows (its
+     * terms are those with none), can't be changed or deleted, and is listed last.
+     */
+    builtin: integer('builtin', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('ux_topics_builtin')
+      .on(t.builtin)
+      .where(sql`builtin = 1`),
+  ],
+);
 
 /**
  * One row per term: a word, an expression or an idiom in one language (PRD §8.1, D-133). Its

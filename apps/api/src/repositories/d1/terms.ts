@@ -3,6 +3,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { runBatch } from '../../db/batch';
 import type { Db } from '../../db/client';
 import type { TopicRef } from '../interfaces';
+import { inTopic } from './shared';
 
 /**
  * Terms and meanings for the admin (PRD §7.2, §11). Reads return plain rows; writes are SQL builders
@@ -619,9 +620,7 @@ export class D1TermRepository {
     const filters: SQL[] = [];
     if (filter.lang) filters.push(sql`t.lang = ${filter.lang}`);
     if (filter.topicId !== undefined) {
-      filters.push(
-        sql`EXISTS (SELECT 1 FROM term_topics tt WHERE tt.term_id = t.id AND tt.topic_id = ${filter.topicId})`,
-      );
+      filters.push(inTopic(filter.topicId));
     }
     if (filter.isCard !== undefined) filters.push(sql`t.is_card = ${filter.isCard ? 1 : 0}`);
     if (filter.awaitingApproval !== undefined) {
@@ -840,12 +839,12 @@ export function deleteOrphanMeanings(meaningIds: readonly string[]): SQL {
     AND NOT EXISTS (SELECT 1 FROM term_meanings tm WHERE tm.meaning_id = meanings.id)`;
 }
 
-/** Links a term to the given topics (existing ones only). */
+/** Links a term to the given topics (existing ones only; never the built-in "Other"). */
 export function linkTopics(termId: string, topicIds: readonly number[], when?: SQL): SQL {
   return sql`
     INSERT OR IGNORE INTO term_topics (term_id, topic_id)
     SELECT ${termId}, c.id FROM topics AS c
-    WHERE c.id IN (SELECT value FROM json_each(${JSON.stringify(topicIds)})) ${when ? sql`AND ${when}` : sql``}`;
+    WHERE c.builtin = 0 AND c.id IN (SELECT value FROM json_each(${JSON.stringify(topicIds)})) ${when ? sql`AND ${when}` : sql``}`;
 }
 
 /** Bumps a term's version (a change to its meanings or lists). */

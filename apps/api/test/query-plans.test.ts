@@ -135,6 +135,9 @@ describe('query plans of the frequent requests', () => {
       { ...base, selection: { kind: 'topic', topicId: await topicId('home') } },
       requester,
     );
+    // The built-in "Other": the terms with no topic, dealt from the pool like any topic.
+    const other = await topicId('other');
+    await c.practices.start({ ...base, selection: { kind: 'topic', topicId: other } }, requester);
     await c.practices.start({ ...base, selection: { kind: 'saved' } }, requester);
     // The sample set (what guests play), picked from the ready cards (D-296).
     await c.practices.start(
@@ -156,10 +159,12 @@ describe('query plans of the frequent requests', () => {
       await c.learner.listSaved(learner.userId, { sort });
     }
     await c.learner.listKnown(learner.userId, { sort: 'newest', q: 'word', langTarget: 'he' });
+    await c.learner.listKnown(learner.userId, { sort: 'newest', topicId: other });
     await c.admin.terms.list({ sort: 'updated' });
     await c.admin.terms.list({ sort: 'text', lang: 'en', q: 'word' });
     await c.admin.terms.list({ sort: 'saved', gap: 'no_translation:he' });
     await c.admin.terms.list({ sort: 'updated', gap: 'not_playable:he' });
+    await c.admin.terms.list({ sort: 'updated', topicId: other });
     await c.admin.terms.get(one);
     await c.usage.snapshot();
     await c.usage.report();

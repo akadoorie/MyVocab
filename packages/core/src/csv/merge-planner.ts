@@ -42,6 +42,8 @@ export type PlanContext = {
   /** The existing meanings the file names by UUID. */
   existingMeanings: ReadonlyMap<string, ExistingMeaning>;
   knownTopics: ReadonlySet<string>;
+  /** The built-in "Other" (D-298): it holds the terms with no topic, so no row may name it. */
+  builtinTopics?: ReadonlySet<string>;
   createMissingTopics: boolean;
   /** Topics that can't be together on one term, by slug, both ways (D-046). */
   exclusions?: ReadonlyMap<string, string>;
@@ -236,6 +238,14 @@ export function planImport(rows: readonly ParsedRow[], ctx: PlanContext): Import
     }
     for (const lang of row.literalSameAsTranslation) term.sameAs.add(lang);
     for (const slug of row.topics) {
+      if (ctx.builtinTopics?.has(slug)) {
+        plan.errors.push({
+          row: row.row,
+          column: CSV_COLUMNS.topics,
+          message: `"${slug}" fills itself with the terms that have no topic: leave it out`,
+        });
+        continue;
+      }
       if (!ctx.knownTopics.has(slug)) {
         if (!ctx.createMissingTopics) {
           plan.errors.push({

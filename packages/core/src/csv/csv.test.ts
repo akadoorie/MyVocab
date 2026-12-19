@@ -328,6 +328,17 @@ describe('planImport', () => {
     ]);
   });
 
+  it('refuses the built-in "Other": it holds the terms with no topic', () => {
+    const rows = rowsOf('meaning,lang,text,topics\n,en,a,other|idioms');
+    const plan = planImport(
+      rows,
+      ctxWith({ knownTopics: new Set(['idioms', 'other']), builtinTopics: new Set(['other']) }),
+    );
+    expect(plan.errors.map((e) => e.message)).toEqual([
+      '"other" fills itself with the terms that have no topic: leave it out',
+    ]);
+  });
+
   it('refuses (same) next to a literal list, and lists over their limits after merging', () => {
     const hints = (from: number) => Array.from({ length: 11 }, (_, i) => `h${from + i}`).join('|');
     const plan = planImport(

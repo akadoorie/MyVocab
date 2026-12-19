@@ -111,6 +111,11 @@ const staleError = () =>
   new ConflictError('This term was changed by someone else. Your last change was not saved.', {
     reason: 'stale',
   });
+/** The built-in "Other" holds the terms with no topic: no term is added to it by hand (D-298). */
+const builtinTopicError = (name: string, path?: string) => {
+  const message = `“${name}” fills itself with the terms that have no topic`;
+  return new ValidationError(message, path ? [{ path, message }] : undefined);
+};
 const staleMeaningError = () =>
   new ConflictError('This meaning was changed by someone else. Your last change was not saved.', {
     reason: 'stale',
@@ -249,6 +254,8 @@ export class TermAdminService {
         { path: 'topicIds', message: `Unknown topic: ${missing.join(', ')}` },
       ]);
     }
+    const builtin = unique.map((id) => byId.get(id)).find((t) => t?.builtin);
+    if (builtin) throw builtinTopicError(builtin.name, 'topicIds');
     for (const id of unique) {
       const topic = byId.get(id);
       const partner = topic?.excludesTopicId ? byId.get(topic.excludesTopicId) : undefined;
@@ -1011,7 +1018,7 @@ export class TermAdminService {
     return this.get(id);
   }
 
-  /** Adds or removes a topic on many terms (FR-A10a). */
+  /** Adds or removes a topic on many terms (FR-A10a); never the built-in "Other". */
   async bulkTopics(
     termIds: readonly string[],
     op: { add?: number | undefined; remove?: number | undefined },
@@ -1021,6 +1028,7 @@ export class TermAdminService {
     const topics = await this.deps.topics.listAll();
     const topic = topics.find((t) => t.id === topicId);
     if (!topic) throw new ValidationError('Unknown topic');
+    if (topic.builtin) throw builtinTopicError(topic.name);
     const live = await this.deps.terms.liveIds([...new Set(termIds)]);
     const { inTopic, inPartner } = await this.deps.terms.topicMembership(
       [...live],

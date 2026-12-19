@@ -176,6 +176,13 @@
       "when": 1797619001295,
       "tag": "0024_slimmer_derived",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1797690216271,
+      "tag": "0025_other_topic",
+      "breakpoints": true
     }
   ]
 }

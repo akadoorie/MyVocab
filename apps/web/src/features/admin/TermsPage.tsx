@@ -342,11 +342,14 @@ export function TermsPage() {
               className={inputClass}
             >
               <option value="">—</option>
-              {(topics.data?.topics ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
+              {/* Not the built-in "Other": it fills itself with the terms with no topic (D-298). */}
+              {(topics.data?.topics ?? [])
+                .filter((c) => !c.builtin)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
             </select>
           </label>
           <button

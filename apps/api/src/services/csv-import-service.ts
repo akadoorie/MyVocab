@@ -260,6 +260,7 @@ export class CsvImportService {
       sameLetters: existing.sameLetters,
       existingMeanings,
       knownTopics: new Set(topics.map((c) => c.slug)),
+      builtinTopics: new Set(topics.filter((c) => c.builtin).map((c) => c.slug)),
       createMissingTopics: input.createMissingTopics,
       // Topics that can't be together on one term, by slug, both ways (D-046).
       exclusions: new Map(

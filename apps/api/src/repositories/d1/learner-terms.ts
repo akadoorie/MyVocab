@@ -3,6 +3,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import type { TopicRef } from '../interfaces';
 import { topicsForTerms } from './terms';
+import { inTopic } from './shared';
 
 /**
  * A learner's known terms and saved cards (PRD §6.4–6.7): one row per term and direction. Terms in
@@ -70,9 +71,7 @@ function conditions(
   if (f.lang) conds.push(sql`t.lang = ${f.lang}`);
   if (f.langTarget) conds.push(sql`k.lang_target = ${f.langTarget}`);
   if (f.topicId !== undefined) {
-    conds.push(
-      sql`EXISTS (SELECT 1 FROM term_topics tt WHERE tt.term_id = t.id AND tt.topic_id = ${f.topicId})`,
-    );
+    conds.push(inTopic(f.topicId));
   }
   if (f.q) {
     const search = searchCondition(f.q, langs);

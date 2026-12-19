@@ -134,6 +134,7 @@ erDiagram
     integer id PK
     text slug UK
     integer excludes_topic_id
+    integer builtin
   }
   terms {
     text id PK "UUID"
@@ -454,16 +455,22 @@ Short-lived values Better Auth uses during a sign-in. No links.
 
 ### `topics`
 
-| Column                     | Type       | Notes                                                                    |
-| -------------------------- | ---------- | ------------------------------------------------------------------------ |
-| `id`                       | integer PK |                                                                          |
-| `slug`                     | text       | Unique, stable key used by the CSV import (`home`)                       |
-| `name`                     | text       | The English name                                                         |
-| `name_he`                  | text       | The Hebrew name; null = the English name is shown                        |
-| `is_active`                | 0/1        |                                                                          |
-| `sort_order`               | integer    |                                                                          |
-| `excludes_topic_id`        | integer    | A topic a term can't share with this one; kept symmetric. No foreign key |
-| `created_at`, `updated_at` | time       |                                                                          |
+| Column                     | Type       | Notes                                                                     |
+| -------------------------- | ---------- | ------------------------------------------------------------------------- |
+| `id`                       | integer PK |                                                                           |
+| `slug`                     | text       | Unique, stable key used by the CSV import (`home`)                        |
+| `name`                     | text       | The English name                                                          |
+| `name_he`                  | text       | The Hebrew name; null = the English name is shown                         |
+| `is_active`                | 0/1        |                                                                           |
+| `sort_order`               | integer    |                                                                           |
+| `excludes_topic_id`        | integer    | A topic a term can't share with this one; kept symmetric. No foreign key  |
+| `builtin`                  | 0/1        | `1` on "Other" only (unique partial index `ux_topics_builtin`), see below |
+| `created_at`, `updated_at` | time       |                                                                           |
+
+**"Other" (D-298)** is the one built-in topic: the terms with no topic. It has no `term_topics` rows: its terms are
+those with none, so it never drifts from their topics. It can't be renamed, turned off, paired, moved or deleted; it
+is always listed last; no term is added to it by hand, in bulk or by CSV. A playable card with no topic gets a
+`practice_pool` row and a count under it.
 
 ### `terms`
 
@@ -681,12 +688,12 @@ sample set are picked from `term_cards` (D-296). `WITHOUT ROWID`.
 | ------------- | ----------- | --------------------------------------------------- |
 | `lang_source` | text PK     | The term's language                                 |
 | `lang_target` | text PK     |                                                     |
-| `topic_id`    | integer PK  | A topic the term is in                              |
+| `topic_id`    | integer PK  | A topic the term is in; "Other" for a term in none  |
 | `sample`      | 0/1 PK      | Always `0` (guests never choose a topic)            |
 | `rand_key`    | integer PK  | A random number, new on every rebuild               |
 | `term_id`     | text PK, FK | → `terms.id`. Indexed (`ix_pool_term`) for rebuilds |
 
-**Rows per card:** one per topic the term is in; none for a term in no topic. Rows from before D-296 with `topic_id = 0`
+**Rows per card:** one per topic the term is in; one under "Other" (D-298) for a term in no topic. Rows from before D-296 with `topic_id = 0`
 or `sample = 1` are no longer read, and a later migration removes them.
 
 ### `practice_counts`

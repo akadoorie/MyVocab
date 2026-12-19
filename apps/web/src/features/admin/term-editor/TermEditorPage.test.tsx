@@ -79,6 +79,7 @@ const topic = (id: number, name: string) => ({
   sortOrder: id,
   termCount: 0,
   excludesTopicId: null,
+  builtin: false,
 });
 
 /** Opens the editor; `saves` collects the bodies sent, answered by `onSave`. */
@@ -106,7 +107,10 @@ function open(
           directions: directionsOf(['en', 'he'], options.off),
         }),
       'GET /api/admin/topics': () =>
-        Response.json({ topics: [topic(1, 'Home'), topic(2, 'Nature')] }),
+        Response.json({
+          // The built-in "Other" fills itself with the terms with no topic: never offered (D-298).
+          topics: [topic(1, 'Home'), topic(2, 'Nature'), { ...topic(9, 'Other'), builtin: true }],
+        }),
       'GET /api/admin/terms': () =>
         Response.json({ terms: [], nextCursor: null, total: 0, pageSize: 50 }),
       'GET /api/admin/terms/lookup': () => Response.json({ term: null }),
@@ -269,6 +273,7 @@ describe('the term editor (D-242)', () => {
     type(await loaded(), 'renamed-term');
     fireEvent.click(screen.getByRole('switch', { name: 'Card' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add a topic' }));
+    expect(screen.queryByRole('checkbox', { name: 'Other' })).toBeNull();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Nature' }));
     type(meaning(1).getByRole('textbox', { name: 'Hints 1' }), 'Edited hint.');
     type(meaning(1).getByRole('textbox', { name: 'Add: Hints' }), 'Third hint.');
