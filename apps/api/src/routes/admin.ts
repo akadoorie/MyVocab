@@ -299,6 +299,9 @@ export const adminRoutes = new Hono<AppEnv>()
   .get('/topics', async (c) =>
     c.json({ topics: await c.get('container').admin.catalog.listTopics() }),
   )
+  .get('/topics/names', async (c) =>
+    c.json({ topics: await c.get('container').admin.catalog.listTopicNames() }),
+  )
   .post('/topics', async (c) => {
     const body = parseOrThrow(topicCreateSchema, await readJson(c.req));
     return c.json(await c.get('container').admin.catalog.createTopic(body, c.get('actor')), 201);

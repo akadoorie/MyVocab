@@ -1,6 +1,7 @@
 import type {
   AdminLanguageList,
   AdminTopic,
+  AdminTopicName,
   DirectionSwitch,
   LanguageCreate,
   LanguagePatch,
@@ -47,6 +48,11 @@ export class CatalogAdminService {
 
   listTopics(): Promise<AdminTopic[]> {
     return this.deps.topics.listWithCounts();
+  }
+
+  /** The topics without their term counts: what the term editor and the filters need. */
+  listTopicNames(): Promise<AdminTopicName[]> {
+    return this.deps.topics.listNames();
   }
 
   private async assertSlugFree(slug: string, exceptId?: number): Promise<void> {

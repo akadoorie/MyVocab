@@ -87,6 +87,7 @@ function render(path: string, routes: Parameters<typeof mockFetch>[0], user: Ses
     {
       'GET /api/admin/languages': () => Response.json(LANGUAGES),
       'GET /api/admin/topics': () => Response.json({ topics: [] }),
+      'GET /api/admin/topics/names': () => Response.json({ topics: [] }),
       'GET /api/admin/terms': emptyList,
       ...routes,
     },
@@ -408,7 +409,7 @@ describe('AdminApp', () => {
   it('terms: rows show the id, the counts and Card: No; bulk "Add to topic" sends the ticked terms', async () => {
     const posts: unknown[] = [];
     render('/admin/terms', {
-      'GET /api/admin/topics': () =>
+      'GET /api/admin/topics/names': () =>
         Response.json({
           topics: [
             {

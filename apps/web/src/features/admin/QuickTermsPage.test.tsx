@@ -43,7 +43,7 @@ function setup(path: string, list: QuickTerm[], extra: Parameters<typeof mockFet
   mockFetch(
     {
       'GET /api/admin/languages': () => Response.json(LANGUAGES),
-      'GET /api/admin/topics': () => Response.json({ topics: [] }),
+      'GET /api/admin/topics/names': () => Response.json({ topics: [] }),
       'GET /api/admin/quick-terms': () => Response.json({ quickTerms: waiting }),
       'POST /api/admin/quick-terms': (init) => {
         const body = JSON.parse(String(init?.body)) as { lang: string; text: string };

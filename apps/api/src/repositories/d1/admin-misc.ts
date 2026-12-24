@@ -73,6 +73,18 @@ export class D1AdminTopicRepository implements AdminTopicRepository {
     return rows.map(toTopic);
   }
 
+  async listNames(): Promise<TopicRow[]> {
+    const rows = await this.db.all<Omit<TopicDbRow, 'term_count'>>(
+      sql`SELECT c.id, c.slug, c.name, c.name_he, c.is_active, c.sort_order, c.excludes_topic_id,
+            c.builtin
+          FROM topics AS c ORDER BY c.builtin, c.sort_order, c.name`,
+    );
+    return rows.map((r) => {
+      const { termCount: _, ...topic } = toTopic({ ...r, term_count: 0 });
+      return topic;
+    });
+  }
+
   async get(id: number): Promise<TopicWithCount | null> {
     const row = await this.db.get<TopicDbRow>(
       sql`SELECT ${TOPIC_COLUMNS} FROM topics AS c WHERE c.id = ${id}`,

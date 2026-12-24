@@ -1,4 +1,4 @@
-import type { AdminLanguage, AdminTerm, AdminTopic } from '@myvocab/contracts';
+import type { AdminLanguage, AdminTerm, AdminTopicName } from '@myvocab/contracts';
 import type { CardSide } from '@myvocab/core';
 import { useQuery } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
@@ -28,7 +28,7 @@ export function TermPage({
 }: {
   /** The term to load; the page's `:id` when not given. */
   id?: string;
-  children: (term: AdminTerm, languages: AdminLanguage[], topics: AdminTopic[]) => ReactNode;
+  children: (term: AdminTerm, languages: AdminLanguage[], topics: AdminTopicName[]) => ReactNode;
 }) {
   const routeId = useParams().id;
   const id = givenId ?? routeId ?? '';

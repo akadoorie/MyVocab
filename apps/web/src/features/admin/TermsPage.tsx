@@ -109,7 +109,7 @@ export function TermsPage() {
   const q = useDebounced(state.search.trim(), 300);
 
   const languages = useQuery({ queryKey: ['admin', 'languages'], queryFn: adminApi.languages });
-  const topics = useQuery({ queryKey: ['admin', 'topics'], queryFn: adminApi.topics });
+  const topics = useQuery({ queryKey: ['admin', 'topics', 'names'], queryFn: adminApi.topicNames });
   // Every language, inactive ones too: "No Arabic translation" helps prepare a new one (D-027).
   const allLangs = languages.data?.languages ?? [];
 

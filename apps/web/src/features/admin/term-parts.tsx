@@ -1,4 +1,4 @@
-import type { AdminLanguage, AdminTopic } from '@myvocab/contracts';
+import type { AdminLanguage, AdminTopicName } from '@myvocab/contracts';
 import { TERM_LIMITS } from '@myvocab/core';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -13,7 +13,7 @@ import { Clearable } from '../../components/ClearableField';
 
 export function useCatalog() {
   const languages = useQuery({ queryKey: ['admin', 'languages'], queryFn: adminApi.languages });
-  const topics = useQuery({ queryKey: ['admin', 'topics'], queryFn: adminApi.topics });
+  const topics = useQuery({ queryKey: ['admin', 'topics', 'names'], queryFn: adminApi.topicNames });
   return {
     languages: languages.data?.languages ?? [],
     // Not the built-in "Other": it fills itself with the terms that have no topic (D-298).
@@ -61,7 +61,7 @@ export function TermFields({
 }: {
   value: TermFieldsValue;
   onChange: (next: TermFieldsValue) => void;
-  topics: AdminTopic[];
+  topics: AdminTopicName[];
   errors: Record<string, string>;
   lang: string;
   dir: 'ltr' | 'rtl';

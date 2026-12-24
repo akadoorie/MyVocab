@@ -192,8 +192,8 @@ another database.
 | `README.md`             | A guide to this export: every table with its columns, types and relations                                                                             |
 | `manifest.json`         | Export time, app version, schema version (last migration), rows per table                                                                             |
 | `sqlite/schema.sql`     | The tables and indexes (SQLite / D1)                                                                                                                  |
-| `sqlite/data.sql`       | Every row as `INSERT` statements                                                                                                                      |
-| `sqlite/myvocab.sqlite` | A ready SQLite database with the schema and every row: open it in any SQLite tool                                                                     |
+| `sqlite/data.sql`       | Every row as `INSERT` statements, except the derived tables'                                                                                          |
+| `sqlite/myvocab.sqlite` | A ready SQLite database with the schema and every exported row: open it in any SQLite tool                                                            |
 | `json/<table>.json`     | One file per table, an array of rows. JSON columns are real JSON arrays/objects; every timestamp `x_at` (milliseconds) also has a readable `x_at_iso` |
 | `csv/vocabulary.csv`    | The live vocabulary (no Trash) in the import format: open it in Excel or import it again                                                              |
 
@@ -212,6 +212,11 @@ sqlite3 myvocab.db "SELECT lang, text FROM terms LIMIT 5;"
 To load it into another D1 database instead:
 `wrangler d1 execute <database> --remote --file sqlite/schema.sql`, then the same with
 `sqlite/data.sql`.
+
+The derived tables (ready cards, the practice pool and counts, what terms are missing, search
+words) are not in the export: they are made from the other tables. After loading an export into
+FlipGloss, run `pnpm db:rebuild-derived` (with `--remote` for production); until then practices find
+no cards.
 
 ### Load it into PostgreSQL
 

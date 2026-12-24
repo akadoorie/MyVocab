@@ -1,4 +1,4 @@
-import type { AdminLanguage, AdminTerm, AdminTopic } from '@myvocab/contracts';
+import type { AdminLanguage, AdminTerm, AdminTopicName } from '@myvocab/contracts';
 import { TERM_LIMITS } from '@myvocab/core';
 import { adminStrings as s } from '../../../strings-admin';
 import { EditorLinks } from '../editor-shared';
@@ -137,7 +137,7 @@ export function TermHeader({
   termId: string;
   draft: TermDraft;
   own: AdminLanguage;
-  topics: AdminTopic[];
+  topics: AdminTopicName[];
   textOnly?: boolean;
   onEdit: (change: Partial<TermDraft>) => void;
 }) {

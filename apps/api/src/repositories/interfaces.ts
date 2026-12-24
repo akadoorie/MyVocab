@@ -117,6 +117,8 @@ export type TopicWithCount = TopicRow & { termCount: number };
 
 export interface AdminTopicRepository {
   listWithCounts(): Promise<TopicWithCount[]>;
+  /** The same list without the term counts, which read every term (D-298): for pickers. */
+  listNames(): Promise<TopicRow[]>;
   get(id: number): Promise<TopicWithCount | null>;
   findBySlug(slug: string): Promise<TopicRow | null>;
   create(

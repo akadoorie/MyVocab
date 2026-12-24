@@ -624,6 +624,10 @@ export const adminTopicSchema = z.object({
 });
 export type AdminTopic = z.infer<typeof adminTopicSchema>;
 export const adminTopicListSchema = z.object({ topics: z.array(adminTopicSchema) });
+/** The topics without their counts, which read every term: for the editor and the filters. */
+export const adminTopicNameSchema = adminTopicSchema.omit({ termCount: true });
+export type AdminTopicName = z.infer<typeof adminTopicNameSchema>;
+export const adminTopicNameListSchema = z.object({ topics: z.array(adminTopicNameSchema) });
 export const topicCreateSchema = z
   .object({
     slug: topicSlugSchema,

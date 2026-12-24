@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { getPlatformProxy } from 'wrangler';
 import { runExport } from './export';
 import { restoreTest } from './restore-test';
-import { assertNoPersonalData } from './lib/export-data';
+import { assertNoPersonalData, DERIVED_TABLES, readRawTable } from './lib/export-data';
 import { apiDir, DB_NAME, localPersistFor, repoRoot, writeConfigCopy } from './lib/wrangler-config';
 
 /**
@@ -134,6 +134,25 @@ describe('pnpm db:export', () => {
     });
     expect(manifest.tables).toEqual(counts);
     expect(manifest.tables.terms).toBe(19);
+    // The derived tables are rebuilt after a restore: their rows are left out, their schema stays.
+    expect((manifest as { derivedNotExported?: string[] }).derivedNotExported?.toSorted()).toEqual(
+      [...DERIVED_TABLES].sort(),
+    );
+    const sourceCards = await withDb(source, (d1) =>
+      d1.prepare('SELECT COUNT(*) AS n FROM term_cards').first<{ n: number }>(),
+    );
+    expect(sourceCards!.n).toBeGreaterThan(0);
+    for (const table of DERIVED_TABLES) {
+      expect(manifest.tables, table).not.toHaveProperty(table);
+      expect(existsSync(path.join(dir, 'json', `${table}.json`)), table).toBe(false);
+    }
+    const dataSql = readFileSync(path.join(dir, 'sqlite', 'data.sql'), 'utf8');
+    expect(dataSql).toMatch(/INSERT INTO "?terms"? /);
+    expect(dataSql).not.toMatch(/INSERT INTO "?(term_cards|practice_pool|term_gaps)"? /);
+    expect(readFileSync(path.join(dir, 'sqlite', 'schema.sql'), 'utf8')).toMatch(
+      /CREATE TABLE [`"]?term_cards/,
+    );
+    expect(readFileSync(path.join(dir, 'README.md'), 'utf8')).toContain('pnpm db:rebuild-derived');
 
     const terms = JSON.parse(readFileSync(path.join(dir, 'json', 'terms.json'), 'utf8')) as {
       literal: unknown;
@@ -205,6 +224,32 @@ describe('pnpm db:export', () => {
       ).results.map((r) => r.name),
     );
     for (const table of Object.keys(manifest.tables)) expect(tables).toContain(table);
+  });
+
+  it('reads a table in pages from the last rowid, every row once and in order', async () => {
+    const db = freshDb('pages');
+    seed(db, path.join(repoRoot, 'seed', 'sample.csv'));
+    await withDb(db, async (d1) => {
+      // More than two pages of a table with rowids (a page is 2000 rows).
+      const before = (await readRawTable(d1, 'audit_log')).length;
+      await d1
+        .prepare(
+          `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 4499)
+           INSERT INTO audit_log (actor_email, action, entity_type, entity_id, details, created_at)
+           SELECT 'a@example.test', 'test.page', 'test', i, '{}', i FROM n`,
+        )
+        .run();
+      const rows = await readRawTable(d1, 'audit_log');
+      expect(rows).toHaveLength(before + 4500);
+      const ids = rows.map((r) => Number(r.id));
+      expect(ids).toEqual([...ids].sort((a, b) => a - b));
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(rows[0]).not.toHaveProperty('_export_rowid');
+      // A WITHOUT ROWID table is read by its key.
+      const links = await readRawTable(d1, 'term_meanings');
+      const n = await d1.prepare('SELECT COUNT(*) AS n FROM term_meanings').first<{ n: number }>();
+      expect(links).toHaveLength(n!.n);
+    });
   });
 
   it('refuses to write a full export into the content repository', async () => {
@@ -284,7 +329,7 @@ describe('pnpm db:export', () => {
     // A no-personal-data export may go into the content repository (the daily snapshot).
     expect(() => assertNoPersonalData(dir)).not.toThrow();
     // The restore test (PRD §7.12): it loads into an empty database with the same rows.
-    expect(restoreTest(dir)).toEqual({ ok: true, problems: [] });
+    expect(await restoreTest(dir)).toEqual({ ok: true, problems: [] });
   });
 
   it('the check refuses any personal data that would slip into a no-personal-data export', () => {

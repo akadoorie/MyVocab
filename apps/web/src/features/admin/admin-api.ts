@@ -7,6 +7,7 @@ import {
   adminTermListResponseSchema,
   adminTermSchema,
   adminTopicListSchema,
+  adminTopicNameListSchema,
   adminTopicSchema,
   adminUserListResponseSchema,
   adminUserSchema,
@@ -232,6 +233,8 @@ export const adminApi = {
   purge: (id: string) => adminRequest(`/trash/${id}`, ok, json('DELETE', { confirm: 'PURGE' })),
 
   topics: () => adminRequest('/topics', adminTopicListSchema),
+  /** Without the term counts (which read every term): for the editor and the filters. */
+  topicNames: () => adminRequest('/topics/names', adminTopicNameListSchema),
   createTopic: (body: { slug: string; name: string; nameHe?: string }) =>
     adminRequest('/topics', adminTopicSchema, json('POST', body)),
   patchTopic: (

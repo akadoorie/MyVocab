@@ -135,6 +135,15 @@ describe('the built-in topic "Other" (D-298)', () => {
     expect((await topics()).map((t) => t.slug).at(-1)).toBe('other');
   });
 
+  it('the names list (for the editor and the filters) is the same list without the counts', async () => {
+    const res = await req('/admin/topics/names');
+    expect(res.status).toBe(200);
+    const names = (await res.json<{ topics: Record<string, unknown>[] }>()).topics;
+    expect(names).toEqual((await topics()).map(({ termCount: _, ...t }) => t));
+    expect(names.at(-1)).toMatchObject({ slug: 'other', builtin: true });
+    expect(names.some((t) => 'termCount' in t)).toBe(false);
+  });
+
   it("can't be changed, deleted or paired", async () => {
     const other = await topicId('other');
     for (const json of [{ name: 'Misc' }, { isActive: false }, { slug: 'misc' }]) {

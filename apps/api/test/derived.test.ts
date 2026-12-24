@@ -1,6 +1,8 @@
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createContainer } from '../src/container';
+import { runBatch } from '../src/db/batch';
+import { removeDerived } from '../src/services/derived-data-service';
 import { meaningOf, seedFixtures, signIn, termId, topicId } from './helpers';
 
 /**
@@ -206,5 +208,24 @@ describe('derived data consistency', () => {
       `UPDATE practice_counts SET count = count + 1 WHERE topic_id = 0 AND sample = 0`,
     ).run();
     await expect(expectConsistent('wrong count')).rejects.toThrow(/counts vs pool/);
+  });
+
+  it("takes a term out of the counts reading only that term's rows, however many counts there are", async () => {
+    // Many more counts than the fixtures make (live has one per direction and topic).
+    await env.DB.batch(
+      Array.from({ length: 200 }, (_, i) =>
+        env.DB.prepare(`INSERT INTO practice_counts VALUES ('xx', 'yy', ?, 0, 5)`).bind(1000 + i),
+      ),
+    );
+    // A term in a topic's pool, so both updates have something to take away.
+    const term = (await env.DB.prepare(
+      'SELECT term_id FROM practice_pool ORDER BY term_id LIMIT 1',
+    ).first<string>('term_id'))!;
+    // The two count updates come first. Checking every count against the term read each of the
+    // 200 and more; finding the term's own rows first reads a few dozen.
+    const [pool, cards] = await runBatch(env.DB, removeDerived([term]).slice(0, 2));
+    expect(pool!.meta.rows_read).toBeLessThan(50);
+    expect(cards!.meta.rows_read).toBeLessThan(50);
+    expect(pool!.meta.changes + cards!.meta.changes).toBeGreaterThan(1);
   });
 });

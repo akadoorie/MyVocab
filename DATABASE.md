@@ -647,7 +647,8 @@ Index `ix_saved_term` (`term_id`) serves the per-term counts in the admin and th
 ## 8. Derived tables
 
 Rebuilt by the app from the vocabulary after every admin change; never edited by hand. Each row points to its term and
-is deleted with it. `pnpm db:rebuild-derived` rebuilds them all.
+is deleted with it. `pnpm db:rebuild-derived` rebuilds them all. Exports and backups leave their rows out (their
+schema stays), so a restore ends with that command.
 
 **How a change reaches them:**
 

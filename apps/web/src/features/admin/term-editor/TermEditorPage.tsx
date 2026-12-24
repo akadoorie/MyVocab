@@ -1,4 +1,9 @@
-import type { AdminLanguage, AdminTerm, AdminTopic, TermMeaningsBrief } from '@myvocab/contracts';
+import type {
+  AdminLanguage,
+  AdminTerm,
+  AdminTopicName,
+  TermMeaningsBrief,
+} from '@myvocab/contracts';
 import { isPlayable, TERM_LIMITS } from '@myvocab/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -109,7 +114,7 @@ export function Editor({
 }: {
   term: AdminTerm;
   languages: AdminLanguage[];
-  topics: AdminTopic[];
+  topics: AdminTopicName[];
   card?: CardFix;
 }) {
   const queryClient = useQueryClient();

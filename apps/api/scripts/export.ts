@@ -21,12 +21,13 @@ import { APP_VERSION } from '../src/version';
 import {
   assertNoPersonalData,
   buildSqliteFile,
+  DERIVED_TABLES,
   exportReadme,
   insertStatements,
+  jsonRows,
   listTables,
   PERSONAL_TABLES,
   readRawTable,
-  readTable,
   schemaSql,
   schemaVersion,
   vocabularyCsv,
@@ -84,7 +85,13 @@ function configPath(args: ExportArgs): string {
     : writeConfigCopy({ remote: true, name: 'wrangler.export-remote.json' });
 }
 
-function wranglerExport(args: ExportArgs, output: string, part: '--no-data' | '--no-schema') {
+function wranglerExport(
+  args: ExportArgs,
+  output: string,
+  part: '--no-data' | '--no-schema',
+  /** For the data: only these tables (not the derived ones). */
+  tables: readonly string[] = [],
+) {
   const result = spawnSync(
     'pnpm',
     [
@@ -97,6 +104,7 @@ function wranglerExport(args: ExportArgs, output: string, part: '--no-data' | '-
       '--output',
       output,
       part,
+      ...tables.flatMap((t) => ['--table', t]),
       '--skip-confirmation',
       ...(args.config ? ['--config', path.resolve(invokedFrom, args.config)] : []),
     ],
@@ -161,17 +169,23 @@ export async function runExport(args: ExportArgs, now = new Date()): Promise<str
     }
 
     const allTables = await listTables(d1);
-    // Without personal data, the personal tables are left out of the JSON (their schema stays).
-    const tables = personal ? allTables : allTables.filter((t) => !PERSONAL_TABLES.includes(t));
+    // The derived tables are rebuilt after a restore, so their rows are left out; without personal
+    // data, the personal tables are too. The schema keeps every table.
+    const tables = allTables.filter(
+      (t) => !DERIVED_TABLES.includes(t) && (personal || !PERSONAL_TABLES.includes(t)),
+    );
     const counts: Record<string, number> = {};
     const raw: { name: string; rows: Record<string, unknown>[] }[] = [];
     for (const table of tables) {
-      const keep = <T extends Record<string, unknown>>(rows: T[]) =>
-        personal ? rows : withoutPersonalData(table, rows);
-      const rows = keep(await readTable(d1, table));
-      raw.push({ name: table, rows: keep(await readRawTable(d1, table)) });
+      // Each table is read once: the JSON is made from the rows as stored.
+      const stored = await readRawTable(d1, table);
+      const rows = personal ? stored : withoutPersonalData(table, stored);
+      raw.push({ name: table, rows });
       counts[table] = rows.length;
-      writeFileSync(path.join(dir, 'json', `${table}.json`), `${JSON.stringify(rows, null, 2)}\n`);
+      writeFileSync(
+        path.join(dir, 'json', `${table}.json`),
+        `${JSON.stringify(jsonRows(table, rows), null, 2)}\n`,
+      );
     }
     writeFileSync(path.join(dir, 'csv', 'vocabulary.csv'), (await vocabularyCsv(d1)).csv);
 
@@ -182,9 +196,19 @@ export async function runExport(args: ExportArgs, now = new Date()): Promise<str
       source: args.local ? 'local' : 'production',
       noPersonalData: !personal,
       tables: counts,
+      // Rebuilt with `pnpm db:rebuild-derived` after a restore.
+      derivedNotExported: allTables.filter((t) => DERIVED_TABLES.includes(t)),
     };
     writeFileSync(path.join(dir, 'manifest.json'), `${JSON.stringify(meta, null, 2)}\n`);
-    writeFileSync(path.join(dir, 'README.md'), await exportReadme(d1, tables, meta));
+    writeFileSync(
+      path.join(dir, 'README.md'),
+      await exportReadme(
+        d1,
+        // Every table of the schema, the derived ones too (with their notes).
+        allTables.filter((t) => personal || !PERSONAL_TABLES.includes(t)),
+        meta,
+      ),
+    );
     const schemaFile = path.join(dir, 'sqlite', 'schema.sql');
     // Without personal data, everything comes from plain reads (the monthly job needs no more).
     if (!personal) writeFileSync(schemaFile, await schemaSql(d1));
@@ -192,7 +216,7 @@ export async function runExport(args: ExportArgs, now = new Date()): Promise<str
     await proxy?.dispose();
     if (personal) wranglerExport(args, schemaFile, '--no-data');
     const dataFile = path.join(dir, 'sqlite', 'data.sql');
-    if (personal) wranglerExport(args, dataFile, '--no-schema');
+    if (personal) wranglerExport(args, dataFile, '--no-schema', tables);
     else {
       // Written here, from the rows kept, so nothing personal can slip in. The tables come in name
       // order, not link order: links are checked once every row is in (D1 supports this pragma).

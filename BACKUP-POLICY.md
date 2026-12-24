@@ -19,7 +19,8 @@ export command, a retention period, a new table) updates this file in the same c
   private content repository. It is scheduled for 03:17 UTC, but GitHub may start scheduled runs several hours late
   when it is busy, so expect one backup a day, not one at a fixed time. A run takes a minute or two.
 - A **restore test** runs on the 1st of each month (and after a manual run of the workflow): it loads the newest
-  content snapshot into an empty database and compares every table with the snapshot's manifest.
+  content snapshot into an empty database, compares every table with the snapshot's manifest, and rebuilds the
+  derived data from it, as a real restore does.
 - Each run reports to the admin **Backups** page. A backup with no success for 36 hours (the restore test: 35 days)
   turns its card red or yellow there, whatever the cause; a failed run also makes GitHub email the owner. The page
   lists each backup's runs for as long as its copies are kept (content 90 days, learner data 30), so the list shows
@@ -32,7 +33,7 @@ vocabulary:
 
 - terms, meanings and glosses
 - each term's hints and other synonyms (stored on its meaning links, `term_meanings`)
-- topics and the terms in them, cards, languages, search words, the practice pool
+- topics and the terms in them, languages
 - app settings, usage and learner totals without user ids, and the content audit entries
 
 Left out: the tables `user`, `session`, `account`, `verification`, `user_known_terms`, `user_saved_cards` and
@@ -45,6 +46,10 @@ owner's private key opens it. Nothing with learner data is uploaded or committed
 
 Both are in the export format described in the [README](./README.md#export--migrate-your-data): JSON per table, SQL,
 and the vocabulary CSV.
+
+**Left out of both:** the rows of the derived tables (ready cards, the practice pool and counts, what terms are
+missing, search words). They are made from the tables above, so a restore rebuilds them (`pnpm db:rebuild-derived`,
+the last step of every whole-database restore) instead of reading them twice a day.
 
 **Not in any backup:** what lives outside the database — the Worker secrets, the Cloudflare Access rules, the bot
 check, the Google sign-in client and the GitHub secrets. They are re-created by hand; the private runbook lists them.

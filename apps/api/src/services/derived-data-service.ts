@@ -34,20 +34,28 @@ function randKey(): number {
  */
 export function removeDerived(termIds: readonly string[]): SQL[] {
   const ids = json(termIds);
-  // Only topic rows count: rows from before D-296 (topic 0, sample) are left for a later migration.
-  const samePool = sql`p.term_id IN ${inList(ids)} AND p.topic_id <> 0 AND p.sample = 0
-    AND p.lang_source = practice_counts.lang_source AND p.lang_target = practice_counts.lang_target
-    AND p.topic_id = practice_counts.topic_id AND p.sample = practice_counts.sample`;
-  const sameCards = sql`c.term_id IN ${inList(ids)} AND c.in_pool = 1
-    AND c.lang_source = practice_counts.lang_source AND c.lang_target = practice_counts.lang_target
-    AND (practice_counts.sample = 0 OR c.sample = 1)`;
+  // What the terms take away from each count is worked out first, from their own rows (found by
+  // term), and only those counts are updated, by key: checking every count against the terms
+  // read about 1,800 rows a save. Only topic rows count: rows from before D-296 (topic 0, sample)
+  // are left for a later migration.
+  const sameKey = sql`practice_counts.lang_source = d.lang_source
+    AND practice_counts.lang_target = d.lang_target AND practice_counts.topic_id = d.topic_id
+    AND practice_counts.sample = d.sample`;
   return [
-    sql`UPDATE practice_counts
-        SET count = count - (SELECT COUNT(*) FROM practice_pool AS p WHERE ${samePool})
-        WHERE topic_id <> 0 AND EXISTS (SELECT 1 FROM practice_pool AS p WHERE ${samePool})`,
-    sql`UPDATE practice_counts
-        SET count = count - (SELECT COUNT(*) FROM term_cards AS c WHERE ${sameCards})
-        WHERE topic_id = 0 AND EXISTS (SELECT 1 FROM term_cards AS c WHERE ${sameCards})`,
+    sql`UPDATE practice_counts SET count = practice_counts.count - d.n
+        FROM (SELECT p.lang_source, p.lang_target, p.topic_id, 0 AS sample, COUNT(*) AS n
+              FROM practice_pool AS p
+              WHERE p.term_id IN ${inList(ids)} AND p.topic_id <> 0 AND p.sample = 0
+              GROUP BY p.lang_source, p.lang_target, p.topic_id) AS d
+        WHERE ${sameKey}`,
+    // "All topics" counts every ready card in the pool, the sample set only the sample ones.
+    sql`UPDATE practice_counts SET count = practice_counts.count - d.n
+        FROM (SELECT c.lang_source, c.lang_target, 0 AS topic_id, s.sample, COUNT(*) AS n
+              FROM term_cards AS c JOIN (SELECT 0 AS sample UNION ALL SELECT 1) AS s
+                ON s.sample = 0 OR c.sample = 1
+              WHERE c.term_id IN ${inList(ids)} AND c.in_pool = 1
+              GROUP BY c.lang_source, c.lang_target, s.sample) AS d
+        WHERE ${sameKey}`,
     sql`DELETE FROM practice_pool WHERE term_id IN ${inList(ids)}`,
     sql`DELETE FROM term_cards WHERE term_id IN ${inList(ids)}`,
     sql`DELETE FROM term_gaps WHERE term_id IN ${inList(ids)}`,

@@ -106,7 +106,7 @@ function open(
           ],
           directions: directionsOf(['en', 'he'], options.off),
         }),
-      'GET /api/admin/topics': () =>
+      'GET /api/admin/topics/names': () =>
         Response.json({
           // The built-in "Other" fills itself with the terms with no topic: never offered (D-298).
           topics: [topic(1, 'Home'), topic(2, 'Nature'), { ...topic(9, 'Other'), builtin: true }],

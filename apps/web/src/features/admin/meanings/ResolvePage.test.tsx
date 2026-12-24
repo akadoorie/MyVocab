@@ -29,7 +29,7 @@ function open(onSave?: (body: MeaningGroupSave) => Response) {
           languages: [language('en', 'English', 'ltr', 0), language('he', 'Hebrew', 'rtl', 1)],
           directions: directionsOf(['en', 'he']),
         }),
-      'GET /api/admin/topics': () => Response.json({ topics: [] }),
+      'GET /api/admin/topics/names': () => Response.json({ topics: [] }),
       [`GET /api/admin/meanings/around/${T1}`]: () => Response.json(group()),
       [`PUT /api/admin/meanings/around/${T1}`]: (init) => {
         const body = JSON.parse(String(init?.body)) as MeaningGroupSave;

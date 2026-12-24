@@ -50,28 +50,64 @@ export const PERSONAL_TABLES: readonly string[] = [
   'user_saved_cards',
   'usage_counters',
 ];
+/**
+ * Derived tables (PRD §11.2): rebuilt from the content tables, so an export leaves their rows out
+ * (their schema stays) and a restore ends with `pnpm db:rebuild-derived`. Reading them twice a day
+ * was most of what the backups read (the missing-items table alone has several rows per term).
+ */
+export const DERIVED_TABLES: readonly string[] = [
+  'term_cards',
+  'practice_pool',
+  'practice_counts',
+  'term_gaps',
+  'term_search_words',
+  'term_derived_pending',
+];
+
 /** Audit entries about users and guests (limit hits, account deletion, role, ban and limit changes). */
 export const USER_AUDIT_ENTITY_TYPES: readonly string[] = ['usage', 'user'];
 const isUserAuditRow = (row: Record<string, unknown>) =>
   USER_AUDIT_ENTITY_TYPES.includes(String(row.entity_type));
 
-/** Every row of a table as stored (no parsing); for the SQLite file and data.sql. */
+/**
+ * Every row of a table as stored (no parsing); for the SQLite file and data.sql. A table with rowids
+ * is read in pages from the last rowid read: a page by OFFSET reads again every row before it,
+ * which D1 counts. A WITHOUT ROWID table has no rowid; those still in an export are small (a page
+ * or two), so they are read by OFFSET in primary-key order.
+ */
 export async function readRawTable(
   d1: D1Database,
   table: string,
 ): Promise<Record<string, unknown>[]> {
   const rows: Record<string, unknown>[] = [];
+  const hasRowid = await d1
+    .prepare(`SELECT rowid FROM ${ident(table)} LIMIT 1`)
+    .all()
+    .then(
+      () => true,
+      () => false,
+    );
+  if (hasRowid) {
+    for (let last = Number.MIN_SAFE_INTEGER; ;) {
+      const { results } = await d1
+        .prepare(
+          `SELECT rowid AS "_export_rowid", * FROM ${ident(table)} WHERE rowid > ? ORDER BY rowid LIMIT ?`,
+        )
+        .bind(last, PAGE)
+        .all<Record<string, unknown>>();
+      for (const { _export_rowid: rowid, ...row } of results) {
+        last = Number(rowid);
+        rows.push(row);
+      }
+      if (results.length < PAGE) break;
+    }
+    return rows;
+  }
   for (let offset = 0; ; offset += PAGE) {
     const { results } = await d1
-      .prepare(`SELECT * FROM ${ident(table)} ORDER BY rowid LIMIT ? OFFSET ?`)
+      .prepare(`SELECT * FROM ${ident(table)} ORDER BY 1, 2 LIMIT ? OFFSET ?`)
       .bind(PAGE, offset)
-      .all<Record<string, unknown>>()
-      .catch(async () =>
-        d1
-          .prepare(`SELECT * FROM ${ident(table)} ORDER BY 1, 2 LIMIT ? OFFSET ?`)
-          .bind(PAGE, offset)
-          .all<Record<string, unknown>>(),
-      );
+      .all<Record<string, unknown>>();
     rows.push(...results);
     if (results.length < PAGE) break;
   }
@@ -221,23 +257,15 @@ export async function countRows(d1: D1Database, table: string): Promise<number> 
 
 /** Every row of a table, JSON text columns parsed, ISO-8601 next to epoch-ms timestamps. */
 export async function readTable(d1: D1Database, table: string): Promise<Record<string, unknown>[]> {
-  const rows: Record<string, unknown>[] = [];
-  for (let offset = 0; ; offset += PAGE) {
-    const { results } = await d1
-      .prepare(`SELECT * FROM ${ident(table)} ORDER BY rowid LIMIT ? OFFSET ?`)
-      .bind(PAGE, offset)
-      .all<Record<string, unknown>>()
-      .catch(async () =>
-        // WITHOUT ROWID tables have no rowid: order by their primary key (first column).
-        d1
-          .prepare(`SELECT * FROM ${ident(table)} ORDER BY 1, 2 LIMIT ? OFFSET ?`)
-          .bind(PAGE, offset)
-          .all<Record<string, unknown>>(),
-      );
-    for (const row of results) rows.push(transformRow(table, row));
-    if (results.length < PAGE) break;
-  }
-  return rows;
+  return jsonRows(table, await readRawTable(d1, table));
+}
+
+/** Rows as stored, as they are written in `json/`: JSON columns parsed, ISO-8601 timestamps added. */
+export function jsonRows(
+  table: string,
+  rows: Record<string, unknown>[],
+): Record<string, unknown>[] {
+  return rows.map((row) => transformRow(table, row));
 }
 
 function transformRow(table: string, row: Record<string, unknown>): Record<string, unknown> {
@@ -386,12 +414,16 @@ const TABLE_NOTES: Record<string, string> = {
     'Which user knows which term in which direction (`lang_target`); hides it only there.',
   user_saved_cards: 'Cards a user saved (term + `lang_target`). Personal data.',
   term_cards:
-    'Derived: the ready card of each term per target language (rebuilt from the tables above).',
-  practice_pool: 'Derived: playable cards per direction and topic, with random keys for picking.',
-  practice_counts: 'Derived: how many playable cards per direction, topic and sample set.',
-  term_gaps: 'Derived: what each term is missing (translation, gloss, hints) per language.',
-  term_search_words: 'Derived: the words of each term and its translations, for admin search.',
-  term_derived_pending: 'Terms whose derived rows are waiting to be rebuilt.',
+    'Derived: the ready card of each term per target language. Not exported (rebuilt from the tables above).',
+  practice_pool:
+    'Derived: playable cards per direction and topic, with random keys for picking. Not exported.',
+  practice_counts:
+    'Derived: how many playable cards per direction, topic and sample set. Not exported.',
+  term_gaps:
+    'Derived: what each term is missing (translation, gloss, hints) per language. Not exported.',
+  term_search_words:
+    'Derived: the words of each term and its translations, for admin search. Not exported.',
+  term_derived_pending: 'Terms whose derived rows are waiting to be rebuilt. Not exported.',
   usage_counters: 'Anti-scraping counters (hashed IPs or user ids; never raw IPs). Kept 48 hours.',
   app_settings: 'Runtime settings (`value` is JSON).',
   audit_log: 'Append-only history of admin actions; `details` holds before/after and snapshots.',
@@ -433,8 +465,8 @@ export async function exportReadme(
     '|---|---|',
     '| `manifest.json` | Export time, app version, schema version (last migration) and row counts per table |',
     '| `sqlite/schema.sql` | `CREATE TABLE` / `CREATE INDEX` statements (SQLite / D1 dialect) |',
-    '| `sqlite/data.sql` | `INSERT` statements for every row |',
-    '| `sqlite/myvocab.sqlite` | A ready SQLite database with the schema and every row: open it in any SQLite tool |',
+    '| `sqlite/data.sql` | `INSERT` statements for every row (the derived tables below are left empty) |',
+    '| `sqlite/myvocab.sqlite` | A ready SQLite database with the schema and every exported row: open it in any SQLite tool |',
     '| `json/<table>.json` | One file per table: an array of row objects. JSON columns are real JSON; every epoch-ms timestamp `x_at` has an ISO-8601 copy `x_at_iso` |',
     '| `csv/vocabulary.csv` | The live vocabulary (no Trash) in the FlipGloss import format (UTF-8 with BOM) |',
     '',
@@ -447,6 +479,10 @@ export async function exportReadme(
     'wrangler d1 execute <database> --remote --file sqlite/schema.sql',
     'wrangler d1 execute <database> --remote --file sqlite/data.sql',
     '```',
+    '',
+    `The derived tables (${DERIVED_TABLES.map((t) => `\`${t}\``).join(', ')}) are rebuilt from the others,`,
+    'so they are not in the export. After loading into FlipGloss, run `pnpm db:rebuild-derived` (with',
+    '`--remote` for the live database): until then practices find no cards and the admin filters are empty.',
     '',
     '## Load into PostgreSQL (worked example)',
     '',

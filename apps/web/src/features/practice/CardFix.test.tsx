@@ -97,7 +97,7 @@ function setup({
           languages: [language('en', 'English', 'ltr', 0), language('he', 'Hebrew', 'rtl', 1)],
           directions: directionsOf(['en', 'he']),
         }),
-      'GET /api/admin/topics': () => Response.json({ topics: [] }),
+      'GET /api/admin/topics/names': () => Response.json({ topics: [] }),
       'GET /api/admin/card-flags': () =>
         Response.json({
           cardFlags: flags.map((f) => ({
