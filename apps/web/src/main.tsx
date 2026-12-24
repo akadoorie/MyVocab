@@ -4,6 +4,8 @@
 import '@fontsource/rubik/400.css';
 import '@fontsource/rubik/500.css';
 import '@fontsource/rubik/600.css';
+// Arabic letters only, in Noto Sans Arabic: its marks clear the dots (styles/arabic-font.css).
+import './styles/arabic-font.css';
 import './styles/base.css';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

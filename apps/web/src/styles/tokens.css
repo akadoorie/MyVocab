@@ -76,5 +76,5 @@
   --radius-button: var(--radius-practice);
   --radius-input: 12px;
 
-  --font-sans: 'Rubik', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Noto Sans Arabic', 'Rubik', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }

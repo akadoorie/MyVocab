@@ -1,0 +1,41 @@
+/* Arabic letters in Noto Sans Arabic, everything else in Rubik (tokens.css lists it first). Rubik's
+   Arabic puts a kasra on the dot of a letter such as ج, so marked words were hard to read; Noto Sans
+   Arabic sets the marks clear of the dots and is as plain as Rubik. The unicode-range covers only the
+   Arabic blocks (not fontsource's own files, whose ranges include hyphens and Latin), so English and
+   Hebrew stay in Rubik and the font is downloaded only for a page that shows Arabic. */
+@font-face {
+  font-family: 'Noto Sans Arabic';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('@fontsource/noto-sans-arabic/files/noto-sans-arabic-arabic-400-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200D,
+    U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+10E60-10E7E, U+10EC2-10EC4,
+    U+10EFC-10EFF;
+}
+@font-face {
+  font-family: 'Noto Sans Arabic';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url('@fontsource/noto-sans-arabic/files/noto-sans-arabic-arabic-500-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200D,
+    U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+10E60-10E7E, U+10EC2-10EC4,
+    U+10EFC-10EFF;
+}
+@font-face {
+  font-family: 'Noto Sans Arabic';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url('@fontsource/noto-sans-arabic/files/noto-sans-arabic-arabic-600-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200D,
+    U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+10E60-10E7E, U+10EC2-10EC4,
+    U+10EFC-10EFF;
+}
