@@ -214,6 +214,9 @@ test('Home asks first, then ends the practice and returns home (no Stop, D-072)'
     .getByRole('button', { name: 'Start' })
     .click();
   await expect(page).toHaveURL(/\/practice$/);
+  // The practice catches Back once it shows: pressed while the address alone has changed, Back
+  // went Home (on a busy machine the card came later).
+  await expect(page.getByTestId('flip-card')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(0);
   // A Back (the iPhone's edge swipe, Android's Back, the browser's) asks the same; No stays (D-172).
   await page.goBack();

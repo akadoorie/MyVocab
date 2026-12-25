@@ -231,8 +231,15 @@ test('switching the language keeps the page where it was scrolled to', async ({
   const sw = page.getByTestId('language-switch').first();
   await expect(sw).toBeVisible();
   for (const lang of ['en', 'he']) {
-    await page.evaluate(() => window.scrollTo(0, 20));
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(20);
+    // Scrolled again on each try: while Home is still filling in, it may be too short to scroll.
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          window.scrollTo(0, 20);
+          return window.scrollY;
+        }),
+      )
+      .toBe(20);
     // Clicked where it is, without scrolling it into view first.
     await sw.dispatchEvent('click');
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
