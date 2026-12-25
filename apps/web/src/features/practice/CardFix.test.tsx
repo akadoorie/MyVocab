@@ -201,11 +201,13 @@ describe('Fix this card (D-281)', () => {
     });
     fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
 
+    // "Card saved" comes with the fixed card. The sheet alone can vanish sooner: it sits in a lazy
+    // Suspense with no fallback, so waiting only for it read the card too early on a slow machine.
+    await screen.findByText('Card saved');
     await waitFor(() => expect(screen.queryByTestId('card-fix')).toBeNull());
     expect(saves).toEqual([expect.objectContaining({ version: 3, text: `${TEXT} fixed` })]);
     expect(frontText()).toBe(`${TEXT} fixed`);
     expect(progress()).toBe(before);
-    expect(screen.getByText('Card saved')).toBeInTheDocument();
     // Kept with the practice, so a refresh shows it too.
     const kept = loadPractice()?.cards.find((c) => c.termId === FIRST);
     expect(kept?.front.text).toBe(`${TEXT} fixed`);
@@ -296,7 +298,7 @@ describe('Fix this card (D-281)', () => {
     fireEvent.click(sheet.getByRole('button', { name: 'Flag' }));
     await waitFor(() => expect(screen.queryByTestId('card-fix')).toBeNull());
     expect(flags.map((f) => f.body)).toEqual([{ note: 'second hint is unclear' }]);
-    expect(screen.getByText('Flagged · 1 to fix')).toBeInTheDocument();
+    expect(await screen.findByText('Flagged · 1 to fix')).toBeInTheDocument();
 
     const again = await openFix();
     expect(await again.findByTestId('flag-note')).toHaveTextContent('second hint is unclear');

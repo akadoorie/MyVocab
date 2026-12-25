@@ -274,3 +274,27 @@ describe('derived data consistency', () => {
     expect(pool!.meta.changes + cards!.meta.changes).toBeGreaterThan(1);
   });
 });
+
+describe('migration 0027 (the pool rows from before D-296)', () => {
+  it('deletes the "All topics" and sample-set pool rows; the topic rows and the counts stay', async () => {
+    const kept = await derived();
+    // What the code before D-296 wrote beside each topic's rows: the same cards under topic 0, and
+    // again as the sample set.
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO practice_pool (lang_source, lang_target, topic_id, sample, rand_key, term_id)
+         SELECT lang_source, lang_target, 0, 0, rand_key, term_id FROM term_cards WHERE in_pool = 1`,
+      ),
+      env.DB.prepare(
+        `INSERT INTO practice_pool (lang_source, lang_target, topic_id, sample, rand_key, term_id)
+         SELECT lang_source, lang_target, 0, 1, rand_key, term_id FROM term_cards
+         WHERE in_pool = 1 AND sample = 1`,
+      ),
+    ]);
+    expect((await derived()).pool.length).toBeGreaterThan(kept.pool.length);
+    const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith('0027_'))!;
+    for (const query of migration.queries) await env.DB.prepare(query).run();
+    expect(await derived()).toEqual(kept);
+    await expectConsistent('after migration 0027');
+  });
+});

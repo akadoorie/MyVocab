@@ -1074,10 +1074,18 @@ export const adminBackupsSchema = z.object({
     /** `ok`: Cloudflare confirmed a restore point that old; `unknown`: not connected or not checked. */
     status: z.enum(['ok', 'unknown', 'error']),
   }),
-  /** The content tables' rows now, to compare with the last snapshot. */
-  live: z.record(z.string(), z.number().int()),
 });
 export type AdminBackups = z.infer<typeof adminBackupsSchema>;
+
+/**
+ * GET /api/admin/backups/live: the content tables' rows now, to compare with the last snapshot.
+ * Asked only by the Backups page: each is a count of the whole table, so the admin menu's dot and
+ * the Dashboard, which need only the status, don't read them on every load.
+ */
+export const adminBackupsLiveSchema = z.object({
+  live: z.record(z.string(), z.number().int()),
+});
+export type AdminBackupsLive = z.infer<typeof adminBackupsLiveSchema>;
 
 // ---------------------------------------------------------------------------------------------
 // Storage (D-294): the database by type, and the GitHub repositories, against their limits

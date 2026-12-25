@@ -3,6 +3,7 @@ import {
   addMeaningTermSchema,
   adminLanguageListSchema,
   adminLearnersSchema,
+  adminBackupsLiveSchema,
   adminBackupsSchema,
   adminStorageSchema,
   storageReportSchema,
@@ -263,6 +264,13 @@ export const ENDPOINTS: readonly Endpoint[] = [
     tag: 'Admin: dashboard',
     summary: 'Backups: the last content, full and restore-test runs, and the oldest restore point',
     response: adminBackupsSchema,
+  },
+  {
+    method: 'get',
+    path: '/api/admin/backups/live',
+    tag: 'Admin: dashboard',
+    summary: "Backups: each content table's rows now (the Backups page only: whole-table counts)",
+    response: adminBackupsLiveSchema,
   },
   {
     method: 'get',

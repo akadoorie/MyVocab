@@ -499,7 +499,8 @@ export const termCards = sqliteTable(
 
 /**
  * The practice pool: one row per playable card and topic. "All topics" (topic 0) and the sample set
- * are picked from `term_cards` (D-296); `sample` is always 0 in new rows.
+ * are picked from `term_cards` (D-296), so `topic_id` is never 0 and `sample` always 0 (migration
+ * 0027 deleted the rows from before).
  */
 export const practicePool = sqliteTable(
   'practice_pool',

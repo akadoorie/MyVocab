@@ -187,6 +187,9 @@ function History({
 export function BackupsPage() {
   const back = useBackFrom();
   const q = useQuery({ queryKey: ['admin', 'backups'], queryFn: adminApi.backups });
+  // Its own request: whole-table counts, so the menu's dot and the Dashboard don't read them.
+  const live = useQuery({ queryKey: ['admin', 'backups', 'live'], queryFn: adminApi.backupsLive })
+    .data?.live;
   if (q.isError) return <ErrorState onRetry={() => void q.refetch()} />;
   if (!q.data) return <Loading />;
   const d = q.data;
@@ -216,13 +219,13 @@ export function BackupsPage() {
             <p className="flex flex-wrap gap-x-3 text-sm" data-testid="content-tables">
               {tables.map((t) => {
                 const saved = content!.tables![t]!;
-                const live = d.live[t];
+                const now = live?.[t];
                 return (
                   <span key={t}>
                     {b.tables[t]}{' '}
                     <span className="font-semibold tabular-nums">{formatCount(saved)}</span>
-                    {live !== undefined && live !== saved && (
-                      <span className="text-muted"> ({b.liveNow(formatCount(live))})</span>
+                    {now !== undefined && now !== saved && (
+                      <span className="text-muted"> ({b.liveNow(formatCount(now))})</span>
                     )}
                   </span>
                 );

@@ -13,6 +13,7 @@ import {
   adminUserSchema,
   auditListResponseSchema,
   adminBackupsSchema,
+  adminBackupsLiveSchema,
   adminStorageSchema,
   adminSecretsSchema,
   adminLogsSchema,
@@ -155,6 +156,8 @@ export const adminApi = {
   usage: () => adminRequest('/usage', adminUsageSchema),
   learners: () => adminRequest('/learners', adminLearnersSchema),
   backups: () => adminRequest('/backups', adminBackupsSchema),
+  /** Only the Backups page: whole-table counts. */
+  backupsLive: () => adminRequest('/backups/live', adminBackupsLiveSchema),
   storage: () => adminRequest('/storage', adminStorageSchema),
   /** Measures the database by type now (at most once in 10 minutes, D-294). */
   measureStorage: () => adminRequest('/storage/measure', adminStorageSchema, json('POST', {})),

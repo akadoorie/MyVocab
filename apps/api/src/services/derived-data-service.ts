@@ -36,16 +36,16 @@ export function removeDerived(termIds: readonly string[]): SQL[] {
   const ids = json(termIds);
   // What the terms take away from each count is worked out first, from their own rows (found by
   // term), and only those counts are updated, by key: checking every count against the terms
-  // read about 1,800 rows a save. Only topic rows count: rows from before D-296 (topic 0, sample)
-  // are left for a later migration.
+  // read about 1,800 rows a save. The pool holds only topic rows: "All topics" and the sample set
+  // count the ready cards (D-296; migration 0027 deleted the pool rows from before).
   const sameKey = sql`practice_counts.lang_source = d.lang_source
     AND practice_counts.lang_target = d.lang_target AND practice_counts.topic_id = d.topic_id
     AND practice_counts.sample = d.sample`;
   return [
     sql`UPDATE practice_counts SET count = practice_counts.count - d.n
-        FROM (SELECT p.lang_source, p.lang_target, p.topic_id, 0 AS sample, COUNT(*) AS n
+        FROM (SELECT p.lang_source, p.lang_target, p.topic_id, p.sample, COUNT(*) AS n
               FROM practice_pool AS p
-              WHERE p.term_id IN ${inList(ids)} AND p.topic_id <> 0 AND p.sample = 0
+              WHERE p.term_id IN ${inList(ids)}
               GROUP BY p.lang_source, p.lang_target, p.topic_id) AS d
         WHERE ${sameKey}`,
     // "All topics" counts every ready card in the pool, the sample set only the sample ones.

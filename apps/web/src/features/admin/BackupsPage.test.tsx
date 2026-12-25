@@ -30,7 +30,6 @@ function backups(extra: Partial<AdminBackups> = {}): AdminBackups {
     },
     restoreTest: { lastSuccess: NOW, last: { status: 'ok', at: NOW }, stale: false },
     timeTravel: { retentionDays: 7, oldest: NOW - 7 * 86_400_000, status: 'ok' },
-    live: { terms: 1244, meanings: 1610, topics: 18, languages: 3 },
     ...extra,
   };
 }
@@ -55,6 +54,8 @@ function render(body: AdminBackups, path = '/admin/backups') {
   mockFetch(
     {
       'GET /api/admin/backups': () => Response.json(body),
+      'GET /api/admin/backups/live': () =>
+        Response.json({ live: { terms: 1244, meanings: 1610, topics: 18, languages: 3 } }),
       'GET /api/admin/stats': () => Response.json(STATS),
       'GET /api/admin/languages': () => Response.json({ languages: [], directions: [] }),
     },

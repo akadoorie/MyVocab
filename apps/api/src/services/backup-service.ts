@@ -2,6 +2,7 @@ import {
   BACKUP_KEPT_DAYS,
   BACKUP_KINDS,
   type AdminBackups,
+  type AdminBackupsLive,
   type BackupKind,
   type BackupKindView,
   type BackupReport,
@@ -98,11 +99,10 @@ export class BackupService {
   /** GET /api/admin/backups. */
   async report(): Promise<AdminBackups> {
     const now = this.now();
-    const [settings, runs, lastSuccess, live] = await Promise.all([
+    const [settings, runs, lastSuccess] = await Promise.all([
       this.deps.settings.get(),
       this.deps.runs.since(now - BACKUP_RUN_RETENTION_MS),
       this.deps.runs.lastSuccess(),
-      this.deps.runs.contentCounts(),
     ]);
     const views = Object.fromEntries(
       BACKUP_KINDS.map((k) => [k, kindView(k, runs, lastSuccess[k], now)]),
@@ -139,7 +139,14 @@ export class BackupService {
       full: { ...views.full, history: history(runs, 'full', now) },
       restoreTest: views.restoreTest,
       timeTravel: timeTravelView,
-      live,
     };
+  }
+
+  /**
+   * GET /api/admin/backups/live: each content table's rows now. A count reads the whole table, so
+   * only the Backups page asks (not the menu's dot or the Dashboard, on every admin load).
+   */
+  async live(): Promise<AdminBackupsLive> {
+    return { live: await this.deps.runs.contentCounts() };
   }
 }

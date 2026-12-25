@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { adminBackupsSchema, type BackupReport } from '@myvocab/contracts';
+import { adminBackupsLiveSchema, adminBackupsSchema, type BackupReport } from '@myvocab/contracts';
 import { describe, expect, it } from 'vitest';
 import { createDb } from '../src/db/client';
 import type { TimeTravel } from '../src/lib/cloudflare-d1';
@@ -101,7 +101,7 @@ describe('GET /api/admin/backups', () => {
     expect(body.timeTravel).toMatchObject({ retentionDays: 7, status: 'unknown' });
   });
 
-  it('fresh runs: green, with the last run, the history and the live counts', async () => {
+  it('fresh runs: green, with the last run and the history', async () => {
     await seedFixtures();
     for (const kind of ['content', 'full', 'restoreTest'] as const) {
       expect((await report({ ...content, kind })).status).toBe(204);
@@ -111,8 +111,18 @@ describe('GET /api/admin/backups', () => {
     expect(view.content.last).toMatchObject({ commit: 'abc1234', changes: { added: 2 } });
     expect(view.content.history).toHaveLength(1);
     expect(view.timeTravel.status).toBe('ok');
-    expect(view.live.terms).toBeGreaterThan(0);
-    expect(Object.keys(view.live)).toContain('meaning_glosses');
+    // The whole-table counts are their own request, not in the report the menu's dot reads.
+    expect(view).not.toHaveProperty('live');
+  });
+
+  it("GET /api/admin/backups/live: each content table's rows now, admins only", async () => {
+    await seedFixtures();
+    const { cookie } = await signIn('admin');
+    const res = await authed(cookie, '/admin/backups/live');
+    expect(res.status).toBe(200);
+    const { live } = adminBackupsLiveSchema.parse(await res.json());
+    expect(live.terms).toBeGreaterThan(0);
+    expect(Object.keys(live)).toContain('meaning_glosses');
   });
 
   it('lists each backup while its copies are kept: content 90 days, learner data 30', async () => {

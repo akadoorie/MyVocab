@@ -76,6 +76,7 @@ export const adminRoutes = new Hono<AppEnv>()
   // Learner statistics (PRD §7.11, FR-A85): counts only.
   .get('/learners', async (c) => c.json(await c.get('container').learners.report()))
   .get('/backups', async (c) => c.json(await c.get('container').backups.report()))
+  .get('/backups/live', async (c) => c.json(await c.get('container').backups.live()))
   // Storage (D-294): the database by type and the GitHub repositories, against their limits.
   .get('/storage', async (c) => c.json(await c.get('container').storage.report()))
   // Measures the database now (at most once in 10 minutes); a measurement, not a change: no audit.

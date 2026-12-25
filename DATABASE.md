@@ -692,7 +692,7 @@ sample set are picked from `term_cards` (D-296). `WITHOUT ROWID`.
 | `term_id`     | text PK, FK | → `terms.id`. Indexed (`ix_pool_term`) for rebuilds |
 
 **Rows per card:** one per topic the term is in; one under "Other" (D-298) for a term in no topic. Rows from before D-296 with `topic_id = 0`
-or `sample = 1` are no longer read, and a later migration removes them.
+or `sample = 1` were deleted by migration 0027.
 
 ### `practice_counts`
 
