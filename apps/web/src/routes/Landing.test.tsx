@@ -45,6 +45,22 @@ describe('Landing: back from a failed sign-in (FR-L56)', () => {
   });
 });
 
+describe('Landing: the page can’t load (D-092)', () => {
+  it('after the automatic reloads, says so with Try again, not "refresh the page"', async () => {
+    window.sessionStorage.setItem('myvocab.autoReload', JSON.stringify({ n: 3, at: Date.now() }));
+    try {
+      mockFetch({ 'GET /api/home': () => new Response('', { status: 500 }) }, null);
+      renderRoutes(routes, ['/']);
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('Something went wrong.');
+      expect(alert.textContent).not.toMatch(/refresh/i);
+      expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    } finally {
+      window.sessionStorage.removeItem('myvocab.autoReload');
+    }
+  });
+});
+
 /** The three answer buttons, in their order, with what each does. */
 const answers = () =>
   within(screen.getByRole('region', { name: 'For each card, tap one of the buttons:' }))

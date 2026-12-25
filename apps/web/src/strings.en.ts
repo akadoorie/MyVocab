@@ -133,7 +133,9 @@ export const en = {
     emptyGuestBody: 'Try a different language or type.',
     botCheck: 'Checking that you’re human…',
     botCheckFailed: 'The security check didn’t pass. Please try again.',
-    genericError: 'Something went wrong. Please refresh the page.',
+    genericError: 'Something went wrong. Please try again.',
+    loadFailed: 'Something went wrong.',
+    retry: 'Try again',
     genericRetrying: 'Something went wrong. Refreshing in 2 seconds.',
     directionOff: 'This direction isn’t available right now. Please choose another one.',
     dailyCap: (remaining: number) =>

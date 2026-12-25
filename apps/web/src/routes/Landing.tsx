@@ -8,6 +8,7 @@ import { StartCard } from '../features/setup/StartCard';
 import { useAutoReload } from '../lib/auto-reload';
 import { checkForUpdateDaily } from '../lib/app-update';
 import { useKeptState } from '../lib/kept-state';
+import { useRetryOnReturn } from '../lib/retry-on-return';
 import { useHome, useSession } from '../lib/session';
 import { strings } from '../strings';
 import { DemoCard } from './DemoCard';
@@ -18,6 +19,9 @@ import { SameHeight } from '../components/SameHeight';
 import { LANGUAGES } from '../components/SameText';
 
 const SUBTITLE_CLASS = 'mt-1 text-xl font-semibold md:text-3xl';
+
+/** Try again after the automatic reloads gave up: the same as a refresh (D-092). */
+const reloadPage = () => window.location.reload();
 
 const LINK =
   'grid min-h-12 place-items-center rounded-[10px] border border-border px-2 text-center text-[0.9375rem] transition-colors hover:border-accent';
@@ -36,6 +40,9 @@ export function Landing() {
   const ready = Boolean(meta.data) && !session.loading;
   const isGuest = ready && session.isGuest;
   const retry = useAutoReload(meta.isError ? 'failed' : meta.data ? 'ok' : 'loading');
+  // An app on the home screen has no refresh: once the automatic reloads gave up, coming back to
+  // the app or back online tries again, and so does the Try again button.
+  useRetryOnReturn(retry === 'failed', reloadPage);
   // Once a day, when Home appears (opened, or back from the background): a newer version reloads
   // Home before anything is pressed (D-171).
   useEffect(() => {
@@ -134,9 +141,18 @@ export function Landing() {
           />
         ) : meta.isError && retry !== 'waiting' ? (
           // The settings didn't load: the page reloads itself a few times first (D-092).
-          <p role="alert" className="text-dontknow">
-            {retry === 'retrying' ? strings.setup.genericRetrying : strings.setup.genericError}
-          </p>
+          <div role="alert" className="text-dontknow">
+            {retry === 'retrying' ? (
+              strings.setup.genericRetrying
+            ) : (
+              <>
+                <p>{strings.setup.loadFailed}</p>
+                <button type="button" className="mt-2 text-accent" onClick={reloadPage}>
+                  {strings.setup.retry}
+                </button>
+              </>
+            )}
+          </div>
         ) : (
           <div className="glass h-80 animate-pulse" aria-busy="true" />
         )}

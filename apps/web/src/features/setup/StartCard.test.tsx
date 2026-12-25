@@ -381,9 +381,7 @@ describe('StartCard', () => {
     await waitFor(() => expect(posts).toBe(1));
     await vi.advanceTimersByTimeAsync(5000);
     expect(posts).toBe(4);
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Something went wrong. Please refresh the page.',
-    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong. Please try again.');
     await vi.advanceTimersByTimeAsync(5000);
     expect(posts).toBe(4); // no more tries
     vi.useRealTimers();

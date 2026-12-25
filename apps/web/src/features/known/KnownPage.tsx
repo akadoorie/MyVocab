@@ -1,3 +1,4 @@
+import { useRetryOnReturn } from '../../lib/retry-on-return';
 import type { KnownTerm, TermListFilter, TermListSort } from '@myvocab/contracts';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useState } from 'react';
@@ -105,6 +106,8 @@ function KnownList() {
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
   });
+  // No refresh in an app on the home screen: back in the app or back online, a failed list tries again.
+  useRetryOnReturn(list.isError, () => void list.refetch());
   const loaded = list.data?.pages.flatMap((p) => p.terms) ?? [];
   // A returned row turns to dust and takes no room, but stays here, hidden, while Undo can bring it
   // back to its place.

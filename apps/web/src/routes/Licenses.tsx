@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { BackLink, useBackFrom } from '../components/BackLink';
+import { useRetryOnReturn } from '../lib/retry-on-return';
 import { strings } from '../strings';
 
 /** The licences file the build writes (D-099); one file, in English, as the authors ship them. */
@@ -21,6 +22,7 @@ export function Licenses() {
     },
     staleTime: Infinity,
   });
+  useRetryOnReturn(text.isError, () => void text.refetch());
   return (
     <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 pb-12">
       {back && <BackLink text={strings.nav.backTo(back.label)} className="text-sm" />}

@@ -7,6 +7,7 @@ import { Landing } from './routes/Landing';
 import { Layout } from './routes/Layout';
 import { Licenses } from './routes/Licenses';
 import { Privacy } from './routes/Privacy';
+import { RouteError } from './routes/RouteError';
 import { strings } from './strings';
 
 function NotFound() {
@@ -27,6 +28,8 @@ export const routes = [
   {
     path: '/',
     Component: Layout,
+    // A page that fails while showing gets Try again and the way back, not the router's bare error.
+    ErrorBoundary: RouteError,
     children: [
       { index: true, Component: Landing },
       { path: 'known', Component: KnownPage },
@@ -37,7 +40,7 @@ export const routes = [
       { path: '*', Component: NotFound },
     ],
   },
-  { path: '/practice', Component: PracticePage },
+  { path: '/practice', Component: PracticePage, ErrorBoundary: RouteError },
   // Cloudflare Access returns here after its code when Home's quick-term panel found its session
   // expired (admin-api.ts): back to Home with the panel open.
   { path: '/admin/back-to-quick-term', element: <Navigate to="/?quickTerm=open" replace /> },
@@ -47,6 +50,7 @@ export const routes = [
   {
     // The admin bundle is lazy-loaded: learners never download it (PRD §7).
     path: '/admin/*',
+    ErrorBoundary: RouteError,
     lazy: async () => ({ Component: (await import('./features/admin/AdminApp')).AdminApp }),
   },
 ];

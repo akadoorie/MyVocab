@@ -105,7 +105,9 @@ export const he: Strings = {
     emptyGuestBody: 'נסו שפה אחרת.',
     botCheck: 'בודקים שאתם לא רובוט…',
     botCheckFailed: 'בדיקת האבטחה לא עברה. נסו שוב.',
-    genericError: 'משהו השתבש. רעננו את הדף.',
+    genericError: 'משהו השתבש. נסו שוב.',
+    loadFailed: 'משהו השתבש.',
+    retry: 'נסו שוב',
     genericRetrying: 'משהו השתבש. מרענן בעוד 2 שניות.',
     directionOff: 'הכיוון הזה לא זמין כרגע. בחרו כיוון אחר.',
     dailyCap: (remaining: number) =>
@@ -166,7 +168,7 @@ export const he: Strings = {
     loadMore: 'טעינת עוד',
     loading: 'טוען…',
     loadFailed: 'לא הצלחנו לטעון את המונחים המוכרים לכם.',
-    retry: 'ניסיון נוסף',
+    retry: 'נסו שוב',
     emptyTitle: 'עדיין אין מונחים מוכרים',
     emptyBody:
       'כשלוחצים על {know} בכרטיסיה, המונח מגיע לכאן ומפסיק להופיע בתרגולים בכיוון הזה (למשל אנגלית ← עברית). אפשר להחזיר אותו בכל זמן.',
@@ -337,7 +339,7 @@ export const he: Strings = {
   licenses: {
     loading: 'טוען…',
     loadFailed: 'לא הצלחנו לטעון את הרישיונות.',
-    retry: 'ניסיון נוסף',
+    retry: 'נסו שוב',
   },
   notFound: { title: 'הדף לא נמצא', back: 'חזרה להתחלה' },
 };

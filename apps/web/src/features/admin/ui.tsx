@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useToast } from '../../components/Toast';
 import { adminStrings as s } from '../../strings-admin';
 import { RefreshIcon } from '../../components/Icons';
+import { useRetryOnReturn } from '../../lib/retry-on-return';
 
 /** Small shared building blocks of the admin pages. */
 
@@ -58,6 +59,9 @@ export function Loading() {
 }
 
 export function ErrorState({ onRetry }: { onRetry: () => void }) {
+  // Also tried again when the app comes back to the front or back online (no refresh on a phone's
+  // home-screen app).
+  useRetryOnReturn(true, onRetry);
   return (
     <div role="alert" className="py-8 text-center">
       <p className="text-dontknow">{s.common.loadFailed}</p>
