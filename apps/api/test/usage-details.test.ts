@@ -114,7 +114,7 @@ describe('reading the details from Cloudflare', () => {
                 {
                   count: 14,
                   sum: { rowsRead: 38_906, rowsWritten: 0, queryDurationMs: 55.2 },
-                  dimensions: { query: ' SELECT  g.kind\n FROM term_gaps ' },
+                  dimensions: { query: ' SELECT  c.lang\n FROM term_cards ' },
                 },
               ],
               total: [{ sum: { rowsRead: 147_550 } }],
@@ -126,7 +126,7 @@ describe('reading the details from Cloudflare', () => {
     expect(await source.queries('2026-12-08', '2026-12-08')).toEqual({
       queries: [
         {
-          sql: 'SELECT g.kind FROM term_gaps',
+          sql: 'SELECT c.lang FROM term_cards',
           calls: 14,
           rowsRead: 38_906,
           rowsWritten: 0,

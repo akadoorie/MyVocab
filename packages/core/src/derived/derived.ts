@@ -1,35 +1,22 @@
 import type { LangCode } from '../lang/languages';
 import { lettersKey } from '../text/normalize';
-import { translationCount, type TermData } from '../term/types';
+import { strategyFor } from '../card/strategies';
+import type { TermData } from '../term/types';
 
 /**
  * Helpers for the derived data (PRD §11.2): facts about a term that are stored when the admin saves
- * it, so admin filters and search are index lookups instead of reading every term.
+ * it, so admin filters, counts and search are index lookups instead of reading every term.
  */
-
-export const GAP_KINDS = ['no_translation', 'no_gloss', 'not_playable', 'no_hints'] as const;
-export type GapKind = (typeof GAP_KINDS)[number];
-
-/** A gap row: what the term lacks, in which language ('' for `no_hints`). */
-export type TermGap = { kind: GapKind; lang: LangCode };
 
 /**
- * What a term lacks, for the admin filters. `langs`: every known language (inactive ones too, so
- * their content can be prepared, D-027). `not_playable` isn't stored: it is "no ready card in that
- * language", looked up in `term_cards` (D-296).
+ * How many of the term's meanings show on none of its cards (D-301, the Dashboard's "Unused data"):
+ * in no language does the card back have something for them (core strategies: a gloss, or for
+ * another language a translation). `langs`: every known language, as for the ready cards.
  */
-export function termGaps(term: TermData, langs: readonly LangCode[]): TermGap[] {
-  const gaps: TermGap[] = [];
-  for (const lang of langs) {
-    if (lang !== term.lang && translationCount(term, lang) === 0) {
-      gaps.push({ kind: 'no_translation', lang });
-    }
-    if (!term.meanings.some((m) => m.glosses[lang] !== undefined)) {
-      gaps.push({ kind: 'no_gloss', lang });
-    }
-  }
-  if (!term.meanings.some((m) => m.hints.length > 0)) gaps.push({ kind: 'no_hints', lang: '' });
-  return gaps;
+export function unusedMeanings(term: TermData, langs: readonly LangCode[]): number {
+  return term.meanings.filter((m) =>
+    langs.every((target) => strategyFor(term.lang, target).meaning(term, m, target) === null),
+  ).length;
 }
 
 const WORD_SPLIT = /[\s\p{P}\p{S}]+/u;

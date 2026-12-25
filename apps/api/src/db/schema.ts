@@ -23,7 +23,7 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
-import type { GapKind, LangCode, StoredCard, TextDir } from '@myvocab/core';
+import type { LangCode, StoredCard, TextDir } from '@myvocab/core';
 
 // ---------------------------------------------------------------------------------------------
 // Better Auth (core tables + admin plugin fields)
@@ -200,6 +200,11 @@ export const terms = sqliteTable(
       .default(sql`'[]'`),
     // Derived: how many meanings the term has (for the "Multiple meanings" filter).
     meaningCount: integer('meaning_count').notNull().default(0),
+    // Derived (D-301): on no card in any direction, its own or another term's back ("Unused data").
+    onNoCard: integer('on_no_card', { mode: 'boolean' }).notNull().default(false),
+    // Derived (D-301): how many of its meanings show on none of its cards (no gloss, no other
+    // language).
+    unusedMeanings: integer('unused_meanings').notNull().default(0),
     version: integer('version').notNull().default(1),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: integer('created_at').notNull(),
@@ -233,6 +238,13 @@ export const terms = sqliteTable(
     index('ix_terms_multiple')
       .on(t.lang)
       .where(sql`meaning_count > 1 AND deleted_at IS NULL`),
+    // The Dashboard's "Unused data" counts read only the matching terms (D-301).
+    index('ix_terms_on_no_card')
+      .on(t.isCard)
+      .where(sql`on_no_card = 1 AND deleted_at IS NULL`),
+    index('ix_terms_unused_meanings')
+      .on(t.id)
+      .where(sql`unused_meanings > 0 AND on_no_card = 0 AND deleted_at IS NULL`),
     // The admin Terms list's sort orders (cursor paging, §11.2).
     index('ix_terms_updated')
       .on(t.updatedAt, t.id)
@@ -520,23 +532,6 @@ export const practiceCounts = sqliteTable(
     count: integer('count').notNull(),
   },
   (t) => [primaryKey({ columns: [t.langSource, t.langTarget, t.topicId, t.sample] })],
-);
-
-/** What a term lacks, for the admin filters: a row exists when the term lacks it. */
-export const termGaps = sqliteTable(
-  'term_gaps',
-  {
-    kind: text('kind').$type<GapKind>().notNull(),
-    lang: text('lang').notNull(),
-    termId: text('term_id')
-      .notNull()
-      .references(() => terms.id, { onDelete: 'cascade' }),
-  },
-  (t) => [
-    primaryKey({ columns: [t.kind, t.lang, t.termId] }),
-    index('ix_gaps_term').on(t.termId),
-    check('ck_gaps_kind', sql`kind IN ('no_translation','no_gloss','not_playable','no_hints')`),
-  ],
 );
 
 /**

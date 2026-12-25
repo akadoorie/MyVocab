@@ -148,7 +148,7 @@ describe('pnpm db:export', () => {
     }
     const dataSql = readFileSync(path.join(dir, 'sqlite', 'data.sql'), 'utf8');
     expect(dataSql).toMatch(/INSERT INTO "?terms"? /);
-    expect(dataSql).not.toMatch(/INSERT INTO "?(term_cards|practice_pool|term_gaps)"? /);
+    expect(dataSql).not.toMatch(/INSERT INTO "?(term_cards|practice_pool|term_search_words)"? /);
     expect(readFileSync(path.join(dir, 'sqlite', 'schema.sql'), 'utf8')).toMatch(
       /CREATE TABLE [`"]?term_cards/,
     );

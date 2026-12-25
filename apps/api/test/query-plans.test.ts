@@ -68,7 +68,6 @@ const LARGE = [
   'term_cards',
   'practice_pool',
   'practice_counts',
-  'term_gaps',
   'term_search_words',
   'usage_counters',
   'usage_daily',
@@ -111,6 +110,23 @@ async function fullScans(log: Captured[]): Promise<string[]> {
 beforeEach(seedFixtures);
 
 describe('query plans of the frequent requests', () => {
+  it('the Dashboard counts its unused data through partial indexes, reading only those terms (D-301)', async () => {
+    const plan = async (query: string) =>
+      (await env.DB.prepare(`EXPLAIN QUERY PLAN ${query}`).all<{ detail: string }>()).results
+        .map((r) => r.detail)
+        .join(' | ');
+    expect(
+      await plan(
+        'SELECT is_card, COUNT(*) FROM terms WHERE on_no_card = 1 AND deleted_at IS NULL GROUP BY is_card',
+      ),
+    ).toMatch(/USING (?:COVERING )?INDEX ix_terms_on_no_card/);
+    expect(
+      await plan(
+        'SELECT COUNT(*) FROM terms WHERE unused_meanings > 0 AND on_no_card = 0 AND deleted_at IS NULL',
+      ),
+    ).toMatch(/USING (?:COVERING )?INDEX ix_terms_unused_meanings/);
+  });
+
   it('use keys and indexes, never a full scan of a large table', async () => {
     const learner = await signIn();
     const one = await termId('fx-word-1');
@@ -162,7 +178,8 @@ describe('query plans of the frequent requests', () => {
     await c.learner.listKnown(learner.userId, { sort: 'newest', topicId: other });
     await c.admin.terms.list({ sort: 'updated' });
     await c.admin.terms.list({ sort: 'text', lang: 'en', q: 'word' });
-    await c.admin.terms.list({ sort: 'saved', gap: 'no_translation:he' });
+    await c.admin.terms.list({ sort: 'saved', gap: 'on_no_card' });
+    await c.admin.terms.list({ sort: 'updated', gap: 'unused_meaning' });
     await c.admin.terms.list({ sort: 'updated', gap: 'not_playable:he' });
     await c.admin.terms.list({ sort: 'updated', topicId: other });
     await c.admin.terms.get(one);

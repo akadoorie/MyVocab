@@ -5,7 +5,7 @@ import {
   normalize,
   searchWords,
   storedCard,
-  termGaps,
+  unusedMeanings,
 } from '@myvocab/core';
 import { sql, type SQL } from 'drizzle-orm';
 import { runBatch } from '../db/batch';
@@ -58,7 +58,6 @@ export function removeDerived(termIds: readonly string[]): SQL[] {
         WHERE ${sameKey}`,
     sql`DELETE FROM practice_pool WHERE term_id IN ${inList(ids)}`,
     sql`DELETE FROM term_cards WHERE term_id IN ${inList(ids)}`,
-    sql`DELETE FROM term_gaps WHERE term_id IN ${inList(ids)}`,
     sql`DELETE FROM term_search_words WHERE term_id IN ${inList(ids)}`,
   ];
 }
@@ -79,8 +78,8 @@ export function invalidateDerived(termIds: readonly string[], now: number): SQL[
 }
 
 /**
- * Derived data (PRD §11.2): ready cards, the practice pool and its counts, gaps, search words and
- * meaning counts, rebuilt from the content tables.
+ * Derived data (PRD §11.2): ready cards, the practice pool and its counts, search words, and each
+ * term's meaning count and "Unused data" columns (D-301), rebuilt from the content tables.
  */
 export class DerivedDataService {
   constructor(
@@ -157,16 +156,19 @@ export class DerivedDataService {
           GROUP BY 1, 2, 3, 4
           ON CONFLICT (lang_source, lang_target, topic_id, sample)
           DO UPDATE SET count = count + excluded.count`,
-      sql`INSERT OR IGNORE INTO term_gaps (kind, lang, term_id)
-          SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]')
-          FROM json_each(${json(rows.gaps)})`,
       sql`INSERT OR IGNORE INTO term_search_words (lang, word, term_id)
           SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]')
           FROM json_each(${json(rows.words)})`,
+      // The term's own derived columns: its meaning count, and whether it is on no card and how many
+      // of its meanings show nowhere (D-301, the Dashboard's "Unused data").
       sql`UPDATE terms
-          SET meaning_count = (SELECT json_extract(value, '$[1]') FROM json_each(${json(rows.meaningCounts)})
-                               WHERE json_extract(value, '$[0]') = terms.id)
-          WHERE id IN (SELECT json_extract(value, '$[0]') FROM json_each(${json(rows.meaningCounts)}))`,
+          SET meaning_count = f.meaning_count, on_no_card = f.on_no_card,
+              unused_meanings = f.unused_meanings
+          FROM (SELECT json_extract(value, '$[0]') AS id, json_extract(value, '$[1]') AS meaning_count,
+                       json_extract(value, '$[2]') AS on_no_card,
+                       json_extract(value, '$[3]') AS unused_meanings
+                FROM json_each(${json(rows.facts)})) AS f
+          WHERE terms.id = f.id`,
       // The text's two keys, from the text (D-269: the migration marked every term to re-key it).
       sql`UPDATE terms
           SET normalized_text = (SELECT json_extract(value, '$[1]') FROM json_each(${json(rows.keys)})
@@ -195,16 +197,20 @@ export class DerivedDataService {
     const pool: [string, string, number, number, number, string][] = [];
     /** One entry per card a selection can deal: [lang_source, lang_target, topic_id, sample]. */
     const counted: [string, string, number, number][] = [];
-    const gaps: [string, string, string][] = [];
     const words: [string, string, string][] = [];
-    const meaningCounts: [string, number][] = [];
+    /** Per term: [id, meaning_count, on_no_card, unused_meanings]. */
+    const facts: [string, number, 0 | 1, number][] = [];
     const keys: [string, string, string][] = [];
     const key = this.deps.randKey ?? randKey;
     for (const node of nodes) {
       const term = node.data;
-      meaningCounts.push([term.id, term.meanings.length]);
       keys.push([term.id, normalize(term.text), lettersKey(term.text)]);
-      if (node.deleted) continue;
+      const unused = unusedMeanings(term, langs);
+      if (node.deleted) {
+        facts.push([term.id, term.meanings.length, 1, unused]);
+        continue;
+      }
+      const cardsBefore = cards.length;
       for (const target of langs) {
         if (!isPlayable(term, target)) continue;
         // Practised only as a card of its own, and only once approved (FR-A10b).
@@ -231,9 +237,9 @@ export class DerivedDataService {
           counted.push([term.lang, target, topicId, 0]);
         }
       }
-      for (const gap of termGaps(term, langs)) gaps.push([gap.kind, gap.lang, term.id]);
+      facts.push([term.id, term.meanings.length, cards.length === cardsBefore ? 1 : 0, unused]);
       for (const word of searchWords(term.text)) words.push([term.lang, word, term.id]);
     }
-    return { cards, pool, counted, gaps, words, meaningCounts, keys };
+    return { cards, pool, counted, words, facts, keys };
   }
 }

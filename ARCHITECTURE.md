@@ -130,7 +130,7 @@ flowchart TD
   R --> C["term_cards: the finished card per direction"]
   R --> P["practice_pool: playable rows, new random keys"]
   R --> N["practice_counts: +1 / −1"]
-  R --> G["term_gaps, meaning_count, term_search_words"]
+  R --> G["meaning_count, on_no_card, unused_meanings, term_search_words"]
   S -.->|"same D1 batch, with the audit entry:<br/>remove their derived rows, mark them pending"| R
 ```
 
@@ -249,8 +249,8 @@ sequenceDiagram
 
 - **Cursor paging**: "the 50 after the last one seen" instead of "page 7" (which reads and throws away the rows before
   it).
-- **Stored facts for filters**: gaps such as "no Hebrew translation" are rows written on save, so a filter is an index
-  lookup.
+- **Stored facts for filters**: facts such as "on no card" are columns written on save, with partial indexes, so a
+  filter or a Dashboard count reads only the matching terms.
 - **Search words**: one row per word of a term's text, so typing "blu" jumps to "Once in a blue moon" (about 10–20 rows
   per keystroke instead of every term).
 - **Start from the learner's rows**: anything about one learner (their known counts, which cards they saved) starts

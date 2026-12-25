@@ -123,10 +123,6 @@ export class OpsAdminService {
         byLang: s.byLang,
         notCards: s.notCards,
         awaitingApproval: s.awaitingApproval,
-        missingTranslation: s.missingTranslation,
-        noGloss: s.noGloss,
-        noHints: s.noHints,
-        noMeanings: s.noMeanings,
         multipleMeanings: s.multipleMeanings,
         sampleSet: s.sampleSet,
         // What guests can play: not the directions that are off (D-259).
@@ -134,6 +130,7 @@ export class OpsAdminService {
           (d) => !settings['directions.off'].includes(directionKey(d.langSource, d.langTarget)),
         ),
       },
+      unused: s.unused,
       users: { total: s.users, admins: s.admins },
       trash: s.trash,
       limitEvents24h: s.limitEvents,

@@ -1,5 +1,4 @@
 import { BULK_TOPICS_MAX, type AdminTermListQuery } from '@myvocab/contracts';
-import { GAP_KINDS } from '@myvocab/core';
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -44,6 +43,8 @@ type ListState = {
   sort: Sort;
 };
 const LIST_KEY = 'myvocab.admin.terms';
+/** The Gaps filter's kinds (`not_playable` takes a language: `not_playable:he`). */
+const GAP_KINDS = ['no_meanings', 'not_playable', 'on_no_card', 'unused_meaning'];
 const DEFAULT_LIST: ListState = {
   search: '',
   lang: '',
@@ -70,11 +71,10 @@ function savedList(): ListState {
     (k) => typeof merged[k as keyof ListState] === typeof DEFAULT_LIST[k as keyof ListState],
   );
   if (!valid) return DEFAULT_LIST;
-  // A gap filter saved by an older version, with a kind since renamed, starts empty.
+  // A gap filter saved by an older version, with a kind since renamed or removed (D-301), starts
+  // empty.
   const gapKind = merged.gap.split(':')[0] ?? '';
-  return merged.gap && ![...GAP_KINDS, 'no_meanings'].includes(gapKind)
-    ? { ...merged, gap: '' }
-    : merged;
+  return merged.gap && !GAP_KINDS.includes(gapKind) ? { ...merged, gap: '' } : merged;
 }
 
 /** `/admin/terms` (FR-A10): search, filters, sort, 50 at a time with "Load more"; bulk topics. */
@@ -313,13 +313,13 @@ export function TermsPage() {
           (v) => set('gap', v),
           [
             ['', s.terms.gapNone],
+            ['on_no_card', s.terms.gapOnNoCard],
+            ['unused_meaning', s.terms.gapUnusedMeaning],
             ['no_meanings', s.terms.gapMeanings],
-            ...allLangs.flatMap((l): [string, string][] => [
-              [`no_translation:${l.code}`, s.terms.gapTranslation(l.name)],
-              [`no_gloss:${l.code}`, s.terms.gapGloss(l.name)],
-              [`not_playable:${l.code}`, s.terms.gapNotPlayable(l.name)],
+            ...allLangs.map((l): [string, string] => [
+              `not_playable:${l.code}`,
+              s.terms.gapNotPlayable(l.name),
             ]),
-            ['no_hints', s.terms.gapHints],
           ],
           true,
         )}

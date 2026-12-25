@@ -521,13 +521,10 @@ describe('languages (FR-A35)', () => {
     expect(home.languages.find((l) => l.code === 'he')?.labels.gloss).toBe('פירוש');
   });
 
-  it('deletes an inactive language nothing uses, with its gaps and turned-off directions (D-295)', async () => {
+  it('deletes an inactive language nothing uses, with its turned-off directions (D-295)', async () => {
     const del = (code: string) => req(`/admin/languages/${code}`, { method: 'DELETE' });
-    const rows = async (q: string) => (await env.DB.prepare(q).first<{ n: number }>())!.n;
     expect((await addArabic()).status).toBe(201);
     await createContainer(env.DB).derived.rebuildAll();
-    const arGaps = "SELECT COUNT(*) AS n FROM term_gaps WHERE lang = 'ar'";
-    expect(await rows(arGaps)).toBeGreaterThan(0);
     const turn = (langSource: string, langTarget: string) =>
       req('/admin/languages/directions', {
         method: 'PUT',
@@ -581,7 +578,6 @@ describe('languages (FR-A35)', () => {
       "SELECT value FROM app_settings WHERE key = 'directions.off'",
     ).first<{ value: string }>();
     expect(JSON.parse(off!.value)).toEqual(['he:en']);
-    expect(await rows(arGaps)).toBe(0);
     expect(await actions()).toEqual([
       'language.create',
       'direction.update',
@@ -1025,27 +1021,29 @@ describe('audit log (FR-A70–71) and dashboard (FR-A1)', () => {
     }
   });
 
-  it('counts terms, gaps, users, trash and limit events', async () => {
-    const stats = await (
-      await req('/admin/stats')
-    ).json<{
+  it('counts terms, users, trash and limit events, and the unused data (D-301)', async () => {
+    type Stats = {
       terms: {
         total: number;
         notCards: number;
         awaitingApproval: number;
-        missingTranslation: Record<string, number>;
-        noGloss: number;
-        noHints: number;
-        noMeanings: number;
         multipleMeanings: number;
         byLang: { lang: string; count: number }[];
       };
+      unused: {
+        cardsNotDealt: number;
+        otherNoCard: number;
+        unusedMeaning: number;
+        emptyTopics: number;
+      };
       users: { total: number; admins: number };
       trash: number;
-    }>();
+    };
+    const stats = await (await req('/admin/stats')).json<Stats>();
     // The version and when it was deployed are on /api/version (D-221), not here.
     expect(stats).not.toHaveProperty('version');
     expect(stats).not.toHaveProperty('deployedAt');
+    expect(stats.terms).not.toHaveProperty('missingTranslation');
     expect(stats.terms).toMatchObject({
       total: 20,
       notCards: 11,
@@ -1056,15 +1054,43 @@ describe('audit log (FR-A70–71) and dashboard (FR-A1)', () => {
         { lang: 'he', count: 10 },
       ],
     });
-    // Only fx-word-4 has no Hebrew translation; every Hebrew term has an English one.
-    expect(stats.terms.missingTranslation).toEqual({ en: 0, he: 1 });
-    // fx-word-3 has no gloss in its own language.
-    expect(stats.terms.noGloss).toBeGreaterThanOrEqual(1);
+    // Every fixture term is on some card, with every meaning shown.
+    expect(stats.unused).toMatchObject({ cardsNotDealt: 0, otherNoCard: 0, unusedMeaning: 0 });
     expect(stats.users).toEqual({ total: 1, admins: 1 });
     expect(stats.trash).toBe(0);
-    // A new term has no meaning yet: one more under "No meanings".
+
+    // A card with nothing on its back, a translation-less term with Card: No, a meaning that shows
+    // nowhere on a term that has a card, and a topic nobody uses.
     await req('/admin/terms', { method: 'POST', json: { lang: 'en', text: 'fx-bare' } });
-    const after = await (await req('/admin/stats')).json<typeof stats>();
-    expect(after.terms.noMeanings).toBe(stats.terms.noMeanings + 1);
+    const report = await createContainer(env.DB).csvImport.run({
+      csvText: ['meaning,lang,text,card', 'u1,en,fx-bare-off,false', 'u2,en,fx-word-1,'].join('\n'),
+      fileName: 'unused.csv',
+      dryRun: false,
+      createMissingTopics: false,
+      actor: null,
+      limits: null,
+    });
+    expect(report.errors).toEqual([]);
+    await req('/admin/topics', { method: 'POST', json: { slug: 'unused', name: 'Unused topic' } });
+    const after = await (await req('/admin/stats')).json<Stats>();
+    expect(after.unused).toEqual({
+      cardsNotDealt: 1,
+      otherNoCard: 1,
+      unusedMeaning: 1,
+      emptyTopics: stats.unused.emptyTopics + 1,
+    });
+    // The Terms list shows the same terms behind each box.
+    const texts = async (q: string) =>
+      (await (await req(`/admin/terms${q}`)).json<{ terms: { text: string }[] }>()).terms
+        .map((t) => t.text)
+        .sort();
+    expect(await texts('?gap=on_no_card&isCard=true')).toEqual(['fx-bare']);
+    expect(await texts('?gap=on_no_card&isCard=false')).toEqual(['fx-bare-off']);
+    expect(await texts('?gap=unused_meaning')).toEqual(['fx-word-1']);
+    // In Trash, it is no longer unused data.
+    const bare = await termId('fx-bare');
+    expect((await req(`/admin/terms/${bare}`, { method: 'DELETE' })).status).toBe(200);
+    const trashed = await (await req('/admin/stats')).json<Stats>();
+    expect(trashed.unused.cardsNotDealt).toBe(0);
   });
 });

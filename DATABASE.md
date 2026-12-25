@@ -30,7 +30,7 @@ repository contains no real vocabulary.
 | **Sign-in** (Better Auth) | `user`, `session`, `account`, `verification`                                                                                                          | The sign-in library                                 |
 | **Vocabulary**            | `languages`, `topics`, `terms`, `meanings`, `meaning_glosses`, `term_meanings`, `term_topics`, `quick_terms`, `card_flags`, `meaning_warning_reviews` | Admins (editor, import, practice)                   |
 | **Learners**              | `user_known_terms`, `user_saved_cards`                                                                                                                | Learners, through their practices                   |
-| **Derived**               | `term_cards`, `practice_pool`, `practice_counts`, `term_gaps`, `term_search_words`, `term_derived_pending`                                            | The app, rebuilt from the vocabulary; never by hand |
+| **Derived**               | `term_cards`, `practice_pool`, `practice_counts`, `term_search_words`, `term_derived_pending`                                                         | The app, rebuilt from the vocabulary; never by hand |
 | **Operations**            | `app_settings`, `usage_counters`, `usage_daily`, `learner_daily`, `known_term_ranks`, `audit_log`, `backup_runs`, `storage_daily`, `job_status`       | Admins (settings) and the app                       |
 
 The **vocabulary** tables are the source of truth for content. The **derived** tables are copies prepared from them
@@ -103,7 +103,6 @@ erDiagram
 
   terms ||--o{ term_cards : "term_id"
   terms ||--o{ practice_pool : "term_id"
-  terms ||--o{ term_gaps : "term_id"
   terms ||--o{ term_search_words : "term_id"
   terms ||--o{ known_term_ranks : "term_id"
   terms ||--o| term_derived_pending : "term_id"
@@ -209,11 +208,6 @@ erDiagram
     integer topic_id PK
     integer sample PK
   }
-  term_gaps {
-    text kind PK
-    text lang PK
-    text term_id PK, FK
-  }
   term_search_words {
     text lang PK
     text word PK
@@ -288,7 +282,6 @@ table allows more.
 | `terms`                | `card_flags`              | `card_flags.term_id`                                                    | Deleted with it (one per direction)        |
 | `terms`                | `term_cards`              | `term_cards.term_id`                                                    | Deleted with it (one per direction)        |
 | `terms`                | `practice_pool`           | `practice_pool.term_id`                                                 | Deleted with it                            |
-| `terms`                | `term_gaps`               | `term_gaps.term_id`                                                     | Deleted with it                            |
 | `terms`                | `term_search_words`       | `term_search_words.term_id`                                             | Deleted with it                            |
 | `terms`                | `known_term_ranks`        | `known_term_ranks.term_id`                                              | Deleted with it                            |
 | `topics`               | `practice_pool`           | `practice_pool.topic_id` (by value)                                     | Kept by the app                            |
@@ -489,6 +482,8 @@ One row per term: a word, an expression or an idiom, in one language.
 | `literal`                     | JSON    | Word-for-word translations: `{"he": ["…"]}`. Never into the term's own language (checked)                       |
 | `literal_same_as_translation` | JSON    | Languages where the literal translation is the same as the translation: `["he"]`                                |
 | `meaning_count`               | integer | Derived: how many meanings the term has                                                                         |
+| `on_no_card`                  | 0/1     | Derived: on no card in any direction, its own or another term's back (the Dashboard's "Unused data", D-301)     |
+| `unused_meanings`             | integer | Derived: how many of its meanings show on none of its cards (no gloss, no term in another language)             |
 | `version`                     | integer | Goes up on every change; an edit sent with an old version is refused (no silent overwrites)                     |
 | `created_by`                  | text FK | → `user.id`; emptied if that account is deleted                                                                 |
 | `created_at`, `updated_at`    | time    |                                                                                                                 |
@@ -497,17 +492,19 @@ One row per term: a word, an expression or an idiom, in one language.
 
 **Indexes** (all but `ix_terms_trash` cover live terms only, `deleted_at IS NULL`):
 
-| Index               | Columns                      | Serves                                          |
-| ------------------- | ---------------------------- | ----------------------------------------------- |
-| `ux_terms_identity` | `lang`, `normalized_text`    | **Unique:** one live term per text per language |
-| `ix_terms_trash`    | `deleted_at` (Trash only)    | The Trash list and the purge                    |
-| `ix_terms_awaiting` | `lang` (awaiting approval)   | The "Awaiting approval" filter                  |
-| `ix_terms_not_card` | `lang` (`is_card = 0`)       | The "Card: No" filter                           |
-| `ix_terms_multiple` | `lang` (`meaning_count > 1`) | The "Multiple meanings" filter                  |
-| `ix_terms_updated`  | `updated_at`, `id`           | The admin Terms list sorted by last change      |
-| `ix_terms_created`  | `created_at`, `id`           | … sorted by creation                            |
-| `ix_terms_text`     | `letters_text`, `id`         | … sorted A→Z across languages                   |
-| `ix_terms_letters`  | `lang`, `letters_text`       | The terms with the same letters (D-269)         |
+| Index                      | Columns                                         | Serves                                          |
+| -------------------------- | ----------------------------------------------- | ----------------------------------------------- |
+| `ux_terms_identity`        | `lang`, `normalized_text`                       | **Unique:** one live term per text per language |
+| `ix_terms_trash`           | `deleted_at` (Trash only)                       | The Trash list and the purge                    |
+| `ix_terms_awaiting`        | `lang` (awaiting approval)                      | The "Awaiting approval" filter                  |
+| `ix_terms_not_card`        | `lang` (`is_card = 0`)                          | The "Card: No" filter                           |
+| `ix_terms_multiple`        | `lang` (`meaning_count > 1`)                    | The "Multiple meanings" filter                  |
+| `ix_terms_on_no_card`      | `is_card` (`on_no_card = 1`)                    | The Dashboard's "on no card" counts and filter  |
+| `ix_terms_unused_meanings` | `id` (`unused_meanings > 0 AND on_no_card = 0`) | "Terms with an unused meaning"                  |
+| `ix_terms_updated`         | `updated_at`, `id`                              | The admin Terms list sorted by last change      |
+| `ix_terms_created`         | `created_at`, `id`                              | … sorted by creation                            |
+| `ix_terms_text`            | `letters_text`, `id`                            | … sorted A→Z across languages                   |
+| `ix_terms_letters`         | `lang`, `letters_text`                          | The terms with the same letters (D-269)         |
 
 ### `meanings`
 
@@ -709,18 +706,6 @@ recounted.
 | `lang_source`, `lang_target`, `topic_id`, `sample` | PK      | The selection (`topic_id = 0`: all topics) |
 | `count`                                            | integer |                                            |
 
-### `term_gaps`
-
-What a term lacks, for the admin filters: a row exists when the term lacks it. `WITHOUT ROWID`.
-
-| Column    | Type        | Notes                                                                                                           |
-| --------- | ----------- | --------------------------------------------------------------------------------------------------------------- |
-| `kind`    | text PK     | `no_translation`, `no_gloss` or `no_hints` (`not_playable` is still allowed by the check, but no longer stored) |
-| `lang`    | text PK     | The language it lacks (`no_translation`: into that language). `''` for `no_hints`                               |
-| `term_id` | text PK, FK | → `terms.id`. Indexed (`ix_gaps_term`)                                                                          |
-
-"Not playable" in a language isn't stored: it is "no row in `term_cards` for that language" (D-296).
-
 ### `term_search_words`
 
 One row per distinct word of a term's text, normalized, for admin search and autocomplete. `WITHOUT ROWID`.
@@ -892,7 +877,6 @@ SELECT * FROM term_topics          WHERE term_id = '<term id>';
 SELECT * FROM topics               WHERE id = <topic id>;
 SELECT * FROM term_cards           WHERE term_id = '<term id>';
 SELECT * FROM practice_pool        WHERE term_id = '<term id>';
-SELECT * FROM term_gaps            WHERE term_id = '<term id>';
 SELECT * FROM term_search_words    WHERE term_id = '<term id>';
 ```
 
@@ -975,14 +959,13 @@ WHERE meaning_count > 1 AND deleted_at IS NULL
 ORDER BY letters_text;
 ```
 
-### English terms with no Hebrew translation (from the derived gaps)
+### Terms on no card (the Dashboard's "Unused data")
 
 ```sql
-SELECT t.id, t.text
-FROM term_gaps g
-JOIN terms t ON t.id = g.term_id AND t.deleted_at IS NULL
-WHERE g.kind = 'no_translation' AND g.lang = 'he' AND t.lang = 'en'
-ORDER BY t.letters_text;
+SELECT id, lang, text, is_card
+FROM terms
+WHERE on_no_card = 1 AND deleted_at IS NULL
+ORDER BY letters_text;
 ```
 
 ### Search by the start of a word

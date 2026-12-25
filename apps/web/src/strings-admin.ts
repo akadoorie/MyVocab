@@ -97,10 +97,6 @@ export const adminStrings = {
     terms: 'Terms',
     notCards: 'Not cards (Card: No)',
     awaitingApproval: 'Awaiting approval',
-    missingTranslation: (lang: string) => `No ${lang} translation`,
-    noGloss: 'No gloss in their own language',
-    noHints: 'Without hints',
-    noMeanings: 'No meanings',
     multipleMeanings: 'Multiple meanings',
     sampleSet: 'In the Sample set',
     sampleByDirection: 'What guests can play (Sample set)',
@@ -112,6 +108,24 @@ export const adminStrings = {
     limitEvents: 'Limit events (24 h)',
     byLanguage: 'Terms by language',
     byLanguageInfo: 'Terms per language, translations included (Trash not counted).',
+    /** "Unused data" (D-301): what can never reach a learner. */
+    unused: {
+      title: 'Unused data',
+      help: 'Data that never reaches a learner: fill it in or remove it. Trash not counted.',
+      cardsNotDealt: 'Cards that can’t be dealt',
+      otherNoCard: 'Other terms on no card',
+      unusedMeaning: 'Terms with an unused meaning',
+      emptyTopics: 'Topics with no terms',
+      info: {
+        cardsNotDealt:
+          'Card: Yes, but nothing to show on the back in any language (no translation, no gloss), so no practice deals it. Opens the Terms list with them.',
+        otherNoCard:
+          'Card: No, and on no other term’s card either: no translation and no gloss. Opens the Terms list with them.',
+        unusedMeaning:
+          'Terms that are on a card but have a meaning that shows on none of their cards: no gloss and no term in another language. Opens the Terms list with them.',
+        emptyTopics: 'Topics no term uses ("Other" isn’t counted). Opens Topics.',
+      },
+    },
     /** The boxes' tips. */
     info: {
       terms:
@@ -119,12 +133,6 @@ export const adminStrings = {
       notCards:
         'Terms set to Card: No: never shown as a card of their own; usually translations of a card.',
       awaitingApproval: 'Terms added by an agent and not yet approved by an admin.',
-      missingTranslation: (lang: string) =>
-        `Terms with no ${lang} translation. A card without one can’t be practised into ${lang}.`,
-      noGloss: 'Terms with no gloss (a short explanation) in their own language.',
-      noHints: 'Terms without hints.',
-      noMeanings:
-        'Terms with no meaning: no translations or glosses, so no card. Opens the Terms list with them.',
       multipleMeanings: 'Terms with more than one meaning; each meaning has its own card back.',
       sampleSet:
         'Terms in the Sample set: what guests practise without signing in. Opens the Terms list.',
@@ -695,10 +703,9 @@ export const adminStrings = {
     gaps: 'Gaps',
     gapNone: 'Any',
     gapMeanings: 'No meanings',
-    gapTranslation: (lang: string) => `No ${lang} translation`,
-    gapGloss: (lang: string) => `No ${lang} gloss`,
     gapNotPlayable: (lang: string) => `Not playable into ${lang}`,
-    gapHints: 'No hints',
+    gapOnNoCard: 'On no card',
+    gapUnusedMeaning: 'Has an unused meaning',
     translations: (lang: string, n: number) => `${lang} ${n}`,
     glosses: 'Glosses',
     hints: (n: number) => `${n} ${n === 1 ? 'hint' : 'hints'}`,

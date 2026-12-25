@@ -53,13 +53,12 @@ export const PERSONAL_TABLES: readonly string[] = [
 /**
  * Derived tables (PRD §11.2): rebuilt from the content tables, so an export leaves their rows out
  * (their schema stays) and a restore ends with `pnpm db:rebuild-derived`. Reading them twice a day
- * was most of what the backups read (the missing-items table alone has several rows per term).
+ * was most of what the backups read.
  */
 export const DERIVED_TABLES: readonly string[] = [
   'term_cards',
   'practice_pool',
   'practice_counts',
-  'term_gaps',
   'term_search_words',
   'term_derived_pending',
 ];
@@ -403,7 +402,7 @@ const TABLE_NOTES: Record<string, string> = {
   topics:
     'Topics. Terms link to them through `term_topics`. `builtin` = "Other": the terms with no topic (it has no `term_topics` rows).',
   terms:
-    'One row per term (a word, expression or idiom in one language), with a UUID. `literal` is `{ "<lang>": [entries] }` (word for word); `literal_same_as_translation` lists the languages whose translation is also literal. `is_card` = shown in practices; `awaiting_approval` = added by an agent, not yet approved. `deleted_at` set = in Trash.',
+    'One row per term (a word, expression or idiom in one language), with a UUID. `literal` is `{ "<lang>": [entries] }` (word for word); `literal_same_as_translation` lists the languages whose translation is also literal. `is_card` = shown in practices; `awaiting_approval` = added by an agent, not yet approved. `deleted_at` set = in Trash. `meaning_count`, `on_no_card` and `unused_meanings` are derived (rebuilt with the derived tables).',
   meanings:
     'One row per meaning (UUID). Terms of every language attach to it through `term_meanings`.',
   meaning_glosses: 'A meaning described in one language (optional; one per meaning per language).',
@@ -419,8 +418,6 @@ const TABLE_NOTES: Record<string, string> = {
     'Derived: playable cards per direction and topic, with random keys for picking. Not exported.',
   practice_counts:
     'Derived: how many playable cards per direction, topic and sample set. Not exported.',
-  term_gaps:
-    'Derived: what each term is missing (translation, gloss, hints) per language. Not exported.',
   term_search_words:
     'Derived: the words of each term and its translations, for admin search. Not exported.',
   term_derived_pending: 'Terms whose derived rows are waiting to be rebuilt. Not exported.',

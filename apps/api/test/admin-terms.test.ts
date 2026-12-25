@@ -460,7 +460,8 @@ describe('GET /api/admin/terms', () => {
     const texts = async (q: string) => (await list(q)).terms.map((t) => t.text).sort();
     expect(await texts('?lang=he&isCard=true')).toEqual(['מילה-א']);
     expect(await texts('?isCard=false&lang=en')).toEqual(['fx-draft', 'fx-he-a']);
-    expect(await texts('?lang=en&gap=no_translation:he')).toEqual(['fx-word-4']);
+    // The stored gaps are gone (D-301): their filter values are refused.
+    expect((await req('/admin/terms?gap=no_translation:he')).status).toBe(400);
     // Not playable: no ready card in that language, looked up instead of stored (D-296).
     expect(await texts('?lang=en&gap=not_playable:he')).toEqual(['fx-word-4']);
     expect(await texts('?lang=en&gap=not_playable:en')).toEqual(['fx-he-a', 'fx-word-3']);
@@ -728,7 +729,7 @@ describe('the sample set on terms (D-038)', () => {
     expect(texts).not.toContain('fx-ticked');
   });
 
-  it('the dashboard counts terms, gaps and what guests can play per direction', async () => {
+  it('the dashboard counts terms and what guests can play per direction', async () => {
     await patch(await termId('fx-word-1'), { version: 1, inSampleSet: false });
     const stats = await (
       await req('/admin/stats')
@@ -738,7 +739,6 @@ describe('the sample set on terms (D-038)', () => {
         notCards: number;
         sampleSet: number;
         multipleMeanings: number;
-        missingTranslation: Record<string, number>;
         sampleByDirection: { langSource: string; langTarget: string; count: number }[];
       };
     }>();

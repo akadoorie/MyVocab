@@ -1,7 +1,7 @@
 /**
  * pnpm db:rebuild-derived [--remote]
  *
- * Rebuilds every term's derived rows (ready cards, practice pool and counts, gaps, search words)
+ * Rebuilds every term's derived rows (ready cards, practice pool and counts, search words, term columns)
  * from the content tables. Run after the meaning-model migration or a very large import. Practices
  * see an empty pool while it runs (a few minutes for the whole vocabulary).
  */

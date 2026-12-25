@@ -448,7 +448,7 @@ export type MeaningList = z.infer<typeof meaningListSchema>;
 
 export const adminTermSortSchema = z.enum(['updated', 'created', 'text', 'saved']);
 const GAP =
-  /^(?:(?:no_translation|no_gloss|not_playable):[a-z]{2,3}(?:-[a-z0-9]{2,8})?|no_hints|no_meanings)$/;
+  /^(?:not_playable:[a-z]{2,3}(?:-[a-z0-9]{2,8})?|no_meanings|on_no_card|unused_meaning)$/;
 
 /** GET /api/admin/terms (FR-A10). */
 export const adminTermListQuerySchema = z
@@ -460,7 +460,10 @@ export const adminTermListQuerySchema = z
     awaitingApproval: flag.optional(),
     inSampleSet: flag.optional(),
     multipleMeanings: flag.optional(),
-    /** A gap filter: `no_translation:he`, `no_gloss:en`, `not_playable:he`, `no_hints` or `no_meanings`. */
+    /**
+     * A gap filter: `not_playable:he`, `no_meanings`, or "Unused data" (D-301): `on_no_card` (on no card
+     * in any direction), `unused_meaning` (on some card, with a meaning that shows nowhere).
+     */
     gap: z.string().regex(GAP).optional(),
     sort: adminTermSortSchema.default('updated'),
     cursor: z.string().min(1).max(600).optional(),
@@ -794,12 +797,6 @@ export const adminStatsSchema = z.object({
     byLang: z.array(z.object({ lang: z.string(), count: z.number().int() })),
     notCards: z.number().int(),
     awaitingApproval: z.number().int(),
-    /** Terms with no translation into each language. */
-    missingTranslation: z.record(z.string(), z.number().int()),
-    noGloss: z.number().int(),
-    noHints: z.number().int(),
-    /** Live terms with no meaning at all: no translations, no card. */
-    noMeanings: z.number().int(),
     multipleMeanings: z.number().int(),
     /** Terms in the sample set (D-038). */
     sampleSet: z.number().int(),
@@ -807,6 +804,17 @@ export const adminStatsSchema = z.object({
     sampleByDirection: z.array(
       z.object({ langSource: z.string(), langTarget: z.string(), count: z.number().int() }),
     ),
+  }),
+  /** "Unused data" (D-301): what can never reach a learner. */
+  unused: z.object({
+    /** Card: Yes, but on no card in any direction. */
+    cardsNotDealt: z.number().int(),
+    /** Card: No, and on no other term's card either. */
+    otherNoCard: z.number().int(),
+    /** On some card, with a meaning that shows on none (no gloss, no other language). */
+    unusedMeaning: z.number().int(),
+    /** Topics no live term uses ("Other" never counts). */
+    emptyTopics: z.number().int(),
   }),
   users: z.object({ total: z.number().int(), admins: z.number().int() }),
   trash: z.number().int(),

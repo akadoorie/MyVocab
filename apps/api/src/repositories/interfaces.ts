@@ -180,7 +180,7 @@ export interface AdminLanguageRepository {
   /** What still uses a language (terms in Trash too): a language is deleted only without any. */
   usage(code: string): Promise<LanguageUsage>;
   /**
-   * Deletes an inactive language nothing uses (D-295), with its derived rows (gaps, cards, practice
+   * Deletes an inactive language nothing uses (D-295), with its derived rows (cards, practice
    * pool) and with `off` as the turned-off directions; false if it is active or in use by then.
    */
   delete(
@@ -280,14 +280,17 @@ export interface StatsRepository {
     total: number;
     notCards: number;
     awaitingApproval: number;
-    noGloss: number;
-    noHints: number;
-    noMeanings: number;
     multipleMeanings: number;
     sampleSet: number;
     sampleByDirection: { langSource: string; langTarget: string; count: number }[];
     byLang: { lang: string; count: number }[];
-    missingTranslation: Record<string, number>;
+    /** "Unused data" (D-301). */
+    unused: {
+      cardsNotDealt: number;
+      otherNoCard: number;
+      unusedMeaning: number;
+      emptyTopics: number;
+    };
     users: number;
     admins: number;
     trash: number;

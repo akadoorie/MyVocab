@@ -349,7 +349,6 @@ export class D1AdminLanguageRepository implements AdminLanguageRepository {
         now,
         AFTER_ONE_CHANGE,
       ),
-      sql`DELETE FROM term_gaps WHERE lang = ${code} AND ${gone}`,
       sql`DELETE FROM term_search_words WHERE lang = ${code} AND ${gone}`,
       sql`DELETE FROM term_cards WHERE lang_target = ${code} AND ${gone}`,
       sql`DELETE FROM practice_pool WHERE (lang_source = ${code} OR lang_target = ${code}) AND ${gone}`,
@@ -608,76 +607,78 @@ export class D1StatsRepository implements StatsRepository {
 
   async stats(activeLangs: readonly string[], since: number) {
     const langs = JSON.stringify(activeLangs);
-    const [totals, byLang, missing, users, other, sampleByDirection, job] = await Promise.all([
-      this.db.get<{
-        total: number;
-        not_cards: number;
-        awaiting: number;
-        multiple_meanings: number;
-        no_meanings: number;
-        sample_set: number;
-      }>(sql`
-        SELECT COUNT(*) AS total,
-               COALESCE(SUM(is_card = 0), 0) AS not_cards,
-               COALESCE(SUM(awaiting_approval = 1), 0) AS awaiting,
-               COALESCE(SUM(meaning_count > 1), 0) AS multiple_meanings,
-               COALESCE(SUM(meaning_count = 0), 0) AS no_meanings,
-               COALESCE(SUM(in_sample_set), 0) AS sample_set
-        FROM terms WHERE deleted_at IS NULL`),
-      this.db.all<{ lang: string; count: number }>(sql`
-        SELECT lang, COUNT(*) AS count FROM terms WHERE deleted_at IS NULL
-        GROUP BY lang ORDER BY lang`),
-      // From the stored gaps (PRD §11.2).
-      this.db.all<{ kind: string; lang: string; count: number }>(sql`
-        SELECT g.kind, g.lang, COUNT(*) AS count FROM term_gaps AS g
-        JOIN terms AS t ON t.id = g.term_id AND t.deleted_at IS NULL
-        WHERE g.kind IN ('no_translation', 'no_hints')
-          OR (g.kind = 'no_gloss' AND g.lang = t.lang)
-        GROUP BY g.kind, g.lang`),
-      this.db
-        .select({ total: count(), admins: sql<number>`COALESCE(SUM(${user.role} = 'admin'), 0)` })
-        .from(user)
-        .get(),
-      this.db.get<{ trash: number; limit_events: number }>(sql`
-        SELECT (SELECT COUNT(*) FROM terms WHERE deleted_at IS NOT NULL) AS trash,
-               (SELECT COUNT(*) FROM audit_log WHERE created_at >= ${since}
-                  AND action = 'limit.exceeded') AS limit_events`),
-      // What guests can play (D-038): the stored sample-set counts of the active directions.
-      this.db.all<{ lang_source: string; lang_target: string; count: number }>(sql`
-        SELECT c.lang_source, c.lang_target, c.count FROM practice_counts AS c
-        WHERE c.topic_id = 0 AND c.sample = 1 AND c.count > 0
-          AND c.lang_source IN (SELECT value FROM json_each(${langs}))
-          AND c.lang_target IN (SELECT value FROM json_each(${langs}))
-        ORDER BY c.lang_source, c.lang_target`),
-      this.db.select().from(jobStatus).where(eq(jobStatus.job, 'hourly')).get(),
-    ]);
-    const missingTranslation: Record<string, number> = Object.fromEntries(
-      activeLangs.map((l) => [l, 0]),
-    );
-    let noHints = 0;
-    let noGloss = 0;
-    for (const m of missing) {
-      if (m.kind === 'no_translation' && m.lang in missingTranslation)
-        missingTranslation[m.lang] = m.count;
-      if (m.kind === 'no_hints') noHints = m.count;
-      if (m.kind === 'no_gloss') noGloss += m.count;
-    }
+    const [byLangRows, noCard, unusedMeaning, emptyTopics, users, other, sampleByDirection, job] =
+      await Promise.all([
+        // One pass over the live terms, per language; the totals are their sums.
+        this.db.all<{
+          lang: string;
+          count: number;
+          not_cards: number;
+          awaiting: number;
+          multiple_meanings: number;
+          sample_set: number;
+        }>(sql`
+          SELECT lang, COUNT(*) AS count,
+                 SUM(is_card = 0) AS not_cards,
+                 SUM(awaiting_approval = 1) AS awaiting,
+                 SUM(meaning_count > 1) AS multiple_meanings,
+                 SUM(in_sample_set) AS sample_set
+          FROM terms WHERE deleted_at IS NULL
+          GROUP BY lang ORDER BY lang`),
+        // "Unused data" (D-301): read through partial indexes, so only the matching terms.
+        this.db.all<{ is_card: number; count: number }>(sql`
+          SELECT is_card, COUNT(*) AS count FROM terms
+          WHERE on_no_card = 1 AND deleted_at IS NULL GROUP BY is_card`),
+        this.db.get<{ count: number }>(sql`
+          SELECT COUNT(*) AS count FROM terms
+          WHERE unused_meanings > 0 AND on_no_card = 0 AND deleted_at IS NULL`),
+        // Topics no live term uses; "Other" holds the terms with none, so it is never one.
+        this.db.get<{ count: number }>(sql`
+          SELECT COUNT(*) AS count FROM topics AS tp
+          WHERE tp.builtin = 0 AND NOT EXISTS (
+            SELECT 1 FROM term_topics AS tt JOIN terms AS t ON t.id = tt.term_id AND t.deleted_at IS NULL
+            WHERE tt.topic_id = tp.id)`),
+        this.db
+          .select({
+            total: count(),
+            admins: sql<number>`COALESCE(SUM(${user.role} = 'admin'), 0)`,
+          })
+          .from(user)
+          .get(),
+        this.db.get<{ trash: number; limit_events: number }>(sql`
+          SELECT (SELECT COUNT(*) FROM terms WHERE deleted_at IS NOT NULL) AS trash,
+                 (SELECT COUNT(*) FROM audit_log WHERE created_at >= ${since}
+                    AND action = 'limit.exceeded') AS limit_events`),
+        // What guests can play (D-038): the stored sample-set counts of the active directions.
+        this.db.all<{ lang_source: string; lang_target: string; count: number }>(sql`
+          SELECT c.lang_source, c.lang_target, c.count FROM practice_counts AS c
+          WHERE c.topic_id = 0 AND c.sample = 1 AND c.count > 0
+            AND c.lang_source IN (SELECT value FROM json_each(${langs}))
+            AND c.lang_target IN (SELECT value FROM json_each(${langs}))
+          ORDER BY c.lang_source, c.lang_target`),
+        this.db.select().from(jobStatus).where(eq(jobStatus.job, 'hourly')).get(),
+      ]);
+    const sum = (key: 'count' | 'not_cards' | 'awaiting' | 'multiple_meanings' | 'sample_set') =>
+      byLangRows.reduce((n, r) => n + (r[key] ?? 0), 0);
+    const noCardOf = (isCard: 0 | 1) => noCard.find((r) => r.is_card === isCard)?.count ?? 0;
     return {
-      total: totals?.total ?? 0,
-      notCards: totals?.not_cards ?? 0,
-      awaitingApproval: totals?.awaiting ?? 0,
-      noGloss,
-      noHints,
-      noMeanings: totals?.no_meanings ?? 0,
-      multipleMeanings: totals?.multiple_meanings ?? 0,
-      sampleSet: totals?.sample_set ?? 0,
+      total: sum('count'),
+      notCards: sum('not_cards'),
+      awaitingApproval: sum('awaiting'),
+      multipleMeanings: sum('multiple_meanings'),
+      sampleSet: sum('sample_set'),
       sampleByDirection: sampleByDirection.map((r) => ({
         langSource: r.lang_source,
         langTarget: r.lang_target,
         count: r.count,
       })),
-      byLang,
-      missingTranslation,
+      byLang: byLangRows.map((r) => ({ lang: r.lang, count: r.count })),
+      unused: {
+        cardsNotDealt: noCardOf(1),
+        otherNoCard: noCardOf(0),
+        unusedMeaning: unusedMeaning?.count ?? 0,
+        emptyTopics: emptyTopics?.count ?? 0,
+      },
       users: users?.total ?? 0,
       admins: users?.admins ?? 0,
       trash: other?.trash ?? 0,

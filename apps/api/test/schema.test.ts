@@ -39,7 +39,6 @@ describe('schema', () => {
       'user_saved_cards',
       'practice_pool',
       'practice_counts',
-      'term_gaps',
       'term_search_words',
       'usage_counters',
       'usage_daily',
@@ -120,19 +119,12 @@ describe('schema', () => {
       env.DB.prepare(
         `INSERT INTO practice_pool (lang_source, lang_target, topic_id, sample, rand_key, term_id) VALUES ('en', 'en', 0, 0, 42, 't-1')`,
       ),
-      env.DB.prepare(`INSERT INTO term_gaps (kind, lang, term_id) VALUES ('no_hints', '', 't-1')`),
       env.DB.prepare(
         `INSERT INTO term_search_words (lang, word, term_id) VALUES ('en', 'blue', 't-1')`,
       ),
     ]);
     await env.DB.prepare(`DELETE FROM terms WHERE id = 't-1'`).run();
-    for (const table of [
-      'term_meanings',
-      'term_cards',
-      'practice_pool',
-      'term_gaps',
-      'term_search_words',
-    ]) {
+    for (const table of ['term_meanings', 'term_cards', 'practice_pool', 'term_search_words']) {
       expect(await count(table), table).toBe(0);
     }
     expect(await count('meanings')).toBe(1); // removed by the service with its last term
@@ -173,11 +165,6 @@ describe('schema', () => {
     await expect(
       env.DB.prepare(
         `INSERT INTO term_meanings (term_id, meaning_id, position_in_term, position_in_meaning, hints) VALUES ('d', 'm', 1, 1, '{}')`,
-      ).run(),
-    ).rejects.toThrow(/CHECK/);
-    await expect(
-      env.DB.prepare(
-        `INSERT INTO term_gaps (kind, lang, term_id) VALUES ('other', 'en', 'd')`,
       ).run(),
     ).rejects.toThrow(/CHECK/);
   });

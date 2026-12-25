@@ -372,23 +372,6 @@ export function Dashboard() {
           value={d.terms.awaitingApproval}
           info={s.dashboard.info.awaitingApproval}
         />
-        {Object.entries(d.terms.missingTranslation).map(([code, n]) => (
-          <Stat
-            key={code}
-            label={s.dashboard.missingTranslation(name(code))}
-            value={n}
-            info={s.dashboard.info.missingTranslation(name(code))}
-          />
-        ))}
-        <Stat label={s.dashboard.noGloss} value={d.terms.noGloss} info={s.dashboard.info.noGloss} />
-        <Stat label={s.dashboard.noHints} value={d.terms.noHints} info={s.dashboard.info.noHints} />
-        <Stat
-          label={s.dashboard.noMeanings}
-          value={d.terms.noMeanings}
-          to="/admin/terms"
-          terms={{ gap: 'no_meanings' }}
-          info={s.dashboard.info.noMeanings}
-        />
         <Stat
           label={s.dashboard.multipleMeanings}
           value={d.terms.multipleMeanings}
@@ -420,6 +403,42 @@ export function Dashboard() {
           info={s.dashboard.info.limitEvents}
         />
       </div>
+      {/* What can never reach a learner (D-301): each box opens the list to fix it. */}
+      <section aria-labelledby="unused-data">
+        <h2 id="unused-data" className="mb-3 flex items-center gap-1.5 text-lg font-semibold">
+          {s.dashboard.unused.title}
+          <InfoTip label={s.dashboard.unused.title} text={s.dashboard.unused.help} />
+        </h2>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Stat
+            label={s.dashboard.unused.cardsNotDealt}
+            value={d.unused.cardsNotDealt}
+            to="/admin/terms"
+            terms={{ gap: 'on_no_card', isCard: 'true' }}
+            info={s.dashboard.unused.info.cardsNotDealt}
+          />
+          <Stat
+            label={s.dashboard.unused.otherNoCard}
+            value={d.unused.otherNoCard}
+            to="/admin/terms"
+            terms={{ gap: 'on_no_card', isCard: 'false' }}
+            info={s.dashboard.unused.info.otherNoCard}
+          />
+          <Stat
+            label={s.dashboard.unused.unusedMeaning}
+            value={d.unused.unusedMeaning}
+            to="/admin/terms"
+            terms={{ gap: 'unused_meaning' }}
+            info={s.dashboard.unused.info.unusedMeaning}
+          />
+          <Stat
+            label={s.dashboard.unused.emptyTopics}
+            value={d.unused.emptyTopics}
+            to="/admin/topics"
+            info={s.dashboard.unused.info.emptyTopics}
+          />
+        </div>
+      </section>
       <section className={`p-5 ${PLAIN_TILE}`}>
         {/* Its explanation moved into the tip, like every other box (D-195). */}
         <h2 className="mb-3 flex items-center gap-1.5 text-lg font-semibold">

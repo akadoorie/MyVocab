@@ -35,7 +35,6 @@ export const TABLE_GROUPS: Record<string, StorageGroup> = {
   // Rebuilt from the vocabulary (cards, gaps, the practice pool, search words).
   term_cards: 'derived',
   practice_pool: 'derived',
-  term_gaps: 'derived',
   term_derived_pending: 'derived',
   term_search_words: 'derived',
   // Learners and their sign-in, progress and statistics.

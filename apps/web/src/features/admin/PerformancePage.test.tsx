@@ -13,7 +13,7 @@ const DETAILS: AdminUsageDetails = {
   routes: [{ route: 'POST /api/practices', calls: 1_234, p50Ms: 18, p95Ms: 240 }],
   queries: [
     {
-      sql: 'SELECT g.kind FROM term_gaps AS g',
+      sql: 'SELECT c.lang FROM term_cards AS c',
       calls: 14,
       rowsRead: 38_906,
       rowsWritten: 0,
@@ -54,7 +54,7 @@ describe('Performance (FR-A84b–c, D-218, D-220)', () => {
   it('the costliest statements with their share, the routes, and the burst limits hit', async () => {
     render();
     const queries = await screen.findByRole('table', { name: 'Costliest database statements' });
-    expect(within(queries).getByText('SELECT g.kind FROM term_gaps AS g')).toBeVisible();
+    expect(within(queries).getByText('SELECT c.lang FROM term_cards AS c')).toBeVisible();
     expect(within(queries).getByText('38,906')).toBeVisible();
     expect(within(queries).getByText('26%')).toBeVisible();
     const routes = screen.getByRole('table', { name: 'API calls by route' });

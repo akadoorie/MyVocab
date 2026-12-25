@@ -315,7 +315,7 @@ export class CatalogAdminService {
   /**
    * Deletes a language (D-295): only an inactive one that nothing uses (terms, in Trash too, glosses,
    * literals, quick terms, card flags, learners' known or saved cards) and that isn't in the default
-   * direction. Its stored gaps and other derived rows go with it, and its directions leave the
+   * direction. Its derived rows go with it, and its directions leave the
    * turned-off list.
    */
   async deleteLanguage(code: string, actor: Actor): Promise<AdminLanguageList> {

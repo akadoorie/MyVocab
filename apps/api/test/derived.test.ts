@@ -7,8 +7,8 @@ import { meaningOf, seedFixtures, signIn, termId, topicId } from './helpers';
 
 /**
  * PRD §11.2, plan phase 3: the derived rows kept up to date change by change must equal a rebuild
- * from scratch: every stored card equals the card built on the spot, and the pool, counts, gaps,
- * search words and meaning counts match.
+ * from scratch: every stored card equals the card built on the spot, and the pool, counts, search
+ * words and each term's derived columns (meaning count, "Unused data", D-301) match.
  */
 
 const rows = async (query: string) => (await env.DB.prepare(query).all()).results;
@@ -25,11 +25,25 @@ async function derived() {
     counts: await rows(
       'SELECT lang_source, lang_target, topic_id, sample, count FROM practice_counts WHERE count <> 0 ORDER BY 1, 2, 3, 4',
     ),
-    gaps: await rows('SELECT kind, lang, term_id FROM term_gaps ORDER BY 1, 2, 3'),
     words: await rows('SELECT lang, word, term_id FROM term_search_words ORDER BY 1, 2, 3'),
-    meaningCounts: await rows('SELECT id, meaning_count FROM terms ORDER BY 1'),
+    facts: await rows(
+      'SELECT id, meaning_count, on_no_card, unused_meanings FROM terms ORDER BY 1',
+    ),
   };
 }
+
+/** The fill of migration 0026_unused_data.sql, as a SELECT. */
+const UNUSED_BY_SQL = `
+  SELECT t.id,
+    NOT EXISTS (SELECT 1 FROM term_cards AS c WHERE c.term_id = t.id) AS on_no_card,
+    (SELECT COUNT(*) FROM term_meanings AS tm
+     WHERE tm.term_id = t.id
+       AND NOT EXISTS (SELECT 1 FROM meaning_glosses AS g WHERE g.meaning_id = tm.meaning_id)
+       AND NOT EXISTS (
+         SELECT 1 FROM term_meanings AS o
+         JOIN terms AS x ON x.id = o.term_id AND x.deleted_at IS NULL
+         WHERE o.meaning_id = tm.meaning_id AND x.lang <> t.lang)) AS unused_meanings
+  FROM terms AS t ORDER BY 1`;
 
 async function expectConsistent(step: string) {
   const pending = await rows('SELECT term_id FROM term_derived_pending');
@@ -51,6 +65,11 @@ async function expectConsistent(step: string) {
     await rows('SELECT term_id FROM practice_pool WHERE topic_id = 0 OR sample <> 0'),
     `${step}: the pool holds only topics`,
   ).toEqual([]);
+  // Migration 0026 fills the "Unused data" columns in SQL: the same rule as the rebuild (D-301).
+  expect(
+    await rows(UNUSED_BY_SQL),
+    `${step}: "Unused data" columns vs the migration's SQL`,
+  ).toEqual(await rows('SELECT id, on_no_card, unused_meanings FROM terms ORDER BY 1'));
   await createContainer(env.DB).derived.rebuildAll();
   const rebuilt = await derived();
   for (const key of Object.keys(kept) as (keyof typeof kept)[]) {
@@ -162,6 +181,32 @@ describe('derived data consistency', () => {
     });
     expect(report.errors).toEqual([]);
     await expectConsistent('CSV import into an existing meaning');
+
+    // "Unused data" (D-301): a term on no card, and a card's meaning that shows nowhere.
+    const unused = await c.csvImport.run({
+      csvText: [
+        'meaning,lang,text,card',
+        'u1,en,fx-orphan,true',
+        'u2,en,fx-word-1,',
+        'u3,en,fx-syn-a,false',
+        'u3,en,fx-syn-b,false',
+      ].join('\n'),
+      fileName: 'unused.csv',
+      dryRun: false,
+      createMissingTopics: false,
+      actor,
+    });
+    expect(unused.errors).toEqual([]);
+    expect(
+      await rows(
+        "SELECT text, on_no_card, unused_meanings FROM terms WHERE text IN ('fx-orphan', 'fx-word-1', 'fx-syn-a') ORDER BY 1",
+      ),
+    ).toEqual([
+      { text: 'fx-orphan', on_no_card: 1, unused_meanings: 1 },
+      { text: 'fx-syn-a', on_no_card: 1, unused_meanings: 1 },
+      { text: 'fx-word-1', on_no_card: 0, unused_meanings: 1 },
+    ]);
+    await expectConsistent('terms and meanings on no card');
 
     await terms.trash(await termId('fx-word-6'), actor);
     await terms.purge(await termId('fx-word-6'), actor);

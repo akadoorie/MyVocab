@@ -1,20 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { makeIdiom, makeTerm, meaning } from '../test-fixtures';
-import { searchWords, termGaps } from './derived';
+import { makeTerm, meaning } from '../test-fixtures';
+import { searchWords, unusedMeanings } from './derived';
 
-describe('termGaps', () => {
-  it('lists missing translations, glosses and hints per language; not playability (D-296)', () => {
-    const gaps = termGaps(makeTerm(), ['en', 'he', 'ar']);
-    expect(gaps).toEqual([
-      { kind: 'no_gloss', lang: 'he' },
-      { kind: 'no_translation', lang: 'ar' },
-      { kind: 'no_gloss', lang: 'ar' },
-    ]);
+describe('unusedMeanings (D-301)', () => {
+  const he = { termId: 't-he', lang: 'he', text: 'מילה' };
+  const enSynonym = { termId: 't-en', lang: 'en', text: 'word' };
+  it('counts a meaning with no gloss and no term in another language', () => {
+    const term = makeTerm({
+      meanings: [
+        meaning({ meaningId: 'alone' }),
+        meaning({ meaningId: 'synonyms only', terms: [enSynonym] }),
+        meaning({ meaningId: 'translated', terms: [he] }),
+        meaning({ meaningId: 'gloss in another language', glosses: { ar: 'x' } }),
+        meaning({ meaningId: 'own gloss', glosses: { en: 'x' } }),
+      ],
+    });
+    expect(unusedMeanings(term, ['en', 'he', 'ar'])).toBe(2);
   });
 
-  it('marks a term with no hints in any meaning', () => {
-    const noHints = makeIdiom({ meanings: [meaning({ glosses: { he: 'x', en: 'y' } })] });
-    expect(termGaps(noHints, ['en'])).toEqual([{ kind: 'no_hints', lang: '' }]);
+  it('a term with every meaning shown has none; one with no meanings has none either', () => {
+    expect(unusedMeanings(makeTerm(), ['en', 'he'])).toBe(0);
+    expect(unusedMeanings(makeTerm({ meanings: [] }), ['en', 'he'])).toBe(0);
   });
 });
 

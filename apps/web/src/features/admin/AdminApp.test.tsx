@@ -204,14 +204,11 @@ describe('AdminApp', () => {
             byLang: [],
             notCards: 0,
             awaitingApproval: 0,
-            missingTranslation: {},
-            noGloss: 0,
-            noHints: 0,
-            noMeanings: 0,
             multipleMeanings: 0,
             sampleSet: 0,
             sampleByDirection: [],
           },
+          unused: { cardsNotDealt: 0, otherNoCard: 2, unusedMeaning: 0, emptyTopics: 0 },
           users: { total: 1, admins: 1 },
           trash: 0,
           limitEvents24h: 0,
@@ -259,14 +256,11 @@ describe('AdminApp', () => {
             byLang: [],
             notCards: 0,
             awaitingApproval: 0,
-            missingTranslation: {},
-            noGloss: 0,
-            noHints: 0,
-            noMeanings: 0,
             multipleMeanings: 0,
             sampleSet: 0,
             sampleByDirection: [],
           },
+          unused: { cardsNotDealt: 0, otherNoCard: 2, unusedMeaning: 0, emptyTopics: 0 },
           users: { total: 1, admins: 1 },
           trash: 0,
           limitEvents24h: 0,
@@ -290,12 +284,12 @@ describe('AdminApp', () => {
     fireEvent.change(await screen.findByLabelText('Multiple meanings'), {
       target: { value: 'true' },
     });
-    fireEvent.change(screen.getByLabelText('Gaps'), { target: { value: 'no_translation:he' } });
+    fireEvent.change(screen.getByLabelText('Gaps'), { target: { value: 'not_playable:he' } });
     fireEvent.change(screen.getByLabelText('Card'), { target: { value: 'false' } });
     await waitFor(() => {
       const last = new URL(urls.at(-1) ?? '', 'http://x').searchParams;
       expect(last.get('multipleMeanings')).toBe('true');
-      expect(last.get('gap')).toBe('no_translation:he');
+      expect(last.get('gap')).toBe('not_playable:he');
       expect(last.get('isCard')).toBe('false');
     });
   });
@@ -355,10 +349,10 @@ describe('AdminApp', () => {
     );
   });
 
-  it('dashboard: "No meanings" opens Terms filtered to them, whatever was left there', async () => {
+  it('dashboard: "Other terms on no card" opens Terms filtered to them, whatever was left there (D-301)', async () => {
     const urls: string[] = [];
     render('/admin/terms', {});
-    fireEvent.change(await screen.findByLabelText('Gaps'), { target: { value: 'no_hints' } });
+    fireEvent.change(await screen.findByLabelText('Gaps'), { target: { value: 'no_meanings' } });
     cleanup();
     const { router } = render('/admin', {
       'GET /api/admin/stats': () =>
@@ -368,14 +362,11 @@ describe('AdminApp', () => {
             byLang: [],
             notCards: 0,
             awaitingApproval: 0,
-            missingTranslation: {},
-            noGloss: 0,
-            noHints: 0,
-            noMeanings: 2,
             multipleMeanings: 0,
             sampleSet: 0,
             sampleByDirection: [],
           },
+          unused: { cardsNotDealt: 0, otherNoCard: 2, unusedMeaning: 0, emptyTopics: 0 },
           users: { total: 1, admins: 1 },
           trash: 0,
           limitEvents24h: 0,
@@ -385,25 +376,44 @@ describe('AdminApp', () => {
         return emptyList();
       },
     });
-    fireEvent.click(await screen.findByRole('link', { name: /^2\s*No meanings$/ }));
-    expect(await screen.findByLabelText('Gaps')).toHaveValue('no_meanings');
-    await waitFor(() =>
-      expect(new URL(urls.at(-1) ?? '', 'http://x').searchParams.get('gap')).toBe('no_meanings'),
-    );
+    fireEvent.click(await screen.findByRole('link', { name: /^2\s*Other terms on no card$/ }));
+    expect(await screen.findByLabelText('Gaps')).toHaveValue('on_no_card');
+    expect(screen.getByLabelText('Card')).toHaveValue('false');
+    await waitFor(() => {
+      const params = new URL(urls.at(-1) ?? '', 'http://x').searchParams;
+      expect([params.get('gap'), params.get('isCard')]).toEqual(['on_no_card', 'false']);
+    });
     // Changed there, then a term and back: the list as it was left, not the box's filter again.
-    fireEvent.change(screen.getByLabelText('Gaps'), { target: { value: 'no_hints' } });
+    fireEvent.change(screen.getByLabelText('Gaps'), { target: { value: 'unused_meaning' } });
     expect(screen.getByRole('button', { name: 'Back to Dashboard' })).toBeVisible();
     act(() => void router.navigate('/admin/users'));
     act(() => void router.navigate(-1));
-    expect(await screen.findByLabelText('Gaps')).toHaveValue('no_hints');
+    expect(await screen.findByLabelText('Gaps')).toHaveValue('unused_meaning');
+  });
+
+  it('terms: a Gaps filter saved before the stored gaps were removed starts at Any (D-301)', async () => {
+    window.sessionStorage.setItem(
+      'myvocab.admin.terms',
+      JSON.stringify({ gap: 'no_gloss:en', sort: 'updated' }),
+    );
+    const urls: string[] = [];
+    render('/admin/terms', {
+      'GET /api/admin/terms': (_init, url) => {
+        urls.push(url);
+        return emptyList();
+      },
+    });
+    expect(await screen.findByLabelText('Gaps')).toHaveValue('');
+    await waitFor(() => expect(urls.length).toBeGreaterThan(0));
+    expect(new URL(urls.at(-1) ?? '', 'http://x').searchParams.get('gap')).toBeNull();
   });
 
   it('terms: coming back shows the list as it was left', async () => {
     render('/admin/terms', {});
-    fireEvent.change(await screen.findByLabelText('Gaps'), { target: { value: 'no_hints' } });
+    fireEvent.change(await screen.findByLabelText('Gaps'), { target: { value: 'unused_meaning' } });
     cleanup();
     render('/admin/terms', {});
-    expect(await screen.findByLabelText('Gaps')).toHaveValue('no_hints');
+    expect(await screen.findByLabelText('Gaps')).toHaveValue('unused_meaning');
   });
 
   it('terms: rows show the id, the counts and Card: No; bulk "Add to topic" sends the ticked terms', async () => {
