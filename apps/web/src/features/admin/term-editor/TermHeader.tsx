@@ -155,6 +155,8 @@ export function TermHeader({
     <div className="flex flex-wrap items-center gap-x-6 gap-y-1 pb-3">
       <span className="flex min-w-0 items-center gap-2.5">
         <Clearable quiet beside className="min-w-0 max-w-full">
+          {/* A field cuts off what rises above its line: the line is 1.6 tall, not text-3xl's 1.2, so
+              Arabic marks stacked over a tall letter (the sukun on ش, a fatha on a shadda) show. */}
           <input
             data-field="text"
             type="text"
@@ -165,7 +167,7 @@ export function TermHeader({
             value={draft.text}
             maxLength={TERM_LIMITS.textMax}
             onChange={(e) => onEdit({ text: e.target.value })}
-            className="-ms-2 field-sizing-content max-w-full min-w-32 rounded-md border border-transparent bg-transparent px-2 py-0.5 text-2xl font-semibold tracking-tight outline-none! hover:bg-surface-2 focus:border-accent focus:bg-surface-2 md:text-3xl"
+            className="-ms-2 field-sizing-content max-w-full min-w-32 rounded-md border border-transparent bg-transparent px-2 text-2xl font-semibold tracking-tight outline-none! hover:bg-surface-2 focus:border-accent focus:bg-surface-2 leading-[1.6] md:text-3xl"
           />
         </Clearable>
         <span className="text-muted" title={s.editor.languageFixed}>

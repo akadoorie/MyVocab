@@ -553,6 +553,14 @@ test('Resolve: two meanings that are one, and a translation on the wrong one, fi
 
   // From the term editor's first meaning.
   await page.goto(`/admin/terms/${termId}`);
+  // The term's own field is at least 1.5 lines tall: a field cuts off what rises above its line, and
+  // Arabic marks stacked over a tall letter (the sukun on ش) did at text-3xl's 1.2.
+  const termField = page.locator('input[data-field="text"]');
+  await expect(termField).toHaveValue(en);
+  const [lineHeight, fontSize] = await termField.evaluate((e) =>
+    [getComputedStyle(e).lineHeight, getComputedStyle(e).fontSize].map(parseFloat),
+  );
+  expect(lineHeight / fontSize).toBeGreaterThanOrEqual(1.5);
   await page.getByTestId('meaning-1').getByRole('link', { name: 'Resolve…' }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/meanings/around/${termId}$`));
   await expect(page.getByRole('heading', { level: 1 })).toContainText(en);
