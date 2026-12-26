@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -22,7 +23,11 @@ type ToastApi = { show: (toast: ToastInput) => void; dismiss: (id: number) => vo
 
 const ToastContext = createContext<ToastApi | null>(null);
 
-/** Toasts: bottom-center on mobile (above the practice buttons), top-right on desktop (clear of them), auto-dismiss, aria-live (PRD §9.7). */
+/**
+ * Toasts (PRD §9.7, D-303): bottom-center on mobile (above the practice buttons); on desktop at the
+ * bottom end (right; left in Hebrew), clear of the corner's "+" key and the Resolve page's bar, and
+ * above the practice buttons while a practice shows (`useToastLift`). Auto-dismiss, aria-live.
+ */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextId = useRef(1);
@@ -48,7 +53,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-44 z-50 flex flex-col items-center gap-2 px-4 md:inset-x-auto md:top-24 md:end-6 md:bottom-auto md:max-w-sm md:items-end"
+        className="pointer-events-none fixed inset-x-0 bottom-44 z-50 flex flex-col items-center gap-2 px-4 md:inset-x-auto md:end-6 md:bottom-[var(--toast-lift,6rem)] md:max-w-sm md:items-end"
       >
         {toasts.map((t) => (
           <div
@@ -96,4 +101,18 @@ export function useToast(): ToastApi {
   const ctx = useContext(ToastContext);
   if (!ctx) throw new Error('useToast must be used inside <ToastProvider>');
   return ctx;
+}
+
+/**
+ * Desktop toasts float this high while the calling page shows: the practice's answer buttons sit
+ * at the bottom of a short window, where a toast would cover Next (D-303).
+ */
+export function useToastLift(lift: string) {
+  useEffect(() => {
+    const root = document.documentElement.style;
+    root.setProperty('--toast-lift', lift);
+    return () => {
+      root.removeProperty('--toast-lift');
+    };
+  }, [lift]);
 }

@@ -22,7 +22,7 @@ import {
 } from 'react';
 import { Navigate, useBlocker, useLocation, useNavigate } from 'react-router';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { useToast } from '../../components/Toast';
+import { useToast, useToastLift } from '../../components/Toast';
 import { homeQuery, startGoogleSignIn, useSession } from '../../lib/session';
 import { strings } from '../../strings';
 import {
@@ -191,6 +191,8 @@ function Practice({ stored, knownSink }: { stored: StoredPractice; knownSink: Kn
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
+  // Desktop toasts float above the answer buttons, as on a phone (D-303).
+  useToastLift('11rem');
   const store = useProgress();
   const [state, dispatch] = useReducer(practiceReducer<string>, stored.state);
   // The cards as they came, but a card an admin fixed here shows as fixed (D-281).
