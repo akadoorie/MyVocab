@@ -190,7 +190,7 @@ export function BackupsPage() {
   // Its own request: whole-table counts, so the menu's dot and the Dashboard don't read them.
   const live = useQuery({ queryKey: ['admin', 'backups', 'live'], queryFn: adminApi.backupsLive })
     .data?.live;
-  if (q.isError) return <ErrorState onRetry={() => void q.refetch()} />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   if (!q.data) return <Loading />;
   const d = q.data;
   const content = d.content.last;

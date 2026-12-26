@@ -59,7 +59,7 @@ export function ResolvePage() {
   // A new version (saved or loaded again) starts a new draft.
   const [round, setRound] = useState(0);
   if (query.isPending || !catalog.ready) return <Loading />;
-  if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />;
+  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   return (
     <Resolve
       key={`${termId}-${round}`}

@@ -82,7 +82,7 @@ export function QuickTermsPage() {
       {list.isPending ? (
         <Loading />
       ) : list.isError ? (
-        <ErrorState onRetry={() => void list.refetch()} />
+        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
       ) : items.length === 0 && !removals.any ? (
         <p className="py-6 text-center text-muted">{t.empty}</p>
       ) : (

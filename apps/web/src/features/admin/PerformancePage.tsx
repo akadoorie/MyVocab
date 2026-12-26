@@ -47,7 +47,7 @@ export function PerformancePage() {
       {details.isPending ? (
         <Loading />
       ) : details.isError ? (
-        <ErrorState onRetry={() => void details.refetch()} />
+        <ErrorState error={details.error} onRetry={() => void details.refetch()} />
       ) : !details.data.connected ? (
         <p className="text-sm text-hint">{t.notConnected}</p>
       ) : (

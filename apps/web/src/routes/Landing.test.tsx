@@ -61,6 +61,42 @@ describe('Landing: the page can’t load (D-092)', () => {
   });
 });
 
+describe('Landing: the daily database limit (D-304)', () => {
+  it('says when it works again, at once and without reloading the page', async () => {
+    const resetsAt = Date.now() + 90 * 60_000;
+    mockFetch(
+      {
+        'GET /api/home': () =>
+          Response.json(
+            {
+              error: {
+                code: 'DAILY_LIMIT',
+                message: 'Today’s database limit is used up.',
+                details: { limit: 'reads', resetsAt },
+              },
+            },
+            { status: 503 },
+          ),
+      },
+      null,
+    );
+    renderRoutes(routes, ['/']);
+    const alert = await screen.findByRole('alert');
+    const time = new Date(resetsAt).toLocaleTimeString(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    expect(alert).toHaveTextContent(
+      `FlipGloss has reached today’s limit. It will work again at ${time}.`,
+    );
+    expect(alert).not.toHaveTextContent('Refreshing');
+    // No automatic reload was set up: it can't help before the limit resets.
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(window.sessionStorage.getItem('myvocab.autoReload')).toBeNull();
+    expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+});
+
 /** The three answer buttons, in their order, with what each does. */
 const answers = () =>
   within(screen.getByRole('region', { name: 'For each card, tap one of the buttons:' }))

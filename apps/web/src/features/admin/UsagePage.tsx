@@ -96,7 +96,7 @@ export function UsagePage() {
     // numbers 5 minutes, so a faster refresh would get the same ones back.
     refetchInterval: USAGE_REFRESH_MS,
   });
-  if (usage.isError) return <ErrorState onRetry={() => void usage.refetch()} />;
+  if (usage.isError) return <ErrorState error={usage.error} onRetry={() => void usage.refetch()} />;
   if (!usage.data) return <Loading />;
   const d = usage.data;
   const updated = d.updatedAt

@@ -54,7 +54,7 @@ export function TrashPage() {
       {trash.isPending ? (
         <Loading />
       ) : trash.isError ? (
-        <ErrorState onRetry={() => void trash.refetch()} />
+        <ErrorState error={trash.error} onRetry={() => void trash.refetch()} />
       ) : trash.data.terms.length === 0 ? (
         <p className="py-8 text-center text-muted">{s.trash.empty}</p>
       ) : (

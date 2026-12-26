@@ -21,7 +21,8 @@ export function SettingsPage() {
   const settings = useQuery({ queryKey: ['admin', 'settings'], queryFn: adminApi.settings });
   const languages = useQuery({ queryKey: ['admin', 'languages'], queryFn: adminApi.languages });
   const topics = useQuery({ queryKey: ['admin', 'topics', 'names'], queryFn: adminApi.topicNames });
-  if (settings.isError) return <ErrorState onRetry={() => void settings.refetch()} />;
+  if (settings.isError)
+    return <ErrorState error={settings.error} onRetry={() => void settings.refetch()} />;
   if (!settings.data || !languages.data || !topics.data) return <Loading />;
   return (
     <SettingsForm

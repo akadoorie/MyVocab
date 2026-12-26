@@ -722,3 +722,40 @@ describe('AdminApp', () => {
     expect(field).toHaveAccessibleDescription(/so Usage and Backups use its limits/);
   });
 });
+
+describe('the daily database limit (D-304)', () => {
+  it('a red banner above the page says the app is down for everyone until when; the page says it too', async () => {
+    const resetsAt = Date.now() + 45 * 60_000;
+    const limited = () =>
+      Response.json(
+        {
+          error: {
+            code: 'DAILY_LIMIT',
+            message: 'Today’s database limit is used up.',
+            details: { limit: 'reads', resetsAt },
+          },
+        },
+        { status: 503 },
+      );
+    render('/admin/terms', { 'GET /api/admin/terms': limited });
+    const time = new Date(resetsAt).toLocaleTimeString(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const banner = await screen.findByTestId('daily-limit-banner');
+    expect(banner).toHaveTextContent(
+      `The free plan’s daily database reads are used up, so the app is unavailable to everyone, learners too, until ${time} (00:00 UTC).`,
+    );
+    expect(
+      await screen.findByText(
+        `Today’s database limit is used up: this page works again at ${time}.`,
+      ),
+    ).toBeVisible();
+  });
+
+  it('no banner while nothing met the limit', async () => {
+    render('/admin/terms', {});
+    await screen.findByRole('heading', { name: 'Terms', level: 1 });
+    expect(screen.queryByTestId('daily-limit-banner')).toBeNull();
+  });
+});

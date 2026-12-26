@@ -153,7 +153,7 @@ export function LogsPage() {
       ) : logs.isPending ? (
         <Loading />
       ) : logs.isError ? (
-        <ErrorState onRetry={() => void logs.refetch()} />
+        <ErrorState error={logs.error} onRetry={() => void logs.refetch()} />
       ) : !logs.data.configured ? (
         <p className="text-sm text-hint">{l.notConfigured}</p>
       ) : logs.data.entries.length === 0 ? (

@@ -8,6 +8,7 @@ import { StartCard } from '../features/setup/StartCard';
 import { useAutoReload } from '../lib/auto-reload';
 import { checkForUpdateDaily } from '../lib/app-update';
 import { useKeptState } from '../lib/kept-state';
+import { failureText, isDailyLimit } from '../lib/daily-limit';
 import { useRetryOnReturn } from '../lib/retry-on-return';
 import { useHome, useSession } from '../lib/session';
 import { strings } from '../strings';
@@ -39,10 +40,13 @@ export function Landing() {
   const meta = useHome({ refetchOnMount: 'always' });
   const ready = Boolean(meta.data) && !session.loading;
   const isGuest = ready && session.isGuest;
-  const retry = useAutoReload(meta.isError ? 'failed' : meta.data ? 'ok' : 'loading');
+  // The daily database limit (D-304): reloading can't help before it resets, so no automatic
+  // reloads; the page says when it works again.
+  const limit = isDailyLimit(meta.error);
+  const retry = useAutoReload(meta.isError && !limit ? 'failed' : meta.data ? 'ok' : 'loading');
   // An app on the home screen has no refresh: once the automatic reloads gave up, coming back to
   // the app or back online tries again, and so does the Try again button.
-  useRetryOnReturn(retry === 'failed', reloadPage);
+  useRetryOnReturn(retry === 'failed' || limit, reloadPage);
   // Once a day, when Home appears (opened, or back from the background): a newer version reloads
   // Home before anything is pressed (D-171).
   useEffect(() => {
@@ -146,7 +150,7 @@ export function Landing() {
               strings.setup.genericRetrying
             ) : (
               <>
-                <p>{strings.setup.loadFailed}</p>
+                <p>{failureText(meta.error, strings.setup.loadFailed)}</p>
                 <button type="button" className="mt-2 text-accent" onClick={reloadPage}>
                   {strings.setup.retry}
                 </button>

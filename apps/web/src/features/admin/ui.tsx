@@ -3,6 +3,7 @@ import { useToast } from '../../components/Toast';
 import { adminStrings as s } from '../../strings-admin';
 import { RefreshIcon } from '../../components/Icons';
 import { useRetryOnReturn } from '../../lib/retry-on-return';
+import { dailyLimitTime, isDailyLimit } from '../../lib/daily-limit';
 
 /** Small shared building blocks of the admin pages. */
 
@@ -58,13 +59,18 @@ export function Loading() {
   );
 }
 
-export function ErrorState({ onRetry }: { onRetry: () => void }) {
+export function ErrorState({ error, onRetry }: { error?: unknown; onRetry: () => void }) {
   // Also tried again when the app comes back to the front or back online (no refresh on a phone's
   // home-screen app).
   useRetryOnReturn(true, onRetry);
   return (
     <div role="alert" className="py-8 text-center">
-      <p className="text-dontknow">{s.common.loadFailed}</p>
+      {/* The daily database limit says when it works again (D-304). */}
+      <p className="text-dontknow">
+        {isDailyLimit(error)
+          ? s.common.dailyLimit(dailyLimitTime(error, undefined))
+          : s.common.loadFailed}
+      </p>
       <button type="button" className="mt-2 text-accent" onClick={onRetry}>
         {s.common.retry}
       </button>

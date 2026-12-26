@@ -26,10 +26,16 @@ import { TrashPage } from './TrashPage';
 import { NewTermPage } from './NewTermPage';
 import { TermEditorPage } from './term-editor/TermEditorPage';
 import { TermsPage } from './TermsPage';
-import { Loading } from './ui';
+import { ErrorState, Loading } from './ui';
 import { StoragePage, STORAGE_QUERY } from './StoragePage';
 import { UsagePage } from './UsagePage';
 import { UsersPage } from './UsersPage';
+import {
+  dailyLimitKind,
+  dailyLimitTime,
+  isDailyLimit,
+  useDailyLimitError,
+} from '../../lib/daily-limit';
 
 /** The top bar's square icon buttons (D-276), the size and frame of the app's house (D-086). */
 const iconButton =
@@ -180,6 +186,30 @@ export function AdminApp() {
   };
 
   if (session.loading) return <Loading />;
+  // Who is signed in couldn't be read (the daily database limit, D-304, or any failure): say so,
+  // not "Admins only".
+  if (!session.user && session.error !== undefined) {
+    return (
+      <main
+        id="main"
+        className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-3 px-4 text-center"
+      >
+        {isDailyLimit(session.error) ? (
+          <p role="alert" data-testid="daily-limit-banner">
+            {s.common.dailyLimitBanner(
+              dailyLimitKind(session.error),
+              dailyLimitTime(session.error, undefined),
+            )}
+          </p>
+        ) : (
+          <ErrorState onRetry={() => window.location.reload()} />
+        )}
+        <a href="/" className="text-accent">
+          {s.nav.backToApp}
+        </a>
+      </main>
+    );
+  }
   if (session.user?.role !== 'admin') {
     return (
       <main
@@ -361,6 +391,7 @@ export function AdminApp() {
             {/* A new page opens at its top (where "← Back to …" is, D-157); Back returns to where
               the page was left. */}
             <ScrollRestoration />
+            <DailyLimitBanner />
             <Routes>
               <Route index element={<Dashboard />} />
               <Route path="terms" element={<TermsPage />} />
@@ -389,5 +420,23 @@ export function AdminApp() {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The free plan's daily database limit is used up (D-304): every page fails until 00:00 UTC, for
+ * learners too. Said once, in red, above the page, while any query on it met the limit.
+ */
+function DailyLimitBanner() {
+  const error = useDailyLimitError();
+  if (!error) return null;
+  return (
+    <p
+      role="alert"
+      data-testid="daily-limit-banner"
+      className="mb-4 rounded-[10px] border border-dontknow bg-[color-mix(in_srgb,var(--dontknow)_12%,transparent)] px-4 py-3 text-sm"
+    >
+      {s.common.dailyLimitBanner(dailyLimitKind(error), dailyLimitTime(error, undefined))}
+    </p>
   );
 }

@@ -1,3 +1,5 @@
+import { useRouteError } from 'react-router';
+import { failureText } from '../lib/daily-limit';
 import { useRetryOnReturn } from '../lib/retry-on-return';
 import { strings } from '../strings';
 
@@ -10,6 +12,8 @@ const reloadPage = () => window.location.reload();
  * to the app or back online also tries again.
  */
 export function RouteError() {
+  // The daily database limit says when it works again (D-304).
+  const error = useRouteError();
   useRetryOnReturn(true, reloadPage);
   return (
     <main
@@ -17,7 +21,7 @@ export function RouteError() {
       role="alert"
       className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col items-center justify-center gap-4 px-4 text-center"
     >
-      <h1 className="text-2xl font-semibold">{strings.setup.loadFailed}</h1>
+      <h1 className="text-2xl font-semibold">{failureText(error, strings.setup.loadFailed)}</h1>
       <button type="button" className="min-h-11 cursor-pointer text-accent" onClick={reloadPage}>
         {strings.setup.retry}
       </button>

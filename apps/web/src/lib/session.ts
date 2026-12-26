@@ -4,7 +4,13 @@ import { api } from './api';
 
 export type { SessionUser };
 
-export type SessionState = { user: SessionUser | null; isGuest: boolean; loading: boolean };
+export type SessionState = {
+  user: SessionUser | null;
+  isGuest: boolean;
+  loading: boolean;
+  /** The lookup failed (no user known): learner pages carry on as a guest; the admin says so. */
+  error?: unknown;
+};
 
 /**
  * One request for the home page and the session (PRD §12.1): `GET /api/home` carries the signed-in
@@ -28,7 +34,12 @@ export function useHome(options: { refetchOnMount?: boolean | 'always' } = {}) {
 export function useSession(): SessionState {
   const home = useQuery({ ...homeQuery, select: (h: HomeResponse) => h.user });
   const user = home.data ?? null;
-  return { user, isGuest: user === null, loading: home.isPending };
+  return {
+    user,
+    isGuest: user === null,
+    loading: home.isPending,
+    ...(home.isError ? { error: home.error } : {}),
+  };
 }
 
 /** After signing out or deleting the account: show the guest view at once, then refresh. */

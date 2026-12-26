@@ -107,6 +107,7 @@ export const he: Strings = {
     botCheckFailed: 'בדיקת האבטחה לא עברה. נסו שוב.',
     genericError: 'משהו השתבש. נסו שוב.',
     loadFailed: 'משהו השתבש.',
+    dailyLimit: (time: string) => `הגענו למגבלה היומית של FlipGloss. אפשר יהיה להמשיך ב־${time}.`,
     retry: 'נסו שוב',
     genericRetrying: 'משהו השתבש. מרענן בעוד 2 שניות.',
     directionOff: 'הכיוון הזה לא זמין כרגע. בחרו כיוון אחר.',

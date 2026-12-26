@@ -135,7 +135,7 @@ export function UsersPage() {
       {list.isPending ? (
         <Loading />
       ) : list.isError ? (
-        <ErrorState onRetry={() => void list.refetch()} />
+        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
       ) : users.length === 0 ? (
         <p className="py-8 text-center text-muted">{s.users.empty}</p>
       ) : (

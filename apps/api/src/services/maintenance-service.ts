@@ -9,6 +9,7 @@ import { BACKUP_RUN_RETENTION_MS } from './backup-service';
 import type { StorageService } from './storage-service';
 import type { UsageService } from './usage-service';
 import { dayPeriod, hourPeriod } from './usage-limit-service';
+import { dailyLimitFields } from '../lib/daily-limit';
 
 const HOUR = 60 * 60 * 1000;
 /** Usage counters are kept 48 hours (PRD §11.1)… */
@@ -143,6 +144,7 @@ export class MaintenanceService {
             level: 'error',
             msg: 'usage snapshot failed',
             name: (error as Error).name,
+            ...dailyLimitFields(error),
             message: analyticsMessage(error),
           }),
         );
@@ -161,6 +163,7 @@ export class MaintenanceService {
             level: 'error',
             msg: 'learner snapshot failed',
             name: (error as Error).name,
+            ...dailyLimitFields(error),
           }),
         );
       }
@@ -178,6 +181,7 @@ export class MaintenanceService {
             level: 'error',
             msg: 'storage measurement failed',
             name: (error as Error).name,
+            ...dailyLimitFields(error),
           }),
         );
       }

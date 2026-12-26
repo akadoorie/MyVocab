@@ -14,7 +14,8 @@ const l = s.learners;
 export function LearnersPage() {
   const back = useBackFrom();
   const learners = useQuery({ queryKey: ['admin', 'learners'], queryFn: adminApi.learners });
-  if (learners.isError) return <ErrorState onRetry={() => void learners.refetch()} />;
+  if (learners.isError)
+    return <ErrorState error={learners.error} onRetry={() => void learners.refetch()} />;
   if (!learners.data) return <Loading />;
   const d = learners.data;
   return (

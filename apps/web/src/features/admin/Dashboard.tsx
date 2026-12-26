@@ -323,7 +323,7 @@ export function Dashboard() {
   const languages = useQuery({ queryKey: ['admin', 'languages'], queryFn: adminApi.languages });
   // Read again on each visit: a deploy since the admin was opened shows here and in the top bar.
   const live = useQuery(liveVersionQuery).data;
-  if (stats.isError) return <ErrorState onRetry={() => void stats.refetch()} />;
+  if (stats.isError) return <ErrorState error={stats.error} onRetry={() => void stats.refetch()} />;
   if (!stats.data) return <Loading />;
   const d = stats.data;
   // The version this page was built with (D-032); absent in unit tests and without git.

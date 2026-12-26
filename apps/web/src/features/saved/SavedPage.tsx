@@ -8,6 +8,7 @@ import { ButtonText } from '../../components/ButtonText';
 import { TrashIcon } from '../../components/Icons';
 import { SignInPrompt } from '../../components/SignInPrompt';
 import { api } from '../../lib/api';
+import { failureText } from '../../lib/daily-limit';
 import { playCue } from '../../lib/cues';
 import { keptValue, useKeep, useKeptState } from '../../lib/kept-state';
 import { useHome, useSession } from '../../lib/session';
@@ -257,7 +258,7 @@ function SavedList() {
         <p className="py-8 text-center text-muted">{strings.known.loading}</p>
       ) : list.isError ? (
         <div role="alert" className="py-8 text-center">
-          <p className="text-dontknow">{strings.saved.loadFailed}</p>
+          <p className="text-dontknow">{failureText(list.error, strings.saved.loadFailed)}</p>
           <button type="button" className="mt-2 text-accent" onClick={() => void list.refetch()}>
             {strings.known.retry}
           </button>

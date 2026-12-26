@@ -2,6 +2,7 @@ import type { Context, ErrorHandler, NotFoundHandler } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { ErrorCode, ErrorResponse } from '@myvocab/contracts';
 import { recordEvent } from '../lib/app-events';
+import { dailyLimitLogMessage, dailyLimitOf } from '../lib/daily-limit';
 
 /** Base class for errors that map to a JSON error response (PRD §10.4 "Errors"). */
 export class AppError extends Error {
@@ -75,6 +76,28 @@ export const errorHandler: ErrorHandler = (err, c) => {
   // registered or other (D-215).
   const audience = (c.get('audience') as (() => 'guest' | 'registered' | null) | undefined)?.();
   recordEvent(c.env.EVENTS, 'server_error', audience ?? 'other');
+  // The database's free daily limit is used up (D-304): say so, in the log and to the caller, who
+  // can do nothing but wait until 00:00 UTC.
+  const limit = dailyLimitOf(err);
+  if (limit) {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        msg: dailyLimitLogMessage(limit),
+        cause: `d1_daily_${limit === 'reads' ? 'read' : 'write'}_limit`,
+        method: c.req.method,
+        path: c.req.path,
+        requestId: c.req.header('cf-ray') ?? null,
+      }),
+    );
+    return errorJson(c, 503, {
+      error: {
+        code: 'DAILY_LIMIT',
+        message: "Today's database limit is used up. It works again after 00:00 UTC.",
+        details: { limit, resetsAt: nextUtcMidnight(Date.now()) },
+      },
+    });
+  }
   // Content-free structured log: no bodies, no card text, no SQL (PRD §15 Observability).
   console.error(
     JSON.stringify({
@@ -88,3 +111,9 @@ export const errorHandler: ErrorHandler = (err, c) => {
   );
   return errorJson(c, 500, { error: { code: 'INTERNAL', message: 'Something went wrong' } });
 };
+
+/** The next 00:00 UTC (ms), when the free plan's daily limits reset. */
+export function nextUtcMidnight(now: number): number {
+  const d = new Date(now);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+}

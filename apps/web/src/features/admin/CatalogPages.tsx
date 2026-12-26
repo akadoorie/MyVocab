@@ -255,7 +255,7 @@ export function TopicsPage() {
       {list.isPending ? (
         <Loading />
       ) : list.isError ? (
-        <ErrorState onRetry={() => void list.refetch()} />
+        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
       ) : topics.length === 0 ? (
         <p className="py-8 text-center text-muted">{s.topics.empty}</p>
       ) : (
@@ -524,7 +524,7 @@ export function LanguagesPage() {
       {list.isPending ? (
         <Loading />
       ) : list.isError ? (
-        <ErrorState onRetry={() => void list.refetch()} />
+        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
       ) : (
         <>
           <ul className="flex flex-col gap-2" aria-label={s.languages.title}>

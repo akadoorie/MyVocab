@@ -476,7 +476,7 @@ function shortDate(day: string): string {
 export function StoragePage() {
   const back = useBackFrom();
   const q = useQuery({ queryKey: STORAGE_QUERY, queryFn: adminApi.storage });
-  if (q.isError) return <ErrorState onRetry={() => void q.refetch()} />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   if (!q.data) return <Loading />;
   const d = q.data;
   const { github } = d;

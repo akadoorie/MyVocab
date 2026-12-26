@@ -10,6 +10,7 @@ import { ReturnIcon } from '../../components/Icons';
 import { SignInPrompt } from '../../components/SignInPrompt';
 import { useToast } from '../../components/Toast';
 import { api } from '../../lib/api';
+import { failureText } from '../../lib/daily-limit';
 import { playCue } from '../../lib/cues';
 import { useKeptState } from '../../lib/kept-state';
 import { HOME_QUERY_KEY, useHome, useSession } from '../../lib/session';
@@ -299,7 +300,7 @@ function KnownList() {
         <p className="py-8 text-center text-muted">{strings.known.loading}</p>
       ) : list.isError ? (
         <div role="alert" className="py-8 text-center">
-          <p className="text-dontknow">{strings.known.loadFailed}</p>
+          <p className="text-dontknow">{failureText(list.error, strings.known.loadFailed)}</p>
           <button type="button" className="mt-2 text-accent" onClick={() => void list.refetch()}>
             {strings.known.retry}
           </button>

@@ -135,6 +135,9 @@ export const en = {
     botCheckFailed: 'The security check didn’t pass. Please try again.',
     genericError: 'Something went wrong. Please try again.',
     loadFailed: 'Something went wrong.',
+    /** The free plan's daily database limit is used up (D-304); the time is in this device's zone. */
+    dailyLimit: (time: string) =>
+      `FlipGloss has reached today’s limit. It will work again at ${time}.`,
     retry: 'Try again',
     genericRetrying: 'Something went wrong. Refreshing in 2 seconds.',
     directionOff: 'This direction isn’t available right now. Please choose another one.',

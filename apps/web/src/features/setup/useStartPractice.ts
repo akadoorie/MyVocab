@@ -11,6 +11,7 @@ import { withDirection } from '../practice/card-view';
 import { savePractice } from '../practice/practice-storage';
 import { useProgress } from '../practice/ProgressProvider';
 import { useTurnstile } from './useTurnstile';
+import { dailyLimitText, isDailyLimit } from '../../lib/daily-limit';
 
 /** Which set fewer cards came from: named when shown, so it follows a language switch. */
 export type NoticeTopic = 'sample' | 'saved' | 'all' | { name: string; nameHe: string | null };
@@ -192,6 +193,8 @@ export function useStartPractice({
         setError(meta.maintenance.message || strings.nav.maintenance);
       else if (e instanceof Error && e.message.startsWith('Turnstile'))
         setError(strings.setup.botCheckFailed);
+      // The daily database limit (D-304): retrying can't help before it resets.
+      else if (isDailyLimit(e)) setError(dailyLimitText(e));
       else return retry();
       return 'failed';
     }

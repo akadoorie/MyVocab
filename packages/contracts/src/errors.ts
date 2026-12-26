@@ -9,6 +9,8 @@ export const errorCodes = [
   'CONFLICT',
   'RATE_LIMITED',
   'BOT_CHECK_FAILED',
+  /** 503: the free plan's daily database limit is used up until 00:00 UTC (D-304). */
+  'DAILY_LIMIT',
   'INTERNAL',
 ] as const;
 

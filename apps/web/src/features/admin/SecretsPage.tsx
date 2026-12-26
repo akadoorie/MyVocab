@@ -72,7 +72,7 @@ export function SecretsPage() {
   // The time the page was read, for the days left (not on every render).
   const [now] = useState(() => Date.now());
   if (q.isPending) return <Loading />;
-  if (q.isError) return <ErrorState onRetry={() => void q.refetch()} />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const d = q.data;
   const rows = SECRETS.flatMap((meta) => {
     const view = d.secrets.find((v) => v.id === meta.id);

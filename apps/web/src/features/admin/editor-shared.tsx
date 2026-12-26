@@ -52,7 +52,7 @@ export function TermPage({
         )}
       </div>
     ) : (
-      <ErrorState onRetry={() => void termQuery.refetch()} />
+      <ErrorState error={termQuery.error} onRetry={() => void termQuery.refetch()} />
     );
   }
   if (!termQuery.data || !catalog.ready) return <Loading />;

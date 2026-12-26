@@ -49,6 +49,12 @@ export const adminStrings = {
     loading: 'Loading…',
     loadMore: 'Load more',
     loadFailed: 'Couldn’t load this page.',
+    /** The free plan's daily database limit is used up (D-304); the time is this device's. */
+    dailyLimit: (time: string) =>
+      `Today’s database limit is used up: this page works again at ${time}.`,
+    /** Over every admin page while a query on it met the limit (D-304). */
+    dailyLimitBanner: (kind: 'reads' | 'writes', time: string) =>
+      `The free plan’s daily database ${kind === 'reads' ? 'reads' : 'writes'} are used up, so the app is unavailable to everyone, learners too, until ${time} (00:00 UTC). Nothing is lost, and it starts again by itself.`,
     retry: 'Try again',
     all: 'All',
     yes: 'Yes',
