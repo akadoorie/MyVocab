@@ -131,6 +131,7 @@ export function Editor({
   const [saving, setSaving] = useState(false);
   // Said in the save bar until the next edit: a pop-up would cover Save and ⋯.
   const [justSaved, setJustSaved] = useState(false);
+  const [justApproved, setJustApproved] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   // A newer copy came from the server (another page, coming back to this tab): shown, unless
   // something here is unsaved; then Save says the term was changed elsewhere.
@@ -161,6 +162,7 @@ export function Editor({
     if (saving) return;
     setDraft(change);
     setJustSaved(false);
+    setJustApproved(false);
     setProblem((p) => (p?.stale ? p : null));
   };
   const editMeaning = (key: string, change: (m: DraftMeaning) => DraftMeaning) =>
@@ -502,6 +504,7 @@ export function Editor({
             own={own}
             topics={topics}
             textOnly={!!card}
+            approved={justApproved}
             onEdit={(change) => edit((d) => ({ ...d, ...change }))}
           />
           {!card && (
@@ -532,7 +535,7 @@ export function Editor({
                       saved,
                       draft.meanings.map((m) => m.key),
                     );
-                    toast.show({ message: s.editor.approved });
+                    setJustApproved(true);
                   })
                   .catch((e: unknown) =>
                     toast.show({ message: errorMessage(e, s.common.genericError) }),

@@ -132,6 +132,7 @@ export function TermHeader({
   own,
   topics,
   textOnly = false,
+  approved = false,
   onEdit,
 }: {
   termId: string;
@@ -139,6 +140,8 @@ export function TermHeader({
   own: AdminLanguage;
   topics: AdminTopicName[];
   textOnly?: boolean;
+  /** Just approved: "✓ Approved" after the topics, until the next edit (not a toast over Save). */
+  approved?: boolean;
   onEdit: (change: Partial<TermDraft>) => void;
 }) {
   const chosen = topics.filter((t) => draft.topicIds.includes(t.id));
@@ -227,6 +230,15 @@ export function TermHeader({
                 ))
               }
             </PopPanel>
+          </span>
+          {/* Always there, so a screen reader announces it when it fills in. */}
+          <span role="status" className="text-sm font-semibold text-know" data-testid="approved">
+            {approved && (
+              <>
+                <span aria-hidden="true">✓ </span>
+                {s.editor.approved}
+              </>
+            )}
           </span>
           {/* The term's id on a line of its own under the title; wide screens only. */}
           <span className="hidden basis-full md:flex">

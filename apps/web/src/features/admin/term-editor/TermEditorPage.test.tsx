@@ -709,6 +709,13 @@ describe('the term editor (D-242)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull());
     expect(approved).toHaveBeenCalledOnce();
+    // Green, right after the topics' +, not a toast over Save and ⋯; gone with the next edit.
+    const note = screen.getByTestId('approved');
+    expect(note).toHaveTextContent('✓ Approved');
+    expect(note).toHaveClass('text-know');
+    expect(screen.getByRole('group', { name: 'Topics' }).nextElementSibling).toBe(note);
+    type(field, 'typed again');
+    expect(note).toBeEmptyDOMElement();
   });
 });
 
