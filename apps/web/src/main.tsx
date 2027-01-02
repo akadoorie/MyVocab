@@ -18,32 +18,40 @@ import { ProgressProvider } from './features/practice/ProgressProvider';
 import { initLocale, LocaleProvider } from './lib/locale';
 import { installStaleBuildReload } from './lib/stale-build';
 import { createRouter } from './router';
+import { appHostRedirect } from './lib/app-host';
 
-// After a deploy, an old tab reloads itself once instead of showing a load error.
-installStaleBuildReload();
-// The UI language and direction before the first render (D-080).
-initLocale(window.location.pathname);
+// The workers.dev address goes on to the app's own address, and nothing else runs there.
+const redirect = appHostRedirect(window.location, import.meta.env.VITE_APP_ORIGIN);
+if (redirect) window.location.replace(redirect);
+else start();
 
-const root = document.getElementById('root');
-if (!root) throw new Error('Missing #root element');
+function start() {
+  // After a deploy, an old tab reloads itself once instead of showing a load error.
+  installStaleBuildReload();
+  // The UI language and direction before the first render (D-080).
+  initLocale(window.location.pathname);
 
-const router = createRouter();
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
-});
+  const root = document.getElementById('root');
+  if (!root) throw new Error('Missing #root element');
 
-createRoot(root).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <ProgressProvider>
-        <ToastProvider>
-          <LocaleProvider router={router}>
-            <HomeCardLabels>
-              <RouterProvider router={router} />
-            </HomeCardLabels>
-          </LocaleProvider>
-        </ToastProvider>
-      </ProgressProvider>
-    </QueryClientProvider>
-  </StrictMode>,
-);
+  const router = createRouter();
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+  });
+
+  createRoot(root).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <ProgressProvider>
+          <ToastProvider>
+            <LocaleProvider router={router}>
+              <HomeCardLabels>
+                <RouterProvider router={router} />
+              </HomeCardLabels>
+            </LocaleProvider>
+          </ToastProvider>
+        </ProgressProvider>
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+}

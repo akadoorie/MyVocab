@@ -292,7 +292,8 @@ plans (Workers Free, D1, Turnstile, Zero Trust ≤ 50 users, GitHub Free).
 3. **Google OAuth client** (Google Cloud Console → APIs & Services → Credentials → Create
    credentials → OAuth client ID → Web application). Authorized redirect URIs:
    - `http://localhost:5173/api/auth/callback/google` (local: the Vite dev server forwards `/api`)
-   - `https://<your-app-host>/api/auth/callback/google` (e.g. `myvocab.<subdomain>.workers.dev`)
+   - `https://<your-app-host>/api/auth/callback/google` (your own domain, or
+     `myvocab.<subdomain>.workers.dev`)
 
    Scopes: the defaults (`openid`, `email`, `profile`). Keep the client id and secret for step 6.
    Until the app is deployed, leave the consent screen in **Testing** and add yourself under
@@ -301,13 +302,24 @@ plans (Workers Free, D1, Turnstile, Zero Trust ≤ 50 users, GitHub Free).
    the authorized domain, then Audience → **Publish app**.
 
 4. **D1 database**:
+
    ```sh
    pnpm --filter @myvocab/api exec wrangler login
    pnpm --filter @myvocab/api exec wrangler d1 create myvocab-prod
    ```
+
    Paste the printed `database_id` into `apps/api/wrangler.jsonc` (`d1_databases[0].database_id`)
    and commit it (it isn't a secret). Your app's address is shown in the dashboard under Workers →
    Settings → Subdomain: `myvocab.<subdomain>.workers.dev`.
+
+   **Your own domain** (optional): register it with Cloudflare (Domain Registration → Register
+   Domains) or add it as a zone, and use it as `APP_URL` (step 6): each deploy then attaches it to
+   the Worker as a Custom Domain (`wrangler deploy --domain`). The workers.dev address stays on and
+   sends its pages on to `APP_URL` (`apps/web/src/lib/app-host.ts`), since signing in works only at
+   `APP_URL`. Moving an existing app to a domain: first add the new address in Google (step 3),
+   Turnstile (step 5) and Access (step 7), and the zone permission to the deploy token (step 8);
+   everyone signs in again once, and guests start again (their progress is kept per address).
+
 5. **Turnstile** (dashboard → Turnstile → Add widget): mode **Invisible** (or Managed), hostnames:
    your app host and `localhost`. Keep the site key and the secret key.
 6. **Worker configuration.** In `apps/api/wrangler.jsonc` → `vars`, set `APP_URL`
@@ -337,7 +349,8 @@ plans (Workers Free, D1, Turnstile, Zero Trust ≤ 50 users, GitHub Free).
      `CF_ACCESS_AUD`; put the team domain into `CF_ACCESS_TEAM_DOMAIN` (step 6).
 8. **Cloudflare API token for deploys** (My Profile → API Tokens → Create token → Custom):
    permissions **Account → Workers Scripts → Edit**, **Account → D1 → Edit**,
-   **Account → Account Settings → Read**; Account resources: only your account. Copy the token and
+   **Account → Account Settings → Read**; Account resources: only your account. With your own
+   domain, also **Zone → Workers Routes → Edit**, Zone resources: that domain. Copy the token and
    your **Account ID** (dashboard → Workers & Pages → right sidebar).
 9. **GitHub Environment `production`** (`MyVocab` → Settings → Environments → New environment):
    - Required reviewers: **you**. Deployment branches: **main** only.

@@ -15,6 +15,19 @@ function appVersion(): string {
   }
 }
 
+/** The production APP_URL's origin (apps/api/wrangler.jsonc), for the workers.dev redirect
+ *  (src/lib/app-host.ts). Empty when it can't be read. */
+function appOrigin(): string {
+  try {
+    const source = readFileSync(path.resolve(import.meta.dirname, '../api/wrangler.jsonc'), 'utf8');
+    const json = source.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1');
+    const url = (JSON.parse(json) as { vars?: { APP_URL?: string } }).vars?.APP_URL;
+    return url ? new URL(url).origin : '';
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Swagger UI for /api/admin/docs: its two files are served from this site, never a CDN (the page's
  * CSP allows only 'self'). Its start-up script is public/swagger-ui/init.js.
@@ -52,7 +65,10 @@ function swaggerUi(): Plugin {
 // In production, the Worker serves the built dist/ folder and /api from the same origin (PRD §16).
 export default defineConfig({
   plugins: [react(), tailwindcss(), swaggerUi()],
-  define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion()) },
+  define: {
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion()),
+    'import.meta.env.VITE_APP_ORIGIN': JSON.stringify(appOrigin()),
+  },
   server: {
     port: 5173,
     strictPort: true,

@@ -7,6 +7,13 @@
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
 
+  // The app's address is APP_URL below. When it isn't a workers.dev address, each deploy attaches it
+  // as the Worker's Custom Domain (`--domain`, scripts/app-domain.mjs). It isn't listed under
+  // `routes`: `wrangler dev` would then send local requests on as if to that host, and the app would
+  // refuse them. The workers.dev address stays on, so old links and installed apps still reach the
+  // app, which sends them on to APP_URL (apps/web/src/lib/app-host.ts).
+  "workers_dev": true,
+
   // Static assets: the built React SPA. Only /api/* runs the Worker first.
   "assets": {
     "directory": "../web/dist",
@@ -53,7 +60,7 @@
   // vitest.config.ts and scripts/e2e-server.mjs. Secrets: `wrangler secret put` (PRD §16).
   "vars": {
     "ENVIRONMENT": "production",
-    "APP_URL": "https://myvocab.akadoorie.workers.dev",
+    "APP_URL": "https://flipgloss.cards",
     "CF_ACCESS_TEAM_DOMAIN": "myvocab.cloudflareaccess.com",
     "CF_ACCESS_AUD": "3c55a3d4d48afb9515c0860c62861f67dcc8928d22241da5a0069d5559ef77e2",
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGFj7AM8TqFNelyK",

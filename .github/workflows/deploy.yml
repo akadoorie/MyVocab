@@ -154,10 +154,13 @@ jobs:
       - name: Deploy the Worker
         working-directory: apps/api
         # The same version as the SPA it serves, so the admin dashboard can tell them apart; the
-        # token's expiry and this repository's name for the Secrets page (D-223).
-        run: >-
-          pnpm exec wrangler deploy --var "APP_VERSION:$APP_VERSION"
-          --var "DEPLOY_TOKEN_EXPIRES:$DEPLOY_TOKEN_EXPIRES" --var "APP_REPO:$APP_REPO"
+        # token's expiry and this repository's name for the Secrets page (D-223). APP_URL's own domain,
+        # if it has one, stays attached as the Worker's Custom Domain (D-305).
+        run: |
+          domain="$(node scripts/app-domain.mjs)"
+          pnpm exec wrangler deploy --var "APP_VERSION:$APP_VERSION" \
+            --var "DEPLOY_TOKEN_EXPIRES:$DEPLOY_TOKEN_EXPIRES" --var "APP_REPO:$APP_REPO" \
+            ${domain:+--domain "$domain"}
         env:
           APP_VERSION: ${{ needs.checks.outputs.version }}
           DEPLOY_TOKEN_EXPIRES: ${{ steps.token.outputs.expires }}
